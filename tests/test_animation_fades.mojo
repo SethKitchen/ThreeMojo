@@ -132,7 +132,7 @@ def test_a_span_must_be_a_time_that_is_not_negative() raises:
     with assert_raises():
         _ = checked_span(at(-1), "A fade")
     with assert_raises():
-        _ = checked_span(at(Float32.MAX * 2), "A fade")
+        _ = checked_span(at(Float32.max * 2), "A fade")
 
 
 # --- fades ------------------------------------------------------------------
@@ -291,7 +291,7 @@ def test_halting_slows_the_action_to_a_pause() raises:
 
 def test_a_warp_refuses_what_it_cannot_share() raises:
     var action = holding(0)
-    var nan = Float32.MAX * 2 - Float32.MAX * 2
+    var nan = Float32.max * 2 - Float32.max * 2
     with assert_raises():
         action.warp(nan, 1, at(1))
     with assert_raises():
@@ -319,7 +319,7 @@ def test_setting_the_effective_time_scale_stops_a_warp() raises:
     )
     assert_almost_equal(action.time_scale, Float32(4), atol=TOLERANCE)
     with assert_raises():
-        action.set_effective_time_scale(Float32.MAX * 2)
+        action.set_effective_time_scale(Float32.max * 2)
 
 
 # --- start times ------------------------------------------------------------
@@ -347,7 +347,7 @@ def test_an_action_waits_for_its_start_time() raises:
         mixer.action(which).at().to(SECOND), Float32(0.5), atol=TOLERANCE
     )
     with assert_raises():
-        mixer.action(which).start_at(at(Float32.MAX * 2))
+        mixer.action(which).start_at(at(Float32.max * 2))
 
 
 def test_a_start_time_behind_a_backward_clock_waits_too() raises:

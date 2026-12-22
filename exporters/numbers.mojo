@@ -7,11 +7,9 @@
 
 **A JSON number is written so it reads back to the same `Float32`.**
 `format_float32` writes the shortest text that does so, which is what
-`String(Float32)` aims for. It misses by one unit in the last place for
-about one number in two hundred, so `format_float32` reads its own answer
-back and, when it is wrong, writes the number's exact `Float64` form
-instead, which always reads back. A number that is not finite is refused:
-no text format here can hold one, and every loader here refuses one.
+`String(Float32)` gives since Mojo 1.3. A number that is not finite is
+refused: no text format here can hold one, and every loader here refuses
+one.
 
 **OBJ, STL and PLY write a number as three.js does.** three.js holds a
 vertex value as a double and writes JavaScript's `String` of it:
@@ -48,19 +46,14 @@ def format_float32(value: Float32) raises -> String:
         value: The number.
 
     Returns:
-        The shortest text when it reads back exactly, else the number's
-        exact `Float64` text. Both are JSON numbers, and both read as
-        numbers in OBJ, STL and PLY.
+        The shortest text that reads back exactly. It is a JSON number, and
+        it reads as a number in OBJ, STL and PLY.
 
     Raises:
         Error: If the number is not finite.
     """
     require_finite_written_number(value)
-    var short = String(value)
-    if Float32(Float64(short)) == value:
-        return short
-    # `Float64(value)` is exact, and its shortest text reads back to it.
-    return String(Float64(value))
+    return String(value)
 
 
 def format_js_float32(value: Float32) raises -> String:

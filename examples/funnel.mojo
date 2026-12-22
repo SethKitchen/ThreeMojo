@@ -5,7 +5,7 @@
 
 """A funnel plot of the trials of the BCG vaccine, and Egger's test.
 
-    mojo run -I . examples/funnel.mojo [out/funnel.png]
+    mojo run --num-threads 1 -I . examples/funnel.mojo [out/funnel.png]
 
 The page is Meta-analysis. The data are the 13 trials of Colditz and others
 (1994), of `assets/meta/bcg.txt`, as log risk ratios. Each cross is a

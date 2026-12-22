@@ -5,7 +5,7 @@
 
 """A low sun walks around a cube and throws a long shadow.
 
-    mojo run -I . examples/sunlight.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/sunlight.mojo [path.png]
 
 The page is Lighting addons. `SunLight` fits two cascades to the camera
 on every frame. The sun stays low, so the shadow reaches across the

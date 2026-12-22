@@ -316,14 +316,14 @@ def test_scalar_helpers() raises:
 
 
 def test_power_of_two_helpers_do_not_overflow_at_the_int_limit() raises:
-    var highest = Int.MAX // 2 + 1
+    var highest = Int.max // 2 + 1
     assert_equal(ceil_power_of_two(highest - 1), highest)
     assert_equal(ceil_power_of_two(highest), highest)
     assert_equal(floor_power_of_two(highest - 1), highest // 2)
     assert_equal(floor_power_of_two(highest), highest)
     assert_equal(floor_power_of_two(highest + 1), highest)
-    assert_equal(floor_power_of_two(Int.MAX), highest)
-    for value in [highest + 1, Int.MAX]:
+    assert_equal(floor_power_of_two(Int.max), highest)
+    for value in [highest + 1, Int.max]:
         with assert_raises(contains="does not fit in Int"):
             _ = ceil_power_of_two(value)
 

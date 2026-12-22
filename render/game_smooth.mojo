@@ -57,7 +57,7 @@ workers."""
 
 
 @always_inline
-def _luma(pixels: Pointer[UInt8, ImmutAnyOrigin], at: Int) -> Float32:
+def _luma(pixels: Pointer[UInt8, ImmAnyOrigin], at: Int) -> Float32:
     """Return the brightness of the pixel whose bytes start at `at`, from
     0 to 1."""
     return (
@@ -69,7 +69,7 @@ def _luma(pixels: Pointer[UInt8, ImmutAnyOrigin], at: Int) -> Float32:
 
 @always_inline
 def _channels(
-    words: Pointer[UInt32, ImmutAnyOrigin], index: SIMD[DType.int64, GAME_LANES]
+    words: Pointer[UInt32, ImmAnyOrigin], index: SIMD[DType.int64, GAME_LANES]
 ) -> Tuple[_F, _F, _F]:
     """Return the red, the green and the blue of a pixel in each lane."""
     var word = words.unsafe_gather(index)
@@ -82,7 +82,7 @@ def _channels(
 
 @always_inline
 def _sample(
-    words: Pointer[UInt32, ImmutAnyOrigin],
+    words: Pointer[UInt32, ImmAnyOrigin],
     width: Int,
     height: Int,
     x: _F,
@@ -123,7 +123,7 @@ def _sample(
 
 
 __async def _luma_task(
-    pixels: Pointer[UInt8, ImmutAnyOrigin],
+    pixels: Pointer[UInt8, ImmAnyOrigin],
     lumas: MutPointer[Float32, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -164,8 +164,8 @@ __async def _luma_task(
 
 
 __async def _smooth_task(
-    source: Pointer[UInt8, ImmutAnyOrigin],
-    lumas: Pointer[Float32, ImmutAnyOrigin],
+    source: Pointer[UInt8, ImmAnyOrigin],
+    lumas: Pointer[Float32, ImmAnyOrigin],
     target: MutPointer[UInt8, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -178,8 +178,8 @@ __async def _smooth_task(
 
 
 def _smooth_rows(
-    source: Pointer[UInt8, ImmutAnyOrigin],
-    lumas: Pointer[Float32, ImmutAnyOrigin],
+    source: Pointer[UInt8, ImmAnyOrigin],
+    lumas: Pointer[Float32, ImmAnyOrigin],
     target: MutPointer[UInt8, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -280,7 +280,7 @@ def smooth_edges(mut frame: Framebuffer, workers: Int) raises:
     var pixels = (
         source.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var group = TaskGroup()
     for t in range(tasks):  # pragma: no branch
@@ -304,7 +304,7 @@ def smooth_edges(mut frame: Framebuffer, workers: Int) raises:
                 pixels,
                 lumas.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 frame.pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 width,
                 height,

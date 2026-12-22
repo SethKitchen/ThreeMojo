@@ -367,7 +367,7 @@ def test_a_character_that_cannot_move_is_refused() raises:
     p.bounds = Length(0.0, METER)
     with assert_raises(contains="bounds"):
         p.check()
-    var huge = Float32.MAX * 2
+    var huge = Float32.max * 2
     with assert_raises(contains="x"):
         _ = Character(
             CharacterParameters(), huge, 0, Angle(0.0, RADIAN), ground

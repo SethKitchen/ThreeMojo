@@ -5,7 +5,7 @@
 
 """A glass sphere refracts three colored boxes as the camera turns.
 
-    mojo run -I . examples/gem.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/gem.mojo [path.png]
 
 The page is Materials. The sphere is a physical material with
 transmission, thickness, attenuation and dispersion. The opaque boxes

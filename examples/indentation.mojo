@@ -5,7 +5,7 @@
 
 """A soft block indented far: linear elasticity beside the Neo-Hookean solid.
 
-    mojo run -I . examples/indentation.mojo [out/indentation.png]
+    mojo run --num-threads 1 -I . examples/indentation.mojo [out/indentation.png]
 
 The page is Tetrahedral FEM. A block of soft tissue, 40 by 40 by 20 mm,
 of 5 kPa and a Poisson's ratio of 0.45, sits on a held base. A square

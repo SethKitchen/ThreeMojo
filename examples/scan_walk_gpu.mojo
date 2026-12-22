@@ -5,7 +5,7 @@
 
 """A person walks through a scanned building, drawn on a GPU.
 
-    mojo run -I . examples/scan_walk_gpu.mojo [path.png] [SCAN] [FRAMES] [WIDTH] [HEIGHT]
+    mojo run --num-threads 1 -I . examples/scan_walk_gpu.mojo [path.png] [SCAN] [FRAMES] [WIDTH] [HEIGHT]
 
 This is `scan_walk.mojo` with the draw on the device. The scan goes to the
 GPU once, in `GpuSplatScene`. Each frame the host steps the physics world,

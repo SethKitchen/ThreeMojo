@@ -224,7 +224,7 @@ def _nearest_open(grid: RouteGrid, cell: Int) -> Int:
     var c = cell % grid.cols
     var r = cell // grid.cols
     var best = -1
-    var least = Int.MAX
+    var least = Int.max
     for dr in range(-SNAP_REACH, SNAP_REACH + 1):  # pragma: no branch
         for dc in range(-SNAP_REACH, SNAP_REACH + 1):  # pragma: no branch
             var nc = c + dc

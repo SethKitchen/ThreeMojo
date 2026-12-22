@@ -5,7 +5,7 @@
 
 """A stereo pair, side by side, from a camera circling a box and a ring.
 
-    mojo run -I . examples/stereo.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/stereo.mojo [path.png]
 
 The page is Cameras. A `StereoCamera` makes a left and a right eye from
 the circling camera every frame, and an `ArrayCamera` draws each eye

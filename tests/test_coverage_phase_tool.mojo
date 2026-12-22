@@ -334,11 +334,11 @@ def test_a_compiled_profile_records_the_build_and_hides_arguments() raises:
         assert_true(utc.endswith("+00:00"))
         assert_true(utc.byte_length() == 25 or utc.byte_length() == 32)
         var text = Path(phases).read_text()
-        assert_true(text.find("argument with spaces") < 0)
-        assert_true(text.find("--literal") < 0)
-        assert_true(text.find("private-environment-value") < 0)
-        assert_true(text.find("NEVER_LOG_THIS_SECRET") < 0)
-        assert_true(text.find("-Dliteral=$value; spaced") >= 0)
+        assert_true("argument with spaces" not in text)
+        assert_true("--literal" not in text)
+        assert_true("private-environment-value" not in text)
+        assert_true("NEVER_LOG_THIS_SECRET" not in text)
+        assert_true("-Dliteral=$value; spaced" in text)
     finally:
         _cleanup(root)
 
@@ -399,7 +399,7 @@ def test_a_missing_compiler_records_the_request() raises:
             _common(root, identity[0], identity[1]),
         )
         _require(ran, 1)
-        assert_true(ran.errors.find("FileNotFoundError") >= 0)
+        assert_true("FileNotFoundError" in ran.errors)
         assert_equal(
             _phases(phases),
             "capture_header,mojo_build_launch_request,adapter_finish",
@@ -429,7 +429,7 @@ def test_a_raw_profile_writes_no_launch_request() raises:
         )
         _require(ran, 4)
         assert_equal(Path(phases).read_text(), before)
-        assert_true(Path(root + "/log").read_text().find("leaked") < 0)
+        assert_true("leaked" not in Path(root + "/log").read_text())
     finally:
         _cleanup(root)
 
@@ -464,9 +464,9 @@ def test_no_launch_cannot_claim_a_complete_trace() raises:
         # The private hit profile refuses another system first, with the
         # same exception class, before it looks at the pipe.
         comptime if CompilationTarget.is_linux():
-            assert_true(ran.errors.find("supervised capture pipe") >= 0)
+            assert_true("supervised capture pipe" in ran.errors)
         else:
-            assert_true(ran.errors.find("supports Linux only") >= 0)
+            assert_true("supports Linux only" in ran.errors)
         assert_equal(
             _phases(phases),
             "capture_header,diagnostics_incomplete,adapter_finish",
@@ -505,7 +505,7 @@ def test_a_full_phase_file_keeps_the_build_status() raises:
         var ran = _go(root, "aot", _run_args(root), env)
         _require(ran, 41)
         assert_equal(Path(phases).read_text(), text)
-        assert_true(Path(phases).read_text().find("adapter_finish") < 0)
+        assert_true("adapter_finish" not in Path(phases).read_text())
     finally:
         _cleanup(root)
 
@@ -544,7 +544,7 @@ def test_exact_hits_record_the_helper_before_the_build() raises:
             # no launch request and does not claim to be complete.
             var refusal = Path(root + "/err.txt").read_text()
             assert_equal(ran.status, 1)
-            assert_true(refusal.find("supports Linux only") >= 0)
+            assert_true("supports Linux only" in refusal)
             assert_equal(
                 _phases(phases),
                 "capture_header,diagnostics_incomplete,adapter_finish",
@@ -580,8 +580,8 @@ def test_exact_hits_record_the_helper_before_the_build() raises:
         )
         var lines = _lines(phases)
         assert_equal(_argv(lines[1]), root + "/fake-cc\n-pthread\n--version")
-        assert_true(_argv(lines[2]).find("\n-c\n") >= 0)
-        assert_true(lines[3].find("-DTHREEMOJO_COVERAGE_HIT_CACHE") >= 0)
+        assert_true("\n-c\n" in _argv(lines[2]))
+        assert_true("-DTHREEMOJO_COVERAGE_HIT_CACHE" in lines[3])
         var finish = PyJson.parse(lines[5])
         assert_equal(finish.text(finish.at(finish.root, "status")), "0")
         assert_true(finish.flag(finish.at(finish.root, "diagnostics_complete")))
@@ -637,7 +637,7 @@ def test_a_lost_launch_request_stays_incomplete() raises:
         )
         assert_equal(lost.text(lost.at(lost.root, "exception")), "ValueError")
         assert_equal(lost.get(lost.root, "argv"), MISSING)
-        assert_true(Path(unknown).read_text().find("private-token") < 0)
+        assert_true("private-token" not in Path(unknown).read_text())
         assert_true(
             not finish.flag(finish.at(finish.root, "diagnostics_complete"))
         )
@@ -651,7 +651,7 @@ def test_a_lost_launch_request_stays_incomplete() raises:
         _bind(big, oversized)
         _note_build(big, blob)
         big.finish_status(0)
-        assert_true(Path(oversized).read_text().find(blob) < 0)
+        assert_true(blob not in Path(oversized).read_text())
         assert_equal(
             _phases(oversized), "diagnostics_incomplete,adapter_finish"
         )

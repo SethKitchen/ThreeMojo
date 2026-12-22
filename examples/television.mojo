@@ -5,7 +5,7 @@
 
 """A turning box rendered every frame, then shown on two screens.
 
-    mojo run -I . examples/television.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/television.mojo [path.png]
 
 The page is Textures. Each frame the box scene is drawn into a small
 target of its own. The target's color becomes a texture on the left

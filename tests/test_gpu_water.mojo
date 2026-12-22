@@ -27,7 +27,7 @@ from extensions.water.view import CAUSTICS, FRAME
 from geometries.sphere import sphere
 from materials.material import BASIC, Material
 from math.vector3 import Vector3
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceContext, default_accelerator
 from objects.mesh import Mesh
 from render.framebuffer import Color
 from renderers.renderer import Renderer
@@ -37,7 +37,6 @@ from std.pathlib import Path
 from std.ffi import external_call
 from std.sys import (
     CompilationTarget,
-    default_accelerator,
     has_accelerator,
 )
 from std.testing import TestSuite, assert_equal, assert_raises, assert_true
@@ -312,7 +311,7 @@ def _resident_bytes() raises -> Int:
         return Int(fields[1]) * 4096
 
 
-def _released(probe: DeviceContext, empty: UInt) raises -> Bool:
+def _released(probe: DeviceContext[], empty: UInt) raises -> Bool:
     # Free device memory is back where it was, within 1 MiB. Not asked of a
     # GPU that shares the system's memory; see `_device_memory_is_its_own`.
     if not _device_memory_is_its_own():

@@ -395,7 +395,7 @@ def _hash_file(mut hasher: Sha256, path: String) raises:
     Raises:
         Error: If the file cannot be read.
     """
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     var base = path
     if slash >= 0:
         base = String(path[byte = slash + 1 :])
@@ -947,10 +947,12 @@ def grouped_digits(value: Int) -> String:
     var index = digits.byte_length()
     while index > 0:
         index -= 1
-        out = String(digits[byte = index : index + 1]) + out
+        var padded = String(digits[byte = index : index + 1]) + out
+        out = padded^
         count += 1
         if count == 3 and index > 0:
-            out = "," + out
+            var padded = "," + out
+            out = padded^
             count = 0
     return sign + out
 
@@ -1097,7 +1099,7 @@ def ranked_mesh_lines(doc: PyJson, top: Int) raises -> String:
         var item = doc.item(meshes, slot)
         var path = doc.text(doc.at(item, "path"))
         var marker = "/Static/"
-        var at = path.rfind(marker)
+        var at = path.rfind(marker).or_else(-1)
         var tail = path
         if at >= 0:
             tail = String(path[byte = at + marker.byte_length() :])
@@ -1105,7 +1107,8 @@ def ranked_mesh_lines(doc: PyJson, top: Int) raises -> String:
             Int(doc.text(doc.at(item, "triangles")))
         )
         while count_text.byte_length() < 10:
-            count_text = " " + count_text
+            var padded = " " + count_text
+            count_text = padded^
         if out.byte_length() > 0:
             out += "\n"
         out += "  " + count_text + "  " + tail

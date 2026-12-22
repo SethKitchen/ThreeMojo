@@ -5,10 +5,10 @@
 
 """Elementary functions to about one unit in the last place.
 
-The Float64 `exp` of Mojo 1.2 is off by up to about 3e-11 near -70, and so
-is a fractional power `x**y`, which takes it. `log2` is off by about 1e-9.
-`log` and `expm1` are exact to the last place, so these functions build on
-them:
+The Float64 `log2` of Mojo 1.3 is off by about 1e-9. In Mojo 1.2, `exp` was
+off by up to about 3e-11 near -70, and so was a fractional power `x**y`.
+Mojo 1.3 corrected `exp`. `log` and `expm1` are accurate to the last place,
+so these functions build on them:
 
 - `precise_exp(x)` reduces x by ln 2 in two parts, after Cody and Waite,
   and takes `expm1` of the rest.

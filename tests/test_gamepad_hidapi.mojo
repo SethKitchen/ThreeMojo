@@ -351,12 +351,14 @@ def test_nintendo_mappings() raises:
         )
     )
     assert_true(_mapping(0x057E, 0x2017, 12).endswith("x:b2,y:b3,misc1:b11,"))
-    assert_true(_mapping(0x057E, 0x2017, 13).find("righttrigger:a5") > 0)
+    assert_true(
+        _mapping(0x057E, 0x2017, 13).find("righttrigger:a5").or_else(-1) > 0
+    )
     assert_equal(
         _mapping(0x057E, 0x0330, 128),
         "none,*,a:b0,b:b1,back:b4," + hat + "guide:b5,start:b6,x:b2,y:b3,",
     )
-    assert_true(_mapping(0x057E, 0x0330, 129).find("dpup:b11") > 0)
+    assert_true(_mapping(0x057E, 0x0330, 129).find("dpup:b11").or_else(-1) > 0)
     var joycon = (
         "none,*,a:b0,b:b1,guide:b5,leftshoulder:b9,leftstick:b7,leftx:a0,"
         "lefty:a1,rightshoulder:b10,start:b6,x:b2,y:b3,"

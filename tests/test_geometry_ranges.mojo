@@ -49,7 +49,7 @@ def _expect(run: Tuple[Int, Int], first: Int, count: Int) raises:
 
 def _safe_to_traverse(mut geometry: BufferGeometry) raises:
     """Fail on the old overflow before testing any large-range traversal."""
-    geometry.set_draw_range(1, Int.MAX)
+    geometry.set_draw_range(1, Int.max)
     _expect(geometry.drawn_vertices(), 1, 5)
     geometry.set_draw_range(0)
 
@@ -57,29 +57,29 @@ def _safe_to_traverse(mut geometry: BufferGeometry) raises:
 def test_large_draw_ranges_stay_inside_the_stream() raises:
     for indexed in [False, True]:
         var geometry = _shape(indexed)
-        geometry.set_draw_range(1, Int.MAX)
+        geometry.set_draw_range(1, Int.max)
         _expect(geometry.drawn_vertices(), 1, 5)
-        _expect(geometry.drawn_run(3, Int.MAX), 3, 1)
-        geometry.set_draw_range(3, Int.MAX)
+        _expect(geometry.drawn_run(3, Int.max), 3, 1)
+        geometry.set_draw_range(3, Int.max)
         _expect(geometry.drawn_vertices(), 3, 3)
         _expect(geometry.drawn_run(0, -1), 3, 1)
         _expect(geometry.drawn_run(0, 6), 3, 1)
-        geometry.set_draw_range(Int.MAX, Int.MAX)
+        geometry.set_draw_range(Int.max, Int.max)
         _expect(geometry.drawn_vertices(), 6, 0)
         _expect(geometry.drawn_run(0, -1), 6, 0)
-        geometry.set_draw_range(Int.MAX)
+        geometry.set_draw_range(Int.max)
         _expect(geometry.drawn_vertices(), 6, 0)
         _expect(geometry.drawn_run(0, -1), 6, 0)
 
 
 def test_large_group_runs_clamp_without_overflow() raises:
     var geometry = _shape()
-    _expect(geometry.triangle_run(3, Int.MAX), 3, 1)
-    _expect(geometry.triangle_run(Int.MAX, Int.MAX), 6, 0)
+    _expect(geometry.triangle_run(3, Int.max), 3, 1)
+    _expect(geometry.triangle_run(Int.max, Int.max), 6, 0)
     _expect(geometry.triangle_run(0, -1), 0, 2)
     _expect(geometry.triangle_run(3, -1), 3, 1)
-    for start in [0, 1, 3, 6, Int.MAX]:
-        for count in [0, 1, 3, 6, Int.MAX]:
+    for start in [0, 1, 3, 6, Int.max]:
+        for count in [0, 1, 3, 6, Int.max]:
             var run = geometry.triangle_run(start, count)
             assert_true(run[0] >= 0 and run[0] <= 6)
             assert_true(run[1] >= 0 and run[1] <= (6 - run[0]) // 3)
@@ -87,7 +87,7 @@ def test_large_group_runs_clamp_without_overflow() raises:
             var vertices = geometry.drawn_vertices()
             assert_true(vertices[0] >= 0 and vertices[0] <= 6)
             assert_true(vertices[1] >= 0 and vertices[1] <= 6 - vertices[0])
-            for group_start in [0, 3, Int.MAX]:
+            for group_start in [0, 3, Int.max]:
                 var intersection = geometry.drawn_run(group_start, count)
                 assert_true(intersection[0] >= 0 and intersection[0] <= 6)
                 assert_true(
@@ -99,10 +99,10 @@ def test_large_group_runs_clamp_without_overflow() raises:
 def test_empty_stream_has_empty_large_ranges() raises:
     var geometry = BufferGeometry()
     geometry.set_attribute(POSITION, BufferAttribute(List[Float32](), 3))
-    geometry.set_draw_range(Int.MAX, Int.MAX)
+    geometry.set_draw_range(Int.max, Int.max)
     _expect(geometry.drawn_vertices(), 0, 0)
-    _expect(geometry.drawn_run(Int.MAX, Int.MAX), 0, 0)
-    _expect(geometry.triangle_run(Int.MAX, Int.MAX), 0, 0)
+    _expect(geometry.drawn_run(Int.max, Int.max), 0, 0)
+    _expect(geometry.triangle_run(Int.max, Int.max), 0, 0)
 
 
 def test_group_extraction_checks_the_span_before_iterating() raises:
@@ -120,7 +120,7 @@ def test_group_extraction_checks_the_span_before_iterating() raises:
         GeometryGroup(0, -1, material),
         GeometryGroup(7, 0, material),
         GeometryGroup(3, 4, material),
-        GeometryGroup(3, Int.MAX, material),
+        GeometryGroup(3, Int.max, material),
     ]:
         with assert_raises(contains="inside the triangle stream"):
             _ = geometry.group_part(group)
@@ -134,7 +134,7 @@ def test_empty_geometry_keeps_empty_group_extraction() raises:
         GeometryGroup(-1, 0, MaterialIndex(0)),
         GeometryGroup(0, -1, MaterialIndex(0)),
         GeometryGroup(0, 1, MaterialIndex(0)),
-        GeometryGroup(1, Int.MAX, MaterialIndex(0)),
+        GeometryGroup(1, Int.max, MaterialIndex(0)),
     ]:
         with assert_raises(contains="inside the triangle stream"):
             _ = geometry.group_part(group)
@@ -144,7 +144,7 @@ def test_tangents_visit_only_bounded_group_slots() raises:
     for indexed in [False, True]:
         var geometry = _shape(indexed)
         _safe_to_traverse(geometry)
-        geometry.add_group(3, Int.MAX)
+        geometry.add_group(3, Int.max)
         geometry.compute_tangents()
         ref tangent = geometry.attribute_view(TANGENT)
         assert_equal(tangent.component(0, 3), 0)
@@ -152,7 +152,7 @@ def test_tangents_visit_only_bounded_group_slots() raises:
             assert_equal(tangent.component(vertex, 0), 1)
             assert_equal(tangent.component(vertex, 3), 1)
         geometry.clear_groups()
-        geometry.add_group(Int.MAX, Int.MAX)
+        geometry.add_group(Int.max, Int.max)
         geometry.compute_tangents()
         assert_equal(geometry.attribute_view(TANGENT).component(0, 3), 0)
 

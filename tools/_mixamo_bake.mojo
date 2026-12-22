@@ -72,7 +72,7 @@ def fbx_files(folder: String, only: String = "") raises -> List[String]:
         var lower = name.lower()
         if not lower.endswith(".fbx"):
             continue
-        if wanted.byte_length() > 0 and lower.find(wanted) < 0:
+        if wanted.byte_length() > 0 and wanted not in lower:
             continue
         names.append(name)
     var paths = List[String]()

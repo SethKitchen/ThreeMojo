@@ -5,7 +5,7 @@
 
 """A float target's light above a normal attachment, as a sphere turns.
 
-    mojo run -I . examples/targets.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/targets.mojo [path.png]
 
 The page is Render target and framebuffer. One draw fills a float target
 and a normal attachment. The top band is that light through ACES, so a

@@ -507,7 +507,7 @@ def mapping_guid_field(mapping: String) raises -> String:
     Raises:
         Error: If the mapping has no comma.
     """
-    var comma = mapping.find(",")
+    var comma = mapping.find(",").or_else(-1)
     if comma < 0:
         raise Error("A gamepad mapping has no GUID field: " + mapping)
     return String(mapping[byte=:comma])
@@ -526,8 +526,8 @@ def mapping_name_field(mapping: String) raises -> String:
     Raises:
         Error: If the mapping has fewer than two commas.
     """
-    var first = mapping.find(",")
-    var second = mapping.find(",", first + 1) if first >= 0 else -1
+    var first = mapping.find(",").or_else(-1)
+    var second = mapping.find(",", first + 1).or_else(-1) if first >= 0 else -1
     if second < 0:
         raise Error("A gamepad mapping has no name field: " + mapping)
     return String(mapping[byte = first + 1 : second])
@@ -547,8 +547,8 @@ def mapping_fields(mapping: String) raises -> String:
     Raises:
         Error: If the mapping has fewer than two commas.
     """
-    var first = mapping.find(",")
-    var second = mapping.find(",", first + 1) if first >= 0 else -1
+    var first = mapping.find(",").or_else(-1)
+    var second = mapping.find(",", first + 1).or_else(-1) if first >= 0 else -1
     if second < 0:
         raise Error("A gamepad mapping has no fields: " + mapping)
     var bytes = mapping.as_bytes()
@@ -572,11 +572,11 @@ def field_value(fields: String, field: String) -> String:
         The text from after the name to the next comma or the end, or an
         empty string when the field is not there.
     """
-    var at = fields.find(field)
+    var at = fields.find(field).or_else(-1)
     if at < 0:
         return ""
     var start = at + field.byte_length()
-    var comma = fields.find(",", start)
+    var comma = fields.find(",", start).or_else(-1)
     if comma < 0:
         return String(fields[byte=start:])
     return String(fields[byte=start:comma])
@@ -657,7 +657,7 @@ def mapping_crc(fields: String) -> UInt16:
         The CRC, or 0 when there is no `crc:` field. Only the low 16 bits
         of the value are kept, as SDL's cast does.
     """
-    var at = fields.find(CRC_FIELD)
+    var at = fields.find(CRC_FIELD).or_else(-1)
     if at < 0:
         return 0
     return UInt16(
@@ -696,11 +696,11 @@ def convert_mapping_to_positional(mapping: String) -> String:
         UInt8(ord("x")),
     ]
     for index in range(len(swaps)):  # pragma: no branch
-        var at = mapping.find("," + swaps[index])
+        var at = mapping.find("," + swaps[index]).or_else(-1)
         if at >= 0:
             bytes[at + 1] = into[index]
     var text = String(unsafe_from_utf8=bytes)
-    var hint = text.find(HINT_FIELD + BUTTON_LABELS_HINT)
+    var hint = text.find(HINT_FIELD + BUTTON_LABELS_HINT).or_else(-1)
     if hint >= 0:
         var cut = hint + HINT_FIELD.byte_length()
         text = String(text[byte=:cut]) + "!" + String(text[byte=cut:])
@@ -947,7 +947,7 @@ struct MappingDatabase(Movable):
                 candidate.set_version(0)
             if candidate != key:
                 continue
-            if mapping.mapping.find(CRC_FIELD) >= 0:
+            if CRC_FIELD in mapping.mapping:
                 if mapping_crc(mapping.mapping) != crc:
                     continue
                 return index
@@ -1002,10 +1002,10 @@ struct MappingDatabase(Movable):
         var fields = mapping_fields(mapping)
         var crc = joystick_guid_info(key).crc
         if crc != 0:
-            var crc_at = fields.find(CRC_FIELD)
+            var crc_at = fields.find(CRC_FIELD).or_else(-1)
             var tail = ""
             if crc_at >= 0:
-                var comma = fields.find(",", crc_at)
+                var comma = fields.find(",", crc_at).or_else(-1)
                 if comma >= 0:
                     tail = String(fields[byte = comma + 1 :])
                 var head = String(fields[byte=:crc_at])
@@ -1058,7 +1058,7 @@ struct MappingDatabase(Movable):
         if not priority.is_valid():
             raise Error("A gamepad mapping priority is not valid")
         var text = mapping
-        var hint_at = text.find(HINT_FIELD)
+        var hint_at = text.find(HINT_FIELD).or_else(-1)
         if hint_at >= 0:
             var bytes = text.as_bytes()
             var at = hint_at + HINT_FIELD.byte_length()
@@ -1123,11 +1123,11 @@ struct MappingDatabase(Movable):
         var added = 0
         for piece in text.split("\n"):  # pragma: no branch
             var line = String(piece)
-            var at = line.find(PLATFORM_FIELD)
+            var at = line.find(PLATFORM_FIELD).or_else(-1)
             if at < 0:
                 continue
             var start = at + PLATFORM_FIELD.byte_length()
-            var comma = line.find(",", start)
+            var comma = line.find(",", start).or_else(-1)
             # SDL copies the name into a 64-byte buffer with its comma.
             if comma < 0 or comma - start + 2 >= 64:
                 continue
@@ -1174,7 +1174,7 @@ struct MappingDatabase(Movable):
             Error: Never, since the receiver's mapping is well formed.
         """
         var index = self.mapping_for_guid(guid, False)
-        if index < 0 and name.find("Xbox 360 Wireless Receiver") >= 0:
+        if index < 0 and "Xbox 360 Wireless Receiver" in name:
             index = self._add_mapping_for_guid(
                 guid,
                 (
@@ -1264,12 +1264,12 @@ struct MappingDatabase(Movable):
         var written = guid.value() if guid else mapping.guid
         var text = guid_to_string(written) + "," + mapping.name + ","
         text += mapping.mapping
-        if mapping.mapping.find(PLATFORM_FIELD) < 0:
+        if PLATFORM_FIELD not in mapping.mapping:
             if not mapping.mapping.endswith(","):
                 text += ","
             text += PLATFORM_FIELD + platform + ","
-        var first = text.find(PLATFORM_FIELD)
-        var second = text.find(PLATFORM_FIELD, first + 1)
+        var first = text.find(PLATFORM_FIELD).or_else(-1)
+        var second = text.find(PLATFORM_FIELD, first + 1).or_else(-1)
         if second >= 0:
             var head = String(text[byte=:second])
             text = head
@@ -1331,7 +1331,7 @@ def uses_button_labels(fields: String) -> Bool:
     Returns:
         Whether it has `hint:SDL_GAMECONTROLLER_USE_BUTTON_LABELS:=1`.
     """
-    return fields.find(",hint:" + BUTTON_LABELS_HINT + ":=1") >= 0
+    return ",hint:" + BUTTON_LABELS_HINT + ":=1" in fields
 
 
 def is_hidapi_guid(guid: JoystickGuid) -> Bool:

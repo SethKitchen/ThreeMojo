@@ -5,7 +5,7 @@
 
 """Fight the bandits of the village with a sword, by a scripted gamepad.
 
-    mojo run -I . examples/village_combat.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/village_combat.mojo [path.png]
 
 The page is Village combat. The player stands on the meadow north-west
 of the trail, six meters from the bandits' camp, with the companion

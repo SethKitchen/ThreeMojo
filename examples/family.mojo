@@ -5,7 +5,7 @@
 
 """Two parents and their two grown children, in a lit studio.
 
-    mojo run -I . examples/family.mojo [path.png] [quality] [frames]
+    mojo run --num-threads 1 -I . examples/family.mojo [path.png] [quality] [frames]
 
 The page is Genome. The mother and the father have genomes of their
 own. Each child's genome is `offspring` of theirs: every gene lands

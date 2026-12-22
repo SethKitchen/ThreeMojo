@@ -5,8 +5,8 @@
 
 """Walk, run and jump through the village as a person, with a gamepad.
 
-    mojo run -I . examples/village_walk.mojo [path.png [--wav path.wav]]
-    mojo run -I . examples/village_walk.mojo --play [WIDTH HEIGHT [QUALITY]]
+    mojo run --num-threads 1 -I . examples/village_walk.mojo [path.png [--wav path.wav]]
+    mojo run --num-threads 1 -I . examples/village_walk.mojo --play [WIDTH HEIGHT [QUALITY]]
 
 The page is Village walk. The village has people and animals: a woman by
 the brick house, a man on the trail, a child who runs around the pond,

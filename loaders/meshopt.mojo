@@ -387,8 +387,8 @@ struct _Fifos(Movable):
     def __init__(out self):
         """Start both caches full of all-ones indices, as meshoptimizer
         does."""
-        self.edges = List[UInt32](length=32, fill=UInt32.MAX)
-        self.vertices = List[UInt32](length=16, fill=UInt32.MAX)
+        self.edges = List[UInt32](length=32, fill=UInt32.max)
+        self.vertices = List[UInt32](length=16, fill=UInt32.max)
         self.edge_at = 0
         self.vertex_at = 0
 

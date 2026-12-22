@@ -223,7 +223,7 @@ def _check(names: List[String]) raises:
         var line = String(raw)
         if line.byte_length() == 0:
             continue
-        var eq = line.find(" = ")
+        var eq = line.find(" = ").or_else(-1)
         var words = _words(line if eq < 0 else String(line[byte=0:eq]))
         if words[0] == "net":
             p = EpanetProject(_case(words[1]))

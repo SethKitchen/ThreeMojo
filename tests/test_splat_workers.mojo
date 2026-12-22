@@ -265,7 +265,7 @@ def _run_band(
     group.create_task(
         _splat_band(
             Pointer(to=target).unsafe_origin_cast[MutAnyOrigin](),
-            splats.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+            splats.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
             spans.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             len(spans),
             errors.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

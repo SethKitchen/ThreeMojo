@@ -127,11 +127,11 @@ def test_a_hilbert_curve_refuses_a_bad_order() raises:
     with assert_raises(contains="larger than this port"):
         _ = hilbert2d(iterations=12)
     with assert_raises(contains="larger than this port"):
-        _ = hilbert2d(iterations=Int.MAX)
+        _ = hilbert2d(iterations=Int.max)
     with assert_raises(contains="larger than this port"):
         _ = hilbert3d(iterations=8)
     with assert_raises(contains="larger than this port"):
-        _ = hilbert3d(iterations=Int.MAX)
+        _ = hilbert3d(iterations=Int.max)
     with assert_raises(contains="every corner"):
         _ = hilbert2d(order=[0, 1, 2])
     with assert_raises(contains="each corner once"):
@@ -359,11 +359,11 @@ def test_a_roller_coaster_track_matches_three_js() raises:
     with assert_raises(contains="one division"):
         _ = roller_coaster_geometry(_Track(), 0)
     with assert_raises(contains="larger than this port"):
-        _ = roller_coaster_geometry(_Track(), Int.MAX - 1)
+        _ = roller_coaster_geometry(_Track(), Int.max - 1)
     with assert_raises(contains="larger than this port"):
         _ = roller_coaster_lifters_geometry(_Track(), 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = roller_coaster_shadow_geometry(_Track(), Int.MAX)
+        _ = roller_coaster_shadow_geometry(_Track(), Int.max)
 
 
 def test_a_sky_and_trees_match_three_js() raises:

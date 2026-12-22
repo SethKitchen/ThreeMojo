@@ -150,7 +150,7 @@ def _require(condition: Bool, message: String) raises:
 
 def _parse_rational(text: String) raises -> Fraction:
     """Read `n` or `n/d` as a fraction."""
-    var slash = text.find("/")
+    var slash = text.find("/").or_else(-1)
     if slash < 0:
         return Fraction(BigInt.parse(text))
     var top = String(text[byte=:slash])
@@ -167,16 +167,16 @@ def _rational(tree: JsonTree, node: Int, name: String) raises -> Fraction:
 
 def _coefficients(text: String, name: String) raises -> List[Fraction]:
     """Read one comptime Float64 array as exact `Fraction(float)` values."""
-    var at = text.find("comptime " + name)
+    var at = text.find("comptime " + name).or_else(-1)
     if at < 0:
         raise Error("missing " + name)
     var rest = String(text[byte=at:])
-    var eq = rest.find("=")
+    var eq = rest.find("=").or_else(-1)
     if eq < 0:
         raise Error("missing " + name)
     var after = String(rest[byte=eq:])
-    var open = after.find("[")
-    var close = after.find("]")
+    var open = after.find("[").or_else(-1)
+    var close = after.find("]").or_else(-1)
     if open < 0 or close < open:
         raise Error("missing " + name)
     var body = String(after[byte = open + 1 : close])

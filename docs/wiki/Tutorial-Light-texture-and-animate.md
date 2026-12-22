@@ -114,7 +114,7 @@ Turn the node a little each frame, update the scene, and keep the image:
 
 ```bash
 mkdir -p out
-.venv/bin/mojo run -I . examples/lit_scene.mojo
+.venv/bin/mojo run --num-threads 1 -I . examples/lit_scene.mojo
 ```
 
 Open `out/lit_scene.png` in a browser or in VS Code. The cube turns. The bulb lights the face nearest to it most, and the far faces fade.

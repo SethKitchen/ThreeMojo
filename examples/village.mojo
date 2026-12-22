@@ -6,7 +6,7 @@
 """A village on the meadow: houses, a scanned building and a pond, in the
 wind-bent grass.
 
-    mojo run -I . examples/village.mojo [path.png] [SCAN] [--hour=H]
+    mojo run --num-threads 1 -I . examples/village.mojo [path.png] [SCAN] [--hour=H]
 
 The page is Village. With no SCAN the village has a brick house, a timber
 barn and a pond, so it runs with no download and its picture is always

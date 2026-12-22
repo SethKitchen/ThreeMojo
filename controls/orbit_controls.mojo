@@ -1454,12 +1454,12 @@ def _view_width(height: Int, aspect: Float32) raises -> Int:
             integer.
     """
     var scaled = scaled_side(height, aspect) + 0.5
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the width. A float below `-2^63` is not one either.
     if (
         not isfinite(scaled)
-        or scaled < -Float64(Int.MAX)
-        or scaled >= Float64(Int.MAX)
+        or scaled < -Float64(Int.max)
+        or scaled >= Float64(Int.max)
     ):
         raise Error("A viewport width does not fit in an integer")
     return max(1, Int(scaled))

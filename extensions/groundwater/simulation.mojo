@@ -436,7 +436,7 @@ struct Simulation(Movable):
         self.npf = Npf()
         self.sto = Sto()
         self.insto = False
-        self.bnds = List[Boundary]()
+        var bnds = List[Boundary]()
         self.strt = List[Float64]()
         var icfile = String()
         var npffile = String()
@@ -491,8 +491,9 @@ struct Simulation(Movable):
                 var pname = bndnames[i]
                 if pname.byte_length() == 0:
                     pname = String(t[byte=0:3], "-", ipaknum)
-                self.bnds.append(Boundary(boundary_kind(t), pname, nbnd))
+                bnds.append(Boundary(boundary_kind(t), pname, nbnd))
                 files.append(bndfiles[i])
+        self.bnds = bnds^
         bndfiles = files^
         if disfile.byte_length() == 0:
             raise Error("the model has no DIS6 file")

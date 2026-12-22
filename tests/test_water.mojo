@@ -386,7 +386,7 @@ def test_caustics() raises:
     with assert_raises():
         _ = render_caustics(flat, sun, Length(0.0), 2, 4)
     with assert_raises(contains="larger than this port"):
-        _ = render_caustics(flat, sun, Length(1.6), Int.MAX, 4)
+        _ = render_caustics(flat, sun, Length(1.6), Int.max, 4)
     with assert_raises(contains="larger than this port"):
         _ = render_caustics(flat, sun, Length(1.6), 1 << 31, 4)
     # A bed 1e20 meters down sends the refracted triangles past every texel.
@@ -395,12 +395,12 @@ def test_caustics() raises:
     assert_equal(far.channel(4, 4, 1), 0.0)
     assert_equal(pixel_index(Float32(1.2), False), 1)
     assert_equal(shifted_pixel_index(Float32(3.8), False, 1), 4)
-    assert_equal(pixel_index(Float32(1e20), False), Int.MAX)
-    assert_equal(shifted_pixel_index(Float32(1e20), False, 1), Int.MAX)
-    assert_equal(pixel_index(Float32(-1e20), False), Int.MIN)
-    assert_equal(shifted_pixel_index(Float32(-1e20), False, 1), Int.MIN)
-    assert_equal(pixel_index(nan[DType.float32](), False), Int.MAX)
-    assert_equal(shifted_pixel_index(nan[DType.float32](), False, 1), Int.MAX)
+    assert_equal(pixel_index(Float32(1e20), False), Int.max)
+    assert_equal(shifted_pixel_index(Float32(1e20), False, 1), Int.max)
+    assert_equal(pixel_index(Float32(-1e20), False), Int.min)
+    assert_equal(shifted_pixel_index(Float32(-1e20), False, 1), Int.min)
+    assert_equal(pixel_index(nan[DType.float32](), False), Int.max)
+    assert_equal(shifted_pixel_index(nan[DType.float32](), False, 1), Int.max)
     var inside = 0
     var outside = 0
     for y in range(-1, 4):
@@ -524,10 +524,10 @@ def test_the_glare_grid_maps_the_image_and_back() raises:
     assert_equal(glare_cell_y(360, 360, 48), 47)
     # Past 2^53 the last column's ratio is one, so it used to read one
     # past the image and one past the grid. A zero side is not a column.
-    assert_equal(glare_sample_x(Int.MAX - 1, Int.MAX, 100), 99)
-    assert_equal(glare_sample_y(Int.MAX - 1, Int.MAX, 100), 99)
-    assert_equal(glare_cell_x(Int.MAX - 1, Int.MAX, 48), 47)
-    assert_equal(glare_cell_y(Int.MAX - 1, Int.MAX, 48), 47)
+    assert_equal(glare_sample_x(Int.max - 1, Int.max, 100), 99)
+    assert_equal(glare_sample_y(Int.max - 1, Int.max, 100), 99)
+    assert_equal(glare_cell_x(Int.max - 1, Int.max, 48), 47)
+    assert_equal(glare_cell_y(Int.max - 1, Int.max, 48), 47)
     assert_equal(glare_sample_x(0, 0, 100), 0)
     assert_equal(glare_sample_x(0, 2, 0), 0)
     assert_equal(glare_sample_y(0, 0, 100), 0)
@@ -593,7 +593,7 @@ def test_bloom_pixels_read_their_neighbors_and_clip_at_the_edges() raises:
     texels[0] = 40.0
     texels[1] = 20.0
     texels[2] = 10.0
-    var image = RadianceView[AddressSpace.GENERIC](
+    var image = RadianceView[AddressSpace.generic](
         texels.unsafe_ptr()
         .unsafe_mut_cast[False]()
         .unsafe_origin_cast[UntrackedOrigin[mut=False]](),
@@ -620,7 +620,7 @@ def test_bloom_pixels_read_their_neighbors_and_clip_at_the_edges() raises:
     _ = len(texels)
     # The blur is a weighted sum along one axis, and its weights add to one.
     var flat = List[Float32](length=7 * 5 * 3, fill=0.5)
-    var even = RadianceView[AddressSpace.GENERIC](
+    var even = RadianceView[AddressSpace.generic](
         flat.unsafe_ptr()
         .unsafe_mut_cast[False]()
         .unsafe_origin_cast[UntrackedOrigin[mut=False]](),
@@ -634,7 +634,7 @@ def test_bloom_pixels_read_their_neighbors_and_clip_at_the_edges() raises:
     # A lone glint spreads to the taps of its own row and not its column.
     var spike = List[Float32](length=7 * 5 * 3, fill=0.0)
     spike[(2 * 7 + 3) * 3] = 1.0
-    var lone = RadianceView[AddressSpace.GENERIC](
+    var lone = RadianceView[AddressSpace.generic](
         spike.unsafe_ptr()
         .unsafe_mut_cast[False]()
         .unsafe_origin_cast[UntrackedOrigin[mut=False]](),
@@ -653,7 +653,7 @@ def test_bloom_pixels_read_their_neighbors_and_clip_at_the_edges() raises:
     # The edge repeats: a pixel beside the edge reads the edge pixel again.
     var edge = List[Float32](length=7 * 1 * 3, fill=0.0)
     edge[0] = 1.0
-    var rim = RadianceView[AddressSpace.GENERIC](
+    var rim = RadianceView[AddressSpace.generic](
         edge.unsafe_ptr()
         .unsafe_mut_cast[False]()
         .unsafe_origin_cast[UntrackedOrigin[mut=False]](),
@@ -1254,17 +1254,17 @@ def test_caustic_splat_rejects_collapsed_and_caps_tight_focus() raises:
     var xs = (
         x.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var zs = (
         z.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var lives = (
         live.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     # A point has no area and deposits no light, even on a pixel center.
     _splat(out, xs, zs, lives, 0, 1, 2, 0, 0, splat)

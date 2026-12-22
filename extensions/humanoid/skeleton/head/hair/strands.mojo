@@ -259,8 +259,8 @@ def hair_shadow_depths(
         group.create_task(
             _depth_task(
                 Pointer(to=density).unsafe_origin_cast[MutAnyOrigin](),
-                Pointer(to=points).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=lights).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=points).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=lights).unsafe_origin_cast[ImmAnyOrigin](),
                 depths.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 task * count // tasks,
                 (task + 1) * count // tasks,
@@ -271,8 +271,8 @@ def hair_shadow_depths(
 
 __async def _depth_task(
     density: Pointer[HairDensity, MutAnyOrigin],
-    points: Pointer[List[Vector3], ImmutAnyOrigin],
-    lights: Pointer[List[HairLight], ImmutAnyOrigin],
+    points: Pointer[List[Vector3], ImmAnyOrigin],
+    lights: Pointer[List[HairLight], ImmAnyOrigin],
     depths: MutPointer[Float32, MutAnyOrigin],
     first: Int,
     past: Int,

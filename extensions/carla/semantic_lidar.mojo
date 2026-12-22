@@ -329,7 +329,7 @@ def require_lidar_rays(channels: Int, per_laser: Int) raises:
     Raises:
         Error: If the product does not fit in an integer.
     """
-    if per_laser > 0 and channels > Int.MAX // per_laser:
+    if per_laser > 0 and channels > Int.max // per_laser:
         raise Error("A LiDAR ray count is larger than this port casts")
 
 
@@ -550,10 +550,10 @@ def hss_points_per_laser(
     var fov = max(description.horizontal_fov.to(DEGREE), 0)
     var quotient = fov / step
     var scaled = Float64(quotient) + 0.5
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # a count. The field of view is held at zero or more and the step is
     # positive, so the quotient is never negative.
-    if not isfinite(scaled) or scaled >= Float64(Int.MAX):
+    if not isfinite(scaled) or scaled >= Float64(Int.max):
         raise Error("A LiDAR point count does not fit in an integer")
     return round_half_from_zero(quotient)
 

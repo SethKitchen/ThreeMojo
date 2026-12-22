@@ -61,8 +61,8 @@ def lowercase_extension(name: String) -> String:
         What follows its last `.`, in lower case, or the empty string when
         it has no `.` after its last `/`.
     """
-    var dot = name.rfind(".")
-    if dot < 0 or name.rfind("/") > dot:
+    var dot = name.rfind(".").or_else(-1)
+    if dot < 0 or name.rfind("/").or_else(-1) > dot:
         return ""
     return String(name[byte = dot + 1 :]).lower()
 
@@ -174,7 +174,7 @@ def _archive(
             "USD: invalid USDZ package: the first file must be a USD layer"
             " (.usd, .usda or .usdc)"
         )
-    var slash = first.rfind("/")
+    var slash = first.rfind("/").or_else(-1)
     var base = String(first[byte=:slash]) if slash >= 0 else String("")
     var root = files.layers[files.find(first)].copy()
     return compose_usd(root^, files, base, scene, assets, parent)

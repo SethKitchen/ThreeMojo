@@ -52,7 +52,7 @@ def _write(path: String, text: String) raises:
     Raises:
         Error: If a directory cannot be created.
     """
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash > 0:
         _run(["mkdir", "-p", String(path[byte=:slash])])
     Path(path).write_text(text)
@@ -211,7 +211,7 @@ def test_compiler_identity_binds_bytes_behind_a_wrapper_and_a_symlink() raises:
         var compiler = root + "/compiler"
         _compiler(compiler, log, "'unchanged version'")
         var before = compiler_identity(compiler)
-        assert_true(before.version.find("unchanged version") >= 0)
+        assert_true("unchanged version" in before.version)
         Path(compiler).write_text(
             Path(compiler).read_text() + "# different bytes\n"
         )
@@ -232,8 +232,8 @@ def test_compiler_identity_binds_bytes_behind_a_wrapper_and_a_symlink() raises:
         _ = setenv("PATH", alias + ":/bin:/usr/bin", True)
         var wrapped = compiler_identity(real + "/wrapper cc")
         var files = _join(wrapped.files)
-        assert_true(files.find(real + "/wrapper") >= 0)
-        assert_true(files.find(real + "/cc") >= 0)
+        assert_true(real + "/wrapper" in files)
+        assert_true(real + "/cc" in files)
         var digest = _join(wrapped.digests)
         Path(real + "/cc").write_text("compiler bytes changed\n")
         var again = compiler_identity(real + "/wrapper cc")
@@ -283,9 +283,9 @@ def test_build_and_run_commands_keep_flags_and_program_arguments() raises:
             root, suite, cache, compiler, run, executable
         )
         var built = _join(plan.build)
-        assert_true(built.find("\nrun\n") < 0)
-        assert_true(built.find("-I\ninclude with spaces\n--Werror\n-o\n") >= 0)
-        assert_true(built.find("-Xlinker\n") >= 0)
+        assert_true("\nrun\n" not in built)
+        assert_true("-I\ninclude with spaces\n--Werror\n-o\n" in built)
+        assert_true("-Xlinker\n" in built)
         assert_equal(
             _join(plan.execute), executable + "\ntwo words\n--Wno-error"
         )
@@ -366,8 +366,8 @@ def test_the_object_cache_follows_source_compiler_and_object_bytes() raises:
         var record = Path(
             String(one[byte = : one.byte_length() - 2]) + ".json"
         ).read_text()
-        assert_true(record.find("-Werror") >= 0)
-        assert_true(record.find(sha256_hex(Path(one).read_bytes())) >= 0)
+        assert_true("-Werror" in record)
+        assert_true(sha256_hex(Path(one).read_bytes()) in record)
         _write(root + "/" + fixture, "int marker(void) { return 2; }\n")
         var two = build_object(
             root, fixture, cache, compiler_identity(compiler)
@@ -421,31 +421,27 @@ def test_a_failed_or_racy_compile_leaves_no_object() raises:
 def test_the_makefile_uses_the_native_support_adapter() raises:
     """CPU tests and raw coverage call the same Mojo adapter."""
     var make = Path("Makefile").read_text()
-    assert_true(make.find("native_test_support run --root .") >= 0)
-    assert_true(make.find("native_test_support fingerprint") >= 0)
+    assert_true("native_test_support run --root ." in make)
+    assert_true("native_test_support fingerprint" in make)
     assert_true(
-        make.find(
-            "tools/tool.sh $(MOJO) native_test_support run --root $(COV_DIR)"
-        )
-        >= 0
+        "tools/tool.sh $(MOJO) native_test_support run --root $(COV_DIR)"
+        in make
     )
     assert_true(
-        make.find(
-            "$(TOOL) native_test_support copy --root . --destination $(COV_DIR)"
-        )
-        >= 0
+        "$(TOOL) native_test_support copy --root . --destination $(COV_DIR)"
+        in make
     )
     var marker = "native-tests:$(NATIVE_TOOLCHAIN)"
     var count = 0
     var rest = make
-    while rest.find(marker) >= 0:
+    while marker in rest:
         count += 1
-        var at = rest.find(marker) + marker.byte_length()
+        var at = rest.find(marker).or_else(-1) + marker.byte_length()
         var next = String(rest[byte=at:])
         rest = next
     assert_true(count >= 2)
-    assert_true(make.find("TEST_TIMEOUT := 5") >= 0)
-    assert_true(make.find("COVERAGE_TESTS := $(CPU_TESTS)") >= 0)
+    assert_true("TEST_TIMEOUT := 5" in make)
+    assert_true("COVERAGE_TESTS := $(CPU_TESTS)" in make)
     var root = _tree()
     try:
         _run(["rm", "-f", root + "/tools/fixtures/carla_sum2_fp_state.c"])

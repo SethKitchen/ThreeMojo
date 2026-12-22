@@ -4601,7 +4601,7 @@ def bloom_kernel(sigma: Float32, size: Int) -> List[Float32]:
     var wide = ceil(sigma * 3)
     var built: Int
     if not (wide < Float32((MAX_BLOOM_KERNEL - 1) // 2)) or not (
-        wide > -Float32(Int.MAX)
+        wide > -Float32(Int.max)
     ):
         built = MAX_BLOOM_KERNEL
     else:

@@ -101,7 +101,7 @@ def diagnose_pair[
     var grid = SampleGrid(low, high, step)
     var hits = 0
     var volume = Float64(0)
-    var witness = Float32.MAX
+    var witness = Float32.max
     for iz in range(grid.nz):  # pragma: no branch
         for iy in range(grid.ny):  # pragma: no branch
             for ix in range(grid.nx):  # pragma: no branch

@@ -112,7 +112,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="a slice and a step"):
         check_ssgi(bad)
     bad = SsgiSettings()
-    bad.gi_intensity = Float32.MAX * 2
+    bad.gi_intensity = Float32.max * 2
     with assert_raises(contains="finite"):
         check_ssgi(bad)
     bad = SsgiSettings()
@@ -133,7 +133,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="light"):
         check_sss(off)
     off = SssSettings()
-    off.quality = Float32.MAX * 2
+    off.quality = Float32.max * 2
     with assert_raises(contains="finite"):
         check_sss(off)
     off = SssSettings()
@@ -145,13 +145,13 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         _ = ssgi_pass(slice_count=16777217)
     with assert_raises(contains="larger than this port"):
-        _ = ssgi_pass(step_count=Int.MAX)
+        _ = ssgi_pass(step_count=Int.max)
     bad = SsgiSettings()
     bad.step_count = 16777217
     with assert_raises(contains="larger than this port"):
         check_ssgi(bad)
     bad = SsgiSettings()
-    bad.slice_count = Int.MAX
+    bad.slice_count = Int.max
     with assert_raises(contains="larger than this port"):
         check_ssgi(bad)
     assert_true(ssgi_pass().kind == SSGI)
@@ -266,7 +266,7 @@ def test_the_crease_is_darkened_and_lit() raises:
             break
     assert_true(surface >= 0)
     var huge = SsgiSettings()
-    huge.step_count = Int.MAX
+    huge.step_count = Int.max
     var stopped = ssgi_pixel(inputs, surface % SIZE, surface // SIZE, huge)
     assert_equal(stopped.r, 0)
     huge.step_count = 12

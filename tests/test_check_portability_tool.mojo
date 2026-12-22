@@ -121,13 +121,13 @@ def test_success_requires_a_marker_and_the_original_five_second_limit() raises:
 
 def test_suite_output_cannot_hide_missing_or_slow_results() raises:
     var valid = String(
-        "Running 1 tests for suite.mojo\nPASS [ 1.0 ] test_a\n"
+        "Running 1 tests for suite.mojo\npass [ 1.0 ] test_a\n"
         "Summary [ 1.0 ] 1 tests run: 1 passed , 0 failed , 0 skipped"
     )
     check_child(0, valid, False, suite=True)
     for output in [
         String(""),
-        valid.replace("PASS [ 1.0 ]", "PASS [ 5001.0 ]"),
+        valid.replace("pass [ 1.0 ]", "pass [ 5001.0 ]"),
     ]:
         with assert_raises(contains="Invalid or slow suite"):
             check_child(0, output, False, suite=True)

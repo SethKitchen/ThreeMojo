@@ -5,7 +5,7 @@
 
 """Measure Clearwater frames with the GPU shader (#300).
 
-    mojo run -I . bench/water_gpu_bench.mojo [frames]
+    mojo run --num-threads 1 -I . bench/water_gpu_bench.mojo [frames]
 
 It uses the page's settings, as `water_bench.mojo` does, and the pebble
 photograph. Three workloads run after two warm-up frames each:

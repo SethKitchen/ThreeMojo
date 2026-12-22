@@ -97,7 +97,7 @@ def test_a_typed_array_wraps_and_truncates() raises:
     assert_equal(typed_value(70000, UINT16_COMPONENT), 4464)
     assert_equal(typed_value(4294967296 + 5, UINT32_COMPONENT), 5)
     assert_equal(typed_value(2147483648, INT32_COMPONENT), -2147483648)
-    assert_equal(typed_value(Float64.MAX * 2, UINT8_COMPONENT), 0)
+    assert_equal(typed_value(Float64.max * 2, UINT8_COMPONENT), 0)
     with assert_raises(contains="integer component"):
         _ = typed_value(1, FLOAT32_COMPONENT)
     with assert_raises(contains="integer component"):

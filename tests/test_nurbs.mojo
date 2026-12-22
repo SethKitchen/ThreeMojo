@@ -752,7 +752,7 @@ def test_a_nurbs_volume_refuses_points_that_do_not_fill_a_box() raises:
 
 def test_nurbs_degree_must_be_below_each_control_point_count() raises:
     var point = Vector4(2, 3, 4, 1)
-    for degree in [1, 2, Int.MAX]:
+    for degree in [1, 2, Int.max]:
         with assert_raises(contains="degree"):
             _ = NURBSCurve(degree, [0, 0, 1, 1], [point])
     with assert_raises(contains="degree"):

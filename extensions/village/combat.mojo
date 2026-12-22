@@ -1830,12 +1830,12 @@ struct Fighter(Copyable, Movable):
         var power = stance_power(self.stance) if styled(self.move) else 1
         var stagger = power
         var crush = Float32(0)
-        var guard = Float32(1)
+        var guard_share = Float32(1)
         if weapon_move(self.move):
             power *= self.traits.power
             stagger = power * self.traits.stamina_damage
             crush = self.traits.crush
-            guard = self.traits.guard_damage
+            guard_share = self.traits.guard_damage
         var damage = (
             data.damage
             * self.parameters.might
@@ -1858,7 +1858,7 @@ struct Fighter(Copyable, Movable):
             self.move == PIERCE,
             heavy or aimed or is_special(self.move),
             crush,
-            guard,
+            guard_share,
         )
 
     def receive(mut self, blow: Blow, front: Bool) raises -> Struck:

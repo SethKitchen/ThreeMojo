@@ -533,7 +533,7 @@ def test_wall_section_effects_between_pin_and_fixed() raises:
     assert_almost_equal(low.shear.to(PLF), -80, atol=1e-6)
     with assert_raises(contains="base moment"):
         _ = wall_section_effects(
-            _ft(8), _ft(8), g, none, MomentPerLength64(Float64.MAX * 2), _ft(1)
+            _ft(8), _ft(8), g, none, MomentPerLength64(Float64.max * 2), _ft(1)
         )
     with assert_raises(contains="section height"):
         _ = wall_section_effects(_ft(8), _ft(8), g, none, pin, _ft(-1))
@@ -588,7 +588,7 @@ def test_column_stability_and_beam_column() raises:
         _ = beam_column_ratio(one, one, one, Pressure64(0), Pressure64(9, PSI))
     with assert_raises(contains="FcE1"):
         _ = beam_column_ratio(one, one, one, one, one)
-    var inf = Pressure64(Float64.MAX * 2)
+    var inf = Pressure64(Float64.max * 2)
     with assert_raises(contains="member stress"):
         _ = beam_column_ratio(inf, one, one, one, one)
     with assert_raises(contains="member stress"):

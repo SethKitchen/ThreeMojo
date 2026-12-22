@@ -5,7 +5,7 @@
 
 """A cube circled by an OrthographicCamera riding a pivot.
 
-    mojo run -I . examples/ortho.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/ortho.mojo [path.png]
 
 Parallel projection keeps the cube the same size at every depth. The
 camera is a scene node, the same way a mesh is.

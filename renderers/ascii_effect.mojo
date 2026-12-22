@@ -89,12 +89,12 @@ def ascii_index(brightness: Float64, count: Int, invert: Bool) raises -> Int:
         Error: If the index is not finite or does not fit in an integer.
     """
     var scaled = floor((Float64(1) - brightness) * (Float64(count) - 1))
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the index. A float below `-2^63` is not one either.
     if (
         not isfinite(scaled)
-        or scaled < -Float64(Int.MAX)
-        or scaled >= Float64(Int.MAX)
+        or scaled < -Float64(Int.max)
+        or scaled >= Float64(Int.max)
     ):
         raise Error("An ASCII character index does not fit in an integer")
     var index = Int(scaled)
@@ -144,12 +144,12 @@ def ascii_size(size: Int, resolution: Float32) raises -> Int:
         Error: If the product is not finite or does not fit in an integer.
     """
     var scaled = floor(scaled_side(size, resolution))
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the size. A float below `-2^63` is not one either.
     if (
         not isfinite(scaled)
-        or scaled < -Float64(Int.MAX)
-        or scaled >= Float64(Int.MAX)
+        or scaled < -Float64(Int.max)
+        or scaled >= Float64(Int.max)
     ):
         raise Error("An ASCII size does not fit in an integer")
     return Int(scaled)

@@ -259,7 +259,7 @@ def simple_span_check(
     require_positive(total_limit, "A total deflection limit must be positive")
     var wd = dead.to(POUND_PER_INCH)
     var wl = live.to(POUND_PER_INCH)
-    if not (wd >= 0 and wl >= 0 and wd < Float64.MAX and wl < Float64.MAX):
+    if not (wd >= 0 and wl >= 0 and wd < Float64.max and wl < Float64.max):
         raise Error("A member's loads must be zero or more and finite")
     var w = wd + wl
     var section = b * d * d / 6
@@ -319,7 +319,7 @@ def bearing_stress_ratio(
     require_positive(b, "A bearing width must be positive")
     require_positive(lb, "A bearing length must be positive")
     var r = reaction.to(POUND64)
-    if not (r >= 0 and r < Float64.MAX):
+    if not (r >= 0 and r < Float64.max):
         raise Error("A reaction must be zero or more and finite")
     return r / (b * lb * lumber.compression_perpendicular.to(PSI))
 
@@ -346,7 +346,7 @@ def dowel_bearing_strength(
     if not (specific_gravity > 0 and specific_gravity < 1):
         raise Error("A specific gravity must be between 0 and 1")
     var d = diameter.to(INCH64)
-    if not (d >= 0.25 and d < Float64.MAX):
+    if not (d >= 0.25 and d < Float64.max):
         raise Error("A dowel bearing diameter must be 1/4 in. or more")
     var theta = grain_angle.to(RADIAN)
     if not (theta >= 0 and theta <= pi / 2 + 1e-12):
@@ -412,7 +412,7 @@ def bolt_lateral_value(
     var fem = main_bearing.to(PSI)
     var fes = side_bearing.to(PSI)
     var fyb = bolt_yield.to(PSI)
-    if not (d >= 0.25 and d < Float64.MAX):
+    if not (d >= 0.25 and d < Float64.max):
         raise Error("A bolt diameter must be 1/4 in. or more")
     require_positive(lm, "A main member length must be positive")
     require_positive(ls, "A side member thickness must be positive")
@@ -610,10 +610,10 @@ def beam_column_ratio(
     var fca = allowable_axial.to(PSI)
     var fba = allowable_bending.to(PSI)
     var fce = buckling_stress.to(PSI)
-    if not (fc >= 0 and fb >= 0 and fc < Float64.MAX and fb < Float64.MAX):
+    if not (fc >= 0 and fb >= 0 and fc < Float64.max and fb < Float64.max):
         raise Error("A member stress must be zero or more and finite")
     require_positive(fca, "An allowable axial stress must be positive")
     require_positive(fba, "An allowable bending stress must be positive")
-    if not (fc < fce and fce < Float64.MAX):
+    if not (fc < fce and fce < Float64.max):
         raise Error("The axial stress must be less than FcE1 (NDS 3.9.2)")
     return (fc / fca) ** 2 + fb / (fba * (1 - fc / fce))

@@ -9,6 +9,7 @@ The functions are the ones a host calls, called here from Mojo with the same
 scalars and the same opaque handle.
 """
 
+from std.memory import OpaquePointer
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from window.capi_abi import ABI_VERSION, KEY_DOWN, MAX_SIDE, null_pointer
 from window.capi_gamepad import (
@@ -75,7 +76,7 @@ def _connect(app: Handle, index: Int, id: String, rumble: Int) -> Int32:
 
 def _pixel(app: Handle, x: Int, y: Int) -> Int:
     """Return the red channel of one pixel of a fresh frame."""
-    var frame = tm_frame(app)
+    var frame = tm_frame(app).value()
     return Int(frame.unsafe_offset((y * WIDTH + x) * 4).unsafe_load())
 
 
@@ -242,7 +243,7 @@ def test_null_handles_and_id_buffers_are_ignored() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(KEY_DOWN), Int32(0), Int32(0), Int32(0))
     tm_step(empty, Int32(16000))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
     assert_equal(

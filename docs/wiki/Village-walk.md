@@ -53,8 +53,8 @@ Escape and Command+Q quit. `Q` is the companion's assist attack, and does not qu
 The game needs an X11 window. Linux has one. Windows under WSL 2 with WSLg has one too. A Mac can use XQuartz, but the macOS window above is faster to set up.
 
 ```sh
-mojo run -I . examples/village_walk.mojo --play
-mojo run -I . examples/village_walk.mojo --play 1280 720 medium
+mojo run --num-threads 1 -I . examples/village_walk.mojo --play
+mojo run --num-threads 1 -I . examples/village_walk.mojo --play 1280 720 medium
 ```
 
 The window is 1920 by 1080 pixels by default. Give a width and a height for a different size. After the size, give a quality: `low`, `medium`, `high` or `ultra`. The default is `low`. See [Game renderer](Game-renderer). The X11 game reads every gamepad on the machine, and the keyboard.

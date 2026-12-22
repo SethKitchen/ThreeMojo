@@ -373,8 +373,8 @@ def dash_spans(
     var low_q = floor(Float64(low) / Float64(period))
     var high_q = floor(Float64(high) / Float64(period))
     if (
-        not (high_q < Float64(Int.MAX))
-        or not (low_q > -Float64(Int.MAX))
+        not (high_q < Float64(Int.max))
+        or not (low_q > -Float64(Int.max))
         or high_q - low_q >= Float64(MAX_DASHES_PER_SEGMENT)
     ):
         raise Error(

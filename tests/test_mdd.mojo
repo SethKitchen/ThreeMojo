@@ -130,13 +130,13 @@ def _header(frames: UInt32, points: UInt32, time_count: Int = 0) -> List[UInt8]:
 
 def test_declared_payload_is_checked_before_allocating_points() raises:
     # These files are tiny. Never construct their declared position arrays.
-    for frames in [UInt32(1), UInt32.MAX]:
-        for points in [UInt32(1), UInt32.MAX]:
+    for frames in [UInt32(1), UInt32.max]:
+        for points in [UInt32(1), UInt32.max]:
             with assert_raises(contains="MDD: the file ends inside a value"):
                 _ = parse_mdd(_header(frames, points, 1))
     with assert_raises(contains="at byte 8"):
-        _ = parse_mdd(_header(UInt32.MAX, 0))
-    var empty = parse_mdd(_header(0, UInt32.MAX))
+        _ = parse_mdd(_header(UInt32.max, 0))
+    var empty = parse_mdd(_header(0, UInt32.max))
     assert_equal(len(empty.times), 0)
     assert_equal(len(empty.morph_targets), 0)
 

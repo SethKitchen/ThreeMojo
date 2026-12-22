@@ -5,7 +5,7 @@
 
 """Render one triangle and write it out.
 
-    mojo run -I . examples/triangle.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/triangle.mojo [path.png]
 
 Writes a PNG by default, since that is what image viewers and VS Code can
 actually display. Pass a path ending in `.ppm` to get the human-readable text

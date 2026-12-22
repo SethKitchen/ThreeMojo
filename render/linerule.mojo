@@ -107,7 +107,7 @@ def _axis_index(value: Float32) -> Int:
     Returns:
         The floor, or `±_AXIS_FAR` when `value` does not fit.
     """
-    var limit = Float32(Int.MAX)
+    var limit = Float32(Int.max)
     if not (value < limit):
         return _AXIS_FAR
     if value <= -limit:
@@ -123,12 +123,12 @@ def _step_count(start: Int, end: Int) -> Int:
         end: The last major-axis index.
 
     Returns:
-        The count, or `Int.MAX` when the distance does not fit.
+        The count, or `Int.max` when the distance does not fit.
     """
     var low = min(start, end)
     var high = max(start, end)
-    if low < 0 and high > Int.MAX + low:
-        return Int.MAX
+    if low < 0 and high > Int.max + low:
+        return Int.max
     return high - low + 1
 
 
@@ -138,7 +138,7 @@ def span_of(a: Vector2, b: Vector2) -> Int:
     One per step along the major axis, both ends included. A line whose
     two ends land on one pixel lights that pixel. An end that does not fit
     in an integer lies past the image, and a span that does not fit is
-    `Int.MAX`.
+    `Int.max`.
 
     Args:
         a: One end, in pixels.

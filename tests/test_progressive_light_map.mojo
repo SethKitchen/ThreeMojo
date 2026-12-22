@@ -224,7 +224,7 @@ def test_an_update_before_any_mesh_does_nothing() raises:
         light_map.update(Renderer(8, 8), scene, assets, a_camera(), 0)
     with assert_raises(contains="blend window must be positive"):
         light_map.update(
-            Renderer(8, 8), scene, assets, a_camera(), Float32.MAX * 2
+            Renderer(8, 8), scene, assets, a_camera(), Float32.max * 2
         )
 
 

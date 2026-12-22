@@ -147,7 +147,7 @@ struct HandSkinField(Copyable, DistanceField, Movable):
         self.join_from = f.wrist.y + f.cm(JOIN_FROM)
         self.join_to = f.wrist.y + f.cm(JOIN_TO)
         self.top = f.wrist.y + f.cm(JOIN_TOP)
-        self.lofts = List[Loft]()
+        var lofts = List[Loft]()
         var anywhere = Float32(-1.0e9)
         # The palm: the carpals, the metacarpals and the hand's muscles.
         var palm = List[LoftSample]()
@@ -180,7 +180,7 @@ struct HandSkinField(Copyable, DistanceField, Movable):
         var knuckle = finger_joints(arm, INDEX)[1]
         var palm_bottom = knuckle.y + f.cm(0.4)
         var palm_top = f.wrist.y + f.cm(3.0)
-        self.lofts.append(
+        lofts.append(
             fit_loft(
                 palm,
                 AXIS_Y,
@@ -207,7 +207,7 @@ struct HandSkinField(Copyable, DistanceField, Movable):
             var reach = f.cm(0.6)
             if finger == THUMB:
                 reach = f.cm(1.0)
-            self.lofts.append(
+            lofts.append(
                 fit_loft(
                     samples,
                     AXIS_Y,
@@ -215,11 +215,12 @@ struct HandSkinField(Copyable, DistanceField, Movable):
                     joints[1].y + reach,
                     DIGIT_SECTIONS,
                     _covers(
-                        DIGIT_SECTIONS, f.cm(DIGIT_COVER * s) + self.dermis
+                        DIGIT_SECTIONS, f.cm(DIGIT_COVER * s) + LIMB_DERMIS
                     ),
                     1,
                 )
             )
+        self.lofts = lofts^
         var low = self.lofts[0].low
         var high = self.lofts[0].high
         for index in range(1, len(self.lofts)):  # pragma: no branch

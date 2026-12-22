@@ -54,8 +54,8 @@ A retry starts with a fresh cursor. Successful calls keep the same scheduler.
 
 The cursor is unsigned and is checked before conversion to a signed index.
 Each worker makes at most one terminal claim. The nonnegative input count
-and effective worker count are at most Int.MAX, so terminal increments fit
-in UInt64. This bound does not allocate storage for an Int.MAX-sized batch.
+and effective worker count are at most Int.max, so terminal increments fit
+in UInt64. This bound does not allocate storage for an Int.max-sized batch.
 
 A failed CARLA preload adds no new cache entries.
 Existing keys and texture buffers remain unchanged.

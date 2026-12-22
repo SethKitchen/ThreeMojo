@@ -5,7 +5,7 @@
 
 """The ROC curves of two markers, and DeLong's comparison of their AUC.
 
-    mojo run -I . examples/roc.mojo [out/roc.png]
+    mojo run --num-threads 1 -I . examples/roc.mojo [out/roc.png]
 
 The page is Diagnostic tests. The data are 150 synthetic patients of
 `assets/roc/markers.txt`, 60 of them diseased, with two markers each.

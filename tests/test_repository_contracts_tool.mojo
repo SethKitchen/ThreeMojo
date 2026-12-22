@@ -62,12 +62,12 @@ def test_missing_docstrings_missing_compile_fail_and_bad_imports_fail() raises:
     var problems = check_repository(tree.root)
     tree.close()
     var joined = "\n".join(problems)
-    assert_true(joined.find("has no tests/compile_fail/ fixture") >= 0, joined)
+    assert_true("has no tests/compile_fail/ fixture" in joined, joined)
     assert_true(
-        joined.find("core module must not import extensions.carla") >= 0, joined
+        "core module must not import extensions.carla" in joined, joined
     )
     assert_true(
-        joined.find("forbidden cross-extension import visual -> carla") >= 0,
+        "forbidden cross-extension import visual -> carla" in joined,
         joined,
     )
 

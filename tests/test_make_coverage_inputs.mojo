@@ -52,11 +52,11 @@ def _inputs() -> List[String]:
 
 def _slice(text: String, start: String, end: String) raises -> String:
     """Return the text from `start` up to `end`."""
-    var at = text.find(start)
+    var at = text.find(start).or_else(-1)
     if at < 0:
         raise Error("missing " + start)
     var rest = String(text[byte=at:])
-    var stop = rest.find(end)
+    var stop = rest.find(end).or_else(-1)
     if stop < 0:
         raise Error("missing " + end)
     return String(rest[byte=:stop])
@@ -64,11 +64,11 @@ def _slice(text: String, start: String, end: String) raises -> String:
 
 def _line_from(text: String, start: String) raises -> String:
     """Return the line that starts with `start`."""
-    var at = text.find(start)
+    var at = text.find(start).or_else(-1)
     if at < 0:
         raise Error("missing " + start)
     var rest = String(text[byte=at:])
-    var stop = rest.find("\n")
+    var stop = rest.find("\n").or_else(-1)
     if stop < 0:
         return rest
     return String(rest[byte=:stop])
@@ -91,7 +91,7 @@ def _compiler() -> String:
 
 def _write(path: String, text: String) raises:
     """Write `text`, creating parent directories."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash > 0:
         var parent = String(path[byte=:slash])
         var made = run_program(["mkdir", "-p", parent], 10.0)
@@ -102,7 +102,7 @@ def _write(path: String, text: String) raises:
 
 def _copy(source: String, dest: String) raises:
     """Copy one file, creating parent directories."""
-    var slash = dest.rfind("/")
+    var slash = dest.rfind("/").or_else(-1)
     if slash > 0:
         var parent = String(dest[byte=:slash])
         var made = run_program(["mkdir", "-p", parent], 10.0)
@@ -219,7 +219,7 @@ def _make(root: String, extra: List[String], fail: Bool) raises -> String:
 def _status(text: String) -> Int:
     """Return the status line written by `_make`."""
     var line = text
-    var stop = text.find("\n")
+    var stop = text.find("\n").or_else(-1)
     if stop >= 0:
         line = String(text[byte=:stop])
     var value = 0
@@ -233,7 +233,7 @@ def _status(text: String) -> Int:
 
 def _body(text: String) -> String:
     """Return `_make` output after the status line."""
-    var stop = text.find("\n")
+    var stop = text.find("\n").or_else(-1)
     if stop < 0:
         return ""
     return String(text[byte = stop + 1 :])
@@ -272,7 +272,7 @@ def test_duplicate_sources_are_refused() raises:
         extra.append("COVERED=math/measured.mojo math/measured.mojo")
         var text = _make(root, extra, False)
         assert_true(_status(text) != 0)
-        assert_true(_body(text).find("distinct source identities") >= 0)
+        assert_true("distinct source identities" in _body(text))
         assert_false(Path(root + "/build/manifest.txt").exists())
     finally:
         _ = run_program(["rm", "-rf", root], 30.0)
@@ -397,7 +397,7 @@ def test_staged_tools_resolve_like_the_source_tree() raises:
             for path in resolve(name, known, entries):
                 reached.append(path)
         var flat = _joined(reached)
-        assert_true(flat.find("tools/doc_lint.mojo") >= 0, flat)
+        assert_true("tools/doc_lint.mojo" in flat, flat)
         var tool_names = imported_names(
             Path(root + "/tools/doc_lint.mojo").read_text()
         )
@@ -408,7 +408,7 @@ def test_staged_tools_resolve_like_the_source_tree() raises:
             for path in resolve(name, known, tool_entries):
                 tools.append(path)
         var tool_flat = _joined(tools)
-        assert_true(tool_flat.find("tools/anatomy_probe.mojo") >= 0, tool_flat)
+        assert_true("tools/anatomy_probe.mojo" in tool_flat, tool_flat)
         assert_equal(
             Path(root + "/build/tools/anatomy_probe.mojo").read_bytes(),
             Path(root + "/tools/anatomy_probe.mojo").read_bytes(),
@@ -426,7 +426,7 @@ def test_an_empty_measurement_does_not_create_a_build() raises:
         extra.append("COVERED=")
         var text = _make(root, extra, False)
         _ok(text)
-        assert_true(_body(text).find("coverage not measured") >= 0)
+        assert_true("coverage not measured" in _body(text))
         assert_false(Path(root + "/build").exists())
     finally:
         _ = run_program(["rm", "-rf", root], 30.0)

@@ -20,7 +20,7 @@ from tools.carla_town_place import (
 def test_an_identity_copy_moves_in_meters() raises:
     var text = matrix_text(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 3200.0, 0.0, 0.0)
     assert_true(text.startswith("[[1.0,0.0,0.0,0.0],"))
-    assert_true(text.find("[3200.0,0.0,0.0,1.0]") >= 0)
+    assert_true("[3200.0,0.0,0.0,1.0]" in text)
     var matrix = matrix_rows(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 3200.0, 0.0, 0.0)
     var positions = List[Float64]()
     positions.append(-0.5)
@@ -35,8 +35,8 @@ def test_an_identity_copy_moves_in_meters() raises:
     triangles.append(1)
     triangles.append(2)
     var placed = place_rigid(matrix, positions, normals, triangles)
-    assert_true(placed.find("[31.5,-0.5,-0.5]") >= 0)
-    assert_true(placed.find('"triangles":[[0,1,2]]') >= 0)
+    assert_true("[31.5,-0.5,-0.5]" in placed)
+    assert_true('"triangles":[[0,1,2]]' in placed)
 
 
 def test_a_negative_scale_reverses_a_triangle() raises:
@@ -54,7 +54,7 @@ def test_a_negative_scale_reverses_a_triangle() raises:
     triangles.append(1)
     triangles.append(2)
     var placed = place_rigid(matrix, positions, normals, triangles)
-    assert_true(placed.find('"triangles":[[2,1,0]]') >= 0)
+    assert_true('"triangles":[[2,1,0]]' in placed)
 
 
 def test_a_negative_origin_uses_the_lower_tile() raises:
@@ -92,7 +92,7 @@ def test_the_command_prints_a_matrix() raises:
         result.output,
         matrix_text(0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 3200.0, 0.0, 0.0) + "\n",
     )
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_place"],
         30,

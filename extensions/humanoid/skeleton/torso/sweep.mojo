@@ -422,7 +422,7 @@ def floats(*values: Float32) -> List[Float32]:
     return out^
 
 
-# Samples between two control points. `steps + 1` wraps at `Int.MAX`,
+# Samples between two control points. `steps + 1` wraps at `Int.max`,
 # so the span walk is empty, and `range` of one below that never ends.
 # `Float32` also stops telling those steps apart past 2^24.
 comptime MAX_SPLINE_STEPS = 16777216

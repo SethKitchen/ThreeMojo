@@ -74,21 +74,21 @@ def _has(items: List[String], name: String) -> Bool:
 
 
 def _first(path: String) -> String:
-    var cut = path.find("/")
+    var cut = path.find("/").or_else(-1)
     if cut < 0:
         return path
     return String(path[byte=:cut])
 
 
 def _suffix_index(name: String) -> Int:
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     if dot > 0 and dot < name.byte_length() - 1:
         return dot
     return -1
 
 
 def _stem(relative: String) -> String:
-    var slash = relative.rfind("/")
+    var slash = relative.rfind("/").or_else(-1)
     var prefix = String()
     var name = relative
     if slash >= 0:
@@ -104,7 +104,7 @@ def _parents(path: String) -> List[String]:
     var out = List[String]()
     var rest = path
     while True:
-        var cut = rest.rfind("/")
+        var cut = rest.rfind("/").or_else(-1)
         if cut <= 0:
             break
         var parent = String(rest[byte=:cut])
@@ -154,7 +154,7 @@ def _unaliased(root: String) -> Bool:
                 return False
         except:
             return False
-        var cut = path.rfind("/")
+        var cut = path.rfind("/").or_else(-1)
         if cut <= 0:
             return True
         var parent = String(path[byte=:cut])
@@ -189,7 +189,7 @@ def _relevant(
     var folded = _fold(relative)
     var stem = _fold(_stem(relative))
     var head = name
-    var dot = name.find(".")
+    var dot = name.find(".").or_else(-1)
     if dot >= 0:
         head = String(name[byte=:dot])
     var scoped = _fold(head)
@@ -428,7 +428,7 @@ def test_a_scoped_math_lookup_keeps_only_the_exact_wiki_file() raises:
                 _finish(root)
             root = _tree()
             try:
-                var slash = relative.rfind("/")
+                var slash = relative.rfind("/").or_else(-1)
                 var parent = String(relative[byte=:slash])
                 _ = run_program(["mkdir", "-p", _join(root, parent)], 10.0)
                 symlink(target, _join(root, relative))
@@ -469,7 +469,7 @@ def test_scoped_coordinates_keep_ordinary_files_and_refuse_competitors() raises:
         try:
             _write(root, relative)
             _expect(root, _allowed(), entries, True)
-            var slash = relative.rfind("/")
+            var slash = relative.rfind("/").or_else(-1)
             var parent = "."
             if slash >= 0:
                 parent = String(relative[byte=:slash])
@@ -508,7 +508,7 @@ def test_relevant_links_and_a_linked_root_are_refused() raises:
         for relative in cases:
             var root = _tree()
             try:
-                var slash = relative.rfind("/")
+                var slash = relative.rfind("/").or_else(-1)
                 if slash >= 0:
                     _ = run_program(
                         [
@@ -609,7 +609,7 @@ def test_a_coordinate_suffix_is_refused_unless_it_is_allowed() raises:
             _finish(root)
         root = _tree()
         try:
-            var slash = relative.rfind("/")
+            var slash = relative.rfind("/").or_else(-1)
             _ = run_program(
                 ["mkdir", "-p", _join(root, String(relative[byte=:slash]))],
                 10.0,

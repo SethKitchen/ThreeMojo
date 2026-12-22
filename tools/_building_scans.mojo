@@ -450,7 +450,7 @@ def content_url(page: String) raises -> String:
             `https://` or a `file://` URL, or it does not name a
             `meta.json`, as a streamed `lod-meta.json` scene does.
     """
-    var at = page.find("contentUrl")
+    var at = page.find("contentUrl").or_else(-1)
     if at < 0:
         raise _fetch_error("the scene page has no contentUrl")
     var bytes = page.as_bytes()
@@ -480,7 +480,7 @@ def content_url(page: String) raises -> String:
         )
     var folder = url_folder(url)
     var name = String(url[byte = folder.byte_length() :])
-    var cut = name.find("?")
+    var cut = name.find("?").or_else(-1)
     if cut >= 0:
         var head = String(name[byte=:cut])
         name = head^
@@ -504,14 +504,14 @@ def url_folder(url: String) -> String:
         The folder, ending in `/`. A query and a fragment are dropped.
     """
     var end = url.byte_length()
-    var query = url.find("?")
+    var query = url.find("?").or_else(-1)
     if query >= 0:
         end = query
-    var fragment = url.find("#")
+    var fragment = url.find("#").or_else(-1)
     if fragment >= 0 and fragment < end:
         end = fragment
     var head = String(url[byte=:end])
-    return String(head[byte = 0 : head.rfind("/") + 1])
+    return String(head[byte = 0 : head.rfind("/").or_else(-1) + 1])
 
 
 def meta_names(text: String) raises -> List[String]:

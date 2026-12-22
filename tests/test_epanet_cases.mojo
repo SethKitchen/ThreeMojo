@@ -56,12 +56,12 @@ def _input_errors(message: String) -> List[String]:
     for line in message.split("\n"):
         if not line.startswith("Error "):
             continue
-        var at = line.find(" at line ")
+        var at = line.find(" at line ").or_else(-1)
         if at < 0:
             continue
         var rest = String(line[byte = at + 9 :])
-        var colon = rest.find(": ")
-        var code = String(line[byte = 6 : line.find(":")])
+        var colon = rest.find(": ").or_else(-1)
+        var code = String(line[byte = 6 : line.find(":").or_else(-1)])
         out.append(code + " " + _words(String(rest[byte = colon + 2 :])))
     return out^
 

@@ -201,9 +201,9 @@ def validate_file_path(path: String, extension: String) raises -> String:
     """
     var out = path
     if extension != "":
-        var slash = path.rfind("/")
+        var slash = path.rfind("/").or_else(-1)
         var name = String(path[byte = slash + 1 :])
-        var dot = name.rfind(".")
+        var dot = name.rfind(".").or_else(-1)
         var current = String()
         if dot > 0 and name != "..":
             current = String(name[byte=dot:])

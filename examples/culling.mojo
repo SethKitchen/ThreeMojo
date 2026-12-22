@@ -5,7 +5,7 @@
 
 """A cube sliding through a tight frustum, gone when its bound is outside.
 
-    mojo run -I . examples/culling.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/culling.mojo [path.png]
 
 The renderer skips a mesh whose bounding sphere misses the view, before a
 vertex of it is transformed. The cube vanishes at the edge and comes back.

@@ -2373,7 +2373,7 @@ def rasterize_shaded(
     volumes: Data3DTextureStore = Data3DTextureStore(),
     arrays: DataArrayTextureStore = DataArrayTextureStore(),
     checked: Bool = False,
-    precomputed_ramp: Optional[Pointer[List[Float32], ImmutAnyOrigin]] = None,
+    precomputed_ramp: Optional[Pointer[List[Float32], ImmAnyOrigin]] = None,
 ) raises:
     """Fill a triangle whose corners each carry their own color.
 
@@ -2498,7 +2498,7 @@ def rasterize_shaded(
     var ramp = (
         Pointer(to=local_ramp)
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     if precomputed_ramp:
         ramp = precomputed_ramp.value()
@@ -2597,19 +2597,19 @@ def rasterize_shaded(
     # The program, and this triangle's own footprint for the textures it
     # reads, moved to each fragment below.
     var nodes = _HostNodes(
-        Pointer(to=programs).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=programs).unsafe_origin_cast[ImmAnyOrigin](),
         a.nodes.value,
-        Pointer(to=textures).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=cubes).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=volumes).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=arrays).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=a).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=b).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=c).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=textures).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=cubes).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=volumes).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=arrays).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=a).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=b).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=c).unsafe_origin_cast[ImmAnyOrigin](),
         coverage,
         target.height,
         target.width,
-        Pointer(to=transmission).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=transmission).unsafe_origin_cast[ImmAnyOrigin](),
     )
     # The shadow pass reads the maps' alpha and the graph's textures as the
     # textured view does.
@@ -4944,14 +4944,14 @@ def rasterize_line(
     var noded = a.nodes != NO_NODES and mode != SHADE_UV
     var textured = mode == SHADE_TEXTURE or mode == SHADE_SHADOW
     var nodes = _HostLineNodes(
-        Pointer(to=programs).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=programs).unsafe_origin_cast[ImmAnyOrigin](),
         max(a.nodes.value, 0),
-        Pointer(to=textures).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=cubes).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=volumes).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=arrays).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=a).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=b).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=textures).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=cubes).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=volumes).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=arrays).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=a).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=b).unsafe_origin_cast[ImmAnyOrigin](),
         target.height,
         target.width,
     )
@@ -5397,13 +5397,13 @@ def rasterize_point(
     # The node program, as `rasterize_shaded` runs a triangle's.
     var noded = point.nodes != NO_NODES and mode != SHADE_UV
     var nodes = _HostPointNodes(
-        Pointer(to=programs).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=programs).unsafe_origin_cast[ImmAnyOrigin](),
         max(point.nodes.value, 0),
-        Pointer(to=textures).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=cubes).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=volumes).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=arrays).unsafe_origin_cast[ImmutAnyOrigin](),
-        Pointer(to=point).unsafe_origin_cast[ImmutAnyOrigin](),
+        Pointer(to=textures).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=cubes).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=volumes).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=arrays).unsafe_origin_cast[ImmAnyOrigin](),
+        Pointer(to=point).unsafe_origin_cast[ImmAnyOrigin](),
         target.height,
         target.width,
     )
@@ -5732,16 +5732,16 @@ def _point_rows(points: List[RasterVertex]) -> List[Int]:
 
 def _lit_by(
     named: Int,
-    lighting: Pointer[Lighting, ImmutAnyOrigin],
-    lightings: Pointer[Lighting, ImmutAnyOrigin],
-) -> Pointer[Lighting, ImmutAnyOrigin]:
+    lighting: Pointer[Lighting, ImmAnyOrigin],
+    lightings: Pointer[Lighting, ImmAnyOrigin],
+) -> Pointer[Lighting, ImmAnyOrigin]:
     """Return the lighting a triangle names: the frame's own for zero, and
     the `named - 1`th of `lightings` otherwise. `rasterize_frame` has
     checked the number."""
     if named == 0:
         return lighting
     return Pointer(to=lightings[unsafe_offset=named - 1]).unsafe_origin_cast[
-        ImmutAnyOrigin
+        ImmAnyOrigin
     ]()
 
 
@@ -5797,34 +5797,34 @@ def _bucket_band_triangles(
 
 
 __async def _frame_band(
-    corners: Pointer[Corner, ImmutAnyOrigin],
-    surfaces: Pointer[Surface, ImmutAnyOrigin],
-    surface_ramps: Pointer[List[Float32], ImmutAnyOrigin],
-    band_starts: Pointer[Int, ImmutAnyOrigin],
-    band_triangles: Pointer[Int, ImmutAnyOrigin],
+    corners: Pointer[Corner, ImmAnyOrigin],
+    surfaces: Pointer[Surface, ImmAnyOrigin],
+    surface_ramps: Pointer[List[Float32], ImmAnyOrigin],
+    band_starts: Pointer[Int, ImmAnyOrigin],
+    band_triangles: Pointer[Int, ImmAnyOrigin],
     bands: Int,
-    segments: Pointer[RasterVertex, ImmutAnyOrigin],
+    segments: Pointer[RasterVertex, ImmAnyOrigin],
     segment_rows: MutPointer[Int, MutAnyOrigin],
-    points: Pointer[RasterVertex, ImmutAnyOrigin],
+    points: Pointer[RasterVertex, ImmAnyOrigin],
     point_rows: MutPointer[Int, MutAnyOrigin],
-    splats: Pointer[ProjectedSplat, ImmutAnyOrigin],
-    draws: Pointer[Draw, ImmutAnyOrigin],
+    splats: Pointer[ProjectedSplat, ImmAnyOrigin],
+    draws: Pointer[Draw, ImmAnyOrigin],
     draw_count: Int,
     target: MutPointer[RenderTarget, MutAnyOrigin],
     mode: ShadeMode,
-    textures: Pointer[TextureStore, ImmutAnyOrigin],
-    lighting: Pointer[Lighting, ImmutAnyOrigin],
-    lightings: Pointer[Lighting, ImmutAnyOrigin],
+    textures: Pointer[TextureStore, ImmAnyOrigin],
+    lighting: Pointer[Lighting, ImmAnyOrigin],
+    lightings: Pointer[Lighting, ImmAnyOrigin],
     errors: MutPointer[String, MutAnyOrigin],
     band: Int,
     first_row: Int,
     last_row: Int,
     fog: FogView,
-    cubes: Pointer[CubeTextureStore, ImmutAnyOrigin],
-    transmission: Pointer[TransmissionTarget, ImmutAnyOrigin],
-    programs: Pointer[NodeProgramStore, ImmutAnyOrigin],
-    volumes: Pointer[Data3DTextureStore, ImmutAnyOrigin],
-    arrays: Pointer[DataArrayTextureStore, ImmutAnyOrigin],
+    cubes: Pointer[CubeTextureStore, ImmAnyOrigin],
+    transmission: Pointer[TransmissionTarget, ImmAnyOrigin],
+    programs: Pointer[NodeProgramStore, ImmAnyOrigin],
+    volumes: Pointer[Data3DTextureStore, ImmAnyOrigin],
+    arrays: Pointer[DataArrayTextureStore, ImmAnyOrigin],
     line_width: Int = 1,
 ):
     """Draw a frame into one horizontal band of the target.
@@ -6379,9 +6379,9 @@ def rasterize_frame(
     )
 
 
-def _immut_ptr[T: AnyType](items: List[T]) -> Pointer[T, ImmutAnyOrigin]:
+def _immut_ptr[T: AnyType](items: List[T]) -> Pointer[T, ImmAnyOrigin]:
     """Return an immutable pointer to `items`'s backing storage."""
-    return items.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    return items.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
 
 
 def _draw_frame(
@@ -6456,10 +6456,10 @@ def _draw_frame(
                         _lit_by(
                             look.lights,
                             Pointer(to=lighting).unsafe_origin_cast[
-                                ImmutAnyOrigin
+                                ImmAnyOrigin
                             ](),
                             lightings.unsafe_ptr().unsafe_origin_cast[
-                                ImmutAnyOrigin
+                                ImmAnyOrigin
                             ](),
                         )[],
                         fog=fog,
@@ -6519,34 +6519,34 @@ def _draw_frame(
     for band in range(bands):  # pragma: no branch
         group.create_task(
             _frame_band(
-                corners.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
-                surfaces.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                corners.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
+                surfaces.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 ramps_base,
                 _immut_ptr(band_starts),
                 _immut_ptr(band_triangles),
                 bands,
-                segments.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                segments.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 segment_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                points.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                points.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 point_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                splats.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
-                draws.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                splats.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
+                draws.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 len(draws),
                 Pointer(to=target).unsafe_origin_cast[MutAnyOrigin](),
                 mode,
-                Pointer(to=textures).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=lighting).unsafe_origin_cast[ImmutAnyOrigin](),
-                lightings.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=textures).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=lighting).unsafe_origin_cast[ImmAnyOrigin](),
+                lightings.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 errors.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 band,
                 band * target.height // bands,
                 (band + 1) * target.height // bands - 1,
                 fog,
-                Pointer(to=cubes).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=transmission).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=programs).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=volumes).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=arrays).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=cubes).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=transmission).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=programs).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=volumes).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=arrays).unsafe_origin_cast[ImmAnyOrigin](),
                 line_width,
             )
         )

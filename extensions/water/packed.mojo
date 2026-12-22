@@ -379,7 +379,7 @@ struct PebbleView[space: AddressSpace](ImplicitlyCopyable, PebbleTexels):
 def _untracked[
     T: Copyable
 ](values: List[T]) -> Pointer[
-    T, _Untracked, address_space=AddressSpace.GENERIC
+    T, _Untracked, address_space=AddressSpace.generic
 ]:
     return values.unsafe_ptr().unsafe_origin_cast[_Untracked]()
 
@@ -530,25 +530,25 @@ struct WaterPack(Movable):
         self.pebble = packed_bed[0].copy()
         self.pebble_table = packed_bed[1].copy()
 
-    def surface_view(self) -> SurfaceView[AddressSpace.GENERIC]:
+    def surface_view(self) -> SurfaceView[AddressSpace.generic]:
         """Read the packed surface in host memory.
 
         Returns:
             A view that is valid while this pack lives unchanged.
         """
-        return SurfaceView[AddressSpace.GENERIC](
+        return SurfaceView[AddressSpace.generic](
             _untracked(self.surface),
             _untracked(self.surface_table),
             self.surface_patch,
         )
 
-    def ripple_view(self) -> RippleView[AddressSpace.GENERIC]:
+    def ripple_view(self) -> RippleView[AddressSpace.generic]:
         """Read the packed ripple window in host memory.
 
         Returns:
             A view that is valid while this pack lives unchanged.
         """
-        return RippleView[AddressSpace.GENERIC](
+        return RippleView[AddressSpace.generic](
             _untracked(self.ripple),
             self.ripple_side,
             self.ripple_size,
@@ -556,13 +556,13 @@ struct WaterPack(Movable):
             self.ripple_center_z,
         )
 
-    def caustic_view(self) -> CausticView[AddressSpace.GENERIC]:
+    def caustic_view(self) -> CausticView[AddressSpace.generic]:
         """Read the packed caustics in host memory.
 
         Returns:
             A view that is valid while this pack lives unchanged.
         """
-        return CausticView[AddressSpace.GENERIC](
+        return CausticView[AddressSpace.generic](
             _untracked(self.caustic),
             _untracked(self.caustic_table),
             self.caustic_patch,
@@ -570,12 +570,12 @@ struct WaterPack(Movable):
             self.caustic_shift_z,
         )
 
-    def pebble_view(self) -> PebbleView[AddressSpace.GENERIC]:
+    def pebble_view(self) -> PebbleView[AddressSpace.generic]:
         """Read the packed photograph in host memory.
 
         Returns:
             A view that is valid while this pack lives unchanged.
         """
-        return PebbleView[AddressSpace.GENERIC](
+        return PebbleView[AddressSpace.generic](
             _untracked(self.pebble), _untracked(self.pebble_table)
         )

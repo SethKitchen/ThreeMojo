@@ -184,14 +184,14 @@ def _at(line: Int, message: String) -> Error:
     return Error(file_line("EPW", line) + message)
 
 
-def _number(field: StringSlice, what: String, line: Int) raises -> Float64:
+def _number(field: StringSpan, what: String, line: Int) raises -> Float64:
     try:
         return atof(field)
     except:
         raise _at(line, String(what, " is not a number"))
 
 
-def _integer(field: StringSlice, what: String, line: Int) raises -> Int:
+def _integer(field: StringSpan, what: String, line: Int) raises -> Int:
     try:
         return atol(field.strip())
     except:

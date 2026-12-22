@@ -5,7 +5,7 @@
 
 """The Kaplan-Meier curves of a classic trial, and its log-rank test.
 
-    mojo run -I . examples/survival.mojo [out/survival.png]
+    mojo run --num-threads 1 -I . examples/survival.mojo [out/survival.png]
 
 The page is Survival analysis. The data are the remission times, in
 weeks, of 42 children with acute leukemia in the trial of

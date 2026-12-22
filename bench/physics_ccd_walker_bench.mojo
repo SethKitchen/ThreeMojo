@@ -17,7 +17,7 @@ point-to-triangle distance finds it clear of the nearby terrain within
 `_TOLERANCE`. Controls first show that the checks reject a missing
 contact and a body pushed into raised terrain.
 
-Run it with `mojo run -I . bench/physics_ccd_walker_bench.mojo`.
+Run it with `mojo run --num-threads 1 -I . bench/physics_ccd_walker_bench.mojo`.
 """
 
 from extensions.physics.body import BodyId, DYNAMIC, STATIC, RigidBody

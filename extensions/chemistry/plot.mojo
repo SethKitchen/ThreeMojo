@@ -96,7 +96,8 @@ def tick_text(value: Float64, step: Float64) -> String:
     if decimals == 0:
         return sign + digits
     while digits.byte_length() <= decimals:
-        digits = "0" + digits
+        var padded = "0" + digits
+        digits = padded^
     var cut = digits.byte_length() - decimals
     return String(sign, digits[byte=:cut], ".", digits[byte=cut:])
 

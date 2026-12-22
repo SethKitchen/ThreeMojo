@@ -11,7 +11,7 @@ the volume with its front half cropped away. The middle panel shows the
 same cut as an isosurface. The right panel is one axial slice with three
 labels and one measurement over it.
 
-    mojo run -I . examples/medical_imaging.mojo [out/medical-imaging.png]
+    mojo run --num-threads 1 -I . examples/medical_imaging.mojo [out/medical-imaging.png]
 """
 
 from extensions.imaging.dicom import DicomSlice, parse_dicom

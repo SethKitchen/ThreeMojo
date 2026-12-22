@@ -5,7 +5,7 @@
 
 """A transform gizmo on a cube, redrawn as the camera orbits.
 
-    mojo run -I . examples/gizmo.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/gizmo.mojo [path.png]
 
 The page is Windowing and controls. `TransformControls.gizmo` returns
 the translate handles as colored line segments in world space. A handle

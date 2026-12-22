@@ -41,18 +41,16 @@ def test_grass_thins_and_a_building_far_level_is_baked() raises:
         '"copies":1,"triangles":8,"materials":["Glass"]}'
         "]}"
     )
-    assert_true(doc.find('{"kind":"vegetation","lod":0,"count":26,') >= 0)
-    assert_true(doc.find('"copies":[0,10]') >= 0)
-    assert_true(doc.find('"copies":[5]') >= 0)
+    assert_true('{"kind":"vegetation","lod":0,"count":26,' in doc)
+    assert_true('"copies":[0,10]' in doc)
+    assert_true('"copies":[5]' in doc)
     assert_true(
-        doc.find(
-            '{"index":1,"material":"Wall","levels":[{"lod":0,"action":"lower","factor":1.0},{"lod":1,"action":"baked","factor":1.0,"goal":'
-        )
-        >= 0
+        '{"index":1,"material":"Wall","levels":[{"lod":0,"action":"lower","factor":1.0},{"lod":1,"action":"baked","factor":1.0,"goal":'
+        in doc
     )
-    assert_true(doc.find('"action":"impostor"') >= 0)
-    assert_true(doc.find('"lamp_glass":true') >= 0)
-    assert_true(doc.find('"material":"WorldGridMaterial"') < 0)
+    assert_true('"action":"impostor"' in doc)
+    assert_true('"lamp_glass":true' in doc)
+    assert_true('"material":"WorldGridMaterial"' not in doc)
 
 
 def test_cli_prints_the_plan() raises:

@@ -15,6 +15,7 @@ Run it from the repository root. `make test-coverage-tool` does.
 
 from std.collections import Dict, Set
 from std.ffi import c_int, external_call
+from std.memory import OpaquePointer
 from std.os import listdir, remove, rmdir
 from std.pathlib import Path
 from std.sys import CompilationTarget, argv, exit, stderr
@@ -95,7 +96,7 @@ struct EvidenceReducer(Movable):
         if not parts[1]:
             self.written.append(line)
             return
-        if parts[0].find(".") >= 0:
+        if "." in parts[0]:
             raise Error(
                 "Legacy compound coverage is ambiguous; recapture with"
                 " protocol 2"
@@ -145,7 +146,7 @@ struct EvidenceReducer(Movable):
             or _number(identity[2]) < 1
         ):
             raise Error("Malformed evaluation decision ID: " + record)
-        if vector.find("?") >= 0:
+        if "?" in vector:
             raise Error(
                 "Inconsistent repeated truth conversion; "
                 "MC/DC cannot be certified: "
@@ -188,7 +189,7 @@ def _strip(text: String) -> String:
 
 def _rpartition(text: String, separator: String) -> Tuple[String, Bool, String]:
     """Return the split at the last `separator`, and whether it was found."""
-    var at = text.rfind(separator)
+    var at = text.rfind(separator).or_else(-1)
     if at < 0:
         return (String(), False, text)
     var head = String(text[byte=:at])
@@ -233,7 +234,7 @@ def _keep_newlines(text: String) -> List[String]:
     var lines = List[String]()
     var rest = text
     while True:
-        var at = rest.find("\n")
+        var at = rest.find("\n").or_else(-1)
         if at < 0:
             if rest.byte_length() > 0:
                 lines.append(rest)
@@ -273,7 +274,7 @@ def _decision(source: String, marker: String) raises -> Int:
     """Return the 1-based line that contains `marker`."""
     var number = 1
     for line in source.splitlines():
-        if String(line).find(marker) >= 0:
+        if marker in String(line):
             return number
         number += 1
     raise Error("missing marker: " + marker)
@@ -373,7 +374,7 @@ def _count(text: String, needle: String) -> Int:
     var rest = text
     var width = needle.byte_length()
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             return count
         count += 1
@@ -433,7 +434,7 @@ def _rows(stdout: String) -> List[String]:
 
 def _before_suite(stdout: String) -> String:
     """Return the program output before the test runner's banner."""
-    var at = stdout.find("\nRunning ")
+    var at = stdout.find("\nRunning ").or_else(-1)
     var head = stdout if at < 0 else String(stdout[byte=:at])
     return _strip(head)
 
@@ -755,13 +756,13 @@ def _interrupt_pipe(
         raise Error("write did not report READY")
     var notice = String()
     var spins = 0
-    while notice.find("INTERRUPTED\n") < 0 and spins < 250:
+    while "INTERRUPTED\n" not in notice and spins < 250:
         _ = external_call["kill", c_int](c_int(pid), c_int(_sigusr1()))
         if _poll_in(output[0], 20):
             var chunk = _read_available(output[0])
             notice += String(from_utf8_lossy=chunk)
         spins += 1
-    if notice.find("INTERRUPTED\n") < 0:
+    if "INTERRUPTED\n" not in notice:
         _ = external_call["kill", c_int](c_int(pid), c_int(9))
         _ = wait_blocking(pid)
         close_fd(data[0])
@@ -856,7 +857,7 @@ def check(mojo: String, output: String) raises:
         )
         _ = _must([work + "/build", rewritten, "fixture.mojo"], 60, native)
         var rewritten_text = Path(rewritten + "/fixture.mojo").read_text()
-        if rewritten_text.find("var _cov_eval__state") < 0:
+        if "var _cov_eval__state" not in rewritten_text:
             raise Error("instrumented fixture lost its evaluation state")
         var binaries = List[String]()
         for folder in [native, rewritten]:
@@ -1020,7 +1021,7 @@ def check(mojo: String, output: String) raises:
         var refused = run_program(
             [work + "/boundary", "-513"], 10, merge_errors=False
         )
-        if refused.status == 0 or refused.errors.find("COVLINE:") >= 0:
+        if refused.status == 0 or "COVLINE:" in refused.errors:
             raise Error(refused.errors)
         var concurrent = _must([work + "/boundary", "0"], 10)
         var records = _keep_newlines(concurrent.errors)
@@ -1037,7 +1038,7 @@ def check(mojo: String, output: String) raises:
         var oversized = run_program(
             [work + "/boundary", "513"], 10, merge_errors=False
         )
-        if oversized.status == 0 or oversized.errors.find("COVEVAL2:") >= 0:
+        if oversized.status == 0 or "COVEVAL2:" in oversized.errors:
             raise Error(oversized.errors)
         Path(work + "/boundary-513-status.txt").write_text(
             String(oversized.status) + "\n"

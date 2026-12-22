@@ -148,7 +148,7 @@ def _floats(
             else:
                 assert_equal(
                     got[k],
-                    Float32.MAX * 2 if text == "Infinity" else -Float32.MAX * 2,
+                    Float32.max * 2 if text == "Infinity" else -Float32.max * 2,
                     what,
                 )
         else:

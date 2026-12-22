@@ -424,11 +424,11 @@ def test_influences_read_zero_past_the_end() raises:
     with assert_raises(contains="larger than this port"):
         worn.set(16777216, 1)
     with assert_raises(contains="larger than this port"):
-        worn.set(Int.MAX, 1)
+        worn.set(Int.max, 1)
     with assert_raises(contains="larger than this port"):
         _ = MorphInfluences(count=16777217)
     with assert_raises(contains="larger than this port"):
-        _ = MorphInfluences(count=Int.MAX)
+        _ = MorphInfluences(count=Int.max)
     var sized = MorphInfluences(count=3)
     assert_equal(len(sized), 3)
     assert_false(sized.is_worn())

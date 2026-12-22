@@ -5,7 +5,7 @@
 
 """Ten men, each in a surcoat dyed in one of the ten dye patterns.
 
-    mojo run -I . examples/heraldry.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/heraldry.mojo [path.png]
 
 The page is Garments, "Dyes and wear". Left to right: solid, party,
 stripes, quarterly, chevron, cross, saltire, bend, paly and checky. Each

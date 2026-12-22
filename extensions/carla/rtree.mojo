@@ -231,8 +231,8 @@ def _parameter_before(a: _SegmentParameter, b: _SegmentParameter) -> Bool:
     var difference = left - right
     # Four rounded differences, products and a subtraction: 16u bounds
     # the absolute error relative to the sum of computed product magnitudes.
-    var guard = 1.7763568394002505e-15 * (abs(left) + abs(right))
-    if abs(difference) > guard:
+    var margin = 1.7763568394002505e-15 * (abs(left) + abs(right))
+    if abs(difference) > margin:
         return difference < 0
     return (
         _difference_determinant(

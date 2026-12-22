@@ -203,10 +203,10 @@ def _grid(
             var length = sqrt(best)
             u = Point2(d.x / length, d.y / length)
     var v = u.perpendicular()
-    var u_low = Float64.MAX
-    var u_high = -Float64.MAX
-    var v_low = Float64.MAX
-    var v_high = -Float64.MAX
+    var u_low = Float64.max
+    var u_high = -Float64.max
+    var v_low = Float64.max
+    var v_high = -Float64.max
     for i in range(n):  # pragma: no branch
         u_low = min(u_low, footprint[i].dot(u))
         u_high = max(u_high, footprint[i].dot(u))

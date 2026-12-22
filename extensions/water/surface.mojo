@@ -274,9 +274,9 @@ def _index_fits(px: Float32) -> Bool:
     Returns:
         True when `Int` of its floor is that coordinate.
     """
-    # `Float32(Int.MAX)` is 2^63, as `Float64(Int.MAX)` is, so the test is
+    # `Float32(Int.max)` is 2^63, as `Float64(Int.max)` is, so the test is
     # the same in `Float32`, which a Metal kernel can run.
-    return isfinite(px) and px < Float32(Int.MAX) and px > -Float32(Int.MAX)
+    return isfinite(px) and px < Float32(Int.max) and px > -Float32(Int.max)
 
 
 def _local_meters(coord: Float32, patch: Float32) -> Tuple[Bool, Float32]:

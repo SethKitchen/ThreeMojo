@@ -5,7 +5,7 @@
 
 """The flow in a square cavity whose lid slides to the right.
 
-    mojo run -I . examples/cavity_flow.mojo [out/cavity-flow.png]
+    mojo run --num-threads 1 -I . examples/cavity_flow.mojo [out/cavity-flow.png]
 
 The page is Finite-volume flow. The cavity is 1 m on a side. Its lid moves
 at 1 m/s, and the Reynolds number is 400. `FlowSolver` runs the PISO

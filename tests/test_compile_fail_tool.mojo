@@ -76,7 +76,7 @@ def test_semantic_rejection() raises:
 
 
 def test_compiled_fixture_fails() raises:
-    assert_true(_reason(0, "").find("compiled") >= 0)
+    assert_true("compiled" in _reason(0, ""))
 
 
 def test_exact_crashpad_warning_with_expected_rejection() raises:
@@ -84,17 +84,12 @@ def test_exact_crashpad_warning_with_expected_rejection() raises:
         var output = CRASHPAD_STARTUP_WARNING + newline + _diagnostic()
         assert_equal(_reason(1, output, _expected()), "")
         var extra = output + _diagnostic("unexpected token")
-        assert_true(
-            _reason(1, extra, _expected()).find("unexpected source") >= 0
-        )
+        assert_true("unexpected source" in _reason(1, extra, _expected()))
 
 
 def test_crashpad_warning_without_source_rejection_fails() raises:
     assert_true(
-        _reason(1, CRASHPAD_STARTUP_WARNING + "\n").find(
-            "no located source error"
-        )
-        >= 0
+        "no located source error" in _reason(1, CRASHPAD_STARTUP_WARNING + "\n")
     )
     for status in [0, 139, 245]:
         assert_true(
@@ -116,7 +111,7 @@ def test_crashpad_warning_does_not_hide_real_failures() raises:
         "failed to import module 'extensions'",
     ]:
         var output = CRASHPAD_STARTUP_WARNING + "\n" + _diagnostic() + failure
-        assert_true(_reason(1, output).find("infrastructure") >= 0)
+        assert_true("infrastructure" in _reason(1, output))
 
 
 def test_only_exact_whole_crashpad_warning_line_is_allowed() raises:
@@ -130,14 +125,13 @@ def test_only_exact_whole_crashpad_warning_line_is_allowed() raises:
     ]
     for warning in warnings:
         assert_true(
-            _reason(1, warning + "\n" + _diagnostic()).find("infrastructure")
-            >= 0
+            "infrastructure" in _reason(1, warning + "\n" + _diagnostic())
         )
 
 
 def test_signal_timeout_and_shell_error_fail() raises:
     for status in [124, 126, 127, 137, 139, 2]:
-        assert_true(_reason(status, _diagnostic()).find("abnormally") >= 0)
+        assert_true("abnormally" in _reason(status, _diagnostic()))
 
 
 def test_silent_and_driver_failures_fail() raises:
@@ -156,16 +150,14 @@ def test_import_failure_is_not_rejection() raises:
         "could not find module",
         "No such file or directory",
     ]:
-        assert_true(
-            _reason(1, _diagnostic(message)).find("infrastructure") >= 0
-        )
+        assert_true("infrastructure" in _reason(1, _diagnostic(message)))
 
 
 def test_dependency_error_is_not_rejection() raises:
     var output = (
         _diagnostic() + "units/length.mojo:3:1: error: broken declaration\n"
     )
-    assert_true(_reason(1, output).find("outside") >= 0)
+    assert_true("outside" in _reason(1, output))
 
 
 def test_crash_after_diagnostic_is_not_rejection() raises:
@@ -175,9 +167,7 @@ def test_crash_after_diagnostic_is_not_rejection() raises:
         "Assertion 'x != 0' failed",
         "out of memory",
     ]:
-        assert_true(
-            _reason(1, _diagnostic() + suffix).find("infrastructure") >= 0
-        )
+        assert_true("infrastructure" in _reason(1, _diagnostic() + suffix))
 
 
 def test_expected_message_and_location() raises:
@@ -187,9 +177,7 @@ def test_expected_message_and_location() raises:
         _diagnostic().replace(":13:17:", ":14:17:"),
         _diagnostic() + _diagnostic("unknown identifier"),
     ]:
-        assert_true(
-            _reason(1, output, _expected()).find("unexpected source") >= 0
-        )
+        assert_true("unexpected source" in _reason(1, output, _expected()))
 
 
 def test_candidate_notes_are_part_of_expected_reason() raises:
@@ -206,7 +194,7 @@ def test_candidate_notes_are_part_of_expected_reason() raises:
         "value cannot be converted to BodyId",
         "missing required argument: cast_shadow",
     )
-    assert_true(_reason(1, drift, expected).find("unexpected source") >= 0)
+    assert_true("unexpected source" in _reason(1, drift, expected))
 
 
 def test_fatal_errors_and_paths_with_colons_are_located() raises:
@@ -393,8 +381,8 @@ def test_control_prevents_broken_compiler_false_pass() raises:
     var report = check(box.options())
     assert_equal(report.code, 1)
     assert_equal(box.calls(), 1)
-    assert_true(report.out.find("control failed") >= 0)
-    assert_true(report.out.find("broken compiler") >= 0)
+    assert_true("control failed" in report.out)
+    assert_true("broken compiler" in report.out)
     box.close()
 
 
@@ -406,7 +394,7 @@ def test_control_then_valid_rejection() raises:
     var report = check(box.options())
     assert_equal(report.code, 0)
     assert_equal(box.calls(), 2)
-    assert_true(report.out.find("1 negative fixtures") >= 0)
+    assert_true("1 negative fixtures" in report.out)
     var calls = split_lines(box.read("calls"))
     assert_true(calls[0].startswith("build -I . -o /dev/null "))
     assert_true(calls[1].endswith("build -I . -o /dev/null " + box.fixture))
@@ -420,7 +408,7 @@ def test_failed_fixture_diagnostics_retained() raises:
     box.write("fixture.mojo.rc", "1")
     var report = check(box.options())
     assert_equal(report.code, 1)
-    assert_true(report.out.find("unknown argument --bad") >= 0)
+    assert_true("unknown argument --bad" in report.out)
     box.close()
 
 
@@ -431,7 +419,7 @@ def test_control_with_crashpad_warning_still_requires_success() raises:
     box.write("control.mojo.rc", "139")
     var report = check(box.options())
     assert_equal(report.code, 1)
-    assert_true(report.out.find(CRASHPAD_STARTUP_WARNING) >= 0)
+    assert_true(CRASHPAD_STARTUP_WARNING in report.out)
     box.write("control.mojo.rc", "0")
     box.write(
         "fixture.mojo.out", CRASHPAD_STARTUP_WARNING + "\n" + box.rejection()
@@ -447,8 +435,8 @@ def test_timeout_is_an_infrastructure_error() raises:
     box.write("control.mojo.hook", "exec sleep 30\n")
     var report = check(box.options("--timeout=0.2"))
     assert_equal(report.code, 1)
-    assert_true(report.err.find("infrastructure error") >= 0)
-    assert_true(report.err.find("timed out") >= 0)
+    assert_true("infrastructure error" in report.err)
+    assert_true("timed out" in report.err)
     box.close()
 
 
@@ -466,12 +454,12 @@ def test_missing_fixture_and_record_fail_before_control() raises:
     box.write("expectations.json", "{}\n")
     var report = check(box.options())
     assert_equal(report.code, 1)
-    assert_true(report.err.find("Missing expected diagnostics") >= 0)
+    assert_true("Missing expected diagnostics" in report.err)
     box.write("expectations.json", box.record())
     remove(box.fixture)
     report = check(box.options())
     assert_equal(report.code, 1)
-    assert_true(report.err.find("infrastructure error") >= 0)
+    assert_true("infrastructure error" in report.err)
     assert_equal(box.calls(), 0)
     box.close()
 
@@ -482,7 +470,7 @@ def test_invalid_manifest_is_refused_before_control() raises:
         box.write("expectations.json", text)
         var report = check(box.options("--update-expectations"))
         assert_equal(report.code, 1)
-        assert_true(report.err.find("infrastructure error") >= 0)
+        assert_true("infrastructure error" in report.err)
     assert_equal(box.calls(), 0)
     box.close()
 
@@ -522,8 +510,8 @@ def test_update_rewrites_only_the_selected_record() raises:
     box.write("fixture.mojo.rc", "1")
     var report = check(box.options("--update-expectations"))
     assert_equal(report.code, 0)
-    assert_true(report.out.find("Updated expectations") >= 0)
-    assert_true(report.out.find("(before)") >= 0)
+    assert_true("Updated expectations" in report.out)
+    assert_true("(before)" in report.out)
     # The absolute fixture path sorts before "a/other.mojo". The record the
     # update did not select keeps its field order.
     var expected = (
@@ -540,7 +528,7 @@ def test_update_rewrites_only_the_selected_record() raises:
     for name in names:
         assert_false(name.startswith("expectations.json."))
     report = check(box.options("--update-expectations"))
-    assert_true(report.out.find("Expectations unchanged.") >= 0)
+    assert_true("Expectations unchanged." in report.out)
     assert_equal(box.read("expectations.json"), expected)
     box.close()
 
@@ -552,7 +540,9 @@ def test_new_fixture_is_added_in_sorted_order() raises:
     box.write("fixture.mojo.rc", "1")
     assert_equal(check(box.options("--update-expectations")).code, 0)
     var text = box.read("expectations.json")
-    assert_true(text.find(box.fixture) < text.find('"zz": []'))
+    assert_true(
+        text.find(box.fixture).or_else(-1) < text.find('"zz": []').or_else(-1)
+    )
     box.close()
 
 
@@ -577,7 +567,7 @@ def test_concurrent_edit_is_not_overwritten() raises:
     )
     var report = check(box.options("--update-expectations"))
     assert_equal(report.code, 1)
-    assert_true(report.err.find("changed during compilation") >= 0)
+    assert_true("changed during compilation" in report.err)
     assert_equal(box.read("expectations.json"), "{}\n")
     box.close()
 
@@ -590,7 +580,7 @@ def test_update_refuses_a_symlink_and_keeps_the_mode() raises:
     box.write("fixture.mojo.rc", "1")
     var report = check(box.options("--update-expectations"))
     assert_equal(report.code, 1)
-    assert_true(report.err.find("symlink") >= 0)
+    assert_true("symlink" in report.err)
     box.write("fixture.mojo.out", box.rejection())
     assert_equal(check(box.options()).code, 0)
     remove(box.manifest)
@@ -659,28 +649,27 @@ def test_repository_manifest_matches_the_fixtures() raises:
     )
     var errors = repository_errors(box.root, box.manifest)
     var text = String("\n").join(errors)
-    assert_true(text.find("no manifest record: tests/compile_fail/b.mojo") >= 0)
-    assert_true(text.find("no fixture: tests/compile_fail/gone.mojo") >= 0)
+    assert_true("no manifest record: tests/compile_fail/b.mojo" in text)
+    assert_true("no fixture: tests/compile_fail/gone.mojo" in text)
     _ = run_program(["rm", box.root + "/tests/compile_fail/b.mojo"], 10)
     # Locations must be on a fixture line, and a record needs an error.
     for bad in ['"line": 3', '"line": 0', '"column": 0']:
-        var changed = good.replace('"line": 2', bad) if bad.find(
-            "line"
-        ) >= 0 else good.replace('"column": 1', bad)
+        var changed = good.replace(
+            '"line": 2', bad
+        ) if "line" in bad else good.replace('"column": 1', bad)
         box.write("expectations.json", changed)
         assert_true(
             String("\n")
             .join(repository_errors(box.root, box.manifest))
             .find("outside its fixture")
+            .or_else(-1)
             >= 0
         )
     box.write(
         "expectations.json",
         '{"tests/compile_fail/a.mojo": {"errors": [], "notes": []}}',
     )
-    assert_true(
-        repository_errors(box.root, box.manifest)[0].find("no errors") >= 0
-    )
+    assert_true("no errors" in repository_errors(box.root, box.manifest)[0])
     # No Make target or workflow may regenerate the manifest.
     box.write("expectations.json", good)
     box.write(".github/workflows/ci.yml", "run: x --update-expectations\n")

@@ -84,7 +84,7 @@ def flakes_texture(
     require_positive_extent(
         width, height, "A flakes texture is at least one pixel on each side"
     )
-    if width > (Int.MAX // 4) // height:
+    if width > (Int.max // 4) // height:
         raise Error("A flakes texture is larger than this port builds")
     var pixels = List[UInt8](capacity=width * height * 4)
     for _ in range(width * height):  # pragma: no branch

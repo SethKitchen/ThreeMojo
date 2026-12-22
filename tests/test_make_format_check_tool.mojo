@@ -36,7 +36,8 @@ def _numbered(count: Int, width: Int = 3) -> List[String]:
     for index in range(count):
         var digits = String(index)
         while digits.byte_length() < width:
-            digits = "0" + digits
+            var padded = "0" + digits
+            digits = padded^
         out.append("src/" + digits + ".mojo")
     return out^
 
@@ -75,7 +76,7 @@ def test_small_selection_keeps_order_duplicates_and_scratch_spaces() raises:
     assert_true(outcome.selected == paths)
     assert_equal(len(outcome.calls), 1)
     assert_true(outcome.stamped)
-    assert_true(outcome.calls[0][0].find("scratch files ") >= 0)
+    assert_true("scratch files " in outcome.calls[0][0])
 
 
 def test_byte_budget_splits_before_file_count_limit() raises:
@@ -103,7 +104,7 @@ def test_scratch_path_survives_subprocess_tmpdir_reset() raises:
         outcome.result.status, 0, outcome.result.output + outcome.result.errors
     )
     assert_true(outcome.selected == paths)
-    assert_true(outcome.calls[0][0].find("scratch files ") >= 0)
+    assert_true("scratch files " in outcome.calls[0][0])
     assert_true(len(outcome.calls[0]) < 64)
     assert_true(_byte_budget(outcome.calls))
     assert_true(outcome.stamped)
@@ -113,8 +114,8 @@ def test_formatter_failure_stops_next_batch_and_is_not_stamped() raises:
     var paths = _numbered(140)
     var outcome = run_recipe(paths, fail_batch=2)
     assert_true(outcome.result.status != 0)
-    assert_true(outcome.result.output.find("formatter failed") >= 0)
-    assert_true(outcome.result.errors.find("Error 7") >= 0)
+    assert_true("formatter failed" in outcome.result.output)
+    assert_true("Error 7" in outcome.result.errors)
     assert_equal(len(outcome.calls), 2)
     for index in range(len(outcome.selected)):
         assert_equal(outcome.selected[index], paths[index])
@@ -129,10 +130,8 @@ def test_all_differences_are_reported_without_changing_sources() raises:
     assert_true(outcome.result.status != 0)
     assert_true(outcome.selected == paths)
     for name in changed:
-        assert_true(
-            outcome.result.output.find("needs formatting: " + name) >= 0
-        )
-    assert_true(outcome.result.output.find("Run 'make fmt'.") >= 0)
+        assert_true("needs formatting: " + name in outcome.result.output)
+    assert_true("Run 'make fmt'." in outcome.result.output)
     assert_false(outcome.stamped)
 
 
@@ -149,7 +148,9 @@ def test_missing_or_truncated_manifest_fails_at_both_read_loops() raises:
         var outcome = run_recipe(["src/a.mojo"], delete_manifest_stage=stage)
         assert_true(outcome.result.status != 0, stage)
         assert_equal(
-            outcome.result.output.find("All files formatted."), -1, stage
+            outcome.result.output.find("All files formatted.").or_else(-1),
+            -1,
+            stage,
         )
         assert_false(outcome.stamped, stage)
         assert_equal(
@@ -254,8 +255,8 @@ def _concurrent(same_hash: Bool) raises:
     var b_text = b_out + Path(results + "b.err").read_text()
     assert_equal(a_status, "0", a_text)
     assert_true(b_status != "0", b_text)
-    assert_true(b_out.find("needs formatting: src/b.mojo") >= 0)
-    assert_equal(b_out.find("All files formatted."), -1)
+    assert_true("needs formatting: src/b.mojo" in b_out)
+    assert_equal(b_out.find("All files formatted.").or_else(-1), -1)
     assert_equal(String(Path(results + "manifests").read_text().strip()), "1")
     assert_equal(len(_matching(root + "/cache", "inputs-")), 0)
     if not same_hash:

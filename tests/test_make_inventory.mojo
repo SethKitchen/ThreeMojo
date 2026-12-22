@@ -67,8 +67,10 @@ struct Project(Movable):
         for file in files:
             self.write(file[0], file[1])
         var source = Path("Makefile").read_text()
-        var start = source.find("TOOL_CLIS    :=")
-        var end = source.find("\n# --- the optional GPU backend", start)
+        var start = source.find("TOOL_CLIS    :=").or_else(-1)
+        var end = source.find(
+            "\n# --- the optional GPU backend", start
+        ).or_else(-1)
         assert_true(start >= 0 and end > start)
         var makefile = (
             "LIB_SOURCES := math/measured.mojo\n"

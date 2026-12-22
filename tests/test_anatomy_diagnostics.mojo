@@ -197,9 +197,11 @@ def test_internal_union_is_not_a_distinct_field_allowance() raises:
     var high = Vector3(0.02, 0.02, 0.02)
     var a = BoxFixture(low, Vector3(0.012, 0.02, 0.02))
     var b = BoxFixture(Vector3(0.008, 0, 0), high)
-    var union = UnionFixture(a, b)
+    var combined = UnionFixture(a, b)
     var body = BoxFixture(low, high)
-    var result = diagnose_pair(union, low, high, body, low, high, Length(0.005))
+    var result = diagnose_pair(
+        combined, low, high, body, low, high, Length(0.005)
+    )
     assert_almost_equal(
         result.overlap_volume.value, 0.02 * 0.02 * 0.02, atol=1e-11
     )

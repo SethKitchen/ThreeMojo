@@ -230,7 +230,7 @@ def test_the_command_prints_the_file_and_refuses_bad_use() raises:
     var prop_result = _cli(_args("props", props))
     assert_equal(prop_result.status, 0)
     assert_equal(prop_result.errors, "")
-    assert_equal(prop_result.output.find('{"parent": "'), 0)
+    assert_equal(prop_result.output.find('{"parent": "').or_else(-1), 0)
     assert_equal(
         prop_result.output,
         '{"parent": "", "vectors": {}, "scalars": {}, "translucent": true, '
@@ -245,7 +245,7 @@ def test_the_command_prints_the_file_and_refuses_bad_use() raises:
     var failed = _cli(_args("mat", root + "/missing.mat"))
     assert_equal(failed.status, 1)
     assert_true(failed.errors.startswith("carla_mat_text:"))
-    assert_true(failed.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in failed.errors)
     _remove(root)
 
 

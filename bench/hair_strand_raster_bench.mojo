@@ -5,7 +5,7 @@
 
 """Measure body triangles mixed with thin strands on the CPU (#298).
 
-    mojo run -I . bench/hair_strand_raster_bench.mojo [frames [width height]]
+    mojo run --num-threads 1 -I . bench/hair_strand_raster_bench.mojo [frames [width height]]
 
 It grows the default groom of a six-foot male, 1500 guides with six
 followers each, and puts a head sphere and a larger torso sphere under it.

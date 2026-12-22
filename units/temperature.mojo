@@ -124,7 +124,7 @@ struct TemperatureOf[dtype: DType](ImplicitlyCopyable):
         Returns:
             Whether the kelvin value is finite and not below absolute zero.
         """
-        return self.kelvin >= 0 and self.kelvin < Scalar[Self.dtype].MAX
+        return self.kelvin >= 0 and self.kelvin < Scalar[Self.dtype].max
 
 
 comptime Temperature = TemperatureOf[DType.float32]

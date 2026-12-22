@@ -49,7 +49,7 @@ def _clip(length: Float32 = 1.5) raises -> AnimationClip:
     )
 
 
-def _number(text: StringSlice) raises -> Float32:
+def _number(text: StringSpan) raises -> Float32:
     return bitcast[DType.float32](UInt32(Int(text)))
 
 
@@ -112,7 +112,7 @@ def test_finite_huge_jump_finishes_without_loop_event() raises:
             _ = scene.add(Object3D())
             var mixer = AnimationMixer()
             var action = AnimationAction(_clip(1), loop, time_scale=scale)
-            action.set_loop(loop, Int.MAX)
+            action.set_loop(loop, Int.max)
             action.clamp_when_finished = True
             var which = mixer.add(action^)
             mixer.action(which).play()

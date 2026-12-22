@@ -236,7 +236,8 @@ def format_fixed(value: Float64, places: Int) raises -> String:
         whole = whole + BigInt(1)
     var digits = whole.to_string()
     while digits.byte_length() <= places:
-        digits = "0" + digits
+        var padded = "0" + digits
+        digits = padded^
     var split = digits.byte_length() - places
     var text = String(digits[byte=:split])
     if places > 0:

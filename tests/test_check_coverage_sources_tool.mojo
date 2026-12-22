@@ -71,10 +71,10 @@ def test_default_records_are_the_full_raw_stream() raises:
 def test_stress_fixture_names_its_colliding_loop_line() raises:
     assert_equal(colliding_loop(), 49)
     var source = stress_source()
-    assert_equal(source.find("LOOP"), -1)
-    assert_true(source.find("var _cov_loop_49 = 40") >= 0)
-    assert_true(source.find("var _cov_loop__49 = 50") >= 0)
-    assert_true(source.find("# COLLIDING_49") >= 0)
+    assert_equal(source.find("LOOP").or_else(-1), -1)
+    assert_true("var _cov_loop_49 = 40" in source)
+    assert_true("var _cov_loop__49 = 50" in source)
+    assert_true("# COLLIDING_49" in source)
     assert_equal(line_of(source, "if self.leaf("), 11)
     assert_equal(line_of(source, "range(0)"), 52)
     with assert_raises(contains="StopIteration"):

@@ -601,7 +601,7 @@ def is_event_node(path: String) -> Bool:
     Returns:
         Whether the file name is `event` and then one or more digits.
     """
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     var name = String(path[byte = slash + 1 :])
     if not name.startswith("event") or name.byte_length() == 5:
         return False

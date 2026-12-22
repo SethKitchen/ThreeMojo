@@ -5,7 +5,7 @@
 
 """A bone segment from CT slices to a stress picture.
 
-    mojo run -I . examples/ct_to_fem.mojo [out/ct-to-fem.png]
+    mojo run --num-threads 1 -I . examples/ct_to_fem.mojo [out/ct-to-fem.png]
 
 The pages are Medical imaging and Tetrahedral FEM. A synthetic CT holds
 a straight bone 20 mm long: a cortical shell 2.5 mm thick around a

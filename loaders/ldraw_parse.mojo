@@ -786,16 +786,20 @@ struct LDrawLoader(Movable):
             if state == 3:
                 state += 1
             elif state == 0:
-                url = "parts/" + url
+                var padded = "parts/" + url
+                url = padded^
                 state += 1
             elif state == 1:
-                url = "p/" + url
+                var padded = "p/" + url
+                url = padded^
                 state += 1
             elif state == 2:
-                url = "models/" + url
+                var padded = "models/" + url
+                url = padded^
                 state += 1
             elif state == 4:
-                url = path_directory(file_name) + url
+                var padded = path_directory(file_name) + url
+                url = padded^
                 state += 1
             else:
                 if lowered:
@@ -951,9 +955,11 @@ struct LDrawLoader(Movable):
                             mapped = True
                 if not mapped:
                     if name.startswith("s/"):
-                        name = "parts/" + name
+                        var padded = "parts/" + name
+                        name = padded^
                     elif name.startswith("48/"):
-                        name = "p/" + name
+                        var padded = "p/" + name
+                        name = padded^
                 info.subobjects.append(
                     LDrawSubobject(
                         material, code, matrix^, name, inverted, step

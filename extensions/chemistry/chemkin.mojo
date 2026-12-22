@@ -179,7 +179,8 @@ def _e15(value: Float64) raises -> String:
         exponent_sign = "-"
     var digits = String(abs(power))
     if abs(power) < 10:
-        digits = "0" + digits
+        var padded = "0" + digits
+        digits = padded^
     return sign + text + "E" + exponent_sign + digits
 
 
@@ -226,7 +227,7 @@ def chemkin_record(species: Species) raises -> String:
         if f.coefficients[k] != 0 or f.coefficients[k + 1] != 0:
             raise Error("A CHEMKIN record holds the seven-coefficient form")
     var name = species.name
-    if name.find(" ") >= 0 or name.byte_length() > 18:
+    if " " in name or name.byte_length() > 18:
         raise Error("A CHEMKIN name has no space and at most 18 characters")
     ref counts = species.formula.counts
     if len(counts) > 5:

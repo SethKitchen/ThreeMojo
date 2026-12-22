@@ -5,7 +5,7 @@
 
 """The three lowest modes of a chain of masses on springs.
 
-    mojo run -I . examples/spring_modes.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/spring_modes.mojo [path.png]
 
 The page is Numerics. `lowest_modes` finds the lowest eigenpairs of the
 chain's stiffness against its mass by subspace iteration. Each row is one

@@ -294,7 +294,7 @@ def test_the_tool_prints_the_python_fraction() raises:
         )
         + "\n",
     )
-    assert_false(result.errors.find("Crashpad") >= 0)
+    assert_false("Crashpad" in result.errors)
     var refused = run_program(
         [
             "sh",
@@ -311,7 +311,7 @@ def test_the_tool_prints_the_python_fraction() raises:
         merge_errors=False,
     )
     assert_true(refused.status != 0)
-    assert_true(refused.errors.find("unsupported Sum2 count") >= 0)
+    assert_true("unsupported Sum2 count" in refused.errors)
     _ = run_program(["rm", "-rf", directory], 10)
 
 

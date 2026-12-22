@@ -266,7 +266,7 @@ def _index_length(size: Int, cells: Int) raises -> Int:
     Raises:
         Error: If the length is negative or longer than `MAX_VTK_ARRAY`.
     """
-    if cells > Int.MAX // 3 or cells < Int.MIN // 3:
+    if cells > Int.max // 3 or cells < Int.min // 3:
         if cells > 0:
             return _to_index(Float64(-1), "the index")
         raise Error("VTK: the index is longer than this port makes")
@@ -274,7 +274,7 @@ def _index_length(size: Int, cells: Int) raises -> Int:
     if size < triple:
         return _to_index(Float64(-1), "the index")
     var span = size - triple
-    if span > Int.MAX // 3:
+    if span > Int.max // 3:
         raise Error("VTK: the index is longer than this port makes")
     return _to_index(Float64(3 * span), "the index")
 
@@ -858,9 +858,9 @@ def _count(line: List[Int], word: Int, what: String) raises -> Int:
     var value = nan[DType.float64]()
     if Bool(text):
         value = js_parse_int(text.value())
-    # `Float64(Int.MAX)` rounds up to 2^63. A count at either end does
+    # `Float64(Int.max)` rounds up to 2^63. A count at either end does
     # not fit, and `Int` of it is not the number.
-    if isnan(value) or value <= -Float64(Int.MAX) or value >= Float64(Int.MAX):
+    if isnan(value) or value <= -Float64(Int.max) or value >= Float64(Int.max):
         raise Error("VTK: a " + what + " line has no count")
     return Int(value)
 
@@ -1760,11 +1760,11 @@ def parse_vtk(bytes: List[UInt8]) raises -> BufferGeometry:
         else:
             line.append(bytes[k])
     lines.append(line^)
-    if String(from_utf8=Span(lines[0])).find("xml") >= 0:
+    if "xml" in String(from_utf8=Span(lines[0])):
         return parse_vtk_xml(_decoded(bytes))
     if len(lines) < 3:
         raise Error("VTK: the third line is past the first 250 bytes")
-    if String(from_utf8=Span(lines[2])).find("ASCII") >= 0:
+    if "ASCII" in String(from_utf8=Span(lines[2])):
         return parse_vtk_ascii(_decoded(bytes))
     return parse_vtk_binary(bytes)
 

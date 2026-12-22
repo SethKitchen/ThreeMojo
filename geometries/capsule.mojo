@@ -88,9 +88,9 @@ def capsule(
     require_at_least_one(
         height_segments, "A capsule needs at least one segment up its side"
     )
-    # `2 * cap + height` is the row count. A cap of `Int.MAX` wraps it,
+    # `2 * cap + height` is the row count. A cap of `Int.max` wraps it,
     # and the walk then does not finish.
-    if cap_segments > (Int.MAX - height_segments) // 2:
+    if cap_segments > (Int.max - height_segments) // 2:
         raise Error("A capsule's segment count is larger than this port builds")
     require_grid_cells(
         radial_segments,

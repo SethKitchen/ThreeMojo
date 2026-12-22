@@ -545,7 +545,7 @@ def test_a_view_offset_that_is_not_one_is_refused() raises:
         camera.set_view_offset(100, 100, 0, 0, -1, 50)
     assert_true(not Bool(camera.view))
     camera.set_view_offset(100, 100, 0, 0, 50, 50)
-    camera.view.value().full_height = Float32.MAX * 2
+    camera.view.value().full_height = Float32.max * 2
     with assert_raises(contains="finite"):
         _ = camera.projection_matrix()
 

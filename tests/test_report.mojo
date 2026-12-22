@@ -196,7 +196,7 @@ def test_a_decision_never_reached_at_all_is_not_reported_as_partial() raises:
 
 def test_modules_are_reported_separately_and_in_order() raises:
     var text = report_for(String("L b 1\nL a 1\n"), String("COVLINE:b:1\n"))
-    assert_true(text.find("b ") < text.find("a "))
+    assert_true(text.find("b ").or_else(-1) < text.find("a ").or_else(-1))
     assert_true("TOTAL" in text)
 
 

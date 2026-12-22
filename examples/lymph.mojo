@@ -5,7 +5,7 @@
 
 """One connected stature-scaled leg, with bones and lymph.
 
-    mojo run -I . examples/lymph.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/lymph.mojo [path.png]
 
 The page is Lymph. A six-foot male right leg stands with bones, knee
 tissues, lymph nodes and lymphatic trunks.

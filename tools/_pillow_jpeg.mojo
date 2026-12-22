@@ -69,7 +69,7 @@ def search_jpeg() raises -> String:
             var text = String(name)
             if not text.startswith("libjpeg"):
                 continue
-            if text.find(".so") < 0 and text.find(".dylib") < 0:
+            if ".so" not in text and ".dylib" not in text:
                 continue
             return folder + "/" + text
     return String("")

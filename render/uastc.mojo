@@ -293,23 +293,22 @@ struct UastcTables(Movable):
     def __init__(out self):
         """Build the tables."""
         self.prefix = _modes_of_prefix()
-        self.modes = _mode_table()
-        self.ranges = bise_ranges()
-        self.unquantized = List[List[Int]](length=21, fill=List[Int]())
+        var modes = _mode_table()
+        var ranges = bise_ranges()
+        var unquantized = List[List[Int]](length=21, fill=List[Int]())
         # Only the ranges some mode uses: ASTC gives no constant `C` for
         # the ranges of a lone trit or quint.
         for mode in range(UASTC_MODES):  # pragma: no branch
-            var quant = self.modes[mode * MODE_COLUMNS + 3]
-            if len(self.unquantized[quant]) == 0:
+            var quant = modes[mode * MODE_COLUMNS + 3]
+            if len(unquantized[quant]) == 0:
                 var levels = (
-                    1
-                    + 2 * self.ranges[quant * 3 + 1]
-                    + 4 * self.ranges[quant * 3 + 2]
-                ) << self.ranges[quant * 3]
+                    1 + 2 * ranges[quant * 3 + 1] + 4 * ranges[quant * 3 + 2]
+                ) << ranges[quant * 3]
                 for value in range(levels):  # pragma: no branch
-                    self.unquantized[quant].append(
-                        unquantize_endpoint(value, quant)
-                    )
+                    unquantized[quant].append(unquantize_endpoint(value, quant))
+        self.unquantized = unquantized^
+        self.modes = modes^
+        self.ranges = ranges^
         self.patterns = [_patterns2(), _patterns3(), _patterns7()]
         self.anchors = [_anchors2(), _anchors3(), _anchors7()]
         self.weights = _weights()

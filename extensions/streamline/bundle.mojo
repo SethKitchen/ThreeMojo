@@ -316,8 +316,8 @@ struct FrameBundle(Movable):
             if (
                 buffer.width < 1
                 or buffer.height < 1
-                or buffer.width > Int(UInt32.MAX)
-                or buffer.height > Int(UInt32.MAX)
+                or buffer.width > Int(UInt32.max)
+                or buffer.height > Int(UInt32.max)
                 or len(buffer.values)
                 != buffer.width * buffer.height * buffer.channels
             ):
@@ -448,7 +448,7 @@ def encode_result(
     """
     if size.width < 1 or size.height < 1:
         raise Error("A result must be at least one pixel each way")
-    if size.width > Int.MAX // size.height or len(colors) != (
+    if size.width > Int.max // size.height or len(colors) != (
         size.width * size.height
     ):
         raise Error("The colors must fill the result")

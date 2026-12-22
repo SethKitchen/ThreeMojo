@@ -208,7 +208,7 @@ def _assert_same_stdout(tree: Tree, reason: String) raises:
         assert_equal(plain[0], verbose[0])
         assert_equal(len(plain[1]), 0)
         assert_equal(len(verbose[1]), 1)
-        assert_true(verbose[1][0].find(reason) >= 0, verbose[1][0])
+        assert_true(reason in verbose[1][0], verbose[1][0])
         if mode == 1:
             assert_equal(plain[0], "ALL")
         else:
@@ -303,7 +303,7 @@ def test_a_narrow_selection_stays_quiet_when_verbose() raises:
     plain = _run(edited, [])
     verbose = _run(edited, ["--verbose"])
     assert_equal(plain[0], verbose[0])
-    assert_true(plain[0].find("tests/test_a.mojo") >= 0)
+    assert_true("tests/test_a.mojo" in plain[0])
     assert_true(plain[0] != _candidate_line())
     assert_equal(len(plain[1]), 0)
     assert_equal(len(verbose[1]), 0)

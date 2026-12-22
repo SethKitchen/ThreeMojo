@@ -289,7 +289,7 @@ def test_transform_group_moves_the_outermost_listed_node() raises:
     _assert_vector(scene.get(G).position, 0.6, 1.7, 0.0)
     _assert_vector(scene.get(B).position, 1.0, 0.0, 0.0)
     # A node with no listed node above it is moved itself.
-    events = controls.handle(
+    _ = controls.handle(
         _event(POINTER_UP, 80, 30), camera, scene, assets, SIZE, SIZE
     )
     events = controls.handle(

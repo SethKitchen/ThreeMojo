@@ -5,7 +5,7 @@
 
 """Why each step of the Kroll route runs at its temperature.
 
-    mojo run -I . examples/process_windows.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/process_windows.mojo [path.png]
 
 The page is Why a process runs where it does. Each row is one requirement
 of a step, and its bar is where the requirement holds, scanned from the

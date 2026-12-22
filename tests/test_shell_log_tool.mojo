@@ -67,7 +67,7 @@ def test_a_start_line_carries_the_utc_time_and_the_command() raises:
     assert_equal(String(stamp[byte=10:11]), "T")
     assert_true(stamp.endswith("Z"))
     assert_true(line.startswith(String(stamp[byte=:10])))
-    assert_true(line.find(" lint-build-start: mojo 'a b'") >= 0)
+    assert_true(" lint-build-start: mojo 'a b'" in line)
 
 
 def test_uuid4_is_32_hex_digits_with_version_and_variant() raises:
@@ -93,20 +93,16 @@ def test_uuid4_is_32_hex_digits_with_version_and_variant() raises:
 
 def test_the_makefile_no_longer_calls_python_for_these_lines() raises:
     var source = Path("Makefile").read_text()
-    assert_equal(source.find("python3 -c"), -1)
-    assert_equal(source.find("import uuid"), -1)
-    assert_true(source.find("$(TOOL) format_run_id") >= 0)
+    assert_equal(source.find("python3 -c").or_else(-1), -1)
+    assert_equal(source.find("import uuid").or_else(-1), -1)
+    assert_true("$(TOOL) format_run_id" in source)
     assert_true(
-        source.find(
-            "THREEMOJO_SHELL_LOG := sh tools/tool.sh $(TOOL_MOJO) shell_log"
-        )
-        >= 0
+        "THREEMOJO_SHELL_LOG := sh tools/tool.sh $(TOOL_MOJO) shell_log"
+        in source
     )
-    assert_true(
-        source.find("$$THREEMOJO_SHELL_LOG start lint-build-start:") >= 0
-    )
-    assert_true(source.find("$$THREEMOJO_SHELL_LOG start lint-doc-start:") >= 0)
-    assert_true(source.find('$$THREEMOJO_SHELL_LOG command "$$@"') >= 0)
+    assert_true("$$THREEMOJO_SHELL_LOG start lint-build-start:" in source)
+    assert_true("$$THREEMOJO_SHELL_LOG start lint-doc-start:" in source)
+    assert_true('$$THREEMOJO_SHELL_LOG command "$$@"' in source)
 
 
 def test_the_program_prints_each_line_and_refuses_a_bad_request() raises:
@@ -125,13 +121,13 @@ def test_the_program_prints_each_line_and_refuses_a_bad_request() raises:
         [program, "start", "lint-doc-start:", "mojo"], 10, merge_errors=False
     )
     assert_equal(started.status, 0, started.errors)
-    assert_true(started.output.find(" lint-doc-start: mojo\n") >= 0)
+    assert_true(" lint-doc-start: mojo\n" in started.output)
     var missing = run_program([program], 10, merge_errors=False)
     assert_equal(missing.status, 2)
     assert_true(missing.errors.startswith("shell_log: usage:"))
     var unknown = run_program([program, "nope"], 10, merge_errors=False)
     assert_equal(unknown.status, 2)
-    assert_true(unknown.errors.find("unknown argument nope") >= 0)
+    assert_true("unknown argument nope" in unknown.errors)
 
 
 def main() raises:

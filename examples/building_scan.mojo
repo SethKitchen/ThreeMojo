@@ -5,7 +5,7 @@
 
 """A scanned building as a model that stands, carries load and collides.
 
-    mojo run -I . examples/building_scan.mojo [path.png] [SCAN]
+    mojo run --num-threads 1 -I . examples/building_scan.mojo [path.png] [SCAN]
 
 SCAN is the id of a scan in `assets/building_scans/manifest.json`, such as
 `studio-11`, or the path of a scan file of any format that

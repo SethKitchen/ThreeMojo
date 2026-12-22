@@ -5,7 +5,7 @@
 
 """The village from late afternoon into the night, as the game draws it.
 
-    mojo run -I . examples/village_day.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/village_day.mojo [path.png]
 
 The page is Village day and night. The program builds the village game
 at the `high` quality, in a window of 640 by 360 pixels. It draws four

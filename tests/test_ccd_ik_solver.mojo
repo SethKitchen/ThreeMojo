@@ -263,7 +263,7 @@ def test_the_solver_refuses_what_it_cannot_solve() raises:
     with assert_raises(contains="larger than this port"):
         _ = CCDIKSolver(scene, 0, chains^)
     var maximum = reach(two_links())
-    maximum.iteration = Int.MAX
+    maximum.iteration = Int.max
     chains = List[IkChain]()
     chains.append(maximum^)
     with assert_raises(contains="larger than this port"):

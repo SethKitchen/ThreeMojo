@@ -59,7 +59,7 @@ comptime AUTO_PROBES = 0
 # Axis counts are stored as Float32 in the device header. Every integer
 # through 2**24 is exact. Probe indices use Int32 on both backends.
 comptime MAX_GRID_AXIS = 1 << 24
-comptime MAX_GRID_PROBES = Int(Int32.MAX)
+comptime MAX_GRID_PROBES = Int(Int32.max)
 
 
 @fieldwise_init

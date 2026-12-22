@@ -252,8 +252,8 @@ def _center_places(
     var n = len(room.outline)
     var best = 0
     var best_length = Float64(0)
-    var low = Point2(Float64.MAX, Float64.MAX)
-    var high = Point2(-Float64.MAX, -Float64.MAX)
+    var low = Point2(Float64.max, Float64.max)
+    var high = Point2(-Float64.max, -Float64.max)
     var centroid = Point2(0, 0)
     for e in range(n):  # pragma: no branch
         var p = room.outline[e]
@@ -318,7 +318,7 @@ def _place(
         room, piece, random
     ) if piece.mode == _WALL else _center_places(room, piece, random)
     var found = -1
-    var best = -Float64.MAX
+    var best = -Float64.max
     for i in range(len(places)):
         var p = places[i]
         var body = _box(p.center, p.angle, piece.width, piece.depth)

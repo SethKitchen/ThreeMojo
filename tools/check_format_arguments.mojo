@@ -39,7 +39,8 @@ def long_format_paths() -> List[String]:
     for index in range(1789):
         var digits = String(index)
         while digits.byte_length() < 4:
-            digits = "0" + digits
+            var padded = "0" + digits
+            digits = padded^
         paths.append("src/" + digits + "_" + padding + ".mojo")
     return paths^
 
@@ -94,7 +95,7 @@ def reject_oversized_shell_argument(command: String) raises:
         raise Error("oversized shell argument started")
     except error:
         var text = String(error)
-        if text.find("Errno " + String(_E2BIG)) < 0:
+        if "Errno " + String(_E2BIG) not in text:
             raise error
 
 

@@ -76,7 +76,7 @@ def eisenberg_hydrophobicity(code: String) -> Tuple[Bool, Float64]:
     ]
     if code.byte_length() != 1:
         return (False, 0.0)
-    var at = codes.find(code)
+    var at = codes.find(code).or_else(-1)
     if at < 0:
         return (False, 0.0)
     return (True, values[at])

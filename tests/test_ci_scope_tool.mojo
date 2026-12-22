@@ -1182,8 +1182,8 @@ def test_make_reads_the_scoped_lists_before_the_hash_and_in_recursion() raises:
         ),
     )
     for path in value.files["coverage_tests"]:
-        assert_true(output.find(path) >= 0, path)
-    assert_true(output.find("original") < 0)
+        assert_true(path in output, path)
+    assert_true("original" not in output)
     tree.close()
 
 
@@ -1314,7 +1314,7 @@ def test_the_inventory_matches_the_makefile() raises:
     var count = 0
     for line in result.output.split("\n"):
         var text = String(line)
-        var equals = text.find("=")
+        var equals = text.find("=").or_else(-1)
         if equals < 0:
             continue
         var name = String(text[byte=:equals])

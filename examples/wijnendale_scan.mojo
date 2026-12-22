@@ -5,7 +5,7 @@
 
 """Wijnendale Castle, scanned by virtual cameras into splats.
 
-    mojo run -I . examples/wijnendale_scan.mojo [path.splat] [VIEWS] [SIZE]
+    mojo run --num-threads 1 -I . examples/wijnendale_scan.mojo [path.splat] [VIEWS] [SIZE]
 
 The castle's renderer draws the plan, the brick, the slate, the water and the
 woods with shadows and physically based light, in about half a minute a
@@ -18,7 +18,7 @@ The scan is a `.splat` file in the scene's axes, in meters, with y up and
 z south. It draws in milliseconds, it can be walked through, cut into parts
 and fitted as a building, as any scan can:
 
-    mojo run -I . examples/scan_view.mojo out/castle.png .cache/wijnendale/wijnendale.splat +y
+    mojo run --num-threads 1 -I . examples/scan_view.mojo out/castle.png .cache/wijnendale/wijnendale.splat +y
 
 The first argument is the file to write, `.cache/wijnendale/wijnendale.splat`
 by default. A path that ends in `.png` writes the scan to that default file,
@@ -156,7 +156,7 @@ def main() raises:
             file=stderr,
         )
     var folder = String(destination)
-    var cut = folder.rfind("/")
+    var cut = folder.rfind("/").or_else(-1)
     if cut > 0:
         var parent = String(folder[byte=:cut])
         if not exists(parent):

@@ -422,7 +422,7 @@ def require_denoise_extent(width: Int, height: Int) raises:
     """
     if width < 1 or height < 1:
         raise Error("A denoise frame must be at least one pixel each way")
-    if width > Int.MAX // height:
+    if width > Int.max // height:
         raise Error("A denoise frame is larger than this port builds")
 
 

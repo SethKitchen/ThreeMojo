@@ -11,6 +11,7 @@ C compiler skips the check.
 """
 
 from std.ffi import OwnedDLHandle, c_int, external_call
+from std.memory import OpaquePointer
 from std.pathlib import Path
 from std.testing import TestSuite, assert_equal
 
@@ -31,7 +32,7 @@ def _source() raises -> String:
     var marked = text.split("/* ---- 3. Files:")
     var until_tasks = String(marked[1]).split("/* ---- 4. TaskGroup")
     var chunk = String(until_tasks[0])
-    var end = chunk.find("*/")
+    var end = chunk.find("*/").or_else(-1)
     return "#include <stdint.h>\n" + String(chunk[byte = end + 2 :])
 
 

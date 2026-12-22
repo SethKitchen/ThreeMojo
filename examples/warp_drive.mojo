@@ -5,7 +5,7 @@
 
 """An Alcubierre warp bubble, analyzed as WarpFactory analyzes it.
 
-    mojo run -I . examples/warp_drive.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/warp_drive.mojo [path.png]
 
 The page is Warp drives. The bubble moves along x at half the speed of
 light. The three panels cut the plane z = 0 through its center:

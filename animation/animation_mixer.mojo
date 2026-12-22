@@ -2193,7 +2193,7 @@ struct AnimationAction(Copyable, Movable):
         ):
             return _ActionMove(moved, 0, self.loop_count, 1, 0, False)
         var from_end = _split_loop_time(phase, length)[0]
-        if abs(from_end) > Int128(Int.MAX):
+        if abs(from_end) > Int128(Int.max):
             raise Error("An action's starting loop count must fit Int")
         var to_end, residual = _split_loop_time(moved, length)
         var delta = to_end - from_end
@@ -2210,8 +2210,8 @@ struct AnimationAction(Copyable, Movable):
                 return _ActionMove(
                     moved, 0, count, Int(from_end), pending, True
                 )
-        if crossed > Int128(Int.MAX) or Int128(count) + crossed > Int128(
-            Int.MAX
+        if crossed > Int128(Int.max) or Int128(count) + crossed > Int128(
+            Int.max
         ):
             raise Error("An action's loop count must fit Int")
         var wraps_first = (

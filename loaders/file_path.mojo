@@ -25,7 +25,7 @@ def path_directory(path: String) -> String:
     Returns:
         The directory, ending in `/` when there is one.
     """
-    return String(path[byte = 0 : path.rfind("/") + 1])
+    return String(path[byte = 0 : path.rfind("/").or_else(-1) + 1])
 
 
 def path_name(path: String) -> String:
@@ -40,7 +40,7 @@ def path_name(path: String) -> String:
     Returns:
         The name.
     """
-    return String(path[byte = path.rfind("/") + 1 :])
+    return String(path[byte = path.rfind("/").or_else(-1) + 1 :])
 
 
 def confined_path(

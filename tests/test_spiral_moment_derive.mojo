@@ -43,7 +43,7 @@ def _replace_once(text: String, before: String, after: String) raises -> String:
     Raises:
         Error: `before` is absent.
     """
-    var at = text.find(before)
+    var at = text.find(before).or_else(-1)
     if at < 0:
         raise Error("missing text")
     var head = text[byte=0:at]

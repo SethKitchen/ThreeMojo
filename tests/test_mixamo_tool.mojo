@@ -439,9 +439,9 @@ def test_every_animation_is_downloaded_and_a_second_run_resumes() raises:
     assert_equal(index[0].file, "Walk Forward.fbx")
     # The export asked for the character, the defaults and the format.
     var body = get_text(folder + "/last.body")
-    assert_true(body.find('"character_id":"character-1"') >= 0)
-    assert_true(body.find('"params":"0,37.5"') >= 0)
-    assert_true(body.find('"format":"fbx7"') >= 0)
+    assert_true('"character_id":"character-1"' in body)
+    assert_true('"params":"0,37.5"' in body)
+    assert_true('"format":"fbx7"' in body)
     # A run that starts again fetches nothing it has.
     var before = get_text(folder + "/curl.log").count("\n")
     var again = download_all(_transport(program), _options(folder))
@@ -458,11 +458,13 @@ def test_the_token_is_in_a_header_file_and_in_no_command_line() raises:
     var program = _fake(folder, [_listing(1, ["a|Walk Forward|Motion"])])
     _ = download_all(_transport(program), _options(folder))
     var seen = get_text(folder + "/headers.seen")
-    assert_true(seen.find("Authorization: Bearer secret-token") >= 0)
-    assert_true(seen.find("X-Api-Key: mixamo2") >= 0)
-    assert_equal(get_text(folder + "/curl.log").find("secret-token"), -1)
+    assert_true("Authorization: Bearer secret-token" in seen)
+    assert_true("X-Api-Key: mixamo2" in seen)
+    assert_equal(
+        get_text(folder + "/curl.log").find("secret-token").or_else(-1), -1
+    )
     # The file's address needs no token, and the stub saw none for it.
-    assert_true(get_text(folder + "/curl.log").find("files.example") >= 0)
+    assert_true("files.example" in get_text(folder + "/curl.log"))
     remove_tree(folder)
 
 
@@ -476,7 +478,7 @@ def test_an_animation_that_fails_is_listed_and_the_run_goes_on() raises:
     assert_equal(report.saved, 1)
     assert_equal(len(report.failed), 1)
     assert_true(report.failed[0].startswith("Crash: "))
-    assert_true(report.failed[0].find("could not export") >= 0)
+    assert_true("could not export" in report.failed[0])
     assert_true(path_exists(folder + "/out/Idle.fbx"))
     remove_tree(folder)
 
@@ -498,7 +500,7 @@ def test_a_file_that_is_not_an_fbx_is_refused() raises:
     var report = download_all(_transport(program), _options(folder))
     assert_equal(report.saved, 0)
     assert_equal(len(report.failed), 1)
-    assert_true(report.failed[0].find("not an FBX") >= 0)
+    assert_true("not an FBX" in report.failed[0])
     assert_false(path_exists(folder + "/out/Junk.fbx"))
     assert_false(path_exists(folder + "/out/Junk.fbx.part"))
     remove_tree(folder)
@@ -569,13 +571,13 @@ def test_the_command_line_checks_its_options() raises:
     var transport = _transport(program)
     assert_equal(run(List[String](), "", transport).status, 2)
     assert_equal(run(["--help"], "", transport).status, 0)
-    assert_true(run(["--help"], "", transport).out.find("download") >= 0)
+    assert_true("download" in run(["--help"], "", transport).out)
     var unknown = run(["fetch"], "", transport)
     assert_equal(unknown.status, 2)
-    assert_true(unknown.err.find("no command fetch") >= 0)
+    assert_true("no command fetch" in unknown.err)
     var help = run(["download", "--help"], "", transport)
     assert_equal(help.status, 0)
-    assert_true(help.out.find("--character") >= 0)
+    assert_true("--character" in help.out)
     var wrong = run(["download", "--nothing"], "", transport)
     assert_equal(wrong.status, 2)
     assert_equal(
@@ -635,14 +637,11 @@ def test_the_command_line_downloads_with_a_token_from_a_file() raises:
     )
     assert_equal(outcome.status, 0)
     assert_true(
-        get_text(folder + "/curl.log").find("https://other.example/v2/products")
-        >= 0
+        "https://other.example/v2/products" in get_text(folder + "/curl.log")
     )
-    assert_true(outcome.out.find("saved 1 new files") >= 0)
-    assert_true(
-        get_text(folder + "/headers.seen").find("Bearer file-token") >= 0
-    )
-    assert_true(get_text(folder + "/last.body").find('"inplace":true') >= 0)
+    assert_true("saved 1 new files" in outcome.out)
+    assert_true("Bearer file-token" in get_text(folder + "/headers.seen"))
+    assert_true('"inplace":true' in get_text(folder + "/last.body"))
     assert_true(path_exists(folder + "/files/Walk Forward.fbx"))
     remove_tree(folder)
 
@@ -664,9 +663,7 @@ def test_the_primary_character_is_used_when_none_is_named() raises:
         _transport(program),
     )
     assert_equal(outcome.status, 0)
-    assert_true(
-        get_text(folder + "/last.body").find('"character_id":"primary-9"') >= 0
-    )
+    assert_true('"character_id":"primary-9"' in get_text(folder + "/last.body"))
     remove_tree(folder)
 
 
@@ -689,7 +686,7 @@ def test_a_failed_animation_makes_the_status_one() raises:
         _transport(crash),
     )
     assert_equal(failed.status, 1)
-    assert_true(failed.out.find("Crash: ") >= 0)
+    assert_true("Crash: " in failed.out)
     remove_tree(folder)
 
 
@@ -703,13 +700,11 @@ def test_inspect_names_the_bones_and_the_animations() raises:
     put(folder + "/Still.fbx", mixamo_text(List[Motion]()))
     var outcome = run(["inspect", folder + "/Walk.fbx"], "", Transport(""))
     assert_equal(outcome.status, 0)
-    assert_true(
-        outcome.out.find("bones: 27, used by the humanoid: 23 of 23") >= 0
-    )
-    assert_true(outcome.out.find("animation mixamo.com, 2.0 s, 1 tracks") >= 0)
+    assert_true("bones: 27, used by the humanoid: 23 of 23" in outcome.out)
+    assert_true("animation mixamo.com, 2.0 s, 1 tracks" in outcome.out)
     var still = run(["inspect", folder + "/Still.fbx"], "", Transport(""))
     assert_equal(still.status, 1)
-    assert_true(still.out.find("no animation") >= 0)
+    assert_true("no animation" in still.out)
     assert_equal(run(["inspect"], "", Transport("")).status, 2)
     assert_equal(run(["inspect", "--help"], "", Transport("")).status, 0)
     remove_tree(folder)
@@ -774,7 +769,7 @@ def test_a_folder_of_files_is_baked_onto_the_humanoid() raises:
     )
     assert_equal(report.clips, 2)
     assert_equal(len(report.skipped), 1)
-    assert_true(report.skipped[0].find("Broken.fbx") >= 0)
+    assert_true("Broken.fbx" in report.skipped[0])
     var scene = Scene()
     var assets = Assets()
     var model = read_gltf(output, scene, assets)

@@ -321,9 +321,9 @@ def test_a_jump_cuts_a_recovery_short() raises:
 
 def test_a_guard_tap_and_a_dodge_are_keys() raises:
     var arena = Arena(arena_parameters(0, 0))
-    var guard = no_input()
-    guard.guard = True
-    arena.press(guard)
+    var held = no_input()
+    held.guarding = True
+    arena.press(held)
     arena.battle.drawn = True
     var dodge = no_input()
     dodge.dodge = True

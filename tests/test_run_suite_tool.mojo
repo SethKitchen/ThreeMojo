@@ -38,9 +38,9 @@ from tools.run_suite import (
 
 comptime OUTPUT = (
     "\x1b[92mRunning\x1b[0m 3 tests for tests/test_a.mojo\n"
-    "    \x1b[92mPASS\x1b[0m [ 4999.000 ] test_fast\n"
-    "    \x1b[91mFAIL\x1b[0m [ 5000.500 ] test_slow\n"
-    "    PASS [ 12.000 ] test_quick\n"
+    "    \x1b[92mpass\x1b[0m [ 4999.000 ] test_fast\n"
+    "    \x1b[91mfail\x1b[0m [ 5000.500 ] test_slow\n"
+    "    pass [ 12.000 ] test_quick\n"
     "--------\n"
     "Summary [ 10011.500 ] 3 tests run: 2 passed , 1 failed , 0 skipped\n"
 )
@@ -49,7 +49,7 @@ comptime OUTPUT = (
 def _success(name: String = "test_a", milliseconds: Int = 1) -> String:
     """Return the output of a suite whose one test passed."""
     return (
-        "Running 1 tests for suite.mojo\n    PASS [ "
+        "Running 1 tests for suite.mojo\n    pass [ "
         + String(milliseconds)
         + ".0 ] "
         + name
@@ -103,7 +103,7 @@ def _results_only(var program: List[String]) raises -> Int:
 
 def test_results_only_keeps_the_output_and_child_failure_checks() raises:
     assert_equal(_results_only(_program("", 0)), 1)
-    assert_equal(_results_only(_program("FAIL [ 1.0 ] test_bad", 0)), 1)
+    assert_equal(_results_only(_program("fail [ 1.0 ] test_bad", 0)), 1)
     assert_equal(
         _results_only(
             _program("SKIP (no accelerator): test_a\n" + _success(), 0)
@@ -240,13 +240,13 @@ def test_the_private_directory_is_under_tmpdir_and_resolved() raises:
 
 def test_an_empty_or_failed_zero_exit_cannot_pass() raises:
     assert_equal(_run(5, ["sh", "-c", "true"])[0], 1)
-    assert_equal(_run(5, _program("    FAIL [ 1.0 ] test_a"))[0], 1)
+    assert_equal(_run(5, _program("    fail [ 1.0 ] test_a"))[0], 1)
 
 
 def test_complete_colored_results_are_required() raises:
     assert_equal(len(result_errors(_success())), 0)
     assert_equal(
-        len(result_errors(_success().replace("PASS", "\x1b[92mPASS\x1b[0m"))), 0
+        len(result_errors(_success().replace("pass", "\x1b[92mpass\x1b[0m"))), 0
     )
     assert_true(len(result_errors(OUTPUT)) > 0)
     var lines = _success().split("\n")
@@ -256,18 +256,18 @@ def test_complete_colored_results_are_required() raises:
     for broken in [
         String(),
         String("Running 1 tests for suite.mojo"),
-        String(_success()[byte = : _success().find("Summary")]),
+        String(_success()[byte = : _success().find("Summary").or_else(-1)]),
         _success().replace("Running 1", "Running 2"),
         reversed,
         _success().replace("1 passed", "0 passed"),
         _success().replace("1 tests run", "2 tests run"),
-        _success().replace("    PASS [ 1.0 ] test_a\n", ""),
+        _success().replace("    pass [ 1.0 ] test_a\n", ""),
         _success() + "\n" + _success(),
         String(
             "Running 0 tests for suite.mojo\n"
             "Summary [ 0.0 ] 0 tests run: 0 passed , 0 failed , 0 skipped"
         ),
-        _success().replace("PASS [ 1.0 ]", "PASS [ nan ]"),
+        _success().replace("pass [ 1.0 ]", "pass [ nan ]"),
     ]:
         assert_true(len(result_errors(broken)) > 0, broken)
 
@@ -275,7 +275,7 @@ def test_complete_colored_results_are_required() raises:
 def test_runtime_counts_can_include_imported_tests() raises:
     var output = (
         "Running 2 tests for suite.mojo\n"
-        + "PASS [ 1.0 ] test_a\nPASS [ 2.0 ] test_imported\n"
+        + "pass [ 1.0 ] test_a\npass [ 2.0 ] test_imported\n"
         + "Summary [ 3.0 ] 2 tests run: 2 passed , 0 failed , 0 skipped"
     )
     # The suite's source defines one test; the run reports two.
@@ -284,7 +284,7 @@ def test_runtime_counts_can_include_imported_tests() raises:
 
 def test_skips_and_device_notices_keep_their_own_policy() raises:
     var skipped = (
-        "Running 1 tests for suite.mojo\nSKIP [ 0.0 ] test_device\n"
+        "Running 1 tests for suite.mojo\nskip [ 0.0 ] test_device\n"
         + "Summary [ 0.0 ] 1 tests run: 0 passed , 0 failed , 1 skipped"
     )
     assert_equal(len(result_errors(skipped)), 0)
@@ -295,7 +295,7 @@ def test_skips_and_device_notices_keep_their_own_policy() raises:
 
 
 def test_color_codes_are_removed() raises:
-    assert_equal(strip_color("\x1b[1;92mPASS\x1b[0m [x\x1b[m"), "PASS [x")
+    assert_equal(strip_color("\x1b[1;92mpass\x1b[0m [x\x1b[m"), "pass [x")
     assert_equal(strip_color("\x1b[92 kept"), "\x1b[92 kept")
 
 

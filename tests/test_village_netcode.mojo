@@ -87,7 +87,7 @@ def _all_held() -> MoveInput:
         ground_wave=True,
         ultimate=True,
         dodge=True,
-        guard=True,
+        guarding=True,
         lock=True,
         high=True,
         middle=True,

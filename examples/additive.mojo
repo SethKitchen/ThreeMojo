@@ -5,7 +5,7 @@
 
 """Red light and green light adding to yellow on one white sphere.
 
-    mojo run -I . examples/additive.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/additive.mojo [path.png]
 
 The lamps are fixed. The sphere turns, so the overlap slides. Mixing the
 encoded bytes would make that overlap too dark. Mixing in linear light

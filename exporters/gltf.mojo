@@ -342,7 +342,7 @@ def binary_name_for(path: String) -> String:
         `scene.bin`, and a name with no extension gains one.
     """
     var name = path_name(path)
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     var stem = String(name[byte=0:dot]) if dot > 0 else name
     return stem + ".bin"
 
@@ -367,7 +367,7 @@ def percent_encoded(name: String) -> String:
     comptime digits = "0123456789ABCDEF"
     var out = String()
     for byte in name.as_bytes():
-        if byte < 128 and unreserved.find(chr(Int(byte))) >= 0:
+        if byte < 128 and chr(Int(byte)) in unreserved:
             out += chr(Int(byte))
         else:
             out += "%"
@@ -379,7 +379,7 @@ def percent_encoded(name: String) -> String:
 def _is_relative_name(name: String) -> Bool:
     """Return True if a buffer URI is a name `read_gltf` reads beside the
     file: not empty, and with no scheme."""
-    return name != "" and name.find(":") < 0
+    return name != "" and ":" not in name
 
 
 @fieldwise_init

@@ -518,7 +518,7 @@ def dress_pieces(
         # shorter closed one hides the skirt's top. A last over this one hides
         # its lasts.
         var shown = True
-        var covered = Float32.MAX
+        var covered = Float32.max
         var feet = lasts[i].copy()
         # A skirt dressed before this layer hides the legs of it too: a
         # boot's shaft or a greave inside a robe would push out through

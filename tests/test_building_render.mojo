@@ -305,8 +305,8 @@ def test_circular_beam_stays_below_its_axis() raises:
     var scene = Scene()
     var assets = Assets()
     _ = add_building(scene, assets, b, RenderOptions.default())
-    var low = Float32.MAX
-    var high = -Float32.MAX
+    var low = Float32.max
+    var high = -Float32.max
     var count = 0
     for i in range(len(scene.meshes)):
         ref geometry = assets.geometries.get(scene.meshes[i].geometry)

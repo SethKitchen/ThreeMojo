@@ -1531,7 +1531,7 @@ def teapot(
             raises a smaller count to two.
     """
     var half = Float64(size.value)
-    if not (half > 0 and half < Float64.MAX):
+    if not (half > 0 and half < Float64.max):
         raise Error("A teapot needs a positive, finite size")
     if segments < 2:
         raise Error("A teapot patch needs two segments or more")

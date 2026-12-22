@@ -5,7 +5,7 @@
 
 """One connected stature-scaled leg, turning under a lamp.
 
-    mojo run -I . examples/leg.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/leg.mojo [path.png]
 
 The page is Leg. A six-foot male right leg stands with bones, knee
 tissues and skeletal muscles. The program also prints tissue mass and

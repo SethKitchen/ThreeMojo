@@ -5,7 +5,7 @@
 
 """The cells of a three-storey cell complex, pulled apart.
 
-    mojo run -I . examples/room_cells.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/room_cells.mojo [path.png]
 
 The page is Building topology. `build_storeys` makes one cell per room.
 Each cell is drawn shrunk toward its center and lifted by its storey, so

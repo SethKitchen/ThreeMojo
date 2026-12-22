@@ -5,7 +5,7 @@
 
 """A bright sphere through ACES tone mapping as the exposure breathes.
 
-    mojo run -I . examples/exposure.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/exposure.mojo [path.png]
 
 Tone mapping runs once on the composited light of each pixel, after
 shading and fog. The curve stays put. Only the exposure changes.

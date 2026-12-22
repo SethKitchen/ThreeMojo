@@ -122,7 +122,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="sharpness"):
         check_upscale(bad)
     bad = UpscaleSettings()
-    bad.sharpness = Float32.MAX * 2
+    bad.sharpness = Float32.max * 2
     with assert_raises(contains="sharpness"):
         check_upscale(bad)
     bad = UpscaleSettings()
@@ -134,7 +134,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="resolution scale"):
         check_upscale(bad)
     bad = UpscaleSettings()
-    bad.resolution_scale = Float32.MAX * 2
+    bad.resolution_scale = Float32.max * 2
     with assert_raises(contains="resolution scale"):
         check_upscale(bad)
     with assert_raises(contains="sharpness"):

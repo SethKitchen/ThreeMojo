@@ -318,7 +318,7 @@ struct GpuVxgi(Movable):
     """Runs a `VXGIVolume`'s passes and a `VXGINode`'s pixels on the
     device."""
 
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __init__(out self) raises:
         """Open the device.

@@ -1177,7 +1177,7 @@ def _is_number(token: String) -> Bool:
 
 def _is_float(token: String) -> Bool:
     """Return True for a number token that Python reads as a float."""
-    return token.find(".") >= 0 or token.find("e") >= 0 or token.find("E") >= 0
+    return "." in token or "e" in token or "E" in token
 
 
 def compare(expected: String, actual: String) raises -> String:

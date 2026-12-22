@@ -772,7 +772,7 @@ def require_screen_extent(width: Int, height: Int) raises:
     """
     if width < 1 or height < 1:
         raise Error("A screen-space frame must be at least one pixel each way")
-    if width > Int.MAX // height:
+    if width > Int.max // height:
         raise Error("A screen-space frame is larger than this port builds")
 
 
@@ -1393,9 +1393,9 @@ def _ssr_max_step(width: Int, height: Int) -> Float32:
         height
     )
     var steps = floor(sqrt(span))
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the step count.
-    if steps >= Float64(Int.MAX):
+    if steps >= Float64(Int.max):
         return Float32(steps)
     return Float32(Int(steps))
 

@@ -5,7 +5,7 @@
 
 """A generated tower's frame swaying in its first natural mode.
 
-    mojo run -I . examples/frame_modes.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/frame_modes.mojo [path.png]
 
 The page is Frame analysis. The structural view turns the tower's columns
 and beams into a frame. `solve_modes` finds its lowest mode. The frame is

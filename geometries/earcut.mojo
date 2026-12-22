@@ -597,7 +597,7 @@ def _find_hole_bridge(nodes: List[_EarNode], hole: Int, outer: Int) -> Int:
     var p = outer
     var hx = nodes[hole].x
     var hy = nodes[hole].y
-    var qx = -Float64.MAX
+    var qx = -Float64.max
     var infinite = True
     var m = -1
     if _equals(nodes, hole, p):
@@ -624,7 +624,7 @@ def _find_hole_bridge(nodes: List[_EarNode], hole: Int, outer: Int) -> Int:
     var stop = m
     var mx = nodes[m].x
     var my = nodes[m].y
-    var tan_min = Float64.MAX
+    var tan_min = Float64.max
     var unbounded = True
     p = m
     looping = True
@@ -924,10 +924,10 @@ def earcut(
     var min_y = Float64(0)
     var inv_size = Float64(0)
     if len(data) > 160:
-        min_x = Float64.MAX
-        min_y = Float64.MAX
-        var max_x = -Float64.MAX
-        var max_y = -Float64.MAX
+        min_x = Float64.max
+        min_y = Float64.max
+        var max_x = -Float64.max
+        var max_y = -Float64.max
         # earcut starts at the outline's second point, and so does this.
         # The outline holds three points at least here: the loop runs.
         for i in range(2, outer_len, 2):  # pragma: no branch

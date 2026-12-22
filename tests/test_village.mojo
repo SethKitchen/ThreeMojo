@@ -193,7 +193,7 @@ def test_a_large_scan_gets_larger_voxels() raises:
     with assert_raises(contains="voxel"):
         _ = grid_voxel(small, Length(0.0, METER))
     with assert_raises(contains="voxel"):
-        _ = grid_voxel(small, Length(Float32.MAX * 2, METER))
+        _ = grid_voxel(small, Length(Float32.max * 2, METER))
 
 
 def test_linear_splats_turn_colors_to_light() raises:

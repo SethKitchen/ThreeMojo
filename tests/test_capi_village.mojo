@@ -86,7 +86,7 @@ from renderers.game_gpu import (
 from std.math import inf
 from std.os import getenv, remove, setenv, unsetenv
 from std.pathlib import Path
-from std.memory import Layout
+from std.memory import Layout, OpaquePointer, alloc
 from extensions.village.gathering import HERBS
 from std.testing import (
     TestSuite,
@@ -178,7 +178,7 @@ def _state(app: Handle) -> Pointer[VillageApp, MutUntrackedOrigin]:
 
 def _hash(app: Handle) -> UInt64:
     """Draw the app, and return the 64-bit FNV-1a hash of the frame."""
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var hash = UInt64(14695981039346656037)
     for index in range(FRAME_BYTES):
         var byte = UInt64(bytes.unsafe_offset(index).unsafe_load())
@@ -291,7 +291,7 @@ def test_an_app_has_its_size_and_a_frame_of_the_village() raises:
     var app = _make()
     assert_equal(tm_width(app), Int32(WIDTH))
     assert_equal(tm_height(app), Int32(HEIGHT))
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var first = bytes.unsafe_offset(0).unsafe_load()
     var differs = False
     for index in range(FRAME_BYTES):
@@ -494,7 +494,7 @@ def _make_gpu() raises -> Handle:
 
 def _color_address(app: Handle) -> Int64:
     """Return where a prepared frame's colors go, as an address."""
-    return tm_village_pointers(app)[unsafe_offset=POINTER_COLOR]
+    return tm_village_pointers(app).value()[unsafe_offset=POINTER_COLOR]
 
 
 def _paint(app: Handle, gray: UInt8):
@@ -502,12 +502,12 @@ def _paint(app: Handle, gray: UInt8):
     sky, into the images that the prepared frame names."""
     var colors = Pointer[UInt8, MutUntrackedOrigin](
         unsafe_from_address=Int(
-            tm_village_pointers(app)[unsafe_offset=POINTER_COLOR]
+            tm_village_pointers(app).value()[unsafe_offset=POINTER_COLOR]
         )
     )
     var depths = Pointer[Float32, MutUntrackedOrigin](
         unsafe_from_address=Int(
-            tm_village_pointers(app)[unsafe_offset=POINTER_DEPTH]
+            tm_village_pointers(app).value()[unsafe_offset=POINTER_DEPTH]
         )
     )
     for index in range(FRAME_BYTES):
@@ -522,7 +522,7 @@ def _finished(app: Handle) raises -> UInt64:
     _step(app, 2)
     assert_equal(tm_village_prepare(app), Int32(1))
     _paint(app, 120)
-    var bytes = tm_village_finish(app)
+    var bytes = tm_village_finish(app).value()
     var hash = UInt64(14695981039346656037)
     for index in range(FRAME_BYTES):
         var byte = UInt64(bytes.unsafe_offset(index).unsafe_load())
@@ -595,16 +595,16 @@ def test_a_prepared_frame_is_described_to_the_host() raises:
     assert_true(_state(app)[].gpu)
     _step(app, 3)
     assert_equal(tm_village_prepare(app), Int32(1))
-    var ints = tm_village_ints(app)
+    var ints = tm_village_ints(app).value()
     assert_equal(Int(ints[unsafe_offset=INT_WIDTH]), WIDTH)
     assert_equal(Int(ints[unsafe_offset=INT_HEIGHT]), HEIGHT)
     assert_true(Int(ints[unsafe_offset=INT_TRIANGLES]) > 0)
     assert_true(Int(ints[unsafe_offset=INT_VERTICES]) > 0)
     assert_equal(
-        tm_village_floats(app)[unsafe_offset=FLOAT_EXPOSURE],
+        tm_village_floats(app).value()[unsafe_offset=FLOAT_EXPOSURE],
         _state(app)[].game.fast.exposure,
     )
-    var addresses = tm_village_pointers(app)
+    var addresses = tm_village_pointers(app).value()
     assert_true(addresses[unsafe_offset=POINTER_VERTICES] != 0)
     assert_true(addresses[unsafe_offset=POINTER_CORNERS] != 0)
     # The images that the host writes into are the game's own.
@@ -624,7 +624,7 @@ def test_a_frame_that_a_gpu_drew_is_finished_on_the_cpu() raises:
     _step(app, 2)
     assert_equal(tm_village_prepare(app), Int32(1))
     _paint(app, 120)
-    var bytes = tm_village_finish(app)
+    var bytes = tm_village_finish(app).value()
     # The finished frame is the window's.
     assert_equal(Int(bytes), Int(_state(app)[].game.window.pixels.unsafe_ptr()))
     assert_equal(len(_state(app)[].game.window.pixels), FRAME_BYTES)
@@ -643,10 +643,11 @@ def test_a_frame_that_a_gpu_drew_is_finished_on_the_cpu() raises:
     _step(app, 1)
     assert_equal(tm_village_prepare(app), Int32(1))
     assert_true(
-        Int(tm_village_pointers(app)[unsafe_offset=POINTER_COLOR]) != first
+        Int(tm_village_pointers(app).value()[unsafe_offset=POINTER_COLOR])
+        != first
     )
     _paint(app, 120)
-    _ = tm_village_finish(app)
+    _ = tm_village_finish(app).value()
     tm_destroy(app)
 
 
@@ -676,7 +677,7 @@ def test_a_frame_that_cannot_be_finished_is_the_last_one() raises:
     _paint(app, 120)
     # The weather needs a depth for each pixel.
     _state(app)[].game.gpu_image.depth = List[Float32](length=1, fill=0)
-    var bytes = tm_village_finish(app)
+    var bytes = tm_village_finish(app).value()
     var hash = UInt64(14695981039346656037)
     for index in range(FRAME_BYTES):
         var byte = UInt64(bytes.unsafe_offset(index).unsafe_load())
@@ -722,7 +723,7 @@ def _prepared(app: Handle, ticks: Int = 3) raises:
 def _grays(app: Handle) -> Int:
     """Count the pixels of the finished frame that are the flat gray that
     `_paint` wrote."""
-    var bytes = tm_village_finish(app)
+    var bytes = tm_village_finish(app).value()
     var grays = 0
     for index in range(WIDTH * HEIGHT):
         if bytes.unsafe_offset(index * 4).unsafe_load() == 120:
@@ -747,7 +748,7 @@ def test_a_host_takes_the_passes_only_for_a_gpu() raises:
 def test_a_frame_without_the_passes_asks_for_the_depths() raises:
     var app = _make_gpu()
     _prepared(app)
-    var ints = tm_village_ints(app)
+    var ints = tm_village_ints(app).value()
     assert_equal(Int(ints[unsafe_offset=INT_DEPTH]), 1)
     assert_equal(Int(ints[unsafe_offset=INT_PASSES]), 0)
     assert_false(_state(app)[].game.gpu_post.on)
@@ -759,9 +760,9 @@ def test_the_passes_are_described_to_the_host() raises:
     var app = _make_passes(23, Int(RAIN.value))
     _look(app, 180)
     _prepared(app)
-    var ints = tm_village_ints(app)
-    var floats = tm_village_floats(app)
-    var addresses = tm_village_pointers(app)
+    var ints = tm_village_ints(app).value()
+    var floats = tm_village_floats(app).value()
+    var addresses = tm_village_pointers(app).value()
     assert_equal(Int(ints[unsafe_offset=INT_PASSES]), 1)
     assert_equal(Int(ints[unsafe_offset=INT_DEPTH]), 0)
     assert_equal(Int(ints[unsafe_offset=INT_NIGHT_ON]), 1)
@@ -817,14 +818,14 @@ def test_by_day_with_the_pond_out_of_view_there_is_no_night_and_no_water() raise
     # Turned to the side, the player has the pond behind them.
     _look(app, 90)
     _prepared(app)
-    var ints = tm_village_ints(app)
+    var ints = tm_village_ints(app).value()
     assert_equal(Int(ints[unsafe_offset=INT_PASSES]), 1)
     assert_equal(Int(ints[unsafe_offset=INT_NIGHT_ON]), 0)
     assert_equal(Int(ints[unsafe_offset=INT_WATER_ON]), 0)
     # The water's tables are not made while the pond is out of view.
     assert_equal(_state(app)[].game.gpu_post.upload.surface_made, 0)
     assert_almost_equal(
-        tm_village_floats(app)[unsafe_offset=FLOAT_COVER_BRIGHT], 1
+        tm_village_floats(app).value()[unsafe_offset=FLOAT_COVER_BRIGHT], 1
     )
     tm_destroy(app)
 
@@ -893,7 +894,7 @@ def test_passes_that_cannot_be_prepared_are_refused() raises:
     # A host that gives the passes back gets the depths again.
     assert_equal(tm_village_passes(app, 0), Int32(1))
     assert_equal(tm_village_prepare(app), Int32(1))
-    assert_equal(Int(tm_village_ints(app)[unsafe_offset=INT_DEPTH]), 1)
+    assert_equal(Int(tm_village_ints(app).value()[unsafe_offset=INT_DEPTH]), 1)
     assert_false(_state(app)[].game.gpu_post.on)
     tm_destroy(app)
 
@@ -923,7 +924,7 @@ def test_keys_pause_the_game_and_show_the_map() raises:
 
 def test_an_app_gives_its_host_the_village_s_sound() raises:
     var app = _make()
-    var room = alloc(Layout[Float32](count=400)).unsafe_leak()
+    var room = alloc(Layout[Float32](length=400)).unsafe_leak()
     for k in range(400):
         room.unsafe_offset(k).unsafe_write(9)
     assert_equal(tm_village_audio(app, room, Int32(200)), Int32(200))
@@ -1054,16 +1055,16 @@ def test_null_handles_and_audio_buffers_are_ignored() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(KEY_DOWN), Int32(0), Int32(0), Int32(KEY_SPACE))
     tm_step(empty, Int32(16000))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
     assert_equal(tm_village_audio(empty, no_samples, Int32(16)), Int32(0))
     assert_equal(tm_village_passes(empty, Int32(1)), Int32(0))
     assert_equal(tm_village_prepare(empty), Int32(0))
-    assert_equal(Int(tm_village_ints(empty)), 0)
-    assert_equal(Int(tm_village_floats(empty)), 0)
-    assert_equal(Int(tm_village_pointers(empty)), 0)
-    assert_equal(Int(tm_village_finish(empty)), 0)
+    assert_false(Bool(tm_village_ints(empty)))
+    assert_false(Bool(tm_village_floats(empty)))
+    assert_false(Bool(tm_village_pointers(empty)))
+    assert_false(Bool(tm_village_finish(empty)))
     var app = _make()
     assert_equal(tm_village_audio(app, no_samples, Int32(16)), Int32(0))
     tm_destroy(app)

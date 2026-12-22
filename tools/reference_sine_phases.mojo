@@ -384,8 +384,8 @@ def run(root: String, write: Bool) raises -> Tuple[Int, String]:
         raise Error("phase oracle changed at higher precision")
     var path = Path(root + "/" + FIXTURE)
     var original = path.read_text()
-    var start = original.find(BEGIN)
-    var stop = original.find(END, start)
+    var start = original.find(BEGIN).or_else(-1)
+    var stop = original.find(END, start).or_else(-1)
     if start < 0 or stop < 0:
         raise Error("the generated block is missing from " + FIXTURE)
     stop += String(END).byte_length()

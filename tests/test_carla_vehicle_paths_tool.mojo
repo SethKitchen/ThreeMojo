@@ -38,7 +38,7 @@ def _remove(root: String) raises:
 
 def _touch(path: String) raises:
     """Write an empty file, making its directories."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash > 0:
         var made = run_program(["mkdir", "-p", String(path[byte=:slash])], 10)
         if made.status != 0:
@@ -220,7 +220,7 @@ def test_the_command_prints_a_path_and_refuses_bad_use() raises:
     var failed = _cli("blueprint", root, "Missing/No")
     assert_equal(failed.status, 1)
     assert_true(failed.errors.startswith("carla_vehicle_paths:"))
-    assert_true(failed.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in failed.errors)
     _remove(root)
 
 

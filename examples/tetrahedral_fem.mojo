@@ -5,7 +5,7 @@
 
 """A steel cantilever of ten-node tetrahedra, bent by a load at its tip.
 
-    mojo run -I . examples/tetrahedral_fem.mojo [out/tetrahedral-fem.png]
+    mojo run --num-threads 1 -I . examples/tetrahedral_fem.mojo [out/tetrahedral-fem.png]
 
 The page is Tetrahedral FEM. The beam is 600 mm long and 60 mm square,
 clamped at x = 0, and meshed with quadratic tetrahedra. A force of 20 kN

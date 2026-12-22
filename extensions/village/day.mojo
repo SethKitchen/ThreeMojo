@@ -362,7 +362,7 @@ struct DayCycle(ImplicitlyCopyable):
                 _night_rows(
                     image.depth.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     image.pixels.unsafe_ptr().unsafe_origin_cast[
                         MutAnyOrigin
                     ](),
@@ -435,7 +435,7 @@ def star_at(d: Vector3) -> Float32:
 
 
 __async def _night_rows(
-    depth: Pointer[Float32, ImmutAnyOrigin],
+    depth: Pointer[Float32, ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
     w: Int,
     h: Int,

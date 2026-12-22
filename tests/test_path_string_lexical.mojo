@@ -26,7 +26,7 @@ def _parts(text: String) -> List[String]:
         var tail = String(rest[byte=1:])
         rest = tail
     while rest != "":
-        var cut = rest.find("/")
+        var cut = rest.find("/").or_else(-1)
         var part = rest
         if cut >= 0:
             part = String(rest[byte=:cut])
@@ -53,7 +53,7 @@ def _unaliased(root: String) -> Bool:
                 return False
         except:
             return False
-        var cut = path.rfind("/")
+        var cut = path.rfind("/").or_else(-1)
         if cut <= 0:
             return True
         var parent = String(path[byte=:cut])
@@ -61,7 +61,7 @@ def _unaliased(root: String) -> Bool:
 
 
 def _regular(root: String, relative: String) raises -> String:
-    if relative.find("\0") >= 0:
+    if "\0" in relative:
         raise Error("ValueError: embedded null byte")
     var parts = _parts(relative)
     var absolute = False
@@ -165,7 +165,7 @@ def test_an_unsafe_path_is_refused() raises:
             "//file",
         ]:
             var message = _message(root, relative)
-            assert_true(message.find("unsafe input path") >= 0, relative)
+            assert_true("unsafe input path" in message, relative)
     finally:
         _finish(root)
 
@@ -178,15 +178,15 @@ def test_a_missing_directory_or_null_path_is_refused() raises:
         put(_join(root, "file"), "fixture\n")
         put(_join(root, "nested/file"), "fixture\n")
         var missing = _message(root, "missing")
-        assert_true(missing.find("No such file") >= 0)
+        assert_true("No such file" in missing)
         var directory = _message(root, "nested")
-        assert_true(directory.find("not a regular file") >= 0)
+        assert_true("not a regular file" in directory)
         var child = _message(root, "file/child")
-        assert_true(child.find("Not a directory") >= 0)
+        assert_true("Not a directory" in child)
         var null_name = _message(root, "\0")
-        assert_true(null_name.find("embedded null byte") >= 0)
+        assert_true("embedded null byte" in null_name)
         var null_inside = _message(root, "nul\0name")
-        assert_true(null_inside.find("embedded null byte") >= 0)
+        assert_true("embedded null byte" in null_inside)
     finally:
         _finish(root)
 
@@ -199,13 +199,13 @@ def test_a_symlink_input_or_a_linked_root_is_refused() raises:
         put(_join(root, "file"), "fixture\n")
         symlink(_join(root, "nested"), _join(root, "alias"))
         var linked = _message(root, "alias/file")
-        assert_true(linked.find("symlink input: alias/file") >= 0)
+        assert_true("symlink input: alias/file" in linked)
         var parent = _tree()
         try:
             var alias = _join(parent, "root")
             symlink(root, alias)
             var rooted = _message(alias, "file")
-            assert_true(rooted.find("symbolic root or ancestor") >= 0)
+            assert_true("symbolic root or ancestor" in rooted)
         finally:
             _finish(parent)
     finally:

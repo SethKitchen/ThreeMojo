@@ -3,7 +3,7 @@
 
 """Compare renderer sorting with its previous insertion implementation.
 
-Run `mojo run -I . bench/renderer_sort_bench.mojo`. Each row is the best
+Run `mojo run --num-threads 1 -I . bench/renderer_sort_bench.mojo`. Each row is the best
 of three runs on sorted or reverse-depth draws with one render order. Inputs are
 copied before timing. Output is checked against the previous algorithm.
 This measures sorting only, not frame rendering.

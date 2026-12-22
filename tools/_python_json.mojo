@@ -1231,7 +1231,8 @@ def _format_repr(negative: Bool, digits: String, point: Int) -> String:
         var exponent = point - 1
         var magnitude = String(abs(exponent))
         if magnitude.byte_length() < 2:
-            magnitude = "0" + magnitude
+            var padded = "0" + magnitude
+            magnitude = padded^
         return (
             sign + mantissa + "e" + ("-" if exponent < 0 else "+") + magnitude
         )
@@ -1295,7 +1296,7 @@ def _float_node(
     var text = String(unsafe_from_utf8=digits)
     var place = count + exponent
     if place > 310:
-        node.number = Float64.MAX * 2
+        node.number = Float64.max * 2
         if negative:
             node.number = -node.number
         node.text = "-inf" if negative else "inf"
@@ -1442,13 +1443,13 @@ def _scan(data: Span[UInt8, _], begin: Int) raises -> PyJson:
             value = doc.new_bool(False)
             at += 5
         elif c == 0x4E and at + 2 < n and _word(data, at, "NaN"):
-            value = doc.new_float(Float64.MAX * 2 - Float64.MAX * 2)
+            value = doc.new_float(Float64.max * 2 - Float64.max * 2)
             at += 3
         elif c == 0x49 and at + 7 < n and _word(data, at, "Infinity"):
-            value = doc.new_float(Float64.MAX * 2)
+            value = doc.new_float(Float64.max * 2)
             at += 8
         elif c == 0x2D and at + 8 < n and _word(data, at, "-Infinity"):
-            value = doc.new_float(-(Float64.MAX * 2))
+            value = doc.new_float(-(Float64.max * 2))
             at += 9
         else:
             var number = _match_number(data, at)

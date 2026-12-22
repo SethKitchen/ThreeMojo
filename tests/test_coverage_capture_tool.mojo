@@ -61,7 +61,7 @@ def test_a_past_deadline_exits_124() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("PAST_OK") >= 0)
+    assert_true("PAST_OK" in ran.output)
 
 
 def test_a_short_deadline_stops_sleep() raises:
@@ -148,12 +148,12 @@ def test_progress_reports_the_first_probe_and_a_running_line() raises:
         merge_errors=False,
     )
     assert_equal(ran.status, 0)
-    assert_true(ran.output.find("start;") >= 0)
-    assert_true(ran.output.find("waiting for probes") >= 0)
-    assert_true(ran.output.find("first probe;") >= 0)
-    assert_true(ran.output.find("runtime probes observed") >= 0)
-    assert_true(ran.output.find("running;") >= 0)
-    assert_true(ran.output.find("complete (exit 0)") >= 0)
+    assert_true("start;" in ran.output)
+    assert_true("waiting for probes" in ran.output)
+    assert_true("first probe;" in ran.output)
+    assert_true("runtime probes observed" in ran.output)
+    assert_true("running;" in ran.output)
+    assert_true("complete (exit 0)" in ran.output)
 
 
 def test_a_missing_command_prints_aborted() raises:
@@ -171,7 +171,7 @@ def test_a_missing_command_prints_aborted() raises:
         merge_errors=False,
     )
     assert_true(ran.status != 0)
-    assert_true(ran.output.find("aborted;") >= 0)
+    assert_true("aborted;" in ran.output)
 
 
 def _words() -> List[String]:
@@ -198,10 +198,8 @@ def test_phase_header_is_canonical_json() raises:
     # The digest covers the command as ASCII JSON, escapes included.
     var escaped: List[String] = ['café "q"', "x"]
     assert_true(
-        _header_json("s", escaped).find(
-            "405b7fd75fb122be5b60e35925752eb839cff89ac6427324f5b23e27c07a89db"
-        )
-        >= 0
+        "405b7fd75fb122be5b60e35925752eb839cff89ac6427324f5b23e27c07a89db"
+        in _header_json("s", escaped)
     )
 
 
@@ -406,9 +404,9 @@ def test_a_bad_branch_is_not_rewritten_as_false() raises:
         20.0,
         merge_errors=False,
     )
-    assert_true(ran.output.find("STATUS 0\n") < 0)
-    assert_true(ran.output.find("COVBRANCH:m:4:F") < 0)
-    assert_true(ran.output.find("Malformed branch outcome") >= 0)
+    assert_true("STATUS 0\n" not in ran.output)
+    assert_true("COVBRANCH:m:4:F" not in ran.output)
+    assert_true("Malformed branch outcome" in ran.output)
 
 
 def test_a_failed_suite_keeps_its_diagnostics_and_status() raises:
@@ -438,10 +436,10 @@ def test_a_failed_suite_keeps_its_diagnostics_and_status() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("STATUS 7") >= 0)
-    assert_true(ran.output.find("FILE failed assertion") >= 0)
-    assert_true(ran.output.find("failed assertion") >= 0)
-    assert_true(ran.output.find("error detail") >= 0)
+    assert_true("STATUS 7" in ran.output)
+    assert_true("FILE failed assertion" in ran.output)
+    assert_true("failed assertion" in ran.output)
+    assert_true("error detail" in ran.output)
 
 
 def test_a_failing_reporter_returns_its_status() raises:
@@ -550,7 +548,7 @@ def test_private_roots_follow_tmpdir_and_stay_separate() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("SEPARATE_OK") >= 0)
+    assert_true("SEPARATE_OK" in ran.output)
 
 
 def test_capture_removes_the_private_root_after_every_outcome() raises:
@@ -614,7 +612,7 @@ def test_capture_removes_the_private_root_after_every_outcome() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("CLEAN_OK") >= 0)
+    assert_true("CLEAN_OK" in ran.output)
 
 
 def _worker() -> String:
@@ -685,7 +683,7 @@ def _tree_stopped(root: String, status: Int, want: Int) raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("TREE_OK") >= 0)
+    assert_true("TREE_OK" in ran.output)
 
 
 def test_a_deadline_stops_the_child_and_the_grandchild() raises:
@@ -764,7 +762,7 @@ def test_a_signal_during_startup_stops_the_command() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("SIGNAL_OK") >= 0)
+    assert_true("SIGNAL_OK" in ran.output)
 
 
 def test_cancellation_stops_the_child_and_the_grandchild() raises:
@@ -797,7 +795,7 @@ def test_cancellation_stops_the_child_and_the_grandchild() raises:
         20.0,
         merge_errors=False,
     )
-    if ran.status != 0 and ran.output.find("/") < 0:
+    if ran.status != 0 and "/" not in ran.output:
         raise Error(ran.output + ran.errors)
     var root = String(ran.output.strip())
     var status = Int(String(Path(root + "/status").read_text().strip()))
@@ -835,7 +833,7 @@ def test_a_bad_probe_stops_the_child_and_the_grandchild() raises:
         raise Error(ran.output + ran.errors)
     var status = Int(String(Path(root + "/status").read_text().strip()))
     var err = Path(root + "/tool.err").read_text()
-    if status != 1 or err.find("Legacy compound coverage is ambiguous") < 0:
+    if status != 1 or "Legacy compound coverage is ambiguous" not in err:
         raise Error(String(status) + "\n" + err)
     _tree_stopped(root, status, 1)
 
@@ -903,7 +901,7 @@ def test_a_stale_phase_file_is_replaced() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("STALE_OK") >= 0)
+    assert_true("STALE_OK" in ran.output)
 
 
 def test_an_ambient_phase_path_is_not_given_to_the_command() raises:
@@ -936,22 +934,22 @@ def test_an_ambient_phase_path_is_not_given_to_the_command() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("AMBIENT_OK") >= 0)
+    assert_true("AMBIENT_OK" in ran.output)
 
 
 def test_the_capture_recipe_uses_one_group_budget() raises:
     var text = Path("Makefile").read_text()
-    var start = text.find("coverage-capture:\n")
-    var end = text.find("\ncoverage-report:")
+    var start = text.find("coverage-capture:\n").or_else(-1)
+    var end = text.find("\ncoverage-report:").or_else(-1)
     assert_true(start >= 0 and end > start)
     var recipe = String(text[byte=start:end])
-    assert_true(recipe.find("coverage_group --seconds $(COV_BUDGET) --") >= 0)
-    assert_equal(recipe.find("alarm shift"), -1)
+    assert_true("coverage_group --seconds $(COV_BUDGET) --" in recipe)
+    assert_equal(recipe.find("alarm shift").or_else(-1), -1)
     var needle = "$(TOOL) coverage_io capture"
     var count = 0
     var rest = recipe
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             break
         count += 1
@@ -1021,7 +1019,7 @@ def test_a_failed_phase_setup_keeps_the_program_result() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("PHASE_OK") >= 0)
+    assert_true("PHASE_OK" in ran.output)
 
 
 def test_a_failed_phase_setup_keeps_a_bad_probe() raises:
@@ -1054,7 +1052,7 @@ def test_a_failed_phase_setup_keeps_a_bad_probe() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("PARSER_OK") >= 0)
+    assert_true("PARSER_OK" in ran.output)
 
 
 def _worker_lines() -> String:
@@ -1135,7 +1133,7 @@ def test_an_archive_failure_stops_the_child_and_the_grandchild() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("ARCHIVE_OK") >= 0)
+    assert_true("ARCHIVE_OK" in ran.output)
 
 
 def test_a_slow_start_stays_outside_the_capture_budget() raises:
@@ -1183,7 +1181,7 @@ def test_a_slow_start_stays_outside_the_capture_budget() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("DEADLINE_OK") >= 0)
+    assert_true("DEADLINE_OK" in ran.output)
 
 
 def test_usage_exits_2() raises:
@@ -1193,7 +1191,7 @@ def test_usage_exits_2() raises:
         merge_errors=False,
     )
     assert_equal(ran.status, 2)
-    assert_true(ran.errors.find("usage: coverage_io capture ") >= 0)
+    assert_true("usage: coverage_io capture " in ran.errors)
 
 
 def main() raises:

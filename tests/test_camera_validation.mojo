@@ -24,7 +24,7 @@ def _perspective() raises -> PerspectiveCamera:
 
 def _bad_numbers() -> List[Float32]:
     """Return NaN and both infinities."""
-    return [nan[DType.float32](), Float32.MAX * 2, -Float32.MAX * 2]
+    return [nan[DType.float32](), Float32.max * 2, -Float32.max * 2]
 
 
 def test_perspective_construction_refuses_nonfinite_frustums() raises:
@@ -183,7 +183,7 @@ def test_stereo_rejects_overflow_and_collapsed_eye_frustums() raises:
     var old_left = stereo.left
     var old_right = stereo.right
     stereo.aspect = 2
-    camera.aspect = Float32.MAX
+    camera.aspect = Float32.max
     with assert_raises():
         stereo.update(camera, Scene())
     camera = _perspective()

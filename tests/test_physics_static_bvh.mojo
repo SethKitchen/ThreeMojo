@@ -45,7 +45,7 @@ def _box(x: Float32, y: Float32, z: Float32, r: Float32 = 0.5) -> Box3:
 def _oracle(tree: _SnapshotBVH, query: Box3) raises:
     var found = List[Int]()
     _ = tree.overlap(query, found)
-    stable_sort[_less](found)
+    stable_sort(found, _less)
     var next = 0
     for i in range(len(tree.boxes)):
         if tree.boxes[i].intersects_box(query):
@@ -58,7 +58,7 @@ def _oracle(tree: _SnapshotBVH, query: Box3) raises:
 def _ray_oracle(tree: _SnapshotBVH, ray: Ray) raises:
     var found = List[Int]()
     _ = tree.ray(ray, found)
-    stable_sort[_less](found)
+    stable_sort(found, _less)
     var next = 0
     for i in range(len(tree.boxes)):
         if ray.intersects_box(tree.boxes[i]):
@@ -252,7 +252,7 @@ def _check_world(mut world: PhysicsWorld) raises:
         var query = boxes[a]
         query.expand_by_scalar(world.margin)
         _ = tree.overlap(query, found)
-        stable_sort[_less](found)
+        stable_sort(found, _less)
         var position = 0
         for b in range(len(boxes)):
             var in_bounds = query.intersects_box(boxes[b])

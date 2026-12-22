@@ -5,7 +5,7 @@
 
 """A box with a ring of round points around it and two sprites beside it.
 
-    mojo run -I . examples/sprites.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/sprites.mojo [path.png]
 
 The page is Points and sprites. The points orbit the box and shrink as
 they swing behind it, because their size is attenuated by distance: a

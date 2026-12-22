@@ -1416,7 +1416,8 @@ def ictf_bytes(
     for index in range(identities):
         var label = String(index)
         while label.byte_length() < 3:
-            label = "0" + label
+            var padded = "0" + label
+            label = padded^
         var points = read_obj(
             folder + "/identity" + label + ".obj"
         ).points.copy()

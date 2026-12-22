@@ -59,7 +59,7 @@ def _box(source: List[Float32], w: Int, h: Int, across: Bool) -> List[Float32]:
             _box_task(
                 source.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 blurred.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 w,
                 h,
@@ -74,7 +74,7 @@ def _box(source: List[Float32], w: Int, h: Int, across: Bool) -> List[Float32]:
 
 
 __async def _box_task(
-    src: Pointer[Float32, ImmutAnyOrigin],
+    src: Pointer[Float32, ImmAnyOrigin],
     dest: MutPointer[Float32, MutAnyOrigin],
     w: Int,
     h: Int,
@@ -129,10 +129,10 @@ def linear_table() -> List[Float32]:
 
 
 __async def _bright_task(
-    pixels: Pointer[UInt8, ImmutAnyOrigin],
+    pixels: Pointer[UInt8, ImmAnyOrigin],
     width: Int,
     height: Int,
-    linear: Pointer[Float32, ImmutAnyOrigin],
+    linear: Pointer[Float32, ImmAnyOrigin],
     threshold: Float32,
     small: MutPointer[Float32, MutAnyOrigin],
     small_width: Int,
@@ -172,9 +172,9 @@ __async def _bright_task(
 __async def _glow_task(
     pixels: MutPointer[UInt8, MutAnyOrigin],
     width: Int,
-    linear: Pointer[Float32, ImmutAnyOrigin],
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
-    blurred: Pointer[Float32, ImmutAnyOrigin],
+    linear: Pointer[Float32, ImmAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
+    blurred: Pointer[Float32, ImmAnyOrigin],
     small_width: Int,
     strength: Float32,
     first: Int,
@@ -251,7 +251,7 @@ def bloom(
     var reading = (
         linear.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var tasks = max(1, min(available_workers() * 2, sh))
     var counts = List[Int](length=tasks, fill=0)
@@ -261,7 +261,7 @@ def bloom(
             _bright_task(
                 image.pixels.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 w,
                 h,
                 reading,
@@ -292,10 +292,10 @@ def bloom(
                 reading,
                 Pointer(to=bytes)
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 blurred.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 sw,
                 strength,
                 t * h // tasks,
@@ -362,22 +362,22 @@ def ground_mist(
                 image.pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 image.depth.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 w,
                 h,
                 Pointer(to=inverse)
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 camera.position,
                 base,
                 thickness,
                 FloatColor(srgb=color),
                 linear.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=bytes)
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 t,
                 t * h // tasks,
@@ -405,7 +405,7 @@ def _mist_shares[
     x: Int,
     z: SIMD[DType.float32, n],
     width: Int,
-    inverse: Pointer[Matrix4, ImmutAnyOrigin],
+    inverse: Pointer[Matrix4, ImmAnyOrigin],
     rows: SIMD[DType.float32, 4],
     eye: Vector3,
     base: Float32,
@@ -435,8 +435,8 @@ def _veil(
     p: Int,
     share: Float32,
     mist: FloatColor,
-    linear: Pointer[Float32, ImmutAnyOrigin],
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    linear: Pointer[Float32, ImmAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
 ):
     """Blend one pixel toward the mist by its share."""
     var r = linear[unsafe_offset=Int(pixels[unsafe_offset=p])]
@@ -449,16 +449,16 @@ def _veil(
 
 __async def _mist_task(
     pixels: MutPointer[UInt8, MutAnyOrigin],
-    depth: Pointer[Float32, ImmutAnyOrigin],
+    depth: Pointer[Float32, ImmAnyOrigin],
     width: Int,
     height: Int,
-    inverse: Pointer[Matrix4, ImmutAnyOrigin],
+    inverse: Pointer[Matrix4, ImmAnyOrigin],
     eye: Vector3,
     base: Float32,
     thickness: Float32,
     mist: FloatColor,
-    linear: Pointer[Float32, ImmutAnyOrigin],
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    linear: Pointer[Float32, ImmAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
     counts: MutPointer[Int, MutAnyOrigin],
     task: Int,
     first: Int,

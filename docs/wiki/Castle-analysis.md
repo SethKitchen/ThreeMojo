@@ -7,7 +7,7 @@
 `examples/wijnendale_simulation.mojo` draws the picture and prints the report. The sun is where it stands over Torhout on 19 October 2026. The figures below are the example's output.
 
 ```bash
-.venv/bin/mojo run -I . examples/wijnendale_simulation.mojo out/wijnendale-simulation.png
+.venv/bin/mojo run --num-threads 1 -I . examples/wijnendale_simulation.mojo out/wijnendale-simulation.png
 ```
 
 Every figure of the plan that no survey gives is marked as an estimate. The wall of the donjon, the wall of the quay, the weir and the soil are estimates. A project that relied on a figure would measure it.

@@ -44,6 +44,7 @@ function. The game's thread pool needs the runtime that `tm_init` starts, and
 without it `tm_create` crashes.
 """
 
+from std.memory import OpaquePointer
 from std.runtime import initialize_runtime
 from std.sys import stderr
 from window.capi_abi import (
@@ -67,7 +68,7 @@ from window.village_app import (
 
 
 def _app(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) -> Pointer[VillageApp, MutUntrackedOrigin]:
     """View a host's handle as the app it points at.
 
@@ -77,7 +78,7 @@ def _app(
     Returns:
         A pointer to the app.
     """
-    return handle.unsafe_bitcast[VillageApp]()
+    return handle.value().unsafe_bitcast[VillageApp]()
 
 
 @export("tm_abi_version")
@@ -103,7 +104,7 @@ def tm_init() abi("C") -> None:
 @export("tm_create")
 def tm_create(
     width: Int32, height: Int32
-) abi("C") -> OptionalPointer[VillageApp, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[VillageApp, MutUntrackedOrigin]]:
     """Make the game, with a window of a size.
 
     Building the village takes seconds.
@@ -134,14 +135,16 @@ def tm_create(
 
 
 @export("tm_destroy")
-def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
+def tm_destroy(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> None:
     """Keep the game's progress, if it keeps it, and free an app. The handle
     must not be used again.
 
     Args:
         handle: A handle from `tm_create`.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     # The game keeps its progress as it ends, if it keeps it anywhere. A
@@ -156,7 +159,7 @@ def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
 
 @export("tm_event")
 def tm_event(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     kind: Int32,
     x: Int32,
     y: Int32,
@@ -178,7 +181,7 @@ def tm_event(
         detail: The key code of a key event, or the button of a pointer
             event.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var what = Int(kind)
     if what == POINTER_DOWN or what == POINTER_MOVE or what == POINTER_UP:
@@ -192,7 +195,7 @@ def tm_event(
 
 @export("tm_step")
 def tm_step(
-    handle: OpaquePointer[MutUntrackedOrigin], microseconds: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], microseconds: Int32
 ) abi("C") -> None:
     """Move an app on by a time delta.
 
@@ -204,15 +207,15 @@ def tm_step(
         handle: A handle from `tm_create`.
         microseconds: The time since the last step, in microseconds.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     _app(handle)[].advance(Int(microseconds))
 
 
 @export("tm_frame")
 def tm_frame(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
     """Draw the village and return the frame.
 
     A frame that cannot be drawn is the last one that could.
@@ -225,7 +228,7 @@ def tm_frame(
         `tm_width * tm_height * 4` bytes. It stays valid until the next
         call on this app.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[UInt8]()
     var app = _app(handle)
     app[].draw()
@@ -235,7 +238,9 @@ def tm_frame(
 
 
 @export("tm_width")
-def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_width(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame width.
 
     Args:
@@ -244,13 +249,15 @@ def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The width, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].width)
 
 
 @export("tm_height")
-def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_height(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame height.
 
     Args:
@@ -259,15 +266,15 @@ def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The height, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].height)
 
 
 @export("tm_village_audio")
 def tm_village_audio(
-    handle: OpaquePointer[MutUntrackedOrigin],
-    samples: Pointer[Float32, MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+    samples: Optional[Pointer[Float32, MutUntrackedOrigin]],
     frames: Int32,
 ) abi("C") -> Int32:
     """Make the next samples of the village's sound, for a host to play.
@@ -283,14 +290,14 @@ def tm_village_audio(
         How many samples it made on each side: `frames`, or 0 if `frames`
         is out of range. The samples are not changed then.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
-    if Int(samples) == 0:
+    if not samples:
         return 0
     try:
         var made = _app(handle)[].game.audio(Int(frames))
         for k in range(len(made)):
-            samples[unsafe_offset=k] = made[k]
+            samples.value()[unsafe_offset=k] = made[k]
         return Int32(len(made) // 2)
     except:
         return 0
@@ -298,7 +305,7 @@ def tm_village_audio(
 
 @export("tm_village_passes")
 def tm_village_passes(
-    handle: OpaquePointer[MutUntrackedOrigin], on: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], on: Int32
 ) abi("C") -> Int32:
     """Let the host's GPU draw more of the frame, or take that back.
 
@@ -317,7 +324,7 @@ def tm_village_passes(
         1 if the app is one for a GPU, and the passes are as asked. 0 if it
         is not: the CPU draws everything.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     if _app(handle)[].take_passes(on != 0):
         return 1
@@ -326,7 +333,7 @@ def tm_village_passes(
 
 @export("tm_village_prepare")
 def tm_village_prepare(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) abi("C") -> Int32:
     """Prepare the frame that the last step left, for the host's GPU to draw.
 
@@ -338,7 +345,7 @@ def tm_village_prepare(
         the app is not one for a GPU, or the frame cannot be drawn: the host
         then draws nothing, and shows the last frame.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     if _app(handle)[].prepare_gpu():
         return 1
@@ -347,8 +354,8 @@ def tm_village_prepare(
 
 @export("tm_village_ints")
 def tm_village_ints(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[Int64, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[Int64, MutUntrackedOrigin]]:
     """Return the counts and the sizes of the prepared frame.
 
     Args:
@@ -358,7 +365,7 @@ def tm_village_ints(
         `INT_COUNT` integers, by the `INT_*` numbers of `renderers.game_gpu`.
         They stay valid until the next call that prepares a frame.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[Int64]()
     return Pointer[Int64, MutUntrackedOrigin](
         unsafe_from_address=Int(_app(handle)[].frame.ints.unsafe_ptr())
@@ -367,8 +374,8 @@ def tm_village_ints(
 
 @export("tm_village_floats")
 def tm_village_floats(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[Float32, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[Float32, MutUntrackedOrigin]]:
     """Return the scalars of the prepared frame.
 
     Args:
@@ -379,7 +386,7 @@ def tm_village_floats(
         `renderers.game_gpu`. They stay valid until the next call that
         prepares a frame.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[Float32]()
     return Pointer[Float32, MutUntrackedOrigin](
         unsafe_from_address=Int(_app(handle)[].frame.floats.unsafe_ptr())
@@ -388,8 +395,8 @@ def tm_village_floats(
 
 @export("tm_village_pointers")
 def tm_village_pointers(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[Int64, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[Int64, MutUntrackedOrigin]]:
     """Return the addresses of the data of the prepared frame.
 
     Args:
@@ -400,7 +407,7 @@ def tm_village_pointers(
         `renderers.game_gpu`. The data stays valid until the next call that
         prepares a frame.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[Int64]()
     return Pointer[Int64, MutUntrackedOrigin](
         unsafe_from_address=Int(_app(handle)[].frame.pointers.unsafe_ptr())
@@ -409,8 +416,8 @@ def tm_village_pointers(
 
 @export("tm_village_finish")
 def tm_village_finish(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
     """End the frame that the host's GPU drew into the image of the prepared
     frame, and return it.
 
@@ -425,7 +432,7 @@ def tm_village_finish(
         The frame, as `tm_frame` returns it. It stays valid until the next
         call on this app.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[UInt8]()
     var app = _app(handle)
     app[].finish_gpu()

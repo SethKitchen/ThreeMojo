@@ -219,7 +219,7 @@ def test_forest_parameters_are_checked() raises:
     with assert_raises(contains="count"):
         _ = ForestGenerator(p^).build(terrain)
     p = ForestParameters()
-    p.count = Int.MAX
+    p.count = Int.max
     with assert_raises(contains="does not fit"):
         _ = ForestGenerator(p^).build(terrain)
     p = ForestParameters()
@@ -231,7 +231,7 @@ def test_forest_parameters_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         _ = ForestGenerator(p^).build(terrain)
     p = ForestParameters()
-    p.detail = Int.MAX
+    p.detail = Int.max
     with assert_raises(contains="larger than this port"):
         _ = ForestGenerator(p^).build(terrain)
     p = ForestParameters()

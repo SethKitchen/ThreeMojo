@@ -106,13 +106,13 @@ def parse_shard(text: String, mut index: Int, mut count: Int) -> Bool:
     Returns:
         True when both are decimal digits and 1 <= I <= N.
     """
-    var slash = text.find("/")
+    var slash = text.find("/").or_else(-1)
     if slash <= 0 or slash + 1 >= text.byte_length():
         return False
     for byte in text.as_bytes():
         if byte != 47 and not (byte >= 48 and byte <= 57):
             return False
-    if text.find("/", slash + 1) >= 0:
+    if text.find("/", slash + 1).or_else(-1) >= 0:
         return False
     try:
         index = Int(String(text[byte=:slash]))
@@ -182,7 +182,7 @@ def load_costs(path: String) raises -> Dict[String, Float64]:
         if (
             not suite.startswith("tests/test_")
             or not suite.endswith(".mojo")
-            or String(suite[byte=6:]).find("/") >= 0
+            or "/" in String(suite[byte=6:])
             or kind != NUMBER
             or not isfinite(seconds)
             or not seconds > 0

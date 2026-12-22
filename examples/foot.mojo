@@ -5,7 +5,7 @@
 
 """One connected stature-scaled foot, turning under a lamp.
 
-    mojo run -I . examples/foot.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/foot.mojo [path.png]
 
 The page is Foot. A six-foot male right foot stands with bones,
 ligaments and muscles. The program also prints tissue mass and Earth

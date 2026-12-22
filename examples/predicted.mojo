@@ -5,7 +5,7 @@
 
 """A predicted model colored by its pLDDT confidence.
 
-    mojo run -I . examples/predicted.mojo [out/predicted.png]
+    mojo run --num-threads 1 -I . examples/predicted.mojo [out/predicted.png]
 
 The page is Molecular structures. A predicted structure holds the pLDDT
 of each residue in its B-factor column. This model is synthetic: the

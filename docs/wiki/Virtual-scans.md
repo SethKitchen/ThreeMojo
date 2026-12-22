@@ -7,8 +7,8 @@
 `examples/wijnendale_scan.mojo` made the picture's scan. It takes 24 pictures of [Wijnendale Castle](Castle), each with its depth, and keeps one splat for each 15 cm cell of what they see. The pictures take about ten minutes on 24 CPU threads. The scan is a `.splat` file of 116.9 MB, 3,653,318 splats, in meters with y up and z south. A frame draws in 37 ms on the CPU at 800 by 600. On the GPU at 1920 by 1080 from 90 m, it draws in 35 ms.
 
 ```bash
-.venv/bin/mojo run -I . examples/wijnendale_scan.mojo
-.venv/bin/mojo run -I . examples/scan_view.mojo out/castle.png .cache/wijnendale/wijnendale.splat +y 24 0.22
+.venv/bin/mojo run --num-threads 1 -I . examples/wijnendale_scan.mojo
+.venv/bin/mojo run --num-threads 1 -I . examples/scan_view.mojo out/castle.png .cache/wijnendale/wijnendale.splat +y 24 0.22
 ```
 
 The file is in `.cache/wijnendale/`, which git ignores. Give the example a path that ends in `.png`, and it also draws the scan from above the woods to that picture. The gallery makes `out/wijnendale-scan.png` this way.

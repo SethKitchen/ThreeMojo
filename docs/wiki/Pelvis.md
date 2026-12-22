@@ -179,5 +179,5 @@ External genitalia and pubic hair are not modeled. The pelvic organs are not mod
 `examples/pelvis.mojo` draws a six-foot male lower body twice and writes `out/pelvis.png`. The left copy shows bones, ligaments and muscles. The right copy shows one skin. The program also prints the mass of several pelvic parts.
 
 ```bash
-.venv/bin/mojo run -I . examples/pelvis.mojo out/pelvis.png
+.venv/bin/mojo run --num-threads 1 -I . examples/pelvis.mojo out/pelvis.png
 ```

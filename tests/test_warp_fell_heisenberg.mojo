@@ -232,11 +232,11 @@ def test_refusals() raises:
     with assert_raises(contains="scale"):
         bad.check()
     bad = good.copy()
-    bad.strength = Float64.MAX * 10.0
+    bad.strength = Float64.max * 10.0
     with assert_raises(contains="strength"):
         bad.check()
     bad = good.copy()
-    bad.tilt = Float64.MAX * 10.0
+    bad.tilt = Float64.max * 10.0
     with assert_raises(contains="tilt"):
         bad.check()
     var grid = SpacetimeGrid.uniform(1, 1, 1, 1, Duration64(1.0), Length64(1.0))

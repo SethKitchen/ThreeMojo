@@ -128,7 +128,7 @@ def test_images() raises:
 
 
 def test_lut_size_and_storage_are_checked_before_transpose() raises:
-    for size in [Int(1) << 22, Int(1) << 32, Int.MAX]:
+    for size in [Int(1) << 22, Int(1) << 32, Int.max]:
         with assert_raises(contains="size cannot fit"):
             _ = parse_lut_image(List[UInt8](), size)
     for shape in [[1, 1], [4, 2], [2, 4]]:
@@ -142,7 +142,7 @@ def test_lut_size_and_storage_are_checked_before_transpose() raises:
         var image = DecodedImage(shape[0], shape[1], List[UInt8](), SRGB)
         with assert_raises(contains="size below one"):
             _ = lut_image_from(image)
-    var huge = DecodedImage(Int.MAX, 2, List[UInt8](), SRGB)
+    var huge = DecodedImage(Int.max, 2, List[UInt8](), SRGB)
     with assert_raises(contains="image size cannot fit"):
         _ = lut_image_from(huge)
 
@@ -156,7 +156,7 @@ def test_3dl_grid_storage_is_bounded_before_allocation() raises:
         _ = _checked_grid_cells(660562)
     with assert_raises(contains="temporary grid storage"):
         _ = _checked_grid_cells(Int(1) << 20)
-    for size in [Int(1) << 22, Int.MAX]:
+    for size in [Int(1) << 22, Int.max]:
         with assert_raises(contains="size cannot fit"):
             _ = _checked_grid_cells(size)
     with assert_raises(contains="dimensions must be positive"):

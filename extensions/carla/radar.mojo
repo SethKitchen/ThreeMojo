@@ -147,12 +147,12 @@ struct RadarDescription(ImplicitlyCopyable):
                 integer.
         """
         var count = Float64(Float32(self.points_per_second) * tick.to(SECOND))
-        # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+        # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
         # a count. A float below `-2^63` is not one either.
         if (
             not isfinite(count)
-            or count < -Float64(Int.MAX)
-            or count >= Float64(Int.MAX)
+            or count < -Float64(Int.max)
+            or count >= Float64(Int.max)
         ):
             raise Error("A radar point count does not fit in an integer")
         return Int(count)

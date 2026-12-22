@@ -687,14 +687,14 @@ def test_gtao_settings_are_three_js_s_and_checked() raises:
     wide.samples = 16777217
     with assert_raises(contains="larger than this port"):
         check_gtao(wide)
-    wide.samples = Int.MAX
+    wide.samples = Int.max
     with assert_raises(contains="larger than this port"):
         check_gtao(wide)
     wide = GtaoSettings()
     wide.denoise_samples = 16777217
     with assert_raises(contains="larger than this port"):
         check_gtao(wide)
-    wide.denoise_samples = Int.MAX
+    wide.denoise_samples = Int.max
     with assert_raises(contains="larger than this port"):
         check_gtao(wide)
     wide.samples = 16777216
@@ -726,13 +726,13 @@ def test_the_magic_square_and_the_noises() raises:
     with assert_raises(contains="larger than this port"):
         _ = magic_square(4096)
     with assert_raises(contains="larger than this port"):
-        _ = magic_square(Int.MAX - 1)
+        _ = magic_square(Int.max - 1)
     with assert_raises(contains="larger than this port"):
-        _ = magic_square(Int.MAX)
+        _ = magic_square(Int.max)
     with assert_raises(contains="larger than this port"):
         _ = gtao_noise(4096)
     with assert_raises(contains="larger than this port"):
-        _ = gtao_noise(Int.MAX)
+        _ = gtao_noise(Int.max)
     var noise = gtao_noise()
     assert_equal(len(noise), 25)
     for index in range(25):
@@ -743,7 +743,7 @@ def test_the_magic_square_and_the_noises() raises:
     with assert_raises(contains="larger than this port"):
         _ = denoise_noise(1, 4097)
     with assert_raises(contains="larger than this port"):
-        _ = denoise_noise(1, Int.MAX)
+        _ = denoise_noise(1, Int.max)
     var denoise = denoise_noise(3, 4)
     assert_equal(len(denoise), 16)
     for index in range(16):
@@ -753,7 +753,7 @@ def test_the_magic_square_and_the_noises() raises:
     var disk = denoise_disk(4, 1, 1)
     assert_equal(len(disk), 4)
     with assert_raises(contains="larger than this port"):
-        _ = denoise_disk(Int.MAX, 2, 1)
+        _ = denoise_disk(Int.max, 2, 1)
     with assert_raises(contains="larger than this port"):
         _ = denoise_disk(16777217, 1, 1)
     near(disk[0].z, 0)
@@ -805,7 +805,7 @@ def test_gtao_occlusion_is_one_on_the_sky_and_below_one_in_a_corner() raises:
     var up = List[Vector3](length=4, fill=Vector3(0, 0, 1))
     near(gtao_occlusion(sky, up, noise, 0, 0, settings), 1)
     var huge = settings
-    huge.samples = Int.MAX
+    huge.samples = Int.max
     near(gtao_occlusion(sky, up, noise, 0, 0, huge), 1)
     # A noise texel of 0.5, 0.5 names no direction. three.js normalizes a
     # zero vector there and reads NaN; the port samples the pixel itself,

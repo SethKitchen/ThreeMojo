@@ -47,8 +47,8 @@ def test_an_unsimplified_mesh_keeps_one_corner_per_triangle() raises:
         '{"mode":"flat","positions":[[0,0,0],[1,0,0],[0,1,0]],"triangles":[[0,1,2]]}'
     )
     assert_true(doc.startswith('{"positions":'))
-    assert_true(doc.find('"triangles":[[0, 1, 2]]') >= 0)
-    assert_true(doc.find('"normals":') >= 0)
+    assert_true('"triangles":[[0, 1, 2]]' in doc)
+    assert_true('"normals":' in doc)
 
 
 def test_views_must_be_a_list() raises:

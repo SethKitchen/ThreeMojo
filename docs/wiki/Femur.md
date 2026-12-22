@@ -141,5 +141,5 @@ Stature must lie in 1.2 m through 2.5 m. `Sex` must be `MALE` or `FEMALE`. `Body
 `examples/femur.mojo` draws four femurs in a row and writes `out/femur.png`. The row is a five foot female, a five foot six female, a six foot male and a six foot six male. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/femur.mojo out/femur.png
+.venv/bin/mojo run --num-threads 1 -I . examples/femur.mojo out/femur.png
 ```

@@ -5,7 +5,7 @@
 
 """Nine people, each in one design woven or embroidered over the dyes.
 
-    mojo run -I . examples/designs.mojo [path.png] [turn]
+    mojo run --num-threads 1 -I . examples/designs.mojo [path.png] [turn]
 
 The page is Garments, "Designs". Left to right: damask on a gown;
 brocade on a doublet, its trim braided; a tartan kilt; pinstripe

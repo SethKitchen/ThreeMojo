@@ -136,5 +136,5 @@ Across the wrist the hand's skin turns into the arm's, so the two meshes lie on 
 `examples/torso.mojo` draws a six-foot male body twice and writes `out/torso.png`. The left copy shows bones, joint tissues and muscles. The right copy shows the skin. The program also prints the mass of several torso parts.
 
 ```bash
-.venv/bin/mojo run -I . examples/torso.mojo out/torso.png
+.venv/bin/mojo run --num-threads 1 -I . examples/torso.mojo out/torso.png
 ```

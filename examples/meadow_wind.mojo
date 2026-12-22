@@ -5,7 +5,7 @@
 
 """Gusts sweep across the meadow and bend the tall grass, in a loop.
 
-    mojo run -I . examples/meadow_wind.mojo [path.png] [width height]
+    mojo run --num-threads 1 -I . examples/meadow_wind.mojo [path.png] [width height]
 
 The page is Why grass is drawn in clusters. The camera stands still, so
 the wind is all that moves. The wind repeats itself every `LOOP` seconds,

@@ -462,7 +462,7 @@ def splat_scan_kernel(
     var sums = stack_allocation[
         _SCAN_THREADS,
         Scalar[DType.int32],
-        address_space=AddressSpace.SHARED,
+        address_space=AddressSpace.shared,
     ]()
     var t = Int(thread_idx.x)
     var n = Int(count)
@@ -651,7 +651,7 @@ def splat_tile_place_kernel(
 def _fill[
     dtype: DType, origin: Origin
 ](
-    context: DeviceContext, host: Pointer[Scalar[dtype], origin], count: Int
+    context: DeviceContext[], host: Pointer[Scalar[dtype], origin], count: Int
 ) raises -> DeviceBuffer[dtype]:
     """Make a device buffer hold a host array, through a pinned buffer.
 
@@ -731,7 +731,7 @@ struct GpuSplatScene(Movable):
     clearing, project, depth sort, tile counts, the wait for the lists' length,
     tile placement, fill, the picture's return, and last the host's own
     preparation before any launch."""
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then the context."""

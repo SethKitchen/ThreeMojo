@@ -529,8 +529,8 @@ def test_window_and_report_edges() raises:
     assert_equal(len(window), 1)
     assert_equal(unmet(step), 0)
     var text = report(step)
-    assert_true(text.find("Hazards: none listed") >= 0)
-    assert_true(text.find("every requirement met") >= 0)
+    assert_true("Hazards: none listed" in text)
+    assert_true("every requirement met" in text)
     # Two bounds that cannot both hold: no window.
     step.add(above(KINETIC, _t(800), "hot", "src"))
     step.add(below(ENGINEERING, _t(600), "cool", "src"))
@@ -539,12 +539,12 @@ def test_window_and_report_edges() raises:
     assert_equal(len(operating_window(step)), 0)
     assert_equal(unmet(step), 1)
     text = report(step)
-    assert_true(text.find("Window: none in 300.0 K") >= 0)
-    assert_true(text.find("1 requirement(s) not met") >= 0)
-    assert_true(text.find("[NOT MET] kinetic: hot") >= 0)
-    assert_true(text.find("[met] engineering: cool") >= 0)
-    assert_true(text.find("[do] engineering: do it") >= 0)
-    assert_true(text.find("Hazards: burn") >= 0)
+    assert_true("Window: none in 300.0 K" in text)
+    assert_true("1 requirement(s) not met" in text)
+    assert_true("[NOT MET] kinetic: hot" in text)
+    assert_true("[met] engineering: cool" in text)
+    assert_true("[do] engineering: do it" in text)
+    assert_true("Hazards: burn" in text)
 
 
 # --- recipes ----------------------------------------------------------------
@@ -578,13 +578,13 @@ def test_kroll_route() raises:
 
 def test_kroll_report() raises:
     var text = report(kroll_reduction())
-    assert_true(text.find("Reduce TiCl4 with magnesium (Kroll)") >= 0)
-    assert_true(text.find("Hazards: toxic gas, pyrophoric, burn") >= 0)
-    assert_true(text.find("every requirement met") >= 0)
-    assert_true(text.find("Fact: Ti + O2(g) -> TiO2: dG -") >= 0)
-    assert_true(text.find(", proceeds") >= 0)
+    assert_true("Reduce TiCl4 with magnesium (Kroll)" in text)
+    assert_true("Hazards: toxic gas, pyrophoric, burn" in text)
+    assert_true("every requirement met" in text)
+    assert_true("Fact: Ti + O2(g) -> TiO2: dG -" in text)
+    assert_true(", proceeds" in text)
     var chlorinate = report(titanium_chlorination())
-    assert_true(chlorinate.find("does not proceed") >= 0)
+    assert_true("does not proceed" in chlorinate)
 
 
 def test_diamond_recipe() raises:

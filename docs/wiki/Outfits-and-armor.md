@@ -281,7 +281,7 @@ A player saves a look and puts it on again, on the same body or another. `outfit
 `examples/armory.mojo` dresses a peasant woman, a man-at-arms and a knight, each of their own build. It hangs a cloak on the peasant, a shield and a sword on the man-at-arms, and a sword on the knight. The three walk while the camera turns round them. It writes `out/armory.png`.
 
 ```bash
-.venv/bin/mojo run -I . examples/armory.mojo out/armory.png
+.venv/bin/mojo run --num-threads 1 -I . examples/armory.mojo out/armory.png
 ```
 
 ## Tests

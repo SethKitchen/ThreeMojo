@@ -71,7 +71,7 @@ def test_playback_changes_the_named_target_run() raises:
 
 
 def test_invalid_target_indices_leave_animations_unchanged() raises:
-    for index in [-1, 5, Int.MAX]:
+    for index in [-1, 5, Int.max]:
         var scene = make_scene()
         var blend = MorphBlendMesh(MeshIndex(0), scene)
         scene.meshes[0].morph_target_dictionary["broken1"] = index

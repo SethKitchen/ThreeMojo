@@ -175,7 +175,7 @@ def _map_texels(size: Int, factor: Int) raises -> Int:
     Raises:
         Error: If the product does not fit in an integer.
     """
-    if size > (Int.MAX // factor) // size:
+    if size > (Int.max // factor) // size:
         raise Error("A shadow map is larger than this port reads")
     return factor * size * size
 

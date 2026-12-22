@@ -1346,8 +1346,8 @@ struct _Loader(Movable):
             if len(bytes) == 0 and self.video_name(other) == name:
                 bytes = self.video_bytes(other)
         if len(bytes) == 0:
-            var file = String(name[byte = name.rfind("\\") + 1 :])
-            if file == "" or file.find(":") >= 0:
+            var file = String(name[byte = name.rfind("\\").or_else(-1) + 1 :])
+            if file == "" or ":" in file:
                 raise Error("FBX: only a relative image path is read: " + name)
             bytes = Path(
                 confined_path(self.directory, file, "FBX")

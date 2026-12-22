@@ -136,7 +136,7 @@ def test_the_tool_writes_the_compacted_buffer() raises:
     assert_equal(len(output), 8)
     assert_equal(Int(output[0]), 0xAA)
     assert_equal(Int(output[4]), 0xBB)
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     _ = run_program(["rm", "-rf", directory], 10)
 
 

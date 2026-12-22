@@ -181,7 +181,7 @@ def test_the_command_writes_the_merged_files() raises:
     assert_equal(len(written), 6)
     assert_equal(Int(written[3]), 0)
     assert_equal(Int(written[4]), 4)
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_vehicle_merge"],
         30,

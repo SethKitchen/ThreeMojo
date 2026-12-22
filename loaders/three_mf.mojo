@@ -299,7 +299,7 @@ def _kept_metadata(name: String) -> Bool:
 
 def _local(name: String) -> String:
     """Return an element's name without its prefix."""
-    var colon = name.find(":")
+    var colon = name.find(":").or_else(-1)
     if colon < 0:
         return name
     return String(name[byte = colon + 1 :])
@@ -1100,11 +1100,11 @@ def _entry_role(name: String) -> Int:
         name.as_bytes(), length - 11, length - 5, "_rels/"
     ) and name.endswith("rels"):
         return 0
-    var rels_at = name.find("3D/_rels/")
+    var rels_at = name.find("3D/_rels/").or_else(-1)
     if rels_at >= 0 and length >= rels_at + 20 and name.endswith(".model.rels"):
         return 1
     if name.startswith("3D/") and name.endswith(".model"):
-        if String(name[byte=3:]).find("/") < 0:
+        if "/" not in String(name[byte=3:]):
             return 2
         return 3
     if name.startswith("3D/Texture/") or name.startswith("3D/Textures/"):
@@ -1172,7 +1172,7 @@ def parse_3mf(
             loader.build_object(part, id, assets)
     var start = -1
     for target in targets:
-        var dot = target.rfind(".")
+        var dot = target.rfind(".").or_else(-1)
         if start < 0 and String(target[byte = dot + 1 :]).lower() == "model":
             var name = String(target[byte=1:])
             for part in range(len(loader.parts)):  # pragma: no branch

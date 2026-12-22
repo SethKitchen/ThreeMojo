@@ -114,7 +114,7 @@ def test_the_command_prints_the_paths_and_refuses_bad_use() raises:
     var failed = _cli(root + "/missing.uasset")
     assert_equal(failed.status, 1)
     assert_true(failed.errors.startswith("carla_vehicle_refs:"))
-    assert_true(failed.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in failed.errors)
     _remove(root)
 
 

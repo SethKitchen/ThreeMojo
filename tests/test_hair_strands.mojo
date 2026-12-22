@@ -88,7 +88,7 @@ def test_a_changed_groom_count_this_port_cannot_grow_is_refused() raises:
     spec.guides = 20001
     with assert_raises(contains="guides"):
         _ = groom_hair(dims, spec)
-    spec.guides = Int.MAX
+    spec.guides = Int.max
     with assert_raises(contains="guides"):
         _ = groom_hair(dims, spec)
     spec.guides = 4
@@ -98,7 +98,7 @@ def test_a_changed_groom_count_this_port_cannot_grow_is_refused() raises:
     spec.followers = 65
     with assert_raises(contains="followers"):
         _ = groom_hair(dims, spec)
-    spec.followers = Int.MAX
+    spec.followers = Int.max
     with assert_raises(contains="followers"):
         _ = groom_hair(dims, spec)
     spec.followers = 0
@@ -108,7 +108,7 @@ def test_a_changed_groom_count_this_port_cannot_grow_is_refused() raises:
     spec.root_tries = 16777217
     with assert_raises(contains="larger than this port"):
         _ = groom_hair(dims, spec)
-    spec.root_tries = Int.MAX
+    spec.root_tries = Int.max
     with assert_raises(contains="larger than this port"):
         _ = groom_hair(dims, spec)
 

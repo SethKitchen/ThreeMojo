@@ -5,7 +5,7 @@
 
 """An Ellingham diagram, computed from the NASA data in the catalog.
 
-    mojo run -I . examples/ellingham.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/ellingham.mojo [path.png]
 
 The page is Process chemistry. Each line is the standard Gibbs energy of
 an oxidation per mole of O2, from 300 to 2000 K. A lower line is a more

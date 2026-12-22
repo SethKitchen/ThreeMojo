@@ -102,10 +102,10 @@ def _reference(values: List[String], flags: String) raises -> List[Float64]:
         if bytes[v] == 49:
             doses.append(Float64(Float32(atof(values[1 + v]))))
 
-    def hotter(a: Float64, b: Float64) capturing -> Bool:
+    def hotter(a: Float64, b: Float64) -> Bool:
         return a > b
 
-    stable_sort[hotter](doses)
+    stable_sort(doses, hotter)
     var n = len(doses)
     var sum = 0.0
     for d in doses:

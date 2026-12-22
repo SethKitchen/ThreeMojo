@@ -80,7 +80,7 @@ def fixed(value: Float64, decimals: Int) raises -> String:
     """
     if decimals < 0 or decimals > 10:
         raise Error("A number takes 0 to 10 decimals")
-    if not (value > -Float64.MAX and value < Float64.MAX):
+    if not (value > -Float64.max and value < Float64.max):
         raise Error("A value must be finite")
     return js_to_fixed(value, decimals)
 
@@ -109,7 +109,7 @@ def feet_inches(length: Length64, denominator: Int) raises -> String:
     ):
         raise Error("A denominator must be 1, 2, 4, 8 or 16")
     var inches = length.to(INCH64)
-    if not (inches >= 0 and inches < Float64.MAX):
+    if not (inches >= 0 and inches < Float64.max):
         raise Error("A length must be zero or more and finite")
     var units = Int(floor(inches * Float64(denominator) + 0.5))
     var per_foot = 12 * denominator

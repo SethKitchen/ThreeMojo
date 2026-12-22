@@ -40,8 +40,8 @@ def test_each_id_is_a_version_4_uuid() raises:
         String(variant),
     )
     var source = Path("Makefile").read_text()
-    assert_true(source.find("$(TOOL) format_run_id") >= 0)
-    assert_true(source.find("import uuid") < 0)
+    assert_true("$(TOOL) format_run_id" in source)
+    assert_true("import uuid" not in source)
 
 
 def main() raises:

@@ -5,7 +5,7 @@
 
 """A morph target sphere pulses beside a gyroscope.
 
-    mojo run -I . examples/flipbook.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/flipbook.mojo [path.png]
 
 The page is Animated objects. `MorphBlendMesh` plays three named targets
 on the sphere, tall then wide then flat, as one flip-book. The bar turns.

@@ -172,7 +172,7 @@ def _indexed_ray(
     var ray = Ray(source_ray.origin, source_ray.direction)
     var best = snapshot._mesh_hit(ray, 1000, BodyId(-1))
     _ = tree.ray(ray, found)
-    stable_sort[_less](found)
+    stable_sort(found, _less)
     for entry in found:
         var hit = snapshot._shape_hit(ray, entry)
         if not hit:
@@ -388,7 +388,7 @@ def _dynamic_query(
                 pairs += 1
                 checksum += min(a, b) * len(boxes) + max(a, b)
                 keys.append(min(rank, other) * len(boxes) + max(rank, other))
-    stable_sort[_less](keys)
+    stable_sort(keys, _less)
     return (visited, pairs, checksum)
 
 
@@ -742,8 +742,8 @@ def _check_tree(a: _SnapshotBVH, b: _SnapshotBVH, rays: List[Ray]) raises:
     for ray in rays:
         _ = a.ray(ray, first)
         _ = b.ray(ray, second)
-        stable_sort[_less](first)
-        stable_sort[_less](second)
+        stable_sort(first, _less)
+        stable_sort(second, _less)
         assert_equal(first, second)
 
 

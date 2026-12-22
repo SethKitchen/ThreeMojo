@@ -94,8 +94,8 @@ def _blocks(span: Float32, cell: Float32) raises -> Int:
             stores, including after the block is widened to fine cells.
     """
     var count = ceil(Float64(span) / (Float64(cell) * Float64(BLOCK)))
-    # `Int.MAX // BLOCK` keeps `blocks * BLOCK` inside an integer.
-    if not isfinite(count) or count <= 0 or count > Float64(Int.MAX // BLOCK):
+    # `Int.max // BLOCK` keeps `blocks * BLOCK` inside an integer.
+    if not isfinite(count) or count <= 0 or count > Float64(Int.max // BLOCK):
         raise Error("A surface net is larger than this port builds")
     return Int(count)
 
@@ -338,7 +338,7 @@ def _sample_indices(
 __async def _sample_task[
     F: DistanceField
 ](
-    field: Pointer[F, ImmutAnyOrigin],
+    field: Pointer[F, ImmAnyOrigin],
     grid: _Grid,
     values: MutPointer[Float32, MutAnyOrigin],
     pending: MutPointer[Int, MutAnyOrigin],
@@ -363,7 +363,7 @@ __async def _sample_task[
 __async def _vertex_task[
     F: DistanceField
 ](
-    field: Pointer[F, ImmutAnyOrigin],
+    field: Pointer[F, ImmAnyOrigin],
     grid: _Grid,
     values: Pointer[List[Float32], MutAnyOrigin],
     crossed: MutPointer[Int, MutAnyOrigin],
@@ -483,7 +483,7 @@ def mesh_surface[
     var nx = bx * BLOCK + 1
     var ny = by * BLOCK + 1
     var nz = bz * BLOCK + 1
-    if nx > Int.MAX // ny or nx * ny > Int.MAX // nz:
+    if nx > Int.max // ny or nx * ny > Int.max // nz:
         raise Error("A surface net is larger than this port builds")
     var grid = _Grid(start, cell, bx * BLOCK, by * BLOCK, bz * BLOCK)
     var total = nx * ny * nz
@@ -512,7 +512,7 @@ def mesh_surface[
     for task in range(tasks):  # pragma: no branch
         samplers.create_task(
             _sample_task(
-                Pointer(to=field).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=field).unsafe_origin_cast[ImmAnyOrigin](),
                 grid,
                 values.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 pending.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
@@ -543,7 +543,7 @@ def mesh_surface[
     for task in range(tasks):  # pragma: no branch
         placers.create_task(
             _vertex_task(
-                Pointer(to=field).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=field).unsafe_origin_cast[ImmAnyOrigin](),
                 grid,
                 Pointer(to=values).unsafe_origin_cast[MutAnyOrigin](),
                 crossed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

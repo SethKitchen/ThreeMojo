@@ -5,7 +5,7 @@
 
 """Measure the village game's frames at a quality preset, by stage.
 
-    mojo run -I . bench/village_game_bench.mojo [PRESET [WIDTH HEIGHT [FRAMES]]]
+    mojo run --num-threads 1 -I . bench/village_game_bench.mojo [PRESET [WIDTH HEIGHT [FRAMES]]]
 
 PRESET is `low`, `medium`, `high` or `ultra`, `low` by default. The
 window is 1920 by 1080 pixels unless given, and the walk lasts 240 frames

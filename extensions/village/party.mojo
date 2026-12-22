@@ -216,7 +216,7 @@ struct MemberIntent(ImplicitlyCopyable):
     # taunts; the way it dodges, of no length for none; and whether it
     # revives the fallen member near it.
     var attack: CombatMove
-    var guard: Bool
+    var guarding: Bool
     var taunt: Bool
     var dodge: Vector3
     var revive: Bool
@@ -356,7 +356,7 @@ struct PartyMind(Copyable, Movable):
                     out.dodge = away
                 return out
             if held and inside(zone, sight.at, ZONE_MARGIN):
-                out.guard = True
+                out.guarding = True
                 return out
         if sight.stack:
             var there = sight.stack.value()

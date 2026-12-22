@@ -62,7 +62,7 @@ Put the credits section at the end of `assets/building_scans/ATTRIBUTION.md`, in
 ## 5. Fit the scan
 
 ```bash
-.venv/bin/mojo run -I . examples/building_scan.mojo out/stone-chapel.png stone-chapel
+.venv/bin/mojo run --num-threads 1 -I . examples/building_scan.mojo out/stone-chapel.png stone-chapel
 ```
 
 Read the report. Check that each storey's height and plan match the place. Check the notes, and correct the frame in the manifest if the model stands on its side. To see the scan itself, draw it from all sides with `examples/scan_view.mojo out/view.png stone-chapel`. Add `auto` after the id to let [`estimate_up`](Cleaning-and-orienting-scans#find-the-up-axis) find the up axis. Most scenes on SuperSplat have up along -y.

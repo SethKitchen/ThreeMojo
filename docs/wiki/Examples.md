@@ -6,7 +6,7 @@ Run one by hand:
 
 ```bash
 mkdir -p out
-.venv/bin/mojo run -I . examples/cubes.mojo out/cubes.png
+.venv/bin/mojo run --num-threads 1 -I . examples/cubes.mojo out/cubes.png
 ```
 
 | Example | Output | Page |
@@ -154,10 +154,10 @@ mkdir -p out
 `pelvis.mojo`, `torso.mojo`, `arm.mojo`, `hand.mojo`, `head.mojo`, `genomes.mojo`, `family.mojo`, `expressions.mojo`, `talking.mojo` and `hairstyles.mojo` take a mesh quality after the path: `low`, `medium`, `high` or `xhigh`. See [Mesh quality](Mesh-quality).
 
 ```bash
-.venv/bin/mojo run -I . examples/torso.mojo out/torso.png low
+.venv/bin/mojo run --num-threads 1 -I . examples/torso.mojo out/torso.png low
 ```
 
-`make animation` does not render the two CARLA examples. Run them by hand: `mojo run -I . examples/carla.mojo out/carla.png` and `mojo run -I . examples/carla_town.mojo out/carla_town.png`.
+`make animation` does not render the two CARLA examples. Run them by hand: `mojo run --num-threads 1 -I . examples/carla.mojo out/carla.png` and `mojo run --num-threads 1 -I . examples/carla_town.mojo out/carla_town.png`.
 
 `viewer.mojo` writes no file. It opens a window in the terminal, and `make viewer` runs it. See [Windowing and controls](Windowing-and-controls).
 

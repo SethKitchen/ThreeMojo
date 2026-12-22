@@ -676,11 +676,7 @@ struct ActorBlueprint(Copyable, Movable, Writable):
         # A split gives one part at least.
         for tag in tags.split(","):  # pragma: no branch
             var t = String(tag)
-            var seen = False
-            for have in self.tags:
-                if have == t:
-                    seen = True
-            if not seen:
+            if t not in self.tags:
                 self.tags.append(t)
         self.attributes = attributes^
 
@@ -1853,7 +1849,8 @@ def pedestrian_catalog() -> List[PedestrianParameters]:
     for n in range(15, 52):  # pragma: no branch
         var id = String(n)
         while id.byte_length() < 4:
-            id = "0" + id
+            var padded = "0" + id
+            id = padded^
         out.append(
             PedestrianParameters(
                 _RAW_SI,

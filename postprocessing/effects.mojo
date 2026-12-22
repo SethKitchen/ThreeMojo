@@ -1390,7 +1390,7 @@ def texture_overlay(
     """
     if width < 1 or height < 1:
         raise Error("A texture overlay must be at least one pixel each way")
-    if width > Int.MAX // height:
+    if width > Int.max // height:
         raise Error("A texture overlay is larger than this port builds")
     var texels = List[FloatColor](capacity=width * height)
     var y = 0

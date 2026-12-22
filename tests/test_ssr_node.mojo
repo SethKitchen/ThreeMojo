@@ -113,7 +113,7 @@ def test_the_attachment_keeps_what_a_write_gives() raises:
 def test_the_settings_are_checked() raises:
     check_ssr_node(SsrNodeSettings())
     var bad = SsrNodeSettings()
-    bad.quality = Float32.MAX * 2
+    bad.quality = Float32.max * 2
     with assert_raises(contains="finite"):
         check_ssr_node(bad)
     bad = SsrNodeSettings()
@@ -136,7 +136,7 @@ def test_the_settings_are_checked() raises:
     bad.blur_quality = 2048
     with assert_raises(contains="larger than this port"):
         check_ssr_node(bad)
-    bad.blur_quality = Int.MAX
+    bad.blur_quality = Int.max
     with assert_raises(contains="larger than this port"):
         check_ssr_node(bad)
     with assert_raises(contains="positive"):
@@ -429,7 +429,7 @@ def test_the_composer_runs_an_ssr_node_pass() raises:
 def test_each_ssr_number_must_be_finite() raises:
     for field in range(6):
         var bad = SsrNodeSettings()
-        var infinity = Float32.MAX * 2
+        var infinity = Float32.max * 2
         if field == 0:
             bad.max_distance = Length(infinity, METER)
         elif field == 1:
@@ -465,7 +465,7 @@ def test_an_ssr_blur_must_fit() raises:
     with assert_raises(contains="larger than this port"):
         _ = ssr_node_blur(source, 1, 1, 2048, 1)
     with assert_raises(contains="larger than this port"):
-        _ = ssr_node_blur(source, 1, 1, Int.MAX, 1)
+        _ = ssr_node_blur(source, 1, 1, Int.max, 1)
     _ = colors^
 
 
@@ -507,7 +507,7 @@ def test_a_ray_with_only_vertical_projection_overflow_reflects_nothing() raises:
 def test_the_stochastic_settings_are_checked() raises:
     for field in range(8):
         var bad = SsrNodeSettings()
-        var infinity = Float32.MAX * 2
+        var infinity = Float32.max * 2
         var message = String("mirror bias")
         if field == 0:
             bad.mirror_bias = -0.1

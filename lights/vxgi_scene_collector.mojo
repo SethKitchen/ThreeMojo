@@ -168,7 +168,7 @@ def _wrapped(coordinate: Float32, mode: Wrap) -> Float32:
     # A mirrored repeat: an odd tile runs backward. A coordinate past an
     # integer has no stable tile, so it is read at zero.
     var wide = Float64(coordinate)
-    if not (wide < Float64(Int.MAX)) or wide <= -Float64(Int.MAX):
+    if not (wide < Float64(Int.max)) or wide <= -Float64(Int.max):
         return 0
     var tile = Int(floor(wide))
     if abs(tile) % 2 == 1:

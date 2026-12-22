@@ -6,7 +6,7 @@
 """A scanned building drawn with levels of detail, in meters, with its frame
 rate measured.
 
-    mojo run -I . examples/scan_view.mojo PATH.png SCAN [UP] [FRAMES] [DISTANCE] [WIDTH] [HEIGHT] [PIXELS]
+    mojo run --num-threads 1 -I . examples/scan_view.mojo PATH.png SCAN [UP] [FRAMES] [DISTANCE] [WIDTH] [HEIGHT] [PIXELS]
 
 SCAN is the id of a cached scan in `assets/building_scans/manifest.json`,
 or the path of a scan file of any format that `extensions.scan.files`

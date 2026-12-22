@@ -30,6 +30,7 @@ group, and the tool then exits with 128 + N and prints nothing.
 """
 
 from std.ffi import c_int, external_call
+from std.memory import OpaquePointer
 from std.os import getenv, listdir, stat
 from std.os.path import exists, isdir, isfile, realpath
 from std.sys import CompilationTarget, argv, exit, stderr
@@ -227,7 +228,7 @@ def file_identity(
 
 def _parent(path: String) -> String:
     """Return a path's parent directory, as `PurePath.parent` does."""
-    var at = path.rfind("/")
+    var at = path.rfind("/").or_else(-1)
     if at <= 0:
         return "/" if at == 0 else "."
     return String(path[byte=:at])
@@ -261,7 +262,7 @@ def find_driver(compiler: String) raises -> String:
     """
     if not isfile(compiler):
         raise Error("FileNotFoundError: no compiler")
-    var slash = compiler.rfind("/")
+    var slash = compiler.rfind("/").or_else(-1)
     var bin = "." if slash < 0 else String(compiler[byte=:slash])
     if bin.byte_length() == 0:
         bin = "/"
@@ -926,7 +927,7 @@ def parse_options(arguments: List[String]) -> Options:
         var name = String()
         var value = Optional[String](None)
         if word.startswith("--"):
-            var at = word.find("=")
+            var at = word.find("=").or_else(-1)
             var stem = word if at < 0 else String(word[byte=:at])
             if at >= 0:
                 value = String(word[byte = at + 1 :])

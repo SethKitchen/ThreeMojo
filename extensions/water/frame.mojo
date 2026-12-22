@@ -221,8 +221,8 @@ struct _SurfaceHit(ImplicitlyCopyable):
 
 
 __async def _write_task(
-    hdr: Pointer[List[Float32], ImmutAnyOrigin],
-    shown: Pointer[List[Bool], ImmutAnyOrigin],
+    hdr: Pointer[List[Float32], ImmAnyOrigin],
+    shown: Pointer[List[Bool], ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
     drawn: MutPointer[Int, MutAnyOrigin],
     clock: Duration,
@@ -285,8 +285,8 @@ def _write_rows(
 
 __async def _depth_task(
     plan: _ComposePlan,
-    surface: Pointer[SurfaceField, ImmutAnyOrigin],
-    ripples: Pointer[RippleField, ImmutAnyOrigin],
+    surface: Pointer[SurfaceField, ImmAnyOrigin],
+    ripples: Pointer[RippleField, ImmAnyOrigin],
     depth: MutPointer[Float32, MutAnyOrigin],
     shown: MutPointer[Bool, MutAnyOrigin],
     width: Int,
@@ -592,9 +592,9 @@ def _fill_from_grid(
             _fill_task(
                 hdr.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 mixed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                shown.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                shown.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 width,
                 height,
                 step,
@@ -608,9 +608,9 @@ def _fill_from_grid(
 
 
 __async def _fill_task(
-    hdr: Pointer[Float32, ImmutAnyOrigin],
+    hdr: Pointer[Float32, ImmAnyOrigin],
     mixed: MutPointer[Float32, MutAnyOrigin],
-    shown: Pointer[Bool, ImmutAnyOrigin],
+    shown: Pointer[Bool, ImmAnyOrigin],
     width: Int,
     height: Int,
     step: Int,
@@ -716,15 +716,15 @@ def _radiance_band(
             _radiance_task(
                 look,
                 aspect,
-                Pointer(to=surface).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=ripples).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=caustics).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=bed).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=surface).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=ripples).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=caustics).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=bed).unsafe_origin_cast[ImmAnyOrigin](),
                 clock,
                 sun,
                 width,
                 height,
-                Pointer(to=shown).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=shown).unsafe_origin_cast[ImmAnyOrigin](),
                 hdr.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 first + task * count // tasks,
                 first + (task + 1) * count // tasks,
@@ -737,15 +737,15 @@ def _radiance_band(
 __async def _radiance_task(
     look: CameraLook,
     aspect: Float32,
-    surface: Pointer[SurfaceField, ImmutAnyOrigin],
-    ripples: Pointer[RippleField, ImmutAnyOrigin],
-    caustics: Pointer[CausticField, ImmutAnyOrigin],
-    bed: Pointer[PebbleBed, ImmutAnyOrigin],
+    surface: Pointer[SurfaceField, ImmAnyOrigin],
+    ripples: Pointer[RippleField, ImmAnyOrigin],
+    caustics: Pointer[CausticField, ImmAnyOrigin],
+    bed: Pointer[PebbleBed, ImmAnyOrigin],
     clock: Duration,
     sun: Vector3,
     width: Int,
     height: Int,
-    shown: Pointer[List[Bool], ImmutAnyOrigin],
+    shown: Pointer[List[Bool], ImmAnyOrigin],
     hdr: MutPointer[Float32, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -838,9 +838,9 @@ def _graded_image(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _grade_task(
-                Pointer(to=hdr).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=glare).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=bloom).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=hdr).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=glare).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=bloom).unsafe_origin_cast[ImmAnyOrigin](),
                 width,
                 height,
                 clock,
@@ -855,9 +855,9 @@ def _graded_image(
 
 
 __async def _grade_task(
-    hdr: Pointer[List[Float32], ImmutAnyOrigin],
-    glare: Pointer[List[Float32], ImmutAnyOrigin],
-    bloom: Pointer[List[Float32], ImmutAnyOrigin],
+    hdr: Pointer[List[Float32], ImmAnyOrigin],
+    glare: Pointer[List[Float32], ImmAnyOrigin],
+    bloom: Pointer[List[Float32], ImmAnyOrigin],
     width: Int,
     height: Int,
     clock: Duration,
@@ -2153,9 +2153,9 @@ struct WaterScene(Movable):
             group.create_task(
                 _depth_task(
                     plan,
-                    Pointer(to=surface).unsafe_origin_cast[ImmutAnyOrigin](),
+                    Pointer(to=surface).unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=self._ripples).unsafe_origin_cast[
-                        ImmutAnyOrigin
+                        ImmAnyOrigin
                     ](),
                     image.depth.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     shown.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
@@ -2187,8 +2187,8 @@ struct WaterScene(Movable):
         for task in range(tasks):  # pragma: no branch
             group.create_task(
                 _write_task(
-                    Pointer(to=hdr).unsafe_origin_cast[ImmutAnyOrigin](),
-                    Pointer(to=shown).unsafe_origin_cast[ImmutAnyOrigin](),
+                    Pointer(to=hdr).unsafe_origin_cast[ImmAnyOrigin](),
+                    Pointer(to=shown).unsafe_origin_cast[ImmAnyOrigin](),
                     image.pixels.unsafe_ptr().unsafe_origin_cast[
                         MutAnyOrigin
                     ](),
@@ -2422,7 +2422,7 @@ def _quantized_image(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _quantize_task(
-                Pointer(to=graded).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=graded).unsafe_origin_cast[ImmAnyOrigin](),
                 pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 width,
                 task * height // tasks,
@@ -2434,7 +2434,7 @@ def _quantized_image(
 
 
 __async def _quantize_task(
-    graded: Pointer[List[Float32], ImmutAnyOrigin],
+    graded: Pointer[List[Float32], ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
     width: Int,
     first: Int,
@@ -2484,7 +2484,7 @@ def _highlights(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _highlight_task(
-                Pointer(to=hdr).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=hdr).unsafe_origin_cast[ImmAnyOrigin](),
                 out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 width,
                 height,
@@ -2499,7 +2499,7 @@ def _highlights(
 
 
 __async def _highlight_task(
-    hdr: Pointer[List[Float32], ImmutAnyOrigin],
+    hdr: Pointer[List[Float32], ImmAnyOrigin],
     result: MutPointer[Float32, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -2521,7 +2521,7 @@ def _highlight_rows(
     past: Int,
     scale: Float32 = 1.0,
 ):
-    var image = RadianceView[AddressSpace.GENERIC](
+    var image = RadianceView[AddressSpace.generic](
         hdr.unsafe_ptr().unsafe_origin_cast[UntrackedOrigin[mut=False]](),
         width,
         height,
@@ -2550,7 +2550,7 @@ def _blur(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _blur_task(
-                Pointer(to=src).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=src).unsafe_origin_cast[ImmAnyOrigin](),
                 out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 width,
                 height,
@@ -2564,7 +2564,7 @@ def _blur(
 
 
 __async def _blur_task(
-    src: Pointer[List[Float32], ImmutAnyOrigin],
+    src: Pointer[List[Float32], ImmAnyOrigin],
     result: MutPointer[Float32, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -2584,7 +2584,7 @@ def _blur_rows(
     first: Int,
     past: Int,
 ):
-    var image = RadianceView[AddressSpace.GENERIC](
+    var image = RadianceView[AddressSpace.generic](
         src.unsafe_ptr().unsafe_origin_cast[UntrackedOrigin[mut=False]](),
         width,
         height,

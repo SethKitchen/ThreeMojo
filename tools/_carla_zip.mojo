@@ -26,6 +26,7 @@ readers refuse a ZIP64 archive.
 """
 
 from std.ffi import OwnedDLHandle
+from std.memory import OpaquePointer
 from std.sys import CompilationTarget
 
 from tools._owned_process import c_text

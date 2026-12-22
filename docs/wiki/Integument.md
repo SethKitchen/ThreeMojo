@@ -112,5 +112,5 @@ skin_report.mass.to(GRAM)
 `examples/integument.mojo` draws one six foot male right leg. The layers are skin and hair. It writes `out/integument.png`. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/integument.mojo out/integument.png
+.venv/bin/mojo run --num-threads 1 -I . examples/integument.mojo out/integument.png
 ```

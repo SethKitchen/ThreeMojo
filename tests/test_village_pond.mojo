@@ -409,8 +409,8 @@ def test_a_mirror_image_is_kept_by_depth_then_by_source() raises:
     assert_equal(_mirror_key(-0.0, 4), _mirror_key(0.0, 4))
     assert_true(_mirror_key(0.5, 3) < _mirror_key(0.5, 4))
     # No depth, or one past the floats, is never kept.
-    assert_equal(_mirror_key(inf[DType.float32](), 1), UInt64.MAX)
-    assert_equal(_mirror_key(nan[DType.float32](), 1), UInt64.MAX)
+    assert_equal(_mirror_key(inf[DType.float32](), 1), UInt64.max)
+    assert_equal(_mirror_key(nan[DType.float32](), 1), UInt64.max)
 
 
 def test_a_pond_look_is_checked() raises:

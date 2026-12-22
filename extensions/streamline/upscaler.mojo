@@ -151,9 +151,9 @@ struct SpatialUpscaler(Upscaler):
             raise Error("A render must be at least one pixel each way")
         if output.width < render.width or output.height < render.height:
             raise Error("The output must be at least as large as the render")
-        if render.width > Int.MAX // render.height:
+        if render.width > Int.max // render.height:
             raise Error("A render is larger than this port upscales")
-        if output.width > Int.MAX // output.height:
+        if output.width > Int.max // output.height:
             raise Error("An output is larger than this port upscales")
         if len(colors) != render.width * render.height:
             raise Error("The colors must fill the render")

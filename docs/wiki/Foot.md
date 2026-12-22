@@ -167,5 +167,5 @@ Physical hair radius is an authored adult mean. The mesh draws a wider shaft so 
 `examples/foot.mojo` draws one six foot male right foot and writes `out/foot.png`. `examples/limb.mojo` draws that foot on its leg, with skin and without it. It writes `out/limb.png`. Run the foot gallery with:
 
 ```bash
-.venv/bin/mojo run -I . examples/foot.mojo out/foot.png
+.venv/bin/mojo run --num-threads 1 -I . examples/foot.mojo out/foot.png
 ```

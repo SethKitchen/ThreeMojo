@@ -844,7 +844,7 @@ def ceil_power_of_two(value: Int) raises -> Int:
     )
     var power = 1
     while power < value:
-        if power > Int.MAX // 2:
+        if power > Int.max // 2:
             raise Error("The power of two above this value does not fit in Int")
         power <<= 1
     return power
@@ -883,9 +883,9 @@ def _difference_fits(high: Int, low: Int) -> Bool:
         Whether the difference fits.
     """
     if low > 0:
-        return high >= Int.MIN + low
+        return high >= Int.min + low
     if low < 0:
-        return high <= Int.MAX + low
+        return high <= Int.max + low
     return True
 
 
@@ -977,7 +977,7 @@ struct SeededRandom(Copyable, Movable):
         var unit = self.next()
         if _difference_fits(high, low):
             var diff = high - low
-            if diff < Int.MAX:
+            if diff < Int.max:
                 return low + Int(floor(unit * Float64(diff + 1)))
         if high < low:
             return low

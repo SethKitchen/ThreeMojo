@@ -5,7 +5,7 @@
 
 """Three tomatoes, scanned as 445,409 Gaussian splats, with the camera circling.
 
-    mojo run -I . examples/tomatoes.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/tomatoes.mojo [path.png]
 
 This is the three.js example `webgpu_gaussian_splat`, with its tomato scan.
 `read_spz` decodes `assets/tomatoes/tomatoes.v4.spz`. The camera stands where the example puts it: on

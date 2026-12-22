@@ -60,7 +60,7 @@ def _expect_denial(
     except error:
         denied = True
         var text = String(error)
-        if text.find(errno_text) < 0:
+        if errno_text not in text:
             raise Error(text)
     assert_true(denied)
     assert_equal(waits, waited)

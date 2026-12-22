@@ -313,7 +313,7 @@ struct ValueReader(Movable):
             for k in range(len(w) - 1, -1, -1):
                 self.pending.append(w[k])
         var v = self.pending.pop()
-        var star = v.find("*")
+        var star = v.find("*").or_else(-1)
         if star > 0:
             var n = read_int(String(v[byte=0:star]))
             self.repeat_value = String(v[byte = star + 1 :])

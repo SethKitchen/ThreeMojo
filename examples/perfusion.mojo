@@ -6,7 +6,7 @@
 """A synthetic CT perfusion scan of a stroke in the head phantom, with
 maps of CBF and Tmax and the ischemic core and tissue at risk.
 
-    mojo run -I . examples/perfusion.mojo [out/perfusion.png]
+    mojo run --num-threads 1 -I . examples/perfusion.mojo [out/perfusion.png]
 
 The page is Medical imaging. One axial slice of the head phantom is on 96
 voxels of 2.08 mm, 5 mm thick, over 40 frames 1.5 s apart. The arterial

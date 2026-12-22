@@ -8,10 +8,10 @@ The default geometry pass checks all 8,911 distinct pairs among 134 named lower-
 
 ## Generate a report
 
-Use the pinned Mojo 1.2.0 compiler. Run this command from the repository root:
+Use the pinned Mojo 1.3.0 compiler. Run this command from the repository root:
 
 ```sh
-mojo run -I . tools/anatomy_validity.mojo --build --output anatomy-report.json
+mojo run --num-threads 1 -I . tools/anatomy_validity.mojo --build --output anatomy-report.json
 ```
 
 The default spec is a 1.8288 m male, untoned, right-side template. The three maximum grid widths are 20, 10 and 5 mm. Each probe execution has a five-second limit. The probe has no GPU dependency.
@@ -45,7 +45,7 @@ The report uses an initial source and inventory snapshot. It rechecks source, pr
 Run this command from the repository root to localize the bone, knee and neighboring-spine overlaps:
 
 ```sh
-mojo run -I . tools/anatomy_overlaps.mojo --build --output anatomy-overlaps.json
+mojo run --num-threads 1 -I . tools/anatomy_overlaps.mojo --build --output anatomy-overlaps.json
 ```
 
 The tool checks all 532 legacy pairs at 5, 3 and 2 mm. It localizes each pair that #595 lists and each pair with a sampled common interior. For each grid it records the witness point and the box of common-interior cell centers. Two local cubes around the witness then search at one sixteenth and one 256th of the grid width. The output records the same source digest and probe digest as the report. Omit `--build` to reuse a current probe.

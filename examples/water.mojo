@@ -5,7 +5,7 @@
 
 """One Clearwater still: shallow water at five seconds.
 
-    mojo run -I . examples/water.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/water.mojo [path.png]
 
 The clock is fixed, so the camera does not bob. The ocean, the frame
 and the pebble photograph match the page. The page is Water.

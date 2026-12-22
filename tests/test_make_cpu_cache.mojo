@@ -25,7 +25,7 @@ from tools._process import ProcessResult, run_program
 
 comptime OUTPUT = (
     "Running 1 tests for stub.mojo\n"
-    "PASS [ 1.0 ] test_stub\n"
+    "pass [ 1.0 ] test_stub\n"
     "Summary [ 1.0 ] 1 tests run: 1 passed , 0 failed , 0 skipped\n"
 )
 
@@ -44,8 +44,8 @@ struct Recipe(Movable):
         """
         self.tree = Tree()
         var source = Path("Makefile").read_text()
-        var start = source.find("\t@xargs -n 2 -P $(JOBS)")
-        var end = source.find('\n\t@echo "All ', start)
+        var start = source.find("\t@xargs -n 2 -P $(JOBS)").or_else(-1)
+        var end = source.find('\n\t@echo "All ', start).or_else(-1)
         assert_true(start >= 0 and end > start)
         for folder in ["cache/bin", "cache/suites", "tools", "tests"]:
             self.tree.write(folder + "/.keep", "")
@@ -196,9 +196,7 @@ def test_a_failed_build_is_not_stamped_or_hidden() raises:
     assert_true(result.status != 0)
     assert_equal(recipe.calls(), "tests/test_a.mojo\n")
     assert_equal(recipe.stamps(), "")
-    assert_true(
-        result.output.find("Some CPU suites FAILED.") >= 0, result.output
-    )
+    assert_true("Some CPU suites FAILED." in result.output, result.output)
     recipe.close()
 
 

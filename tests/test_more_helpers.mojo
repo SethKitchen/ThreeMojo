@@ -266,7 +266,7 @@ def test_the_polar_grid_refuses_a_grid_that_is_not_one() raises:
     with assert_raises(contains="larger than this port"):
         _ = polar_grid_helper(meters(1), 0, 16777217, 0)
     with assert_raises(contains="larger than this port"):
-        _ = polar_grid_helper(meters(1), 0, 0, Int.MAX)
+        _ = polar_grid_helper(meters(1), 0, 0, Int.max)
 
 
 # --- plane -------------------------------------------------------------------

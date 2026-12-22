@@ -47,6 +47,7 @@ struct Expected(Movable):
         Args:
             text: The text of the file.
         """
+        self.at = 0
         self.lines = List[List[String]]()
         for line in text.split("\n"):
             var words = List[String]()
@@ -55,7 +56,6 @@ struct Expected(Movable):
                     words.append(String(w))
             if len(words) > 0:
                 self.lines.append(words^)
-        self.at = 0
 
     def peek(self) -> String:
         """Return the first word of the next line.
@@ -101,7 +101,7 @@ def error_code(message: String) raises -> Int:
     if not message.startswith(head):
         return -1
     var rest = String(message[byte = head.byte_length() :])
-    var colon = rest.find(":")
+    var colon = rest.find(":").or_else(-1)
     if colon < 0:
         return -1
     return atol(String(rest[byte=0:colon]))

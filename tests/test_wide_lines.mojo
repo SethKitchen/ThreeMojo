@@ -839,8 +839,8 @@ def test_wide_segment_ranges_count_complete_pairs() raises:
         (1, 3, 1, 1),
         (3, 1, 3, 0),
         (2, 0, 2, 0),
-        (1, Int.MAX, 1, 1),
-        (Int.MAX, Int.MAX, 4, 0),
+        (1, Int.max, 1, 1),
+        (Int.max, Int.max, 4, 0),
     ]:
         geometry.set_draw_range(span[0], span[1])
         var run = drawn_segments(geometry)
@@ -862,7 +862,7 @@ def test_wide_segment_ranges_count_complete_pairs() raises:
 
 def test_a_wide_line_draws_the_range_with_original_colors() raises:
     var assets = Assets()
-    var geometry = assets.geometries.add(ranged_sticks(2, Int.MAX))
+    var geometry = assets.geometries.add(ranged_sticks(2, Int.max))
     var paint = assets.materials.add(
         line_material(
             Color(255, 255, 255), LineWidth(pixels=2), vertex_colors=True
@@ -877,7 +877,7 @@ def test_a_wide_line_draws_the_range_with_original_colors() raises:
     assert_equal(Int(image.get_pixel(4, 8).g), 0)
     assert_true(image.get_pixel(12, 8).g > 128)
     assert_equal(Int(image.get_pixel(12, 8).r), 0)
-    for span in [(0, 0), (3, 1), (Int.MAX, Int.MAX)]:
+    for span in [(0, 0), (3, 1), (Int.max, Int.max)]:
         assets.geometries.geometries[geometry.value].set_draw_range(
             span[0], span[1]
         )
@@ -887,7 +887,7 @@ def test_a_wide_line_draws_the_range_with_original_colors() raises:
 def test_a_wide_line_picks_only_the_range_with_original_segment_ids() raises:
     for width in [LineWidth(pixels=2), LineWidth(world=Length(0.2, METER))]:
         var assets = Assets()
-        var geometry = assets.geometries.add(ranged_sticks(2, Int.MAX))
+        var geometry = assets.geometries.add(ranged_sticks(2, Int.max))
         var paint = assets.materials.add(line_material(RED, width))
         var scene = a_scene()
         scene.add_wide_line(LineSegments2(geometry, paint, NodeId(0)))
@@ -906,7 +906,7 @@ def test_a_wide_line_picks_only_the_range_with_original_segment_ids() raises:
         )
         assert_equal(len(hits), 1)
         assert_equal(hits[0].triangle, 1)
-        for span in [(0, 0), (3, 1), (Int.MAX, Int.MAX)]:
+        for span in [(0, 0), (3, 1), (Int.max, Int.max)]:
             assets.geometries.geometries[geometry.value].set_draw_range(
                 span[0], span[1]
             )

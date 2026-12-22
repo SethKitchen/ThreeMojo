@@ -949,7 +949,7 @@ def ssr_node_blur(
         raise Error("An SSR blur's reach is larger than this port takes")
     if width < 1 or height < 1:
         raise Error("An SSR blur must be at least one pixel each way")
-    if width > Int.MAX // height:
+    if width > Int.max // height:
         raise Error("An SSR blur is larger than this port builds")
     var sep = Float32(max(separation, 1))
     var step_u = sep / Float32(source.width)

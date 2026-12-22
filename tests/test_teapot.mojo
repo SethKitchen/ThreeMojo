@@ -147,13 +147,13 @@ def test_a_teapot_needs_a_size_and_two_segments() raises:
     with assert_raises():
         _ = teapot(meters(-1))
     with assert_raises():
-        _ = teapot(Length(Float32.MAX * 2, METER))
+        _ = teapot(Length(Float32.max * 2, METER))
     with assert_raises():
         _ = teapot(meters(1), 1)
     with assert_raises(contains="larger than this port"):
         _ = teapot(meters(1), 4097)
     with assert_raises(contains="larger than this port"):
-        _ = teapot(meters(1), Int.MAX)
+        _ = teapot(meters(1), Int.max)
 
 
 def test_a_box_of_lines_matches_three() raises:
@@ -196,9 +196,9 @@ def test_a_box_of_lines_needs_extents_and_segments() raises:
     with assert_raises(contains="larger than this port"):
         _ = box_line(width_segments=16777217)
     with assert_raises(contains="larger than this port"):
-        _ = box_line(height_segments=Int.MAX)
+        _ = box_line(height_segments=Int.max)
     with assert_raises(contains="larger than this port"):
-        _ = box_line(depth_segments=Int.MAX)
+        _ = box_line(depth_segments=Int.max)
 
 
 def main() raises:

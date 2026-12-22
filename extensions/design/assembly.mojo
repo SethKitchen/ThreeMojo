@@ -187,10 +187,10 @@ def add_assembly(
         Error: If `build` is negative or not finite, `drop` is negative,
             or the scene refuses a node.
     """
-    if not (build >= 0 and build < Float64.MAX):
+    if not (build >= 0 and build < Float64.max):
         raise Error("A build state must be zero or more and finite")
     var lift = drop.to(METER)
-    if not (lift >= 0 and lift < Float32.MAX):
+    if not (lift >= 0 and lift < Float32.max):
         raise Error("A drop height must be zero or more")
     var whole = Int(floor(build))
     var fraction = build - Float64(whole)

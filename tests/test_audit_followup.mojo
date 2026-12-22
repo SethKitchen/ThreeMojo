@@ -190,7 +190,7 @@ def test_gltf_splat_nodes_keep_hierarchy_names_and_instance_geometry() raises:
     assert_equal(len(read_nodes), 4)
     assert_equal(len(from_file.gaussian_splats), 4)
     # Replace only the node array; the source geometry remains the fixture.
-    var begin = text.find('"nodes": [')
+    var begin = text.find('"nodes": [').or_else(-1)
     var altered = (
         String(text[byte=:begin])
         + '"nodes":[{"name":"splats","translation":[2,0,0],"mesh":0,"children":[1]},'
@@ -389,7 +389,7 @@ def with_nodes(nodes: String, extra_mesh: String = "") raises -> String:
     var text = Path("assets/gaussian_splat/splats.gltf").read_text()
     if extra_mesh != "":
         text = text.replace('"meshes": [', '"meshes": [' + extra_mesh + ",")
-    var begin = text.find('"nodes": [')
+    var begin = text.find('"nodes": [').or_else(-1)
     return (
         String(text[byte=:begin])
         + '"nodes":'

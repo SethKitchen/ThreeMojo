@@ -17,13 +17,13 @@ from std.testing import TestSuite, assert_false, assert_true, assert_raises
 def test_byte_predicates_refuse_indices_outside_the_span() raises:
     var text = " 7e!"
     var bytes = text.as_bytes()
-    for at in [Int.MIN, -1, len(bytes), len(bytes) + 1]:
+    for at in [Int.min, -1, len(bytes), len(bytes) + 1]:
         assert_false(ascii_space_at(bytes, at))
         assert_false(ascii_digit_at(bytes, at))
         assert_false(js_float_byte_at(bytes, at))
     var empty = ""
     var empty_bytes = empty.as_bytes()
-    for at in [Int.MIN, -1, 0, 1]:
+    for at in [Int.min, -1, 0, 1]:
         assert_false(ascii_space_at(empty_bytes, at))
         assert_false(ascii_digit_at(empty_bytes, at))
         assert_false(js_float_byte_at(empty_bytes, at))
@@ -86,29 +86,29 @@ def test_texel_count_keeps_signed_and_zero_products() raises:
                         count + 1, width, height, channels, "signed"
                     )
     # The final product fits even when a partial signed product does not.
-    require_texel_count(Int.MIN, Int.MIN, -1, -1, "signed")
-    require_texel_count(Int.MIN, -1, Int.MIN, -1, "signed")
-    require_texel_count(Int.MIN, -1, -1, Int.MIN, "signed")
-    require_texel_count(Int.MIN, Int.MIN // 2, 2, 1, "signed")
-    require_texel_count(Int.MAX, Int.MAX, 1, 1, "signed")
-    require_texel_count(-Int.MAX, Int.MAX, -1, 1, "signed")
-    require_texel_count(0, Int.MIN, Int.MIN, 0, "signed")
-    require_texel_count(0, Int.MIN, 0, Int.MIN, "signed")
-    require_texel_count(0, 0, Int.MIN, Int.MIN, "signed")
+    require_texel_count(Int.min, Int.min, -1, -1, "signed")
+    require_texel_count(Int.min, -1, Int.min, -1, "signed")
+    require_texel_count(Int.min, -1, -1, Int.min, "signed")
+    require_texel_count(Int.min, Int.min // 2, 2, 1, "signed")
+    require_texel_count(Int.max, Int.max, 1, 1, "signed")
+    require_texel_count(-Int.max, Int.max, -1, 1, "signed")
+    require_texel_count(0, Int.min, Int.min, 0, "signed")
+    require_texel_count(0, Int.min, 0, Int.min, "signed")
+    require_texel_count(0, 0, Int.min, Int.min, "signed")
 
 
 def test_texel_count_refuses_overflow_with_the_callers_error() raises:
     for factors in [
-        (Int.MAX, 2, 1),
-        (Int.MAX, 1, 2),
-        (Int.MIN, -1, 1),
-        (Int.MIN, 1, -1),
-        (Int.MIN, 2, 1),
-        (Int.MIN, 1, 2),
-        (Int.MIN, Int.MIN, 1),
-        (Int.MIN, Int.MIN, Int.MIN),
-        (Int.MIN // 2, -2, 1),
-        (Int.MIN // 2, -1, 2),
+        (Int.max, 2, 1),
+        (Int.max, 1, 2),
+        (Int.min, -1, 1),
+        (Int.min, 1, -1),
+        (Int.min, 2, 1),
+        (Int.min, 1, 2),
+        (Int.min, Int.min, 1),
+        (Int.min, Int.min, Int.min),
+        (Int.min // 2, -2, 1),
+        (Int.min // 2, -1, 2),
     ]:
         with assert_raises(contains="too many texels"):
             require_texel_count(

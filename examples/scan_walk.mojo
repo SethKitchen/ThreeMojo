@@ -5,7 +5,7 @@
 
 """A person walks through a scanned building: the game loop of a scan.
 
-    mojo run -I . examples/scan_walk.mojo [path.png] [SCAN] [FRAMES] [WIDTH] [HEIGHT]
+    mojo run --num-threads 1 -I . examples/scan_walk.mojo [path.png] [SCAN] [FRAMES] [WIDTH] [HEIGHT]
 
 SCAN is the id of a cached scan in `assets/building_scans/manifest.json`,
 `studio-11` by default, or the path of a scan file. Fetch a scan first:

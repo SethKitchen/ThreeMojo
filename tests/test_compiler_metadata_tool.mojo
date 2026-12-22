@@ -297,7 +297,9 @@ def _running(pid: String, start: String) -> Bool:
     """Return whether a process with this start time runs and is no zombie."""
     try:
         var text = Path("/proc/" + pid + "/stat").read_text()
-        var fields = String(text[byte = text.rfind(")") + 1 :]).split()
+        var fields = String(
+            text[byte = text.rfind(")").or_else(-1) + 1 :]
+        ).split()
         return String(fields[19]) == start and String(fields[0]) != "Z"
     except:
         return False
@@ -325,7 +327,9 @@ def test_timeout_cleans_owned_descendant_that_holds_the_output_pipe() raises:
     var start = String()
     try:
         var text = Path("/proc/" + pid + "/stat").read_text()
-        start = String(String(text[byte = text.rfind(")") + 1 :]).split()[19])
+        start = String(
+            String(text[byte = text.rfind(")").or_else(-1) + 1 :]).split()[19]
+        )
     except:
         pass
     var deadline = monotonic_seconds() + 1
@@ -404,7 +408,11 @@ def test_cancellation_stops_the_command_group_and_prints_nothing() raises:
         try:
             var text = Path("/proc/" + pid + "/stat").read_text()
             gone = (
-                String(String(text[byte = text.rfind(")") + 1 :]).split()[0])
+                String(
+                    String(
+                        text[byte = text.rfind(")").or_else(-1) + 1 :]
+                    ).split()[0]
+                )
                 == "Z"
             )
         except:

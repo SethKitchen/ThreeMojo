@@ -173,7 +173,7 @@ def test_a_gyroscope_is_written_as_an_object3d() raises:
     _ = scene.add(gyroscope())
     scene.update()
     var text = object_to_json(scene, Assets())
-    assert_true(text.find('"type":"Object3D"') >= 0)
+    assert_true('"type":"Object3D"' in text)
     assert_equal(Object3D().object_type, OBJECT3D_TYPE)
 
 

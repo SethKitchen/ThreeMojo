@@ -30,7 +30,7 @@ def _integer(x: Int, y: Int, z: Int) -> SIMD[DType.int64, 4]:
     return SIMD[DType.int64, 4](Int64(x), Int64(y), Int64(z), 0)
 
 
-def _number(text: StringSlice) raises -> Float64:
+def _number(text: StringSpan) raises -> Float64:
     return bitcast[DType.float64](Int64(Int(text)))
 
 

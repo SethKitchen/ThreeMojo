@@ -390,10 +390,7 @@ def test_every_repository_carla_entry_keeps_attribution_and_integrity() raises:
         var release = carla_release(source)
         assert_true(Bool(release), entry_id)
         assert_true(
-            doc.text(doc.get(entry, "provenance")).find(
-                "CARLA " + release.value()
-            )
-            >= 0
+            "CARLA " + release.value() in doc.text(doc.get(entry, "provenance"))
         )
         var changes = doc.text(doc.get(entry, "changes"))
         assert_true(String(changes.strip()).byte_length() > 0)
@@ -414,7 +411,7 @@ def test_every_repository_carla_entry_keeps_attribution_and_integrity() raises:
             + " Changes: "
             + changes
         )
-        assert_true(attribution.find(line) >= 0, entry_id)
+        assert_true(line in attribution, entry_id)
     assert_equal(carla, 47)
     assert_equal(models, 41)
     assert_equal(towns, 6)
@@ -784,8 +781,8 @@ def test_command_line_pins_into_the_manifest() raises:
         var outcome = cli(arguments, transport)
         assert_equal(outcome.status, 0, command)
         out += outcome.out
-    assert_true(out.find("pinned") >= 0)
-    assert_true(out.find("cached") >= 0)
+    assert_true("pinned" in out)
+    assert_true("cached" in out)
     var saved = load_manifest(path)
     var item = saved.item(
         saved.get(entries_of(saved, saved.root)[0], "files"), 0
@@ -900,7 +897,7 @@ def test_offline_missing_archives_fail_without_creating_cache_or_opening_urls() 
         text = text.replace(q("https://example.org/scan.zip"), replaced)
         var outcome = setup.cli(["fetch", "--offline"], text, net)
         assert_equal(outcome.status, 1)
-        assert_true(outcome.out.find("missing") >= 0)
+        assert_true("missing" in outcome.out)
         assert_false(exists(setup.fixture.cache))
     assert_equal(runs(setup.fixture.net), 0)
     setup.fixture.close()
@@ -912,7 +909,7 @@ def test_offline_corrupt_archive_is_unchanged_and_never_extracted() raises:
     put(setup.archive, "corrupt archive")
     var outcome = setup.cli(["fetch", "--offline"], setup.manifest(), net)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.out.find("mismatch") >= 0)
+    assert_true("mismatch" in outcome.out)
     assert_equal(read_text(setup.archive), "corrupt archive")
     assert_false(exists(setup.extracted))
     assert_equal(runs(setup.fixture.net), 0)
@@ -931,12 +928,12 @@ def test_offline_pinned_nonarchive_checks_bytes_without_opening_urls() raises:
     put(target, data)
     var outcome = setup.cli(["fetch", "--offline"], text, net)
     assert_equal(outcome.status, 0)
-    assert_true(outcome.out.find("kept") >= 0)
+    assert_true("kept" in outcome.out)
     assert_equal(setup.cli(["verify", "--strict"], text, net).status, 0)
     put(target, "corrupt texture pixels")
     outcome = setup.cli(["fetch", "--offline"], text, net)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.out.find("mismatch") >= 0)
+    assert_true("mismatch" in outcome.out)
     assert_equal(setup.cli(["verify", "--strict"], text, net).status, 1)
     assert_equal(runs(setup.fixture.net), 0)
     assert_equal(read_text(target), "corrupt texture pixels")
@@ -973,7 +970,7 @@ def test_offline_unpinned_files_are_never_trusted() raises:
             setup.place()
         var outcome = setup.cli(["fetch", "--offline"], text, net)
         assert_equal(outcome.status, 1)
-        assert_true(outcome.out.find("unpinned") >= 0)
+        assert_true("unpinned" in outcome.out)
         assert_equal(setup.cli(["verify", "--strict"], text, net).status, 1)
         assert_equal(setup.cli(["verify"], text, net).status, 0)
         assert_false(exists(setup.extracted))
@@ -997,8 +994,7 @@ def test_offline_cannot_pin_through_api_or_cli() raises:
     )
     assert_equal(outcome.status, 2)
     assert_true(
-        outcome.err.find("argument --pin: not allowed with argument --offline")
-        >= 0
+        "argument --pin: not allowed with argument --offline" in outcome.err
     )
     assert_true(doc.is_none(doc.get(item, "sha256")))
     assert_false(exists(setup.fixture.cache))
@@ -1142,7 +1138,7 @@ def test_drive_interstitial_pages_are_named_as_web_pages_even_if_mislabeled() ra
             assert_true(False, "a web page was accepted")
         except error:
             var text = String(error)
-            assert_true(text.find("web page") >= 0 and text.find("quota") >= 0)
+            assert_true("web page" in text and "quota" in text)
         assert_equal(len(names(setup.fixture.cache)), 0)
         setup.fixture.close()
 
@@ -1301,8 +1297,8 @@ def test_exact_copies_custom_manifest_and_credits_leave_sources_and_cache_unchan
         "Converted for this historical render.",
         "CC0 entries",
     ]:
-        assert_true(attribution.find(text) >= 0, text)
-    assert_false(attribution.find("CARLA Team") >= 0)
+        assert_true(text in attribution, text)
+    assert_false("CARLA Team" in attribution)
     var after = List[String]()
     for line in tree(setup.fixture.root):
         if not line.startswith("distribution/") and not line.startswith("net/"):
@@ -1385,9 +1381,7 @@ def test_duplicate_files_basename_collisions_and_reserved_names_are_refused() ra
         put(elsewhere + "/" + name, "reserved")
         var outcome = setup.plain([elsewhere + "/" + name])
         assert_equal(outcome.status, 1)
-        assert_true(
-            outcome.err.find("duplicate or reserved output basename") >= 0
-        )
+        assert_true("duplicate or reserved output basename" in outcome.err)
         assert_false(exists(setup.output))
     setup.fixture.close()
 
@@ -1454,7 +1448,7 @@ def test_output_parent_must_exist() raises:
     setup.output = setup.output + "/nested"
     var outcome = setup.plain()
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("No such file or directory") >= 0)
+    assert_true("No such file or directory" in outcome.err)
     assert_false(exists(setup.fixture.root + "/distribution"))
     setup.fixture.close()
 
@@ -1671,7 +1665,7 @@ def test_destination_created_after_preflight_is_not_reused_or_removed() raises:
         var hooks = Racer("race-" + kind, other=setup.fixture.root + "/absent")
         var outcome = setup.run(hooks)
         assert_equal(outcome.status, 1, kind)
-        assert_true(outcome.err.find("File exists") >= 0, outcome.err)
+        assert_true("File exists" in outcome.err, outcome.err)
         if kind == "directory":
             assert_equal(
                 read_text(setup.output + "/user.txt"), "racing directory"
@@ -1696,7 +1690,7 @@ def test_output_file_created_during_copy_is_never_overwritten() raises:
         )
         var outcome = setup.run(hooks)
         assert_equal(outcome.status, 1)
-        assert_true(outcome.err.find("staging incomplete") >= 0)
+        assert_true("staging incomplete" in outcome.err)
         var target = setup.output + "/render.png"
         if kind == "file":
             assert_equal(read_text(target), "racing user file")
@@ -1721,9 +1715,9 @@ def test_copy_failures_retain_partial_outputs_with_explicit_status() raises:
         var hooks = Racer("fail-copy", data=String(fail_at))
         var outcome = setup.run(hooks, [setup.render, setup.other])
         assert_equal(outcome.status, 1)
-        assert_true(outcome.err.find("injected copy failure") >= 0)
-        assert_true(outcome.err.find("staging incomplete") >= 0)
-        assert_true(outcome.err.find(setup.output) >= 0)
+        assert_true("injected copy failure" in outcome.err)
+        assert_true("staging incomplete" in outcome.err)
+        assert_true(setup.output in outcome.err)
         assert_equal(len(names(setup.output)), fail_at)
         assert_equal(
             read_text(setup.output + "/" + partials[fail_at - 1]),
@@ -1742,8 +1736,8 @@ def test_direct_writer_failure_retains_partial_bytes_and_returns_failure() raise
     var hooks = Racer("fail-write", other=setup.render)
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("injected write failure") >= 0)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("injected write failure" in outcome.err)
+    assert_true("staging incomplete" in outcome.err)
     var written = read_file(setup.output + "/render.png")
     var source = read_file(setup.render)
     assert_equal(len(written), 3)
@@ -1759,8 +1753,8 @@ def test_file_creation_failure_retains_prior_outputs_and_reports_incomplete() ra
     var hooks = Racer("fail-create", name="ATTRIBUTION.md")
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("injected output creation failure") >= 0)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("injected output creation failure" in outcome.err)
+    assert_true("staging incomplete" in outcome.err)
     assert_equal(read_text(setup.output + "/render.png"), RENDER)
     assert_equal(
         read_text(setup.output + "/manifest.json"), setup.manifest_bytes
@@ -1778,7 +1772,7 @@ def test_failure_preserves_user_added_or_replaced_files() raises:
         )
         var outcome = setup.run(hooks)
         assert_equal(outcome.status, 1)
-        assert_true(outcome.err.find("staging incomplete") >= 0)
+        assert_true("staging incomplete" in outcome.err)
         assert_equal(
             len(names(setup.output)), 2 if replacement == "added" else 1
         )
@@ -1801,8 +1795,8 @@ def test_replaced_output_directory_is_left_untouched() raises:
     )
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("output changed while staging it") >= 0)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("output changed while staging it" in outcome.err)
+    assert_true("staging incomplete" in outcome.err)
     assert_equal(read_text(setup.output + "/user.txt"), "user directory")
     var kept = names(moved)
     assert_equal(len(kept), 3)
@@ -1817,8 +1811,8 @@ def test_failure_never_attempts_destructive_cleanup() raises:
     var hooks = Racer("fail-copy", data="1")
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("injected copy failure") >= 0)
-    assert_true(outcome.err.find("retained output at " + setup.output) >= 0)
+    assert_true("injected copy failure" in outcome.err)
+    assert_true("retained output at " + setup.output in outcome.err)
     assert_true(exists(setup.output + "/render.png"))
     setup.fixture.close()
 
@@ -1829,7 +1823,7 @@ def test_directory_replaced_immediately_after_mkdir_survives_failure() raises:
     var hooks = Racer("replace-after-mkdir", moved=moved)
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("staging incomplete" in outcome.err)
     assert_equal(read_text(setup.output + "/user.txt"), "racing user directory")
     assert_true(isdir(moved))
     setup.fixture.close()
@@ -1850,7 +1844,7 @@ def test_input_replaced_by_regular_file_during_open_is_refused() raises:
     var hooks = Racer("input-file", moved=moved, name=setup.render)
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("input changed while opening it") >= 0)
+    assert_true("input changed while opening it" in outcome.err)
     assert_false(exists(setup.output))
     assert_equal(read_text(moved), RENDER)
     assert_equal(read_text(setup.render), "replacement input")
@@ -2008,8 +2002,8 @@ def test_exact_pinned_archives_manifest_and_selected_credits() raises:
         "https://github.com/carla-simulator/carla/releases/tag/0.9.16",
         '"scan" by A. Scanner',
     ]:
-        assert_true(attribution.find(text) >= 0, text)
-    assert_false(attribution.find("Unselected Entry") >= 0)
+        assert_true(text in attribution, text)
+    assert_false("Unselected Entry" in attribution)
     setup.fixture.close()
 
 
@@ -2029,7 +2023,7 @@ def test_package_is_a_cache_root_for_offline_recovery() raises:
     verifying.extend(["verify", "--strict", "carla.vehicle.audi.a2", "scan"])
     var checked = cli(verifying, offline_transport(setup.fixture.net))
     assert_equal(checked.status, 0)
-    assert_false(checked.out.find("mismatch") >= 0)
+    assert_false("mismatch" in checked.out)
     assert_equal(read_text(setup.output + "/scan/color.jpg"), "color texels")
     assert_equal(runs(setup.fixture.net), 0)
     setup.fixture.close()
@@ -2061,7 +2055,7 @@ def test_different_missing_unpinned_or_linked_archives_create_no_output() raises
     put_bytes(archive, zip_of(["Scan_Color.jpg"], ["rebuilt texels"]))
     var outcome = setup.plain()
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("does not match the pinned") >= 0)
+    assert_true("does not match the pinned" in outcome.err)
     assert_false(exists(setup.output))
     unlink(archive)
     assert_equal(setup.plain().status, 1)
@@ -2078,7 +2072,7 @@ def test_different_missing_unpinned_or_linked_archives_create_no_output() raises
     setup.write()
     outcome = setup.plain()
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("no pinned sha256") >= 0)
+    assert_true("no pinned sha256" in outcome.err)
     assert_false(exists(setup.output))
     setup.fixture.close()
 
@@ -2146,7 +2140,7 @@ def test_reserved_and_case_insensitive_path_clashes_are_refused() raises:
         setup.write()
         var outcome = setup.plain(ids)
         assert_equal(outcome.status, 1, first)
-        assert_true(outcome.err.find("clashes") >= 0, outcome.err)
+        assert_true("clashes" in outcome.err, outcome.err)
         assert_false(exists(setup.output))
         setup.fixture.close()
 
@@ -2177,9 +2171,9 @@ def test_archive_changed_after_preflight_is_reported_and_retained() raises:
     )
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("changed from the pinned") >= 0)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
-    assert_true(outcome.err.find(setup.output) >= 0)
+    assert_true("changed from the pinned" in outcome.err)
+    assert_true("staging incomplete" in outcome.err)
+    assert_true(setup.output in outcome.err)
     assert_equal(len(tree(setup.output)), 2)
     assert_false(exists(setup.output + "/manifest.json"))
     setup.fixture.close()
@@ -2190,7 +2184,7 @@ def test_late_failures_retain_partial_output_and_never_overwrite() raises:
     var hooks = Racer("fail-create", name="ATTRIBUTION.md")
     var outcome = setup.run(hooks)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("staging incomplete" in outcome.err)
     assert_equal(
         read_text(setup.output + "/manifest.json"), setup.manifest_bytes
     )
@@ -2200,7 +2194,7 @@ def test_late_failures_retain_partial_output_and_never_overwrite() raises:
     var racing = Racer("racing-folder", setup.output, setup.fixture.source)
     outcome = setup.run(racing)
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("staging incomplete" in outcome.err)
     assert_equal(len(names(setup.fixture.source)), 0)
     assert_true(islink(setup.output + "/carla"))
     setup.fixture.close()
@@ -2208,7 +2202,7 @@ def test_late_failures_retain_partial_output_and_never_overwrite() raises:
 
 def test_replaced_child_directories_fail_without_deleting_replacements() raises:
     var setup = Archives()
-    var cut = setup.car_path.rfind("/")
+    var cut = setup.car_path.rfind("/").or_else(-1)
     var archive_name = String(setup.car_path[byte = cut + 1 :])
     for child in ["carla", "carla/vehicles"]:
         for moment in ["before archive", "after archive", "after metadata"]:
@@ -2240,8 +2234,8 @@ def test_replaced_child_directories_fail_without_deleting_replacements() raises:
                 var outcome = setup.run(hooks, ["carla.vehicle.audi.a2"])
                 assert_equal(hooks.count, 1, label)
                 assert_equal(outcome.status, 1, label)
-                assert_true(outcome.err.find("staging incomplete") >= 0, label)
-                assert_true(outcome.err.find(setup.output) >= 0)
+                assert_true("staging incomplete" in outcome.err, label)
+                assert_true(setup.output in outcome.err)
                 assert_true(isdir(moved))
                 var target = setup.output + "/" + child
                 if replacement == "directory":
@@ -2264,8 +2258,8 @@ def test_child_replaced_between_stat_and_open_is_refused() raises:
     )
     var outcome = setup.run(hooks, ["carla.vehicle.audi.a2"])
     assert_equal(outcome.status, 1)
-    assert_true(outcome.err.find("output changed while opening it") >= 0)
-    assert_true(outcome.err.find("staging incomplete") >= 0)
+    assert_true("output changed while opening it" in outcome.err)
+    assert_true("staging incomplete" in outcome.err)
     var kept = tree(setup.output + "/carla/vehicles")
     assert_equal(len(kept), 1)
     assert_equal(kept[0], "user.txt=user replacement")
@@ -2287,11 +2281,9 @@ def test_committed_attribution_matches_every_manifest_entry() raises:
             continue
         required += 1
         for key in ["title", "author", "source", "changes"]:
-            assert_true(expected.find(doc.text(doc.get(entry, key))) >= 0)
+            assert_true(doc.text(doc.get(entry, key)) in expected)
     assert_equal(required, 47)
-    assert_true(
-        expected.find("https://creativecommons.org/licenses/by/4.0/") >= 0
-    )
+    assert_true("https://creativecommons.org/licenses/by/4.0/" in expected)
 
 
 def test_cc_by_entries_are_credited() raises:
@@ -2317,21 +2309,16 @@ def test_cc_by_entries_are_credited() raises:
     var entries = entries_of(doc, doc.root)
     var text = credits(doc, entries, False)
     assert_true(
-        text.find(
-            '- "Old Bricks" by C. Mason, https://example.org/bricks, CC BY 4.0'
-            " (https://creativecommons.org/licenses/by/4.0/). Changes: Resized"
-            " to 2048 texels."
-        )
-        >= 0
+        '- "Old Bricks" by C. Mason, https://example.org/bricks, CC BY 4.0'
+        " (https://creativecommons.org/licenses/by/4.0/). Changes: Resized"
+        " to 2048 texels."
+        in text
     )
-    assert_false(text.find("asphalt") >= 0)
-    assert_true(
-        credits(doc, entries, True).find('"asphalt" by A. Scanner') >= 0
-    )
+    assert_false("asphalt" in text)
+    assert_true('"asphalt" by A. Scanner' in credits(doc, entries, True))
     var only = PyJson.parse(manifest_of([free]))
     assert_true(
-        credits(only, entries_of(only, only.root), False).find("No CC BY entry")
-        >= 0
+        "No CC BY entry" in credits(only, entries_of(only, only.root), False)
     )
 
 

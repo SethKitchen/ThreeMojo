@@ -29,13 +29,11 @@ def test_the_first_stem_is_kept() raises:
     Path(directory + "/sub/Note.props.txt").write_text("e")
     Path(directory + "/sub/deeper/Blue.png").write_text("f")
     var mats = index_text(directory, ".mat")
-    assert_true(mats.find('"Red": "' + directory + '/Red.mat"') >= 0)
-    assert_true(mats.find('"Green": "' + directory + '/Green.mat"') >= 0)
-    assert_true(mats.find("sub/Red.mat") < 0)
+    assert_true('"Red": "' + directory + '/Red.mat"' in mats)
+    assert_true('"Green": "' + directory + '/Green.mat"' in mats)
+    assert_true("sub/Red.mat" not in mats)
     var props = index_text(directory, ".props.txt")
-    assert_true(
-        props.find('"Note": "' + directory + '/sub/Note.props.txt"') >= 0
-    )
+    assert_true('"Note": "' + directory + '/sub/Note.props.txt"' in props)
     assert_equal(index_text(directory + "/missing", ".mat"), "{}")
     _ = run_program(["rm", "-rf", directory], 10)
 
@@ -57,7 +55,7 @@ def test_the_command_prints_the_index() raises:
     )
     assert_equal(result.status, 0)
     assert_equal(result.output, index_text(directory, ".mat") + "\n")
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_file_index"],
         30,

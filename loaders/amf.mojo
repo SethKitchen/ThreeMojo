@@ -460,9 +460,9 @@ def _index(value: Float64) raises -> Int:
     Raises:
         Error: If it is not a whole number of zero or more.
     """
-    # `Float64(Int.MAX)` rounds up to 2^63. Check the range before `Int`.
+    # `Float64(Int.max)` rounds up to 2^63. Check the range before `Int`.
     var whole = (
-        value >= 0 and value < Float64(Int.MAX) and floor(value) == value
+        value >= 0 and value < Float64(Int.max) and floor(value) == value
     )
     if not whole:
         raise Error("AMF: a vertex index that is not a whole number")

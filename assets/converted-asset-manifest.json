@@ -20,7 +20,7 @@
     "assets/hair/layered.bin": "1b28e421245802d24d408884e0949388f40d25d5f3e43228d75453858ecc5230",
     "assets/hair/mohawk.bin": "a23fb2b8170e9b9b2968339b1c797f0cdb96d1d837a4412a5559cc827a817ff4",
     "tools/hair_style.mojo": "e473199690cb9e8eb4ec314d194563f16c08c99775f17a6ba7ddb34aeb200bbb",
-    "tools/ict_face_model.mojo": "233a83d21b0f8ab3c3d927b48dca27ae49eddc6c592df90b04269619e5510dda"
+    "tools/ict_face_model.mojo": "656f401d28564abd0ff82e9fcd5382f12b579f59fd3b05e65a989b4a83304ee0"
   },
   "production_assets": [
     {

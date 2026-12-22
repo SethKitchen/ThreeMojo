@@ -209,10 +209,10 @@ def _quantized_coordinate(value: Float32) raises -> Int:
     """Truncate the original Float32 grid product within the Int domain."""
     require_finite(Float64(value), "Skin positions must be finite for welding")
     var scaled = value * Float32(1e5)
-    # Int.MAX rounds up to 2**63 in Float32. Use an exclusive upper
+    # Int.max rounds up to 2**63 in Float32. Use an exclusive upper
     # bound and an inclusive lower bound, both exact powers of two.
     # This also rejects a finite coordinate whose product is infinite.
-    var lower = Float32(Int.MIN)
+    var lower = Float32(Int.min)
     if scaled < lower or scaled >= -lower:
         raise Error("Skin positions exceed the integer weld grid range")
     return Int(scaled)
@@ -329,7 +329,7 @@ def skin_weights(
     Raises:
         Error: If the skin has no positions, a joint is not named, or a
             position is not finite or its Float32 product with 1e5 is
-            outside [Int.MIN, -Int.MIN). Invalid positions leave the
+            outside [Int.min, -Int.min). Invalid positions leave the
             skin attributes unchanged.
     """
     var allowed = List[Bool](length=JOINT_COUNT, fill=len(joints) == 0)

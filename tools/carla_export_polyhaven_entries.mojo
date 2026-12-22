@@ -21,6 +21,7 @@ downloads the files, as `tools/carla_assets.mojo` downloads them.
 
 from std.ffi import external_call
 from std.math import isinf
+from std.memory import OpaquePointer
 from std.sys import argv, exit, stderr
 from std.time import sleep
 
@@ -147,7 +148,8 @@ def today() -> String:
     var day = Int(fields[3])
     var text = String(year)
     while text.byte_length() < 4:
-        text = "0" + text
+        var padded = "0" + text
+        text = padded^
     return (
         text
         + "-"
@@ -225,7 +227,7 @@ def _basename(doc: PyJson, node: Int) raises -> String:
             + type_name(doc, node)
         )
     var text = doc.text(node)
-    var cut = text.rfind("/")
+    var cut = text.rfind("/").or_else(-1)
     return String(text[byte = cut + 1 :]) if cut >= 0 else text
 
 

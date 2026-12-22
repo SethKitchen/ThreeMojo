@@ -102,7 +102,7 @@ The arguments are the vertical field of view, the aspect ratio, and the near and
 
 ```bash
 mkdir -p out
-.venv/bin/mojo run -I . examples/first_scene.mojo
+.venv/bin/mojo run --num-threads 1 -I . examples/first_scene.mojo
 ```
 
 Open `out/first_scene.png`. You see an orange cube, lit from the upper right, on a dark background.

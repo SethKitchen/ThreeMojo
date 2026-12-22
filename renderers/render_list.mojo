@@ -168,7 +168,7 @@ def _sort_by(
             entries.append(
                 _SortEntry(items[position], keys[position], orders[position])
             )
-        stable_sort[_entry_before](entries)
+        stable_sort(entries, _entry_before)
         for position in range(len(items)):  # pragma: no branch
             items[position] = entries[position].item
             keys[position] = entries[position].key
@@ -265,10 +265,10 @@ def _sort_with(mut runs: List[_Span], before: RenderSort):
     custom sort: a run moves in front of the one before it while the
     function says it is drawn first."""
 
-    def precedes(first: _Span, second: _Span) capturing -> Bool:
+    def precedes(first: _Span, second: _Span) {imm} -> Bool:
         return before(first.item(), second.item())
 
-    stable_sort[precedes](runs)
+    stable_sort(runs, precedes)
 
 
 def _furthest_first(mut runs: List[_Span], custom: Optional[RenderSort]):

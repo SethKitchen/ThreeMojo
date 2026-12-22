@@ -205,16 +205,18 @@ def test_all_entries_build_with_explicit_target_without_running() raises:
         ]
         assert_true(head == expected_head)
     assert_true(outcome.stamps == _set(["compile-gpu-stamp"]))
-    assert_true(result.output.find("compiled (not run)") >= 0)
+    assert_true("compiled (not run)" in result.output)
 
 
 def _fails_without_stamping(entry: String) raises:
     var outcome = run_recipe(["compile-gpu"], failed_source=entry)
     ref result = outcome.results[0]
     assert_true(result.status != 0, entry)
-    assert_true(result.output.find("compile error from " + entry) >= 0, entry)
+    assert_true("compile error from " + entry in result.output, entry)
     assert_equal(len(outcome.stamps), 0, entry)
-    assert_equal(result.output.find("compiled (not run)"), -1, entry)
+    assert_equal(
+        result.output.find("compiled (not run)").or_else(-1), -1, entry
+    )
 
 
 def test_any_entry_compile_error_fails_without_stamping() raises:
@@ -228,8 +230,10 @@ def test_cache_hit_skips_build_and_force_rebuilds() raises:
         ref result = outcome.results[index]
         assert_equal(result.status, 0, result.output + result.errors)
     assert_equal(len(outcome.calls), 2 * len(materialize[GPU_ENTRIES]()))
-    assert_equal(outcome.results[1].output.find("compiled (not run)"), -1)
-    assert_true(outcome.results[2].output.find("compiled (not run)") >= 0)
+    assert_equal(
+        outcome.results[1].output.find("compiled (not run)").or_else(-1), -1
+    )
+    assert_true("compiled (not run)" in outcome.results[2].output)
     assert_true(outcome.stamps == _set(["compile-gpu-stamp"]))
 
 
@@ -267,7 +271,7 @@ def test_failed_compile_also_blocks_lint_docs_and_success_stamp() raises:
     for call in outcome.calls:
         assert_equal(call[0], "build")
     assert_equal(len(outcome.stamps), 0)
-    assert_equal(result.output.find("No warnings (GPU)"), -1)
+    assert_equal(result.output.find("No warnings (GPU)").or_else(-1), -1)
 
 
 def test_outer_make_overrides_cannot_replace_the_fixture_compiler() raises:

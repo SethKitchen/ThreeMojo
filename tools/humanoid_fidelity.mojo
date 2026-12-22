@@ -29,7 +29,7 @@ from std.math import isinf, isnan
 from std.os import getenv, remove
 from std.os.path import exists, isdir
 from std.pathlib import Path
-from std.sys import CompilationTarget, argv, exit, stderr
+from std.sys import argv, exit, stderr
 
 from tools._bigint import BigInt
 from tools._python_json import (
@@ -1384,45 +1384,26 @@ def normalize_path(path: String) -> String:
     return joined if joined.byte_length() > 0 else "."
 
 
-def _errno(message: String) -> Int:
-    """Return the error number of a C library message, or 0."""
-    var table: List[Tuple[Int, String]]
-    comptime if CompilationTarget.is_macos():
-        table = [
-            (2, "No such file or directory"),
-            (13, "Permission denied"),
-            (20, "Not a directory"),
-            (21, "Is a directory"),
-            (63, "File name too long"),
-            (62, "Too many levels of symbolic links"),
-            (1, "Operation not permitted"),
-            (5, "Input/output error"),
-            (6, "Device not configured"),
-            (24, "Too many open files"),
-            (23, "Too many open files in system"),
-        ]
-    else:
-        table = [
-            (2, "No such file or directory"),
-            (13, "Permission denied"),
-            (20, "Not a directory"),
-            (21, "Is a directory"),
-            (36, "File name too long"),
-            (40, "Too many levels of symbolic links"),
-            (1, "Operation not permitted"),
-            (5, "Input/output error"),
-            (6, "No such device or address"),
-            (19, "No such device"),
-            (24, "Too many open files"),
-            (23, "Too many open files in system"),
-            (12, "Cannot allocate memory"),
-            (75, "Value too large for defined data type"),
-            (116, "Stale file handle"),
-        ]
-    for entry in table:
-        if message.endswith(entry[1]):
-            return entry[0]
-    return 0
+def _os_error(message: String) -> Tuple[String, String]:
+    """Return the reason and the error number of a file error.
+
+    Mojo writes `open x.json: No such file or directory (os error 2)`. The
+    number is `?` when the message has none.
+    """
+    var reason = message
+    var number = String("?")
+    var mark = String(" (os error ")
+    var at = message.rfind(mark).or_else(-1)
+    if at >= 0 and message.endswith(")"):
+        number = String(
+            message[byte = at + mark.byte_length() :].removesuffix(")")
+        )
+        reason = String(message[byte=:at])
+    var cut = reason.rfind(": ").or_else(-1)
+    if cut >= 0:
+        var tail = String(reason[byte = cut + 2 :])
+        reason = tail^
+    return (reason^, number^)
 
 
 def read_bytes(path: String) raises -> List[UInt8]:
@@ -1442,14 +1423,10 @@ def read_bytes(path: String) raises -> List[UInt8]:
     try:
         return Path(name).read_bytes()
     except error:
-        var text = String(error)
-        var number = _errno(text)
-        var reason = text
-        var cut = text.rfind(": ")
-        if cut >= 0:
-            reason = String(text[byte = cut + 2 :])
-        var head = "[Errno " + (String(number) if number else "?") + "] "
-        raise Error(head + reason + ": " + py_repr(name))
+        var parts = _os_error(String(error))
+        raise Error(
+            "[Errno " + parts[1] + "] " + parts[0] + ": " + py_repr(name)
+        )
 
 
 comptime _TEMPORARY = "XXXXXX"
@@ -1478,7 +1455,7 @@ def _write_snapshot(
     _check_snapshot(snapshot, snapshot.root)
     var data = canonical_bytes(snapshot)
     var name = normalize_path(path)
-    var cut = name.rfind("/")
+    var cut = name.rfind("/").or_else(-1)
     var parent = String(name[byte=:cut]) if cut > 0 else (
         String("/") if cut == 0 else String(".")
     )
@@ -1868,7 +1845,7 @@ def _option(argument: String) -> _Option:
         return _Option(2, argument, 0, String())
     if argument.byte_length() == 1:
         return _positional()
-    var equals = argument.find("=")
+    var equals = argument.find("=").or_else(-1)
     var prefix = argument
     var sep = 0
     var explicit = String()
@@ -1907,7 +1884,7 @@ def _option(argument: String) -> _Option:
         return _Option(4, ", ".join(names), 0, String())
     if _negative_number(argument):
         return _positional()
-    if argument.find(" ") >= 0:
+    if " " in argument:
         return _positional()
     return _Option(3, argument, 0, String())
 
@@ -2166,7 +2143,7 @@ def main() raises:
     var program = String(PROGRAM)
     if len(given) > 0:
         var first = String(given[0])
-        var cut = first.rfind("/")
+        var cut = first.rfind("/").or_else(-1)
         var name = String(first[byte = cut + 1 :])
         if name.byte_length() > 0:
             program = name

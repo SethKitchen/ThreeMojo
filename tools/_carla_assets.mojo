@@ -610,7 +610,7 @@ def path_name(path: String) -> String:
     var text = path_text(path)
     if text == "." or text == "/" or text == "//":
         return ""
-    var cut = text.rfind("/")
+    var cut = text.rfind("/").or_else(-1)
     return String(text[byte = cut + 1 :]) if cut >= 0 else text
 
 
@@ -936,7 +936,7 @@ def _check_path(doc: PyJson, node: Int, place: String) raises:
         raise _manifest_error(place + ": a path must be a non-empty string")
     var path = doc.text(node)
     var parts = path_parts(path)
-    if path.startswith("/") or ".." in parts or path.find("\\") >= 0:
+    if path.startswith("/") or ".." in parts or "\\" in path:
         raise _manifest_error(
             place
             + ": the path "
@@ -1505,7 +1505,7 @@ struct Transport(Copyable, Movable):
 
 def _content_type(value: String) -> String:
     """Return `Message.get_content_type()` for a Content-Type value."""
-    var cut = value.find(";")
+    var cut = value.find(";").or_else(-1)
     var main = String(value[byte=:cut]) if cut >= 0 else value
     var kind = String(main.strip()).lower()
     if kind.count("/") != 1:
@@ -1515,8 +1515,8 @@ def _content_type(value: String) -> String:
 
 def _file_content_type(url: String) -> String:
     """Return the type `urllib` gives a `file://` URL, from its suffix."""
-    var dot = url.rfind(".")
-    var slash = url.rfind("/")
+    var dot = url.rfind(".").or_else(-1)
+    var slash = url.rfind("/").or_else(-1)
     if dot <= slash:
         return "text/plain"
     var suffix = String(url[byte = dot + 1 :]).lower()
@@ -1582,7 +1582,7 @@ def _read_headers(text: String, mut answer: CurlAnswer):
             if len(parts) >= 3:
                 answer.reason = String(parts[2])
             continue
-        var colon = line.find(":")
+        var colon = line.find(":").or_else(-1)
         if colon > 0:
             var name = String(line[byte=:colon]).lower()
             if name == "content-type" and not answer.has_type:
@@ -1647,8 +1647,8 @@ def curl_get(
             problem = rest^
         if problem.byte_length() == 0:
             problem = "curl exited with status " + String(result.status)
-        answer.tunnel = problem.find("CONNECT tunnel failed") >= 0 or (
-            problem.find("from proxy after CONNECT") >= 0
+        answer.tunnel = "CONNECT tunnel failed" in problem or (
+            "from proxy after CONNECT" in problem
         )
         answer.problem = problem^
     return answer^
@@ -1698,11 +1698,11 @@ def file_url_path(url: String) -> Optional[String]:
     if not url.startswith("file://"):
         return None
     var rest = String(url[byte=7:])
-    var hash = rest.find("#")
+    var hash = rest.find("#").or_else(-1)
     if hash >= 0:
         var head = String(rest[byte=:hash])
         rest = head^
-    var query = rest.find("?")
+    var query = rest.find("?").or_else(-1)
     if query >= 0:
         var head = String(rest[byte=:query])
         rest = head^
@@ -1914,7 +1914,7 @@ def extract(doc: PyJson, archive: String, item: Int, cache: String) raises:
                     + "remove it explicitly before fetching again"
                 )
             continue
-        var cut = target.rfind("/")
+        var cut = target.rfind("/").or_else(-1)
         if cut > 0:
             make_dirs(String(target[byte=:cut]))
         var partial = target + ".part"
@@ -1986,7 +1986,7 @@ def fetch_file(
         return "unhosted"
     if doc.is_none(expected) and not pin:
         return "unpinned"
-    var cut = target.rfind("/")
+    var cut = target.rfind("/").or_else(-1)
     var parent = String(target[byte=:cut]) if cut > 0 else String("/")
     make_dirs(parent)
     var partial = make_temporary(parent, path_name(target) + ".", ".part")

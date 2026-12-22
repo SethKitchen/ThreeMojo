@@ -23,9 +23,9 @@ from std.sys._libc_errno import ErrNo, get_errno, set_errno
 from std.reflection import reflect
 from std.sys import is_defined, stderr
 from std.traits import (
-    IsTriviallyCopyable,
-    IsTriviallyDeinitable,
-    IsTriviallyMovable,
+    is_trivially_copyable,
+    is_trivially_deinitable,
+    is_trivially_movable,
 )
 
 comptime LINE_PREFIX = "COVLINE:"
@@ -42,9 +42,9 @@ comptime _Copied = _Owned & ImplicitlyCopyable
 
 # True if copies, moves and destruction of `T` run no source code.
 comptime _bitwise[T: AnyType] = (
-    downcast[T, _Copied].__copy_ctor_is_trivial
-    and downcast[T, _Copied].__move_ctor_is_trivial
-    and downcast[T, _Copied].__del__is_trivial
+    downcast[T, _Copied].__unsafe_is_trivially_copyable
+    and downcast[T, _Copied].__unsafe_is_trivially_movable
+    and downcast[T, _Copied].__unsafe_is_trivially_deinitable
 ) if conforms_to(T, _Copied) else False
 
 
@@ -483,7 +483,7 @@ struct _BorrowedLeaf[
 # runs no source code. An operand with a user-defined move constructor is
 # converted once in place instead, and the probe is its `Bool`.
 comptime _Temporary[T: _Owned, origin: Origin[mut=True]] = (
-    _OwnedLeaf[T, origin] if T.__move_ctor_is_trivial else Bool
+    _OwnedLeaf[T, origin] if T.__unsafe_is_trivially_movable else Bool
 )
 
 # The probe of a retained custom operand. A bitwise operand is copied into an
@@ -539,7 +539,7 @@ def leaf[
         A proxy that owns the operand and records its truth conversions, or
         the operand's recorded truth if it has a user-defined move constructor.
     """
-    comptime if T.__move_ctor_is_trivial:
+    comptime if T.__unsafe_is_trivially_movable:
         return rebind_var[_Temporary[T, origin]](
             _OwnedLeaf[T, origin](value^, Pointer(to=values), id, index)
         )
@@ -782,7 +782,7 @@ struct _Right[N: AnyType](TrivialRegisterPassable):
             constructor.
         """
         comptime T = downcast[Self.N, _Owned]
-        comptime if T.__move_ctor_is_trivial:
+        comptime if T.__unsafe_is_trivially_movable:
             return rebind_var[_Temporary[T, origin]](
                 _OwnedLeaf[T, origin](value^, Pointer(to=values), id, index)
             )
@@ -823,7 +823,7 @@ struct _Right[N: AnyType](TrivialRegisterPassable):
         Returns:
             The probe that `leaf` makes for a temporary operand.
         """
-        comptime if T.__move_ctor_is_trivial:
+        comptime if T.__unsafe_is_trivially_movable:
             return rebind_var[_Temporary[T, origin]](
                 _OwnedLeaf[T, origin](value^, Pointer(to=values), id, index)
             )
@@ -891,7 +891,7 @@ comptime _scalar[T: AnyType] = (
 def _pure(name: StaticString) -> Bool:
     """Return True for a type whose operands convert to Bool without probes.
 
-    These are the fixed `leaf` overloads. Pinned Mojo 1.2.0 names prelude
+    These are the fixed `leaf` overloads. Pinned Mojo 1.3.0 names prelude
     types without a module and every source type with its module, so a source
     type cannot take one of these names.
     """
@@ -970,7 +970,7 @@ def _borrowed(name: StaticString) -> Bool:
         True if the name is a `_BorrowedLeaf` instantiation.
     """
     comptime proxy = reflect[
-        _BorrowedLeaf[Bool, ImmutAnyOrigin, MutAnyOrigin]
+        _BorrowedLeaf[Bool, ImmAnyOrigin, MutAnyOrigin]
     ].name()
     comptime prefix = proxy[byte = : _bracket(proxy)]
     return _starts(name, prefix)
@@ -1004,12 +1004,12 @@ def _optional_lifecycle[T: AnyType]() -> Bool:
     copy creates another object, so both its copy and destruction must have
     no user-visible effects. String uses the fixed standard-value rule.
     """
-    comptime if not IsTriviallyMovable[T]:
+    comptime if not is_trivially_movable[T]:
         return False
     comptime if not conforms_to(T, ImplicitlyCopyable):
         return True
     return (
-        IsTriviallyCopyable[T] and IsTriviallyDeinitable[T]
+        is_trivially_copyable[T] and is_trivially_deinitable[T]
     ) or _standard_string_optional[T]()
 
 

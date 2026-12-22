@@ -1021,7 +1021,7 @@ struct _Loader(Movable):
         if init == NO_ELEMENT:
             raise Error("Collada: an image has no init_from")
         var path = String(self.document.text_content(init).strip())
-        if path.find(":") >= 0:
+        if ":" in path:
             raise Error("Collada: only a relative image path is read: " + path)
         var wrap = REPEAT
         var repeat = Vector2(1, 1)

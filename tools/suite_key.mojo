@@ -287,10 +287,10 @@ def run(root: String, arguments: List[String]) raises -> Tuple[String, String]:
     var cached = 0
     for suite in suites:
         var key = suite_key(suite, settings, inputs)
-        var base = suite[byte = suite.rfind("/") + 1 :]
-        var name = String(base[byte = : base.rfind(".")]) if base.rfind(
-            "."
-        ) > 0 else String(base)
+        var base = suite[byte = suite.rfind("/").or_else(-1) + 1 :]
+        var name = String(
+            base[byte = : base.rfind(".").or_else(-1)]
+        ) if base.rfind(".").or_else(-1) > 0 else String(base)
         if Path(stamps + "/" + name + "-" + key).exists():
             cached += 1
         else:

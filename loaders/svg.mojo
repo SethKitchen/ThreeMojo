@@ -452,12 +452,12 @@ def _strip_comments(text: String) -> String:
     var out = String()
     var rest = text
     while True:
-        var open = rest.find("/*")
+        var open = rest.find("/*").or_else(-1)
         if open < 0:
             out += rest
             break
         out += String(rest[byte=:open])
-        var close = rest.find("*/", open + 2)
+        var close = rest.find("*/", open + 2).or_else(-1)
         if close < 0:
             break
         var tail = String(rest[byte = close + 2 :])
@@ -483,7 +483,7 @@ def parse_css_declarations(text: String) -> CssRule:
     # A split gives at least one piece: the loop always runs.
     for piece in _strip_comments(text).split(";"):  # pragma: no branch
         var part = String(piece)
-        var colon = part.find(":")
+        var colon = part.find(":").or_else(-1)
         if colon < 0:
             continue
         var name = String(String(part[byte=:colon]).strip()).lower()
@@ -533,7 +533,7 @@ def parse_css_rules(text: String) -> List[CssRule]:
     var css = _strip_comments(text)
     var at = 0
     while True:
-        var open = css.find("{", at)
+        var open = css.find("{", at).or_else(-1)
         if open < 0:
             break
         var head = String(String(css[byte=at:open]).strip())
@@ -1099,7 +1099,7 @@ struct _Parser(Movable):
             var text = String(String(texts[t]).strip())
             if text == "":
                 continue
-            var open = text.find("(")
+            var open = text.find("(").or_else(-1)
             if open <= 0:
                 raise Error(
                     "SVG: a transform with no parenthesis: `" + text + "`"

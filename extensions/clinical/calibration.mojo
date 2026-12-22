@@ -335,13 +335,13 @@ def calibration_fit(
         high = max(high, v)
     var share = logit(Float64(events) / Float64(n))
 
-    def under(a: Float64) capturing -> Bool:
+    def under(a: Float64) {imm} -> Bool:
         var total = 0.0
         for v in logits:  # pragma: no branch
             total += logistic(a + v)
         return not (total > Float64(events))
 
-    var a = bisect[under](share - high, share - low, _BISECTIONS)
+    var a = bisect(share - high, share - low, _BISECTIONS, under)
     var information = 0.0
     for v in logits:  # pragma: no branch
         var r = logistic(a + v)

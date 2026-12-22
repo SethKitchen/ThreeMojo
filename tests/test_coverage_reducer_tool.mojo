@@ -309,15 +309,13 @@ def test_a_capture_keeps_reduced_records_and_a_signal_status() raises:
     )
     if ran.status != 0:
         raise Error(ran.errors)
-    assert_true(ran.output.find("STDOUT stdout intact") >= 0)
+    assert_true("STDOUT stdout intact" in ran.output)
     assert_true(
-        ran.output.find(
-            "COVLINE:m:1\nCOVEVAL2:m:2:T:TT;\ndiagnostic\ndiagnostic\ndiagnostic\n"
-        )
-        >= 0
+        "COVLINE:m:1\nCOVEVAL2:m:2:T:TT;\ndiagnostic\ndiagnostic\ndiagnostic\n"
+        in ran.output
     )
-    assert_true(ran.output.find("STATUS 7") >= 0)
-    assert_true(ran.output.find("complete (exit 7)") >= 0)
+    assert_true("STATUS 7" in ran.output)
+    assert_true("complete (exit 7)" in ran.output)
     var signaled = run_program(
         [
             "sh",
@@ -330,7 +328,7 @@ def test_a_capture_keeps_reduced_records_and_a_signal_status() raises:
         20.0,
         merge_errors=False,
     )
-    assert_true(signaled.output.find("STATUS 143") >= 0)
+    assert_true("STATUS 143" in signaled.output)
 
 
 def main() raises:

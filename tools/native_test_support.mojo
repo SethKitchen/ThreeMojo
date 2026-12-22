@@ -252,7 +252,7 @@ def _is_file(path: String) -> Bool:
 
 def _which(name: String) -> String:
     """Return the first executable `name` on `PATH`, or empty."""
-    if name.find("/") >= 0:
+    if "/" in name:
         return name if _is_file(name) else String()
     var path = getenv("PATH", "/bin:/usr/bin")
     for directory in path.split(":"):
@@ -492,9 +492,9 @@ def build_object(
         var object_hash = sha256_hex(Path(output).read_bytes())
         var saved = Path(metadata).read_text()
         if (
-            saved.find(digest) >= 0
-            and saved.find(object_hash) >= 0
-            and saved.find(_json_string(identity.version)) >= 0
+            digest in saved
+            and object_hash in saved
+            and _json_string(identity.version) in saved
         ):
             return output
     var pid = external_call["getpid", c_int]()
@@ -978,7 +978,7 @@ def copy_fixtures(root: String, destination: String) raises:
         var source = _resolve(root) + "/" + name
         _mkdir(destination)
         var target = _resolve(destination) + "/" + name
-        var slash = target.rfind("/")
+        var slash = target.rfind("/").or_else(-1)
         if slash > 0:
             _mkdir(String(target[byte=:slash]))
         var data = Path(source).read_bytes()

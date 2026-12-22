@@ -62,12 +62,12 @@ def _pixel_index(value: Float64) -> Int:
         value: The coordinate, in pixels.
 
     Returns:
-        The floor, or `Int.MAX` or `Int.MIN` when `value` does not fit.
+        The floor, or `Int.max` or `Int.min` when `value` does not fit.
     """
-    if not (value < Float64(Int.MAX)):
-        return Int.MAX
-    if value <= -Float64(Int.MAX):
-        return Int.MIN
+    if not (value < Float64(Int.max)):
+        return Int.max
+    if value <= -Float64(Int.max):
+        return Int.min
     return Int(floor(value))
 
 

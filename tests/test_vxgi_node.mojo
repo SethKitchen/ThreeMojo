@@ -199,7 +199,7 @@ def test_a_pass_refuses_settings_it_cannot_use() raises:
     with assert_raises(contains="larger than this port"):
         node.validate()
     node = VXGINode()
-    node.cone_count = Int.MAX
+    node.cone_count = Int.max
     with assert_raises(contains="larger than this port"):
         node.validate()
     var apertures: List[Float32] = [0, 180, nan[DType.float32]()]

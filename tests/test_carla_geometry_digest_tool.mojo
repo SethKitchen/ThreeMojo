@@ -303,7 +303,7 @@ def test_json_payloads_match_numpy_bytes() raises:
         + "for prim in prims:\n"
         + "    print(digest(prim))\n"
     )
-    var marker = report.find("\n---\n")
+    var marker = report.find("\n---\n").or_else(-1)
     assert_true(marker > 0)
     var lines = digest_text(String(report[byte=:marker]))
     var expected = String(report[byte = marker + 5 :])
@@ -365,7 +365,7 @@ def test_the_tool_prints_one_line_per_primitive() raises:
     )
     assert_equal(result.status, 0)
     assert_equal(result.output, _PIN_A + "\n" + _PIN_B + "\n")
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     _ = run_program(["rm", "-rf", directory], 10)
 
 

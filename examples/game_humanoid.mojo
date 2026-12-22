@@ -5,7 +5,7 @@
 
 """A humanoid as a game uses it: baked once, loaded fast, animated.
 
-    mojo run -I . examples/game_humanoid.mojo [path.png] [baked.glb] [triangles]
+    mojo run --num-threads 1 -I . examples/game_humanoid.mojo [path.png] [baked.glb] [triangles]
 
 The page is Game humanoid. The first run builds a six-foot man's skin
 on a skeleton, with a budget of triangles, and bakes it to a glTF file

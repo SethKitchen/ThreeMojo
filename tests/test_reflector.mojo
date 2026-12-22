@@ -80,7 +80,7 @@ def reference() raises -> JsonDocument:
     """Return three.js's answers."""
     return parse_json(
         String(
-            StringSlice(
+            StringSpan(
                 unsafe_from_utf8=open(
                     "assets/scene_objects/reference.json", "r"
                 ).read_bytes()

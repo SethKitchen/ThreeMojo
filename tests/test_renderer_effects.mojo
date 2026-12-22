@@ -257,7 +257,7 @@ def test_the_brightness_and_the_character_it_picks() raises:
     # must name the last one, and a count past an integer is refused.
     assert_equal(ascii_index(0, 16777218, False), 16777217)
     with assert_raises(contains="does not fit"):
-        _ = ascii_index(0, Int.MAX, False)
+        _ = ascii_index(0, Int.max, False)
     with assert_raises(contains="does not fit"):
         _ = ascii_index(1e20, 10, False)
     with assert_raises(contains="does not fit"):
@@ -281,9 +281,9 @@ def test_a_character_set_splits_and_falls_back() raises:
     # extra pixel. A product at 2^63, below `-2^63`, or not finite is refused.
     assert_equal(ascii_size(16777217, 1), 16777217)
     with assert_raises(contains="does not fit"):
-        _ = ascii_size(Int.MAX, 1)
+        _ = ascii_size(Int.max, 1)
     with assert_raises(contains="does not fit"):
-        _ = ascii_size(Int.MIN, 1.5)
+        _ = ascii_size(Int.min, 1.5)
     with assert_raises(contains="does not fit"):
         _ = ascii_size(1, nan[DType.float32]())
 
@@ -369,9 +369,7 @@ def test_an_ascii_effect_refuses_a_bad_resolution_and_draws_a_scene() raises:
     var text = ascii.text()
     # The white background is spaces; the gray ball is not.
     assert_true(text.startswith("        \n"))
-    assert_true(
-        text.find("-") >= 0 or text.find(":") >= 0 or text.find("+") >= 0
-    )
+    assert_true("-" in text or ":" in text or "+" in text)
 
 
 # --- outline -------------------------------------------------------------------

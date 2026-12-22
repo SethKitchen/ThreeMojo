@@ -597,7 +597,7 @@ def test_ids() raises:
     with assert_raises(contains="larger than this port"):
         sim.tick(Duration(H, SECOND), 16777217)
     with assert_raises(contains="larger than this port"):
-        sim.tick(Duration(H, SECOND), Int.MAX)
+        sim.tick(Duration(H, SECOND), Int.max)
     with assert_raises():
         sim.tick(Duration(0, SECOND), 1)
 

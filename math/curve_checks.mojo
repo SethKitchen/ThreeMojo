@@ -14,7 +14,7 @@ from math.polyline import PolylineVertex
 
 # A sample step is `Float32(index) / Float32(divisions)`. Every integer
 # through 16777216 is exact in `Float32`. One more is not, and a count
-# of `Int.MAX` does not finish the sample loop.
+# of `Int.max` does not finish the sample loop.
 comptime MAX_CURVE_DIVISIONS = 16777216
 
 
@@ -121,7 +121,7 @@ def curve_sample_count(divisions: Int) raises -> Int:
 
     A division count above 16777216 is refused. `Float32` cannot tell
     those steps apart, and a count at the top of `Int` does not finish
-    the sample loop. A count of `Int.MAX` still reports that the sum
+    the sample loop. A count of `Int.max` still reports that the sum
     cannot fit, before this limit.
 
     Args:
@@ -171,7 +171,7 @@ def curve_count_sum(first: Int, second: Int) raises -> Int:
         Error: If a count is negative or the sum cannot fit in Int.
     """
     require_curve_counts(first, second)
-    if first > Int.MAX - second:
+    if first > Int.max - second:
         raise Error("A curve sample count cannot fit in Int")
     return first + second
 
@@ -191,7 +191,7 @@ def curve_count_product(first: Int, second: Int) raises -> Int:
     """
     require_curve_counts(first, second)
     if second != 0:
-        if first > Int.MAX // second:
+        if first > Int.max // second:
             raise Error("A curve sample count cannot fit in Int")
     return first * second
 

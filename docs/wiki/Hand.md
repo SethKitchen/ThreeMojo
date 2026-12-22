@@ -98,5 +98,5 @@ A smooth union joins the palm and the five digits. The web between two fingers r
 `examples/hand.mojo` draws a six-foot male right hand twice and writes `out/hand.png`. The left copy shows bones, joint tissues, muscles and tendons. The right copy shows the skin and the hair. The program also prints the mass of several hand parts.
 
 ```bash
-.venv/bin/mojo run -I . examples/hand.mojo out/hand.png
+.venv/bin/mojo run --num-threads 1 -I . examples/hand.mojo out/hand.png
 ```

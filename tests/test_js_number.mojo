@@ -59,7 +59,7 @@ def _read(text: String) raises -> Float64:
 
 def test_texts_match_v8() raises:
     var text = String(
-        StringSlice(
+        StringSpan(
             unsafe_from_utf8=open("assets/js_number/v8.json", "r").read_bytes()
         )
     )
@@ -96,8 +96,8 @@ def test_texts_match_v8() raises:
             assert_equal(Float32(_read(mine)), Float32(value))
 
 
-def test_number_text_reads_back_where_mojo_text_does_not() raises:
-    # Mojo writes this Float32 as 27.19699, which reads back one unit
+def test_number_text_reads_back_where_mojo_1_2_text_did_not() raises:
+    # Mojo 1.2 wrote this Float32 as 27.19699, which reads back one unit
     # lower, and this double as -18377601753042850. The shortest texts
     # that read back, as V8 and Python's `repr` give them:
     var float32 = bitcast[DType.float32](UInt32(0x41D99370))

@@ -222,11 +222,11 @@ struct _Lexer(Movable):
             elif space_tab_return(c):
                 at += 1
             elif c == UInt8(ord("/")) and next == UInt8(ord("/")):
-                at = text.find("\n", at)
+                at = text.find("\n", at).or_else(-1)
                 if at < 0:
                     at = size
             elif c == UInt8(ord("/")) and next == UInt8(ord("*")):
-                var close = text.find("*/", at + 2)
+                var close = text.find("*/", at + 2).or_else(-1)
                 if close < 0:
                     raise self.error(line, "a comment is never closed")
                 line += String(text[byte=at:close]).count("\n")
@@ -234,7 +234,7 @@ struct _Lexer(Movable):
             elif c == UInt8(ord("#")) and (starts_line or self.active()):
                 if not starts_line:
                     raise self.error(line, "a # must begin its line")
-                var end = text.find("\n", at)
+                var end = text.find("\n", at).or_else(-1)
                 if end < 0:
                     end = size
                 self.directive(
@@ -434,7 +434,9 @@ struct _Lexer(Movable):
                 `#elif` or an `#else` follows an `#else`, a name is missing,
                 or a condition is outside the subset.
         """
-        var rest = String(text[byte = text.find(name) + name.byte_length() :])
+        var rest = String(
+            text[byte = text.find(name).or_else(-1) + name.byte_length() :]
+        )
         if name == "if" or name == "ifdef" or name == "ifndef":
             if not self.active():
                 self.conditions.append(_DONE)
@@ -660,7 +662,7 @@ struct _Lexer(Movable):
             Error: If the macro has no name, has arguments, or is defined
                 twice.
         """
-        var at = text.find("define") + 6
+        var at = text.find("define").or_else(-1) + 6
         while at < text.byte_length() and space_tab_return(text.as_bytes()[at]):
             at += 1
         var end = at
@@ -679,7 +681,7 @@ struct _Lexer(Movable):
                     line, "the macro " + macro + " is defined twice"
                 )
         var rest = String(text[byte=end:])
-        var comment = rest.find("//")
+        var comment = rest.find("//").or_else(-1)
         if comment >= 0:
             var kept = String(rest[byte=:comment])
             rest = kept

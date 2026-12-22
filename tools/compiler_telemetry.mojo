@@ -21,7 +21,7 @@ group, and the tool exits with the compiler's shell status.
 """
 
 from std.ffi import OwnedDLHandle, c_int, external_call
-from std.memory import Pointer
+from std.memory import OpaquePointer, Pointer
 from std.os import getenv
 from std.os.path import realpath
 from std.sys import CompilationTarget, argv, exit, stderr
@@ -257,7 +257,7 @@ def _cwd() raises -> String:
 
 def _split_last(path: String) -> Tuple[String, String]:
     """Return `posixpath.split(path)`."""
-    var at = path.rfind("/")
+    var at = path.rfind("/").or_else(-1)
     var head = String(path[byte = : at + 1])
     var tail = String(path[byte = at + 1 :])
     if head.byte_length() > 0 and head != "/" * head.byte_length():
@@ -276,7 +276,7 @@ def _join_real(
         rest = tail^
         path = "/"
     while rest.byte_length() > 0:
-        var at = rest.find("/")
+        var at = rest.find("/").or_else(-1)
         var name: String
         if at < 0:
             name = rest
@@ -528,13 +528,13 @@ def parse_stat(text: String) raises -> ProcStat:
         Error: As Python's `ValueError` or `IndexError` for a malformed
             text.
     """
-    var end = text.rfind(")")
+    var end = text.rfind(")").or_else(-1)
     if end < 0:
         raise Error("ValueError: missing process name delimiter")
     var fields = py_split(String(text[byte = end + 1 :]))
     if len(fields) < 22:
         raise Error("IndexError: list index out of range")
-    var open = text.find("(")
+    var open = text.find("(").or_else(-1)
     var head = text if open < 0 else String(text[byte=:open])
     var out = ProcStat()
     out.pid = py_int(head)
@@ -1107,7 +1107,7 @@ struct ProcReader(Movable):
         var lines = _lines(mounts.value())
         for index in range(min(len(lines), 512)):
             var line = lines[index]
-            var at = line.find(" - ")
+            var at = line.find(" - ").or_else(-1)
             if at < 0:
                 continue
             var fields = py_split(String(line[byte=:at]))
@@ -1532,7 +1532,8 @@ def _digits(value: Int, width: Int) -> String:
     """Return a number with leading zeros."""
     var text = String(value)
     while text.byte_length() < width:
-        text = "0" + text
+        var padded = "0" + text
+        text = padded^
     return text
 
 
@@ -1918,7 +1919,7 @@ def parse_options(arguments: List[String]) -> Options:
         var name = String()
         var value = Optional[String](None)
         if word.startswith("--"):
-            var at = word.find("=")
+            var at = word.find("=").or_else(-1)
             if at >= 0:
                 name = _match_long(String(word[byte=:at]))
                 value = String(word[byte = at + 1 :])
@@ -2007,10 +2008,10 @@ def _report_exec_error(number: Int, program: String) -> Int:
 
 def _errno_of(message: String) -> Int:
     """Return the number in an `OSError: [Errno N] ...` message, or 0."""
-    var start = message.find("[Errno ")
+    var start = message.find("[Errno ").or_else(-1)
     if start < 0:
         return 0
-    var end = message.find("]", start)
+    var end = message.find("]", start).or_else(-1)
     try:
         return Int(String(message[byte = start + 7 : end]))
     except:

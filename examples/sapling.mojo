@@ -5,7 +5,7 @@
 
 """A procedural tree turns under a lamp.
 
-    mojo run -I . examples/sapling.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/sapling.mojo [path.png]
 
 The page is Procedural generators. `TreeGenerator` grows one mesh from
 a seed. The trunk is shorter than the default, so the crown fits the

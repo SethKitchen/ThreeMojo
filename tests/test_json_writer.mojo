@@ -30,11 +30,11 @@ def test_a_number_reads_back_to_the_same_float32() raises:
     assert_equal(format_float32(0.5), "0.5")
     assert_equal(format_float32(-2), "-2.0")
     assert_equal(format_float32(1e-5), "1e-05")
-    # The shortest text Mojo gives for this one reads back one unit off,
-    # so the exact wide text is written instead.
+    # Mojo before 1.3 wrote this one as 3471.776, which reads back one unit
+    # off.
     var awkward = Float32(3471.776123046875)
-    assert_true(Float32(Float64(String(awkward))) != awkward)
-    assert_equal(format_float32(awkward), "3471.776123046875")
+    assert_equal(format_float32(awkward), "3471.7761")
+    assert_equal(Float32(Float64("3471.7761")), awkward)
     # Many numbers at random, every exponent included.
     seed(11)
     for _ in range(500):

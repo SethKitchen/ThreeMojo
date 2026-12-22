@@ -335,7 +335,7 @@ def packed_band(count: Int, degree: Int) raises -> List[UInt8]:
     var per_splat = words * 4
     # `count * per_splat` wraps to a negative length, and that list is
     # built. The band then holds none of its bytes.
-    if count > Int.MAX // per_splat:
+    if count > Int.max // per_splat:
         raise Error("A Gaussian splat band is larger than this port stores")
     return List[UInt8](length=count * per_splat, fill=SH_ZERO_BYTE)
 

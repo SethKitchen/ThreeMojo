@@ -67,7 +67,7 @@ def test_the_solver_answers_its_known_cases() raises:
         "capsule_wall",
         "capsule_slope",
     ]:
-        assert_true(text.find('"' + name + '": {') >= 0, name)
+        assert_true('"' + name + '": {' in text, name)
 
 
 def main() raises:

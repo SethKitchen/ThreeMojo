@@ -602,7 +602,7 @@ def format_real(value: Float64) raises -> String:
     var exponent = String("")
     if len(parts) > 1:
         exponent = String("E") + String(parts[1])
-    if mantissa.find(".") < 0:
+    if "." not in mantissa:
         mantissa += "."
     elif mantissa.endswith(".0"):
         var trimmed = String(mantissa.removesuffix("0"))
@@ -855,7 +855,7 @@ def _parse_value(
     var digit = ascii_digit(c)
     if digit or c == 45 or c == 43:
         var text = reader.number_text()
-        if text.find(".") >= 0 or text.find("E") >= 0 or text.find("e") >= 0:
+        if "." in text or "E" in text or "e" in text:
             return file.real(atof(text))
         return file.integer(atol(text))
     var letter = ascii_letter(c)

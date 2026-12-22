@@ -52,7 +52,7 @@ def test_the_settings_are_checked() raises:
     bad.resolution_scale = 2
     with assert_raises(contains="resolution scale"):
         check_retro(bad)
-    bad.resolution_scale = Float32.MAX * 2
+    bad.resolution_scale = Float32.max * 2
     with assert_raises(contains="resolution scale"):
         check_retro(bad)
     with assert_raises(contains="resolution scale"):

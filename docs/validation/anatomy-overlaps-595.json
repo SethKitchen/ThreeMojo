@@ -3,16 +3,16 @@
   "issue": "https://github.com/SethKitchen/ThreeMojo/issues/595",
   "result_label": "template geometry evidence; not clearance or biomechanical validation",
   "build_provenance": {
-    "source_sha256": "3ab98ac5d559c6f0da69a7aaf733b10d9d5777fe6f683fcb49f0fbde66f3bd7b",
-    "toolchain": "Mojo 1.2.0 (2016d0cd)",
+    "source_sha256": "6d3463262f7076cf11ceb0365fe5f483fbad9bf21e9378a7353245903573bfa0",
+    "toolchain": "Mojo 1.3.0 (421b1046)",
     "flags": [
       "--Werror",
       "--num-threads",
       "1"
     ],
-    "binary_sha256": "7f2f573c357256d0a253fd2a2750a2a6ef455264c6762fbca9a2f45d0b935d3a"
+    "binary_sha256": "0ef205c98dc49c79d378c5e57fc2e6266820839a06ab400d566efa74a4c50862"
   },
-  "tool_sha256": "ba9b800a26222354c051ac85ea5532e947887a7e12fc5195d6b94cd046d98343",
+  "tool_sha256": "149b6fa2825bf126459099afd1ac0c2df9fca0c3157c57f01040aa6a974429f5",
   "spec": {
     "stature_m": 1.8288,
     "sex": "male",
@@ -74,7 +74,7 @@
           "samples": 630,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 0.00024461933,
+          "signed_field_witness_m": 0.00024461932,
           "witness_point_m": [
             0.026315486,
             -0.4635956,
@@ -105,7 +105,7 @@
           "overlap_volume_m3": 0.0,
           "signed_field_witness_m": 2.2598542e-05,
           "witness_point_m": [
-            0.023315485,
+            0.023315486,
             -0.4745956,
             0.065809436
           ],
@@ -182,7 +182,7 @@
             0.022839522
           ],
           "refined_point_m": [
-            0.0012315787,
+            0.0012315786,
             -0.44625056,
             0.021902021
           ],
@@ -211,13 +211,13 @@
             0.01683952
           ],
           "refined_point_m": [
-            0.0018995458,
-            -0.44716856,
-            0.019687176
+            0.002122202,
+            -0.44710997,
+            0.01993327
           ],
-          "refined_field_witness_m": 9.313226e-10,
-          "refined_first_field_m": 9.313226e-10,
-          "refined_second_field_m": -9.313226e-10,
+          "refined_field_witness_m": 0.0,
+          "refined_first_field_m": 0.0,
+          "refined_second_field_m": -0.0,
           "refine_half_widths_m": [
             0.003,
             0.0001875
@@ -237,7 +237,7 @@
           "witness_point_m": [
             0.010458141,
             -0.45080915,
-            0.0063395197
+            0.0063395198
           ],
           "refined_point_m": [
             0.009762828,
@@ -442,8 +442,8 @@
             0.16750818
           ],
           "refined_point_m": [
-            0.039202564,
-            -0.48260743,
+            0.039202563,
+            -0.48260742,
             0.16768007
           ],
           "refined_field_witness_m": 6.0535967e-09,
@@ -485,7 +485,7 @@
             0.17247914
           ],
           "refined_point_m": [
-            -0.030615264,
+            -0.030615265,
             -0.48731783,
             0.17443226
           ],
@@ -818,7 +818,7 @@
           ],
           "refined_point_m": [
             0.023877807,
-            -0.48130629,
+            -0.48130628,
             0.18206334
           ],
           "refined_field_witness_m": 9.778887e-09,
@@ -915,7 +915,7 @@
           "witness_point_m": [
             -0.031466287,
             -0.48316157,
-            0.20870099
+            0.20870098
           ],
           "refined_point_m": [
             -0.03293113,
@@ -985,7 +985,7 @@
           "overlap_volume_m3": 0.0,
           "signed_field_witness_m": 0.0010312395,
           "witness_point_m": [
-            0.0024480017,
+            0.0024480016,
             -0.45933822,
             0.10121285
           ],
@@ -1043,7 +1043,7 @@
           "overlap_volume_m3": 0.0,
           "signed_field_witness_m": 3.4007244e-06,
           "witness_point_m": [
-            0.0039480016,
+            0.0039480017,
             -0.4558382,
             0.106712855
           ],
@@ -1250,7 +1250,7 @@
             0.09071285
           ],
           "refined_point_m": [
-            -0.0021273776,
+            -0.0021273775,
             -0.45144758,
             0.091189414
           ],
@@ -1317,7 +1317,7 @@
           "overlap_volume_m3": 0.0,
           "signed_field_witness_m": 5.41145e-06,
           "witness_point_m": [
-            0.0021226217,
+            0.0021226218,
             -0.4563382,
             0.11340998
           ],
@@ -1390,7 +1390,7 @@
           "signed_field_witness_m": 0.00057522405,
           "witness_point_m": [
             0.012448003,
-            -0.45633409,
+            -0.45633408,
             0.115808815
           ],
           "refined_point_m": [
@@ -1546,16 +1546,16 @@
           "samples": 2736,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 0.00020915831,
+          "signed_field_witness_m": 0.00020915832,
           "witness_point_m": [
             -0.0077190828,
             -0.46114036,
-            0.111909985
+            0.111909986
           ],
           "refined_point_m": [
             -0.0083909575,
             -0.4597107,
-            0.11378498
+            0.113784984
           ],
           "refined_field_witness_m": 3.4633558e-09,
           "refined_first_field_m": -3.4633558e-09,
@@ -1699,7 +1699,7 @@
           "refined_point_m": [
             -0.012597489,
             -0.48387122,
-            0.17828461
+            0.17828462
           ],
           "refined_field_witness_m": 7.916242e-09,
           "refined_first_field_m": 7.916242e-09,
@@ -1798,7 +1798,7 @@
             0.12080881
           ],
           "refined_point_m": [
-            0.0026137387,
+            0.0026137386,
             -0.4605929,
             0.120281465
           ],
@@ -1900,12 +1900,12 @@
           ],
           "refined_point_m": [
             -0.00093639013,
-            -0.41574288,
-            0.035105147
+            -0.41574287,
+            0.035105146
           ],
-          "refined_field_witness_m": 2.2608564e-09,
-          "refined_first_field_m": -2.2608564e-09,
-          "refined_second_field_m": 2.2608564e-09,
+          "refined_field_witness_m": 2.2608562e-09,
+          "refined_first_field_m": -2.2608562e-09,
+          "refined_second_field_m": 2.2608562e-09,
           "refine_half_widths_m": [
             0.0050000004,
             0.00031250002
@@ -1961,9 +1961,9 @@
             -0.41737568,
             0.02808952
           ],
-          "refined_field_witness_m": 2.8436537e-09,
-          "refined_first_field_m": 2.8436537e-09,
-          "refined_second_field_m": -2.8436537e-09,
+          "refined_field_witness_m": 2.8436538e-09,
+          "refined_first_field_m": 2.8436538e-09,
+          "refined_second_field_m": -2.8436538e-09,
           "refine_half_widths_m": [
             0.002,
             0.000125
@@ -2103,7 +2103,7 @@
           "refined_point_m": [
             0.0049681435,
             -0.48447484,
-            0.19215103
+            0.19215102
           ],
           "refined_field_witness_m": 1.9557774e-08,
           "refined_first_field_m": -1.9557774e-08,
@@ -2253,7 +2253,7 @@
           "samples": 56595,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 3.8072176e-06,
+          "signed_field_witness_m": 3.8072467e-06,
           "witness_point_m": [
             -0.008170615,
             0.034002017,
@@ -2264,9 +2264,9 @@
             0.032681704,
             0.026317324
           ],
-          "refined_field_witness_m": 2.7939677e-09,
-          "refined_first_field_m": -2.7939677e-09,
-          "refined_second_field_m": 2.7939677e-09,
+          "refined_field_witness_m": 2.73576e-09,
+          "refined_first_field_m": -2.73576e-09,
+          "refined_second_field_m": 2.73576e-09,
           "refine_half_widths_m": [
             0.002,
             0.000125
@@ -2296,7 +2296,7 @@
           "samples": 594,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 0.00018150357,
+          "signed_field_witness_m": 0.00018150356,
           "witness_point_m": [
             0.018454771,
             0.004791853,
@@ -2332,13 +2332,13 @@
             0.010338786
           ],
           "refined_point_m": [
-            0.022435239,
+            0.022318052,
             0.0043074773,
-            0.010971598
+            0.0109598795
           ],
-          "refined_field_witness_m": 5.3062354e-09,
-          "refined_first_field_m": -5.3062354e-09,
-          "refined_second_field_m": 5.3062354e-09,
+          "refined_field_witness_m": 7.0742283e-09,
+          "refined_first_field_m": 7.0742283e-09,
+          "refined_second_field_m": -7.0742283e-09,
           "refine_half_widths_m": [
             0.003,
             0.0001875
@@ -2354,7 +2354,7 @@
           "samples": 7098,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 9.0767235e-06,
+          "signed_field_witness_m": 9.073186e-06,
           "witness_point_m": [
             0.023954771,
             0.004291853,
@@ -2635,13 +2635,13 @@
             -0.014270742
           ],
           "refined_point_m": [
-            -0.027075974,
-            0.005088894,
-            -0.012055898
+            -0.027286911,
+            0.0052060816,
+            -0.012219961
           ],
-          "refined_field_witness_m": 1.2785668e-08,
-          "refined_first_field_m": -1.2785668e-08,
-          "refined_second_field_m": 1.2785668e-08,
+          "refined_field_witness_m": 1.46029935e-08,
+          "refined_first_field_m": 1.46029935e-08,
+          "refined_second_field_m": -1.46029935e-08,
           "refine_half_widths_m": [
             0.003,
             0.0001875
@@ -2665,7 +2665,7 @@
           ],
           "refined_point_m": [
             -0.020829877,
-            0.0058388947,
+            0.0058388948,
             -0.0144816805
           ],
           "refined_field_witness_m": 0.0,
@@ -2902,7 +2902,7 @@
           "samples": 715,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 0.00022366656,
+          "signed_field_witness_m": 0.00022366658,
           "witness_point_m": [
             -0.0075329645,
             0.029586108,
@@ -2931,7 +2931,7 @@
           "samples": 2793,
           "overlap_samples": 0,
           "overlap_volume_m3": 0.0,
-          "signed_field_witness_m": 3.3755146e-05,
+          "signed_field_witness_m": 3.3755117e-05,
           "witness_point_m": [
             0.004467034,
             0.045586105,
@@ -2942,9 +2942,9 @@
             0.046816576,
             0.027684236
           ],
-          "refined_field_witness_m": 4.1618477e-09,
-          "refined_first_field_m": 4.1618477e-09,
-          "refined_second_field_m": -4.1618477e-09,
+          "refined_field_witness_m": 4.1618478e-09,
+          "refined_first_field_m": 4.1618478e-09,
+          "refined_second_field_m": -4.1618478e-09,
           "refine_half_widths_m": [
             0.003,
             0.0001875
@@ -3011,7 +3011,7 @@
           ],
           "refined_point_m": [
             -0.026358116,
-            -0.00022454648,
+            -0.00022454649,
             0.00087982183
           ],
           "refined_field_witness_m": 1.4457023e-08,
@@ -3136,7 +3136,7 @@
           "signed_field_witness_m": 0.000115332834,
           "witness_point_m": [
             0.035128687,
-            0.0007918521,
+            0.00079185213,
             -0.0014948084
           ],
           "refined_point_m": [
@@ -3169,7 +3169,7 @@
             5.1924726e-06
           ],
           "refined_point_m": [
-            0.034995872,
+            0.034995873,
             -0.0007940849,
             -0.0016979326
           ],
@@ -3612,7 +3612,7 @@
           "signed_field_witness_m": 0.0039999485,
           "witness_point_m": [
             -0.007699999,
-            0.62349624,
+            0.62349623,
             -0.028472794
           ],
           "refined_point_m": [
@@ -3669,12 +3669,12 @@
           "overlap_volume_m3": 0.0,
           "signed_field_witness_m": 0.002499938,
           "witness_point_m": [
-            -0.0051999996,
+            -0.0051999995,
             0.6219962,
             -0.028972795
           ],
           "refined_point_m": [
-            -0.0031999994,
+            -0.0031999995,
             0.6214962,
             -0.029472794
           ],

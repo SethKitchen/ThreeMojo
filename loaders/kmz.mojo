@@ -53,7 +53,7 @@ def _local(name: String) -> String:
     Returns:
         The part after the last `:`.
     """
-    return String(name[byte = name.rfind(":") + 1 :])
+    return String(name[byte = name.rfind(":").or_else(-1) + 1 :])
 
 
 def _above(document: XmlDocument, element: Int, name: String) raises -> Int:
@@ -186,7 +186,9 @@ def parse_kmz(
             )
     else:
         for name in order:
-            var extension = String(name[byte = name.rfind(".") + 1 :]).lower()
+            var extension = String(
+                name[byte = name.rfind(".").or_else(-1) + 1 :]
+            ).lower()
             if extension == "dae":
                 return load_collada(
                     _text(_file(entries, name).value(), name),

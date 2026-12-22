@@ -78,7 +78,8 @@ def _is_vowel(c: String) -> Bool:
 
 def _letter(c: String) -> Bool:
     """Return True for a letter a to z."""
-    return c.byte_length() == 1 and ord(c) >= ord("a") and ord(c) <= ord("z")
+    # One ASCII letter is one byte, so the byte order of the texts is theirs.
+    return c.byte_length() == 1 and c >= "a" and c <= "z"
 
 
 def _single(c: String) -> Viseme:

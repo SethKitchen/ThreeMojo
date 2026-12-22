@@ -67,8 +67,8 @@ def _nums(values: List[Float64]) -> List[Num]:
 
 def test_non_finite_numbers_and_grid_requests() raises:
     var tree = JsonTree()
-    var nan = Float64.MAX * 2 - Float64.MAX * 2
-    var inf = Float64.MAX * 2
+    var nan = Float64.max * 2 - Float64.max * 2
+    var inf = Float64.max * 2
     for bad in [
         tree.boolean(True),
         tree.null(),
@@ -522,7 +522,7 @@ def _fixture(logic: String) raises -> Tree:
 
 
 comptime FAKE_MOJO = """#!/bin/sh
-if [ "$1" = "--version" ]; then echo 'Mojo 1.2.0 (2016d0cd)'; exit 0; fi
+if [ "$1" = "--version" ]; then echo 'Mojo 1.3.0 (421b1046)'; exit 0; fi
 pwd > .build-cwd
 for word in "$@"; do printf '%s\\n' "$word"; done > .build-args
 eval "out=\\${$#}"
@@ -567,7 +567,7 @@ def test_probe_build_uses_relative_pinned_invocation() raises:
     # A compiler of another version is refused.
     files.write("old-mojo", "#!/bin/sh\necho 'Mojo 1.0.0 (old)'\n")
     _ = run_program(["chmod", "+x", files.root + "/old-mojo"], 10)
-    with assert_raises(contains="pinned Mojo 1.2.0"):
+    with assert_raises(contains="pinned Mojo 1.3.0"):
         _ = prepare_probe(
             tree, files.root, files.root + "/p", files.root + "/old-mojo", True
         )
@@ -920,7 +920,10 @@ def test_the_command_line_follows_argparse() raises:
         )
     parsed = parse_options(["-h"])
     assert_equal(parsed.status, -1)
-    assert_true(parsed.message.find("--pair-scope {full,representative}") > 0)
+    assert_true(
+        parsed.message.find("--pair-scope {full,representative}").or_else(-1)
+        > 0
+    )
 
 
 def main() raises:

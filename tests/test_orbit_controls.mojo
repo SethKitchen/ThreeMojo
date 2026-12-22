@@ -684,7 +684,7 @@ def test_a_tall_view_keeps_its_width_and_its_pan() raises:
         _ = _perspective_view(camera, Vector3(0, 0, 0), 10)
     camera.aspect = 1
     with assert_raises(contains="does not fit"):
-        _ = _perspective_view(camera, Vector3(0, 0, 0), Int.MAX)
+        _ = _perspective_view(camera, Vector3(0, 0, 0), Int.max)
 
 
 def test_a_wide_pixel_center_stays_on_its_pixel() raises:

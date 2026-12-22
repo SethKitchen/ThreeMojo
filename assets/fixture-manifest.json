@@ -332,7 +332,7 @@
       ],
       "artifacts": {
         "assets/js_number/v8.json": "3818f7a49f6a5fad3ee9be3ce7a7d7721b402d5c301ecd7a19b0472d108ad091",
-        "loaders/js_number.mojo": "781d7935278d9de07a73046b6df4fb4454e095a0d7ec189dfae09839fd88db7b"
+        "loaders/js_number.mojo": "53dac8241009ca57f7aeba0023878c77a89547b8e5d40c4763d6f6737f9dbcca"
       },
       "verified_runtime": {
         "node": "24.19.0",

@@ -73,7 +73,7 @@ def _distance_squared(p: List[Float64], a: Int, b: Int) -> Float64:
 
 
 # Each pass can double the triangles. Past this many passes a single
-# triangle does not finish, and a pass count of `Int.MAX` wraps the
+# triangle does not finish, and a pass count of `Int.max` wraps the
 # counter so the walk never ends.
 comptime MAX_TESSELLATION_PASSES = 20
 

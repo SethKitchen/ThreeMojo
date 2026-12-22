@@ -5,7 +5,7 @@
 
 """Game mode beside engineering mode, walking at their real size.
 
-    mojo run -I . examples/animal_anatomy.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/animal_anatomy.mojo [path.png]
 
 Each row is one species, scaled to a reference shoulder height and
 sampled for mass. This gallery explicitly opts into design estimates. The left tile is game mode: the painted coat, with the muscle

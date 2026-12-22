@@ -585,7 +585,7 @@ def pressed(now: MoveInput, before: MoveInput) -> MoveInput:
         assist=now.assist and not before.assist,
         ultimate=now.ultimate and not before.ultimate,
         dodge=now.dodge and not before.dodge,
-        guard=now.guard and not before.guard,
+        guarding=now.guarding and not before.guarding,
         lock=now.lock and not before.lock,
         high=now.high and not before.high,
         middle=now.middle and not before.middle,
@@ -1240,10 +1240,10 @@ struct Battle(Movable):
         )
         var scale = body.person.rig.stature / Float32(1.8288)
         self.trail = Trail(scene, body.carrier, scale, PLAYER_TRAIL)
-        self.foes = List[Foe]()
+        var foes = List[Foe]()
         self.people = List[Person]()
-        self.pelts = List[Pelt]()
-        self.books = List[Flipbook]()
+        var pelts = List[Pelt]()
+        var books = List[Flipbook]()
         ref ground = terrain.ground
         for bandit in parameters.bandits:
             if lot_openness(lots, bandit.x, bandit.z) < 1:
@@ -1272,7 +1272,7 @@ struct Battle(Movable):
             )
             var home = character.position
             self.people.append(Person(person^, arms^, trail^, 0))
-            self.foes.append(
+            foes.append(
                 Foe(
                     character^,
                     Fighter(bandit.fighter),
@@ -1352,13 +1352,11 @@ struct Battle(Movable):
             )
             var walker = look.walker
             walker.run_speed = Velocity(WOLF_RUN, METER_PER_SECOND)
-            self.books.append(look.book.copy())
+            books.append(look.book.copy())
             for k in kept:  # pragma: no branch
                 var at = places[k]
                 var node = scene.add(Object3D())
-                self.pelts.append(
-                    Pelt(node, len(scene.meshes), len(self.books) - 1)
-                )
+                pelts.append(Pelt(node, len(scene.meshes), len(books) - 1))
                 scene.add_mesh(
                     Mesh(
                         look.book.stand,
@@ -1371,7 +1369,7 @@ struct Battle(Movable):
                 var heading = Angle(Float32(k) * 2.1, RADIAN)
                 var character = Character(walker, at.x, at.z, heading, terrain)
                 var home = character.position
-                self.foes.append(
+                foes.append(
                     Foe(
                         character^,
                         Fighter(den.fighter),
@@ -1381,11 +1379,14 @@ struct Battle(Movable):
                         Vector3(0, 0, 0),
                         -1,
                         True,
-                        len(self.pelts) - 1,
+                        len(pelts) - 1,
                         Vector3(0, 0, 1),
                         BACK_LONG_AGO,
                     )
                 )
+        self.foes = foes^
+        self.pelts = pelts^
+        self.books = books^
         self.dummies = List[Practice]()
         for post in parameters.posts:
             if lot_openness(lots, post.x, post.z) < 1:
@@ -1996,15 +1997,15 @@ struct Battle(Movable):
                 self.lock = self.pick_lock(player.position, yaw)
         if self.lock >= 0 and flick != 0:
             self.lock = self.switch_lock(player.position, flick)
-        if presses.guard:
+        if presses.guarding:
             _ = self._key(GUARD_KEY, on_beat(self.fighter), player)
             var back = self.fighter.pulse()
             if back > 0:
                 self._popup(player.position, "RECOVERED", CALM_TEXT)
                 self.pulsed = 0
-        self.fighter.hold_guard(input.guard)
+        self.fighter.hold_guard(input.guarding)
         self.called = presses.assist
-        var fought = input.guard or presses.lock
+        var fought = input.guarding or presses.lock
         var button = FightButton(-1)
         if presses.ultimate and self.fighter.over > 0:
             button = ULTIMATE_BUTTON
@@ -2111,9 +2112,9 @@ struct Battle(Movable):
                 body.grounded = False
         elif effect == SUNDER:
             if index < len(self.foes):
-                ref guard = self.foes[index].fighter
-                guard.stamina = 0
-                guard.hold_guard(False)
+                ref defender = self.foes[index].fighter
+                defender.stamina = 0
+                defender.hold_guard(False)
             elif index >= self.first_warden():
                 ref boss = self.wardens[index - self.first_warden()].boss
                 boss.poise = max(Float32(0), boss.poise - SUNDER_POISE)
@@ -2467,7 +2468,7 @@ struct Battle(Movable):
             )
             var intent = foe.brain.think(sight, delta)
             var toward = yaw_of(goal - foe.character.position)
-            foe.fighter.hold_guard(intent.guard)
+            foe.fighter.hold_guard(intent.guarding)
             if intent.dodge.length() > 0:
                 _ = foe.fighter.request(DODGE)
                 foe.dodge_way = intent.dodge
@@ -3798,7 +3799,7 @@ struct Battle(Movable):
             if intent.revive:
                 self._revive_near(place, seconds)
             ref member = self.members[k]
-            member.fighter.hold_guard(intent.guard)
+            member.fighter.hold_guard(intent.guarding)
             if intent.dodge.length() > 0:
                 if member.fighter.request(DODGE):
                     member.dodge_way = intent.dodge

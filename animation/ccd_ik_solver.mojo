@@ -52,7 +52,7 @@ from units.si import Angle, RADIAN
 # on target does not tremble: three.js's `1e-5`.
 comptime SMALLEST_TURN = Float32(1e-5)
 # The most passes one solve walks. A link that stays short of the target
-# keeps turning, and `range` of `Int.MAX` never ends.
+# keeps turning, and `range` of `Int.max` never ends.
 comptime MAX_IK_ITERATIONS = 16777216
 
 

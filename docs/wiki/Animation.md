@@ -581,8 +581,8 @@ existing behavior.
 A finite repetition limit can finish a larger jump. The action computes the
 last permitted endpoint without converting the unconstrained count to Int.
 It sends FINISHED with a loop delta of zero. As before, it keeps the last stored
-loop count and started flag. A backward action with Int.MAX repetitions can
-therefore finish even when its pending count is Int.MAX plus one.
+loop count and started flag. A backward action with Int.max repetitions can
+therefore finish even when its pending count is Int.max plus one.
 
 An initial reverse PING_PONG jump that exhausts a positive repetition limit
 now ends at the same final endpoint as exact short steps. The first reverse

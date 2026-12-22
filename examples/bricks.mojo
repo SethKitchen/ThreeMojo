@@ -5,7 +5,7 @@
 
 """An LDraw model of bricks turns under a lamp.
 
-    mojo run -I . examples/bricks.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/bricks.mojo [path.png]
 
 The page is More model files. `read_ldraw` builds `assets/ldraw/scene.mpd`
 from the parts library beside it, and `load_ldraw` puts that model in the

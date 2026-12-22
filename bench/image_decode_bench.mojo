@@ -110,7 +110,7 @@ def here() -> String:
         The `bench` folder that holds the driver and the C helper.
     """
     var file = String(source_location().file_name())
-    var slash = file.rfind("/")
+    var slash = file.rfind("/").or_else(-1)
     return String(file[byte=:slash]) if slash >= 0 else String(".")
 
 
@@ -169,7 +169,8 @@ def now() -> String:
     if micro:
         var fraction = String(micro)
         while fraction.byte_length() < 6:
-            fraction = "0" + fraction
+            var padded = "0" + fraction
+            fraction = padded^
         text += "." + fraction
     return text + "+00:00"
 
@@ -471,7 +472,7 @@ def named(values: List[String]) raises -> List[Named]:
     """
     var result = List[Named]()
     for value in values:
-        var at = value.find("=")
+        var at = value.find("=").or_else(-1)
         var label = String(value[byte=:at]) if at >= 0 else value
         var target = String(value[byte = at + 1 :]) if at >= 0 else String()
         var repeated = False
@@ -498,7 +499,7 @@ def _copy_file(source: String, target: String) raises:
 
 def _parent(path: String) -> String:
     """Return a path's folder."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     return String(path[byte=:slash]) if slash > 0 else String("/")
 
 
@@ -508,7 +509,7 @@ def _stride_worker() -> String:
         "__async def _decode_worker[\n"
         + "    Source: TextureDecodeSource\n"
         + "](\n"
-        + "    source: Pointer[Source, ImmutAnyOrigin],\n"
+        + "    source: Pointer[Source, ImmAnyOrigin],\n"
         + "    first: Int,\n"
         + "    stride: Int,\n"
         + "    count: Int,\n"
@@ -540,10 +541,10 @@ def stride_source(original: String) raises -> String:
     Raises:
         Error: If an expected piece of the candidate is missing or repeated.
     """
-    var start = original.find("def _claim_decode(")
+    var start = original.find("def _claim_decode(").or_else(-1)
     if start < 0:
         raise Error("substring not found")
-    var end = original.find("\ndef decode_textures[", start)
+    var end = original.find("\ndef decode_textures[", start).or_else(-1)
     if end < 0:
         raise Error("substring not found")
     var modified = (
@@ -1163,7 +1164,7 @@ def host_record(mut tree: JsonTree) raises -> Int:
     if cpuinfo:
         for line in split_lines(cpuinfo.value()):
             if line.startswith("model name") or line.startswith("Hardware"):
-                var at = line.find(":")
+                var at = line.find(":").or_else(-1)
                 if at < 0:
                     raise Error("list index out of range")
                 var model = String(String(line[byte = at + 1 :]).strip())
@@ -2518,7 +2519,7 @@ def _parse(
         var word = given[i]
         var value = String()
         var inline = False
-        var at = word.find("=")
+        var at = word.find("=").or_else(-1)
         if word.startswith("--") and at >= 0:
             value = String(word[byte = at + 1 :])
             var name = String(word[byte=:at])

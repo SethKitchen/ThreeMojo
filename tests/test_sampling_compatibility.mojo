@@ -51,8 +51,8 @@ def test_nonfinite_gradients_refuse_before_reading_empty_backing() raises:
     var zero = Vector2(0, 0)
     var bad_values: List[Float32] = [
         nan[DType.float32](),
-        Float32.MAX * 2,
-        -Float32.MAX * 2,
+        Float32.max * 2,
+        -Float32.max * 2,
     ]
     for bad in bad_values:
         _check_refused(source, bad, 0.5, zero, zero)

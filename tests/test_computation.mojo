@@ -371,7 +371,7 @@ def test_a_changed_computation_size_is_refused() raises:
         _ = computation.add_variable("a", SLOW, List[Float32]())
     assert_equal(len(computation.variables), 0)
     computation.size_x = 4
-    computation.size_y = Int.MAX
+    computation.size_y = Int.max
     with assert_raises(contains="larger than this port"):
         computation.compute()
     with assert_raises(contains="larger than this port"):

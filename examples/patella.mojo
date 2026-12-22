@@ -5,7 +5,7 @@
 
 """A gallery of patellas at different proportions, turning under a lamp.
 
-    mojo run -I . examples/patella.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/patella.mojo [path.png]
 
 The page is Patella. Four adults stand in a row: a five-foot female, a
 five-foot-six female, a six-foot male and a six-foot-six male. Size is an

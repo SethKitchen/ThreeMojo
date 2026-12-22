@@ -59,11 +59,11 @@ def package_of(full_name: String) raises -> String:
     Raises:
         Error: If `full_name` has no space.
     """
-    var space = full_name.find(" ")
+    var space = full_name.find(" ").or_else(-1)
     if space < 0:
         raise Error("object path has no class")
     var rest = String(full_name[byte = space + 1 :])
-    var dot = rest.rfind(".")
+    var dot = rest.rfind(".").or_else(-1)
     if dot < 0:
         return rest^
     return String(rest[byte=:dot])

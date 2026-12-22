@@ -568,14 +568,14 @@ def test_a_bake_refuses_what_three_js_refuses() raises:
     with assert_raises(contains="larger than this port"):
         bake_light_probe_grid(grid, renderer, room, assets, bounces=16777217)
     with assert_raises(contains="larger than this port"):
-        bake_light_probe_grid(grid, renderer, room, assets, bounces=Int.MAX)
+        bake_light_probe_grid(grid, renderer, room, assets, bounces=Int.max)
     with assert_raises(contains="larger than this port"):
         bake_light_probe_grid(
             grid, renderer, room, assets, sample_count=16777217
         )
     with assert_raises(contains="larger than this port"):
         bake_light_probe_grid(
-            grid, renderer, room, assets, sample_count=Int.MAX
+            grid, renderer, room, assets, sample_count=Int.max
         )
     with assert_raises(contains="every probe"):
         bake_light_probe_grid(grid, renderer, room, assets, bounces=1, count=1)
@@ -587,7 +587,7 @@ def test_a_bake_refuses_what_three_js_refuses() raises:
     with assert_raises(contains="larger than this port"):
         _ = project_sh(cube, 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = project_sh(cube, Int.MAX)
+        _ = project_sh(cube, Int.max)
     var wrong = LightProbeGrid.none()
     with assert_raises(contains="one probe or more"):
         bake_light_probe_grid(wrong, renderer, room, assets)

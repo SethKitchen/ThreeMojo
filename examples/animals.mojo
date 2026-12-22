@@ -5,7 +5,7 @@
 
 """Every procedural animal, one to a tile, turning.
 
-    mojo run -I . examples/animals.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/animals.mojo [path.png]
 
 The page is Animals. Each species is built from one seed, meshed at
 the `MEDIUM` tier, painted and lit by a sun and a sky. Each tile frames

@@ -467,7 +467,7 @@ struct MeshBuilder(Movable):
             raise Error("A heightfield's spacing must be positive")
         # A grid of 2^32 by 2^32 wraps the point count to zero, so an
         # empty height list looks complete and the loops do not finish.
-        if columns > Int.MAX // rows:
+        if columns > Int.max // rows:
             raise Error("A heightfield is larger than this port builds")
         if len(heights) != columns * rows:
             raise Error("A heightfield needs one height per point")

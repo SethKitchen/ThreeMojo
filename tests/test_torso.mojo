@@ -287,7 +287,7 @@ def test_sweeps_measure_themselves() raises:
     with assert_raises(contains="larger than this port"):
         _ = spline_points(template_list(), 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = spline_points(template_list(), Int.MAX)
+        _ = spline_points(template_list(), Int.max)
     assert_equal(len(floats(1, 2, 3)), 3)
     assert_equal(len(tube(template_list(), 0.01, 0.02).stations), 3)
 

@@ -66,14 +66,16 @@ struct TestScratch(Movable):
         var directory = Optional[String]()
         if parent != "":
             if not parent.startswith("/"):
-                parent = String(cwd()) + "/" + parent
+                var padded = String(cwd()) + "/" + parent
+                parent = padded^
             directory = parent
         self._owned = TemporaryDirectory(
             prefix="threemojo-test-", dir=directory
         )
         var root = self._owned.value().name
         if not root.startswith("/"):
-            root = String(cwd()) + "/" + root
+            var padded = String(cwd()) + "/" + root
+            root = padded^
         # Cleanup must keep its identity if the test changes its working directory.
         self._owned.value().name = root
         var selected = setenv("THREEMOJO_TEST_TMPDIR", root)
@@ -119,11 +121,11 @@ def temporary_path(name: String) raises -> String:
     _validate_root(root)
     if (
         name.startswith("/")
-        or name.find("\\") >= 0
+        or "\\" in name
         or name == ".."
         or name.startswith("../")
         or name.endswith("/..")
-        or name.find("/../") >= 0
+        or "/../" in name
     ):
         raise Error("A temporary test name must stay inside its root")
     return root + "/" + name

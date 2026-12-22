@@ -23,7 +23,7 @@ the mode that Python gives it with `fchmod`, before any byte is written.
 """
 
 from std.ffi import c_int, external_call
-from std.memory import Pointer
+from std.memory import OpaquePointer, Pointer
 from std.sys import CompilationTarget
 
 from tools._owned_process import (
@@ -250,7 +250,7 @@ def exception_text(error: Error) -> String:
         The text after the class name and its colon, or the whole text.
     """
     var text = String(error)
-    var colon = text.find(": ")
+    var colon = text.find(": ").or_else(-1)
     if colon > 0:
         var name = String(text[byte=:colon])
         for known in materialize[_EXCEPTIONS]():
@@ -270,7 +270,7 @@ def exception_line(error: Error) -> String:
         as `json` raises it.
     """
     var text = String(error)
-    var colon = text.find(": ")
+    var colon = text.find(": ").or_else(-1)
     if colon > 0:
         var name = String(text[byte=:colon])
         for known in materialize[_EXCEPTIONS]():
@@ -745,7 +745,7 @@ def make_dirs(path: String) raises:
     """
     if path_is_dir(path):
         return
-    var cut = path.rfind("/")
+    var cut = path.rfind("/").or_else(-1)
     if cut > 0:
         var parent = String(path[byte=:cut])
         if not path_exists(parent):

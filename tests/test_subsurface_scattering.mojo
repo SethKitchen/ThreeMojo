@@ -170,7 +170,7 @@ def test_only_a_phong_material_scatters_light_through_it() raises:
     lambert.set_scattering(NO_SCATTERING)
     assert_false(lambert.scattering.is_on())
     with assert_raises(contains="numbers must be finite"):
-        _ = subsurface_scattering(TextureId(0), power=Float32.MAX * 2)
+        _ = subsurface_scattering(TextureId(0), power=Float32.max * 2)
     with assert_raises(contains="cannot be negative"):
         _ = subsurface_scattering(TextureId(0), scale=-1)
     with assert_raises(contains="a texture id or NO_TEXTURE"):

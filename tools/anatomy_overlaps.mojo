@@ -614,7 +614,7 @@ def witness_request(
     if group == "spine":
         var first = tree.text(tree.item(row, "first"))
         var second = tree.item(row, "second")
-        var slash = first.find("/")
+        var slash = first.find("/").or_else(-1)
         var region = String(first[byte=:slash]) if slash >= 0 else first
         var number = (
             String(first[byte = slash + 1 :]) if slash >= 0 else String()

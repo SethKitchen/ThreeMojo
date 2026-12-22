@@ -5,7 +5,7 @@
 
 """A light map gathers a lamp's walk into a soft shadow.
 
-    mojo run -I . examples/baked.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/baked.mojo [path.png]
 
 The page is Progressive light map. Each frame bakes the cube and the
 floor into one texture and mixes that light into the map they wear.

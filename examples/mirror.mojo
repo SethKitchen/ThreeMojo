@@ -5,7 +5,7 @@
 
 """A chrome ball under a sky, reflecting two boxes that circle it.
 
-    mojo run -I . examples/mirror.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/mirror.mojo [path.png]
 
 The page is Textures. The sky is a cube texture built from six images
 that are computed rather than loaded, and it is the scene's background

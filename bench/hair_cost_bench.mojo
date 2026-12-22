@@ -5,7 +5,7 @@
 
 """Measure the CPU cost of each strand-hair stage (#298).
 
-    mojo run -I . bench/hair_cost_bench.mojo [allocation hook]
+    mojo run --num-threads 1 -I . bench/hair_cost_bench.mojo [allocation hook]
 
 For four groom sizes it times growth, the first attachment and upload, one
 shading pass split into its four stages, and the simulation step and write

@@ -5,7 +5,7 @@
 
 """The early growth of an outbreak, and the reproduction number it implies.
 
-    mojo run -I . examples/incidence.mojo [out/incidence.png]
+    mojo run --num-threads 1 -I . examples/incidence.mojo [out/incidence.png]
 
 The page is Epidemic models. The data are 40 days of synthetic case counts
 of `assets/incidence/cases.txt`. Each blue bar is the cases of one day, and

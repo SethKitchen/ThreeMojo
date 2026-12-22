@@ -265,15 +265,15 @@ def test_a_bezier_track_writes_its_control_points() raises:
     )
     var clip = AnimationClip("b", [curve^], ADDITIVE_BLEND_MODE)
     var text = written(clip, [".material.opacity"])
-    assert_true(text.find('"interpolation":2303') >= 0)
+    assert_true('"interpolation":2303' in text)
     assert_true(
-        text.find(
+        (
             '"settings":{"inTangents":[0.0,0.0,1.5,1.0],"outTangents":'
             + "[0.5,0.0,2.0,1.0]}"
         )
-        >= 0
+        in text
     )
-    assert_true(text.find('"blendMode":2501') >= 0)
+    assert_true('"blendMode":2501' in text)
     var held = AnimationClip(
         "s",
         [
@@ -285,7 +285,7 @@ def test_a_bezier_track_writes_its_control_points() raises:
             )
         ],
     )
-    assert_true(written(held, ["a"]).find('"interpolation":2300') >= 0)
+    assert_true('"interpolation":2300' in written(held, ["a"]))
 
 
 def test_what_three_js_json_cannot_hold_is_not_written() raises:
@@ -946,7 +946,7 @@ def test_a_scene_writes_its_clips_and_reads_them_back() raises:
     ]
     var clips: List[AnimationClip] = [AnimationClip("all", tracks^)]
     var text = object_to_json(scene, assets, lenses, clips)
-    assert_true(text.find('"animations":[{"name":"all"') >= 0)
+    assert_true('"animations":[{"name":"all"' in text)
     var back = Scene()
     var stored = Assets()
     var model = read_object_json(text, back, stored)

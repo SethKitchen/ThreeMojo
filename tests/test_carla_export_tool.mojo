@@ -241,12 +241,12 @@ def _carla_entry(identifier: String, folder: String, model: String) -> String:
             + identifier if not identifier.startswith("carla.") else identifier
         )
         + ', "kind": "'
-        + ("town" if identifier.find("town") >= 0 else "model")
+        + ("town" if "town" in identifier else "model")
         + '", "title": "T", "license": "CC-BY-4.0", "author": "CARLA Team'
         ' (Computer Vision Center)", "source":'
         ' "https://github.com/carla-simulator/carla/releases/tag/0.9.16",'
         ' "provenance": "CARLA 0.9.16 fixture", "changes": "c",'
-        + (' "forward": "+x",' if identifier.find("town") < 0 else "")
+        + (' "forward": "+x",' if "town" not in identifier else "")
         + ' "files": [{"role": "archive", "url": "https://example.org/'
         + identifier
         + '.zip", "sha256": "'
@@ -618,8 +618,7 @@ def test_poly_haven_entries_are_read_fetched_checked_and_pinned() raises:
     assert_equal(result.text(result.get(first, "author")), "Rob, Dimitrios")
     assert_equal(result.text(result.get(first, "tile_meters")), "2.5")
     assert_true(
-        result.text(result.get(first, "provenance")).find("read on 2026-10-15;")
-        >= 0
+        "read on 2026-10-15;" in result.text(result.get(first, "provenance"))
     )
     var file = result.item(result.get(first, "files"), 0)
     assert_equal(
@@ -658,7 +657,7 @@ def test_poly_haven_refuses_a_file_whose_md5_differs() raises:
     except error:
         var text = String(error)
         assert_true(text.startswith("FetchError: https://dl.test/"), text)
-        assert_true(text.find(" is not the API's 0") >= 0, text)
+        assert_true(" is not the API's 0" in text, text)
     assert_equal(get_text(path), before)
     remove_tree(root)
 

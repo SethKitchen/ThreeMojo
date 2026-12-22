@@ -5,7 +5,7 @@
 
 """Red and green walls bounce light onto a white floor.
 
-    mojo run -I . examples/bounce.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/bounce.mojo [path.png]
 
 The page is Voxel global illumination. The frame is drawn with its
 normals, `VXGINode` gathers the bounced light, and `vxgi_light` lays

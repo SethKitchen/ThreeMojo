@@ -86,9 +86,9 @@ def require_fbx_whole(value: Float64) raises:
         Error: If the number has a fraction, or it does not fit in an
             integer.
     """
-    # `Float64(Int.MAX)` rounds up to 2^63. Check the range before `Int`,
+    # `Float64(Int.max)` rounds up to 2^63. Check the range before `Int`,
     # which does not return a number past that.
-    if not (value > -Float64(Int.MAX) and value < Float64(Int.MAX)):
+    if not (value > -Float64(Int.max) and value < Float64(Int.max)):
         raise Error("FBX: a whole number was expected, not " + String(value))
     if value != Float64(Int(value)):
         raise Error("FBX: a whole number was expected, not " + String(value))
@@ -521,7 +521,7 @@ def object_name(name: String, format: FbxFormat) raises -> String:
     if format == FBX_BINARY:
         return name
     # three.js strips `^(\w+)::`: a word of letters, digits or `_`.
-    var cut = name.find("::")
+    var cut = name.find("::").or_else(-1)
     if cut <= 0:
         return name
     # `cut` is positive here: the loop always runs.
@@ -573,7 +573,7 @@ def parse_fbx_text(text: String) raises -> FbxDocument:
     """
     # three.js finds the version with `/FBXVersion: (\d+)/` over the whole
     # text, before it reads anything else.
-    var at = text.find("FBXVersion: ")
+    var at = text.find("FBXVersion: ").or_else(-1)
     require_non_negative(at, "FBX: the file names no FBXVersion")
     var digits = String()
     for byte in text.as_bytes()[at + 12 :]:

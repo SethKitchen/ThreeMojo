@@ -75,5 +75,5 @@ report.mass.to(GRAM)
 `examples/lymph.mojo` draws one six foot male right leg. The layers are bones and lymph. It writes `out/lymph.png`. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/lymph.mojo out/lymph.png
+.venv/bin/mojo run --num-threads 1 -I . examples/lymph.mojo out/lymph.png
 ```

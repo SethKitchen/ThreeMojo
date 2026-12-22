@@ -11,7 +11,12 @@
 MOJO := .venv/bin/mojo
 # -I . puts the repo root on the import path so `from math.vector3 import ...`
 # resolves. Without it Mojo reports "unable to locate module".
-MOJOFLAGS := -I .
+#
+# --num-threads 1 is for correctness. Mojo 1.3.0 can delete a live comparison
+# when it generates code on more than one thread. One thread is also faster
+# for one suite. See docs/wiki/Mojo-compiler-faults.md. `mojo doc` does not
+# accept the flag, so its recipes remove it.
+MOJOFLAGS := -I . --num-threads 1
 # CPU lint builds may select a target; mojo doc does not accept target flags.
 LINT_CPU_BUILD_FLAGS ?=
 LINT_CPU_PROGRESS ?= 0
@@ -553,7 +558,7 @@ $(LINT_CPU_STAMP):
 	  || exit 1
 	@printf '%s\n' $(if $(strip $(LINT_SHARD)),$(LINT_CPU_DOCS),$(CPU_DOC_SOURCES)) \
 	  | xargs -P $(JOBS) -I {} \
-	      sh -c '[ -z "$$1" ] && exit 0; source=$$1; set -- $(MOJO) doc $(MOJOFLAGS) \
+	      sh -c '[ -z "$$1" ] && exit 0; source=$$1; set -- $(MOJO) doc $(subst --num-threads 1,,$(MOJOFLAGS)) \
 	               --Werror -o /dev/null "$$source"; \
 	             if [ "$(LINT_CPU_PROGRESS)" = 1 ]; then \
 	               $$THREEMOJO_SHELL_LOG start lint-doc-start: "$$@"; \
@@ -574,7 +579,7 @@ $(LINT_CPU_STAMP):
 
 # Compile all maintained GPU entry points without opening a device. A
 # machine without a GPU must select an architecture, for example:
-# make compile-gpu MOJOFLAGS="-I . --target-accelerator=sm_80"
+# make compile-gpu MOJOFLAGS="-I . --num-threads 1 --target-accelerator=sm_80"
 # Keep that flag out of mojo doc: the pinned toolchain does not accept it.
 compile-gpu: $(COMPILE_GPU_STAMP)
 $(COMPILE_GPU_STAMP):
@@ -591,7 +596,7 @@ lint-gpu: $(LINT_GPU_STAMP)
 $(LINT_GPU_STAMP): $(COMPILE_GPU_STAMP)
 	@printf '%s\n' $(GPU_LIB_SOURCES) \
 	  | xargs -P $(JOBS) -I {} \
-	      sh -c 'out=$$($(MOJO) doc $(MOJOFLAGS) --Werror -o /dev/null "$$1" \
+	      sh -c 'out=$$($(MOJO) doc $(subst --num-threads 1,,$(MOJOFLAGS)) --Werror -o /dev/null "$$1" \
 	               2>&1); rc=$$?; printf "%s" "$$out" | sed "/Crashpad/d"; \
 	             exit $$rc' _ {} \
 	  || exit 1

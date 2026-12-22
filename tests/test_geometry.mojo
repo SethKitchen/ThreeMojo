@@ -459,9 +459,9 @@ def test_a_box_with_no_extent_is_rejected() raises:
     var strip = box(one, one, one, 4096, 1, 1)
     assert_equal(strip.vertex_count(), 32784)
     with assert_raises(contains="larger than this port"):
-        _ = box(one, one, one, Int.MAX, 1, 1)
+        _ = box(one, one, one, Int.max, 1, 1)
     with assert_raises(contains="larger than this port"):
-        _ = box(one, one, one, 1, 1, Int.MAX)
+        _ = box(one, one, one, 1, 1, Int.max)
     with assert_raises(contains="larger than this port"):
         _ = box(one, one, one, 1, 4097, 4096)
 
@@ -584,9 +584,9 @@ def test_a_sphere_needs_enough_segments_to_close() raises:
     with assert_raises(contains="larger than this port"):
         _ = sphere(Length(1.0, METER), 3, 5592406)
     with assert_raises(contains="larger than this port"):
-        _ = sphere(Length(1.0, METER), Int.MAX, 16)
+        _ = sphere(Length(1.0, METER), Int.max, 16)
     with assert_raises(contains="larger than this port"):
-        _ = sphere(Length(1.0, METER), 32, Int.MAX)
+        _ = sphere(Length(1.0, METER), 32, Int.max)
 
 
 def test_cloning_an_attribute_gives_an_independent_copy() raises:
@@ -882,9 +882,9 @@ def test_a_plane_needs_positive_extents_and_segments() raises:
     with assert_raises(contains="larger than this port"):
         _ = plane(Length(1.0, METER), Length(1.0, METER), 4097, 4096)
     with assert_raises(contains="larger than this port"):
-        _ = plane(Length(1.0, METER), Length(1.0, METER), Int.MAX, 1)
+        _ = plane(Length(1.0, METER), Length(1.0, METER), Int.max, 1)
     with assert_raises(contains="larger than this port"):
-        _ = plane(Length(1.0, METER), Length(1.0, METER), 1, Int.MAX)
+        _ = plane(Length(1.0, METER), Length(1.0, METER), 1, Int.max)
 
 
 # --- circle -----------------------------------------------------------------
@@ -1004,7 +1004,7 @@ def test_a_circle_needs_three_segments() raises:
     with assert_raises(contains="larger than this port"):
         _ = circle(Length(1.0, METER), 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = circle(Length(1.0, METER), Int.MAX)
+        _ = circle(Length(1.0, METER), Int.max)
 
 
 def test_a_sweep_must_be_positive_and_at_most_a_turn() raises:
@@ -1177,7 +1177,7 @@ def test_a_ring_needs_enough_segments() raises:
     with assert_raises(contains="larger than this port"):
         _ = ring(Length(1.0, METER), Length(2.0, METER), 8, 2097153)
     with assert_raises(contains="larger than this port"):
-        _ = ring(Length(1.0, METER), Length(2.0, METER), Int.MAX, 1)
+        _ = ring(Length(1.0, METER), Length(2.0, METER), Int.max, 1)
 
 
 def test_a_circle_and_a_ring_have_three_js_s_numbers() raises:
@@ -1432,9 +1432,9 @@ def test_a_cylinder_needs_a_radius_a_height_and_enough_segments() raises:
     with assert_raises(contains="larger than this port"):
         _ = cylinder(one, one, one, 8, 2097153)
     with assert_raises(contains="larger than this port"):
-        _ = cylinder(one, one, one, Int.MAX, 1)
+        _ = cylinder(one, one, one, Int.max, 1)
     with assert_raises(contains="larger than this port"):
-        _ = cone(one, one, Int.MAX, 1)
+        _ = cone(one, one, Int.max, 1)
 
 
 # --- cone -------------------------------------------------------------------
@@ -1728,7 +1728,7 @@ def test_a_torus_needs_radii_and_segments_and_an_arc() raises:
     var hoop = torus(two, half, 3, 4096)
     assert_equal(hoop.vertex_count(), 4 * 4097)
     with assert_raises(contains="larger than this port"):
-        _ = torus(two, half, Int.MAX, 12)
+        _ = torus(two, half, Int.max, 12)
     with assert_raises(contains="larger than this port"):
         _ = torus(two, half, 3, 5592406)
 
@@ -2263,7 +2263,7 @@ def test_a_polyhedron_needs_a_radius_a_detail_and_whole_faces() raises:
     with assert_raises(contains="larger than this port"):
         _ = polyhedron(vertices, indices, one, 257)
     with assert_raises(contains="larger than this port"):
-        _ = icosahedron(one, Int.MAX)
+        _ = icosahedron(one, Int.max)
 
 
 # --- capsule ----------------------------------------------------------------
@@ -2409,9 +2409,9 @@ def test_a_capsule_needs_a_radius_and_enough_segments() raises:
     var pill = capsule(one, one, 1, 4096, 1)
     assert_equal(pill.vertex_count(), 4 * 4097)
     with assert_raises(contains="larger than this port"):
-        _ = capsule(one, one, Int.MAX, 8, 1)
+        _ = capsule(one, one, Int.max, 8, 1)
     with assert_raises(contains="larger than this port"):
-        _ = capsule(one, one, 1, Int.MAX, 1)
+        _ = capsule(one, one, 1, Int.max, 1)
     with assert_raises(contains="larger than this port"):
         _ = capsule(one, one, 1, 8, 2097153)
 
@@ -2573,7 +2573,7 @@ def test_a_lathe_needs_a_profile_a_segment_and_a_sweep() raises:
     var turned = lathe(profile([1, 0, 1, 1]), 4096)
     assert_equal(turned.vertex_count(), 4097 * 2)
     with assert_raises(contains="larger than this port"):
-        _ = lathe(profile([1, 0, 1, 1]), Int.MAX)
+        _ = lathe(profile([1, 0, 1, 1]), Int.max)
     with assert_raises(contains="larger than this port"):
         _ = lathe(profile([1, 0, 1, 1]), 16777217)
 
@@ -2881,7 +2881,7 @@ def test_a_tube_needs_a_path_a_radius_and_segments() raises:
     var pipe = tube(straight_path(2), thin, 4096)
     assert_equal(pipe.vertex_count(), 2 * 4097)
     with assert_raises(contains="larger than this port"):
-        _ = tube(straight_path(2), thin, Int.MAX)
+        _ = tube(straight_path(2), thin, Int.max)
     with assert_raises(contains="larger than this port"):
         _ = tube(straight_path(2), thin, 16777217)
 
@@ -2904,7 +2904,7 @@ def test_a_torus_knot_needs_radii_segments_and_windings() raises:
     var knot = torus_knot(two, tenth, 4096, 3)
     assert_equal(knot.vertex_count(), 4097 * 4)
     with assert_raises(contains="larger than this port"):
-        _ = torus_knot(two, tenth, Int.MAX, 8)
+        _ = torus_knot(two, tenth, Int.max, 8)
     with assert_raises(contains="larger than this port"):
         _ = torus_knot(two, tenth, 5592406, 3)
 

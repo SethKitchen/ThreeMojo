@@ -16,7 +16,7 @@ an event names its contact with the ground, and its lowest corner is not
 below the ground by more than `_TOLERANCE`. Controls first show that the
 check rejects a box sunk into the ground and a missing contact.
 
-Run it with `mojo run -I . bench/physics_ccd_box_bench.mojo`.
+Run it with `mojo run --num-threads 1 -I . bench/physics_ccd_box_bench.mojo`.
 """
 
 from extensions.physics.body import (

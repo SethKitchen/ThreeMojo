@@ -198,7 +198,7 @@ def _contains[size: Int](table: Array[String, size], item: String) -> Bool:
 
 def _first_part(path: String) -> String:
     """Return the first component of a path."""
-    var slash = path.find("/")
+    var slash = path.find("/").or_else(-1)
     if slash < 0:
         return path
     return String(path[byte=:slash])
@@ -216,7 +216,7 @@ def is_gpu(path: String) -> Bool:
     if _contains(materialize[GPU](), path):
         return True
     if library(path):
-        var name = String(path[byte = path.rfind("/") + 1 :])
+        var name = String(path[byte = path.rfind("/").or_else(-1) + 1 :])
         return (
             name == "gpu.mojo"
             or name.startswith("gpu_")
@@ -511,7 +511,7 @@ def previous_tests(
     var paths = List[String]()
     var identities = String()
     for record in split_nul(_git(root, ["ls-tree", "-r", "-z", revision])):
-        var tab = record.find("\t")
+        var tab = record.find("\t").or_else(-1)
         var path = String(record[byte = tab + 1 :])
         if not path.endswith(".mojo"):
             continue
@@ -932,7 +932,7 @@ def plan(
                     if asset.startswith(quoted):
                         seeds.add(entry.key)
             for path in evidence:
-                if entry.value.find('"' + path + '"') >= 0:
+                if '"' + path + '"' in entry.value:
                     seeds.add(entry.key)
         # Deleted modules remain reverse-graph targets during resolution.
         if deleted:
@@ -1387,14 +1387,14 @@ def workflow_errors(text: String) -> List[String]:
             errors.append(job[0] + ": no such job")
             continue
         var body = jobs.get(job[0]).or_else(String())
-        var guard = String()
+        var condition = String()
         var needs = String()
         for line in split_lines(body):
-            if line.startswith("    if: ") and not guard:
-                guard = String(line[byte=8:])
+            if line.startswith("    if: ") and not condition:
+                condition = String(line[byte=8:])
             if line.startswith("    needs: ") and not needs:
                 needs = String(line[byte=11:])
-        if guard != "needs.scope.outputs.run_" + job[1] + " == 'true'":
+        if condition != "needs.scope.outputs.run_" + job[1] + " == 'true'":
             errors.append(job[0] + ": guard is not run_" + job[1])
         if needs != "scope" and needs != "[scope, coverage-capture]":
             errors.append(job[0] + ": does not need scope")

@@ -55,11 +55,11 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="thresholds"):
         check_taau(bad)
     bad = TaauSettings()
-    bad.edge_depth_diff = Float32.MAX * 2
+    bad.edge_depth_diff = Float32.max * 2
     with assert_raises(contains="thresholds"):
         check_taau(bad)
     bad = TaauSettings()
-    bad.depth_threshold = Float32.MAX * 2
+    bad.depth_threshold = Float32.max * 2
     with assert_raises(contains="thresholds"):
         check_taau(bad)
     bad = TaauSettings()
@@ -67,7 +67,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="thresholds"):
         check_taau(bad)
     bad = TaauSettings()
-    bad.max_velocity_length = Float32.MAX * 2
+    bad.max_velocity_length = Float32.max * 2
     with assert_raises(contains="velocity"):
         check_taau(bad)
     bad = TaauSettings()

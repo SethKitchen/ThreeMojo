@@ -5,7 +5,7 @@
 
 """Render a spinning triangle to an animated PNG.
 
-    mojo run -I . examples/spin.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/spin.mojo [path.png]
 
 The rotation is done by hand rather than with a matrix, because this is the
 smallest thing that animates: three points on a circle and the flat

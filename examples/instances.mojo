@@ -5,7 +5,7 @@
 
 """One geometry drawn eight times from one InstancedMesh.
 
-    mojo run -I . examples/instances.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/instances.mojo [path.png]
 
 The copies sit on a ring. The node they share turns, so the ring turns with
 it. Nothing here is eight Mesh objects.

@@ -63,7 +63,7 @@ a view that gains splats does not allocate on every frame."""
 # Device memory is typed in the global address space; see `render.gpu`.
 comptime DevicePointer[
     T: AnyType, origin: Origin[mut=True] = MutAnyOrigin
-] = MutPointer[T, origin, address_space=AddressSpace.GLOBAL]
+] = MutPointer[T, origin, address_space=AddressSpace.global]
 """A mutable pointer into device memory, in the global address space."""
 
 
@@ -82,7 +82,7 @@ def device_pointer[
         buffer.unsafe_ptr()
         .unsafe_mut_cast[True]()
         .unsafe_origin_cast[MutAnyOrigin]()
-        .unsafe_address_space_cast[AddressSpace.GLOBAL]()
+        .unsafe_address_space_cast[AddressSpace.global]()
     )
 
 
@@ -137,7 +137,7 @@ def splat_tile_kernel(
     var staged = stack_allocation[
         SPLAT_BATCH * SPLAT_FLOATS,
         Scalar[DType.float32],
-        address_space=AddressSpace.SHARED,
+        address_space=AddressSpace.shared,
     ]()
     var lane = Int(thread_idx.y) * SPLAT_TILE + Int(thread_idx.x)
     var x = Int(block_idx.x) * SPLAT_TILE + Int(thread_idx.x)
@@ -227,7 +227,7 @@ struct GpuSplatTiles(Movable):
     """How long the last draw's kernel ran, in milliseconds."""
     var readback_ms: Float64
     """How long the last draw took to bring the picture back."""
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then the context."""

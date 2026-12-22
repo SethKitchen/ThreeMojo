@@ -16,7 +16,7 @@ The full list of targets is in [Commands](Commands).
 Mojo needs the repository root on its import path. `-I .` does that.
 
 ```bash
-.venv/bin/mojo run -I . tests/test_vector3.mojo
+.venv/bin/mojo run --num-threads 1 -I . tests/test_vector3.mojo
 ```
 
 Without `-I .` the compiler reports `unable to locate module 'math'`.
@@ -52,7 +52,7 @@ For a direct build and a timed run, use:
 ```bash
 sh tools/tool.sh .venv/bin/mojo native_test_support run --root . \
   --suite tests/test_carla_sum2_environment.mojo --cache .cache/native -- \
-  .venv/bin/mojo build -I . --Werror \
+  .venv/bin/mojo build --num-threads 1 -I . --Werror \
   -o .cache/sum2-environment tests/test_carla_sum2_environment.mojo
 sh tools/tool.sh .venv/bin/mojo run_suite --seconds 5 \
   --suite tests/test_carla_sum2_environment.mojo -- .cache/sum2-environment
@@ -66,7 +66,7 @@ Both supported CPU CI jobs run the ordinary suite.
 
 ```bash
 mkdir -p out
-.venv/bin/mojo run -I . examples/cubes.mojo out/cubes.png
+.venv/bin/mojo run --num-threads 1 -I . examples/cubes.mojo out/cubes.png
 ```
 
 Every example takes the output path as its first argument.
@@ -102,11 +102,11 @@ Then `tools/check_format_arguments.mojo` checks 1789 formatter paths.
 
 ## Verify generated fixtures
 
-`mojo run -I . tools/fixture_manifest.mojo` checks the accepted hashes. It does not regenerate fixtures. `make repository-check` runs this check. It also checks that the negative-fixture manifest names each file in `tests/compile_fail` and that no job regenerates the manifest. It also checks that the gallery table in `examples/gallery.mk` draws every example and compresses every image. `make test-tools` runs `make repository-check` once.
+`mojo run --num-threads 1 -I . tools/fixture_manifest.mojo` checks the accepted hashes. It does not regenerate fixtures. `make repository-check` runs this check. It also checks that the negative-fixture manifest names each file in `tests/compile_fail` and that no job regenerates the manifest. It also checks that the gallery table in `examples/gallery.mk` draws every example and compresses every image. `make test-tools` runs `make repository-check` once.
 
 The VTK and sRGB generators have a verified runtime: Node 24.19.0, V8 13.6.233.17-node.51, Linux x64 and three 0.180.0. VTK also needs @xmldom/xmldom 0.9.12. The sRGB verifier supplies `--no-use-std-math-pow`; the default flag changes 30 Float64 words.
 
-Install the locked dependencies with `npm ci --ignore-scripts --prefix tools/fixture-runtime`. Then run `mojo run -I . tools/fixture_runtime.mojo vtk` and `mojo run -I . tools/fixture_runtime.mojo js_number`. Both commands use temporary output directories and compare against accepted results. They do not replace the fixtures.
+Install the locked dependencies with `npm ci --ignore-scripts --prefix tools/fixture-runtime`. Then run `mojo run --num-threads 1 -I . tools/fixture_runtime.mojo vtk` and `mojo run --num-threads 1 -I . tools/fixture_runtime.mojo js_number`. Both commands use temporary output directories and compare against accepted results. They do not replace the fixtures.
 
 These pins reproduce the current baseline. They do not identify the original generation environment. The separate `assets/js_number/v8.json` snapshot remains unreproduced. See the [runtime evidence and limits](https://github.com/SethKitchen/ThreeMojo/blob/main/docs/fixture-runtime-baselines.md).
 
@@ -116,13 +116,13 @@ Use `--update-expectations` only after you review a changed or new negative fixt
 Normal checks read the manifest without changing it.
 CI never regenerates expectations.
 
-1. Use the pinned Mojo `1.2.0` (`2016d0cd`) toolchain from [How to install](How-to-install).
+1. Use the pinned Mojo `1.3.0` (`421b1046`) toolchain from [How to install](How-to-install).
 2. Run these commands from the repository root.
 3. Name each fixture you intend to update. Do not use a wildcard for an unrelated subset.
 
 ```bash
 .venv/bin/mojo --version
-.venv/bin/mojo run -I . tools/compile_fail.mojo --compiler=.venv/bin/mojo \
+.venv/bin/mojo run --num-threads 1 -I . tools/compile_fail.mojo --compiler=.venv/bin/mojo \
   --flags='-I . --Werror' \
   --update-expectations \
   tests/compile_fail/raw_float_is_not_an_angle.mojo \
@@ -152,7 +152,7 @@ Fix unintended changes before you repeat the command.
 Run the selected fixtures again without the update flag:
 
 ```bash
-.venv/bin/mojo run -I . tools/compile_fail.mojo --compiler=.venv/bin/mojo \
+.venv/bin/mojo run --num-threads 1 -I . tools/compile_fail.mojo --compiler=.venv/bin/mojo \
   --flags='-I . --Werror' \
   tests/compile_fail/raw_float_is_not_an_angle.mojo \
   tests/compile_fail/sqrt_of_volume.mojo

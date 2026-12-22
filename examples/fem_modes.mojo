@@ -5,7 +5,7 @@
 
 """The first three natural modes of a steel tuning fork.
 
-    mojo run -I . examples/fem_modes.mojo [out/fem-modes.png]
+    mojo run --num-threads 1 -I . examples/fem_modes.mojo [out/fem-modes.png]
 
 The page is Tetrahedral FEM. The fork is a label map of 5 mm voxels: a
 stem 25 mm long, a yoke 25 mm wide and two tines 80 mm long and 5 mm

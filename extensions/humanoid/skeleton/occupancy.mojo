@@ -236,7 +236,7 @@ def check_mass_box(
         var span = hi - lo
         # Refuse overflow before grid_cells converts its rounded count.
         if not isfinite(span) or span / step.value + Float32(0.5) >= Float32(
-            Int.MAX
+            Int.max
         ):
             raise Error("A " + kind + " sample span is too large")
 

@@ -5,7 +5,7 @@
 
 """A gallery of tibias at different proportions, turning under a lamp.
 
-    mojo run -I . examples/tibia.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/tibia.mojo [path.png]
 
 The page is Tibia. Four adults stand in a row: a five-foot female, a
 five-foot-six female, a six-foot male and a six-foot-six male. Length

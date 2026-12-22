@@ -40,11 +40,9 @@ def test_missing_attributes_follow_numpy() raises:
             '[{"material":"","positions":[[1.0,2.0,3.0],[4.0,5.0,6.0],[7.0,8.0,9.0]]'
         )
     )
-    assert_true(
-        text.find('"normals":[[0.0,1.0,0.0],[0.0,1.0,0.0],[0.0,1.0,0.0]]') >= 0
-    )
-    assert_true(text.find('"uvs":[[0.0,0.0],[0.0,0.0],[0.0,0.0]]') >= 0)
-    assert_true(text.find('"triangles":[[0,1,2]]') >= 0)
+    assert_true('"normals":[[0.0,1.0,0.0],[0.0,1.0,0.0],[0.0,1.0,0.0]]' in text)
+    assert_true('"uvs":[[0.0,0.0],[0.0,0.0],[0.0,0.0]]' in text)
+    assert_true('"triangles":[[0,1,2]]' in text)
     Path(directory + "/mesh.bin").write_bytes(Span(List[UInt8]()))
     with assert_raises():
         _ = mesh_text(directory + "/mesh.gltf")
@@ -61,7 +59,7 @@ def test_the_command_prints_the_primitives() raises:
     )
     assert_equal(result.status, 0)
     assert_equal(result.output, mesh_text(path) + "\n")
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_mesh"],
         30,

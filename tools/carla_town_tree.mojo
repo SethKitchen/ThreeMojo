@@ -189,7 +189,7 @@ def _quads(frame_text: String) raises -> String:
 def _array_of(text: String, key: String) raises -> String:
     """Return the JSON array stored at `key`."""
     var marker = String('"') + key + '":'
-    var start = text.find(marker)
+    var start = text.find(marker).or_else(-1)
     if start < 0:
         raise Error("tree frame has no " + key)
     var raw = text.as_bytes()

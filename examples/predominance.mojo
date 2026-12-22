@@ -5,7 +5,7 @@
 
 """Two predominance maps: titanium in O2 and Cl2, and iron in CO and CO2.
 
-    mojo run -I . examples/predominance.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/predominance.mojo [path.png]
 
 The page is Process chemistry. The left map is titanium at 1000 K over
 the pressures of O2 and Cl2. Rutile turns into TiCl4 gas only where the O2

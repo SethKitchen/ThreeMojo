@@ -6,7 +6,7 @@
 """The cumulative incidence of relapse and of death without relapse, beside
 the Kaplan-Meier estimate that censors the deaths.
 
-    mojo run -I . examples/competing.mojo [out/competing.png]
+    mojo run --num-threads 1 -I . examples/competing.mojo [out/competing.png]
 
 The page is Survival analysis. A synthetic cohort of 400 patients has a
 relapse at a rate of 0.15 a year and a death without relapse at 0.10 a

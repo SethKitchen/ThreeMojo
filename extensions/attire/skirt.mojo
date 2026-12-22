@@ -722,7 +722,7 @@ def hang_skirt(
     rig: HumanoidRig,
     lined: Bool,
     shown: Bool = True,
-    covered: Float32 = Float32.MAX,
+    covered: Float32 = Float32.max,
 ) raises -> BufferGeometry:
     """Return a garment with its shell below the top replaced by a skirt.
 

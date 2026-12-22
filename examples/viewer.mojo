@@ -5,7 +5,7 @@
 
 """A cube and a ball on a grid, in the terminal, turned with the mouse.
 
-    mojo run -I . examples/viewer.mojo [columns rows]
+    mojo run --num-threads 1 -I . examples/viewer.mojo [columns rows]
 
 Drag with the left button to orbit, with the right button to pan, and turn
 the wheel to dolly. The arrows pan; with Shift they orbit. `q`, Escape or

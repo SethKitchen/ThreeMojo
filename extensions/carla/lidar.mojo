@@ -215,12 +215,12 @@ struct LidarDescription(ImplicitlyCopyable):
             / Float32(self.channels)
         )
         var scaled = Float64(exact + 0.5)
-        # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+        # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
         # a count. A float below `-2^63` is not one either.
         if (
             not isfinite(scaled)
-            or scaled < -Float64(Int.MAX)
-            or scaled >= Float64(Int.MAX)
+            or scaled < -Float64(Int.max)
+            or scaled >= Float64(Int.max)
         ):
             raise Error("A LiDAR point count does not fit in an integer")
         return Int(scaled)

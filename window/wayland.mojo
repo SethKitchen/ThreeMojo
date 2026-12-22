@@ -66,6 +66,7 @@ from controls.input import (
 from core.ordinal import ordinal_valid
 from render.framebuffer import Framebuffer
 from std.ffi import OwnedDLHandle, c_int, external_call
+from std.memory import OpaquePointer
 from std.os import getenv
 from std.sys import CompilationTarget
 from std.time import perf_counter_ns

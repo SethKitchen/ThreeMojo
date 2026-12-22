@@ -5,7 +5,7 @@
 
 """Both stature-scaled legs, turning under a lamp.
 
-    mojo run -I . examples/legs.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/legs.mojo [path.png]
 
 The page is Leg. A six-foot male stands on both legs. Femoral heads sit
 at plus and minus ten centimeters. Each leg carries bones, knee tissues

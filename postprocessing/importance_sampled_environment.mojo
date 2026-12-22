@@ -148,14 +148,15 @@ struct EquirectEnvironment(Copyable, Movable):
         )
         self.width = width
         self.height = height
-        self.texels = List[FloatColor](capacity=width * height)
+        var halves = List[FloatColor](capacity=width * height)
         for y in range(height):  # pragma: no branch
             var row = height - 1 - y if flip_y else y
             for x in range(width):  # pragma: no branch
                 var t = texels[row * width + x]
-                self.texels.append(
+                halves.append(
                     FloatColor(half(t.r), half(t.g), half(t.b), half(t.a))
                 )
+        self.texels = halves^
         self.marginal = List[Float32]()
         self.conditional = List[Float32]()
         self.total = 0

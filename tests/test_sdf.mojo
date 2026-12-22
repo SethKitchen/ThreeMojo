@@ -675,7 +675,7 @@ def test_mesh_refusals() raises:
 
 def test_mesh_checks_part_indexes() raises:
     var model = _ball()
-    var invalid: List[Int] = [-1, len(model.prims), Int.MAX]
+    var invalid: List[Int] = [-1, len(model.prims), Int.max]
     for index in invalid:
         with assert_raises(contains="index names no primitive"):
             _ = mesh_part(
@@ -727,7 +727,7 @@ def test_mesh_refuses_unrepresentable_cell_counts() raises:
             model, [0], V3(0, 0, 0), V3(1, 1, 1), Length(1e-30, METER)
         )
     with assert_raises(contains="cell count cannot fit"):
-        _ = _blocks(Float64(Int.MAX), 1.0, 2)
+        _ = _blocks(Float64(Int.max), 1.0, 2)
     with assert_raises(contains="cell count cannot fit"):
         _ = _blocks(-1.0, 1.0, 2)
     assert_equal(_blocks(1.0, 1.0, 2), 3)
@@ -753,10 +753,10 @@ def test_mesh_checks_grid_products_before_allocation() raises:
     with assert_raises(contains="addressable storage"):
         _check_grid_sizes(Lattice(V3(0, 0, 0), 1.0, 16, 1 << 52, 1, 1))
     assert_equal(_checked_count(0, 8), 0)
-    assert_equal(_checked_count(Int.MAX, 1), Int.MAX)
-    assert_equal(_checked_count(Int.MAX // 8, 8), Int.MAX - 7)
+    assert_equal(_checked_count(Int.max, 1), Int.max)
+    assert_equal(_checked_count(Int.max // 8, 8), Int.max - 7)
     with assert_raises(contains="addressable storage"):
-        _ = _checked_count(Int.MAX // 8 + 1, 8)
+        _ = _checked_count(Int.max // 8 + 1, 8)
     with assert_raises(contains="nonnegative count"):
         _ = _checked_count(-1, 1)
     with assert_raises(contains="positive factor"):

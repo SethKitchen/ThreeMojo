@@ -80,10 +80,10 @@ def water_mask(image: Framebuffer, before: List[Float32]) raises -> List[Bool]:
             _mask_task(
                 image.depth.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 before.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 mask.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 t * count // tasks,
                 (t + 1) * count // tasks,
@@ -100,8 +100,8 @@ comptime MASK_RUN = 4096
 
 
 __async def _mask_task(
-    now: Pointer[Float32, ImmutAnyOrigin],
-    was: Pointer[Float32, ImmutAnyOrigin],
+    now: Pointer[Float32, ImmAnyOrigin],
+    was: Pointer[Float32, ImmAnyOrigin],
     marks: MutPointer[Bool, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -195,7 +195,7 @@ struct PondLook(Copyable, Movable):
         # Each water pixel keeps the mirror image nearest the camera: the
         # least key of its depth and its source, which every core may
         # offer at once. See `_mirror_key`.
-        var keys = List[UInt64](length=w * h, fill=UInt64.MAX)
+        var keys = List[UInt64](length=w * h, fill=UInt64.max)
         var shake = TREMBLE * Float32(h) / 720
         # Each row of the water trembles sideways by its own amount.
         var wobbles = List[Float32](capacity=h)
@@ -208,23 +208,23 @@ struct PondLook(Copyable, Movable):
                 _scatter_task(
                     before.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     mask.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     keys.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     w,
                     h,
                     Pointer(to=clip)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=inverse)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     water,
                     wobbles.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     t * h // tasks,
                     (t + 1) * h // tasks,
                 )
@@ -240,26 +240,26 @@ struct PondLook(Copyable, Movable):
                 _blend_task(
                     image.pixels.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     mixed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     mask.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     keys.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     w,
                     h,
                     Pointer(to=inverse)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self.mirror,
                     linear.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=bytes)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     t,
                     t * h // tasks,
@@ -306,29 +306,29 @@ struct PondLook(Copyable, Movable):
                     ](),
                     image.depth.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     mask.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     w,
                     h,
                     Pointer(to=view)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=inverse)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     camera.position,
                     Pointer(to=fog)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     stars,
                     linear.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=bytes)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     t * h // tasks,
                     (t + 1) * h // tasks,
                 )
@@ -342,16 +342,16 @@ struct PondLook(Copyable, Movable):
 
 
 __async def _blend_task(
-    pixels: Pointer[UInt8, ImmutAnyOrigin],
+    pixels: Pointer[UInt8, ImmAnyOrigin],
     mixed: MutPointer[UInt8, MutAnyOrigin],
-    mask: Pointer[Bool, ImmutAnyOrigin],
-    keys: Pointer[UInt64, ImmutAnyOrigin],
+    mask: Pointer[Bool, ImmAnyOrigin],
+    keys: Pointer[UInt64, ImmAnyOrigin],
     w: Int,
     h: Int,
-    inverse: Pointer[Matrix4, ImmutAnyOrigin],
+    inverse: Pointer[Matrix4, ImmAnyOrigin],
     mirror: Float32,
-    linear: Pointer[Float32, ImmutAnyOrigin],
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    linear: Pointer[Float32, ImmAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
     counts: MutPointer[Int, MutAnyOrigin],
     task: Int,
     first: Int,
@@ -405,17 +405,17 @@ __async def _blend_task(
 
 __async def _sky_task(
     pixels: MutPointer[UInt8, MutAnyOrigin],
-    depth: Pointer[Float32, ImmutAnyOrigin],
-    mask: Pointer[Bool, ImmutAnyOrigin],
+    depth: Pointer[Float32, ImmAnyOrigin],
+    mask: Pointer[Bool, ImmAnyOrigin],
     w: Int,
     h: Int,
-    view: Pointer[Matrix4, ImmutAnyOrigin],
-    inverse: Pointer[Matrix4, ImmutAnyOrigin],
+    view: Pointer[Matrix4, ImmAnyOrigin],
+    inverse: Pointer[Matrix4, ImmAnyOrigin],
     eye: Vector3,
-    fog: Pointer[FogView, ImmutAnyOrigin],
+    fog: Pointer[FogView, ImmAnyOrigin],
     stars: Float32,
-    linear: Pointer[Float32, ImmutAnyOrigin],
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    linear: Pointer[Float32, ImmAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
     first: Int,
     past: Int,
 ):
@@ -472,11 +472,11 @@ __async def _sky_task(
 
 
 @always_inline
-def _source(keys: Pointer[UInt64, ImmutAnyOrigin], t: Int) -> Int:
+def _source(keys: Pointer[UInt64, ImmAnyOrigin], t: Int) -> Int:
     """Return the pixel whose mirror image a water pixel keeps, from its
     key, or -1 for none."""
     var key = keys[unsafe_offset=t]
-    if key == UInt64.MAX:
+    if key == UInt64.max:
         return -1
     return Int(key & 0xFFFFFFFF)
 
@@ -498,8 +498,8 @@ def _mirror_key(depth: Float32, source: Int) -> UInt64:
         never nearer than none: its key is the greatest, which a pixel
         with no mirror image holds.
     """
-    if not (depth < Float32.MAX):
-        return UInt64.MAX
+    if not (depth < Float32.max):
+        return UInt64.max
     # Zero and minus zero are one depth.
     var bits = UInt64(bitcast[DType.uint32](depth + 0))
     var rising = bits | 0x80000000
@@ -509,15 +509,15 @@ def _mirror_key(depth: Float32, source: Int) -> UInt64:
 
 
 __async def _scatter_task(
-    before: Pointer[Float32, ImmutAnyOrigin],
-    mask: Pointer[Bool, ImmutAnyOrigin],
+    before: Pointer[Float32, ImmAnyOrigin],
+    mask: Pointer[Bool, ImmAnyOrigin],
     keys: MutPointer[UInt64, MutAnyOrigin],
     w: Int,
     h: Int,
-    clip: Pointer[Matrix4, ImmutAnyOrigin],
-    inverse: Pointer[Matrix4, ImmutAnyOrigin],
+    clip: Pointer[Matrix4, ImmAnyOrigin],
+    inverse: Pointer[Matrix4, ImmAnyOrigin],
     water: Float32,
-    wobbles: Pointer[Float32, ImmutAnyOrigin],
+    wobbles: Pointer[Float32, ImmAnyOrigin],
     first: Int,
     past: Int,
 ):

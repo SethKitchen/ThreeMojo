@@ -5,7 +5,7 @@
 
 """A crowd of eight, each of a genome and a calling of their own.
 
-    mojo run -I . examples/crowd.mojo [path.png] [frames]
+    mojo run --num-threads 1 -I . examples/crowd.mojo [path.png] [frames]
 
 The page is Outfits and armor. The eight callings stand together: a
 peasant, a goodwife, an archer, a monk, a merchant, a noblewoman, a

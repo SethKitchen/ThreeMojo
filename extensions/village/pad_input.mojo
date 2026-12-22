@@ -200,7 +200,7 @@ def fight_input(
     input.ultimate = right_shoulder and north and left_trigger
     input.assist = left_shoulder and left_trigger
     input.dodge = east and not left_trigger
-    input.guard = left_shoulder
+    input.guarding = left_shoulder
     input.lock = right_stick
     input.high = north and stance
     input.middle = west and stance
@@ -311,7 +311,7 @@ def keyboard_input(keys: HeldKeys, shift: Bool) -> MoveInput:
         ground_wave=keys.is_held(KEY_B),
         ultimate=keys.is_held(KEY_M),
         dodge=keys.is_held(KEY_C),
-        guard=keys.is_held(KEY_V),
+        guarding=keys.is_held(KEY_V),
         lock=keys.is_held(KEY_T),
         high=keys.is_held(KEY_SIX),
         middle=keys.is_held(Key(KEY_SIX.value + 1)),
@@ -350,7 +350,7 @@ def combined(first: MoveInput, second: MoveInput) -> MoveInput:
         ground_wave=first.ground_wave or second.ground_wave,
         ultimate=first.ultimate or second.ultimate,
         dodge=first.dodge or second.dodge,
-        guard=first.guard or second.guard,
+        guarding=first.guarding or second.guarding,
         lock=first.lock or second.lock,
         high=first.high or second.high,
         middle=first.middle or second.middle,

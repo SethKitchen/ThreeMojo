@@ -79,10 +79,10 @@ def _edge[
 ) raises -> Float64:
     """Return where a constraint changes between two temperatures."""
 
-    def below(kelvin: Float64) raises capturing -> Bool:
+    def below(kelvin: Float64) raises {imm} -> Bool:
         return constraint.holds(Temperature64(kelvin), pressure) == low_holds
 
-    return bisect[below](low, high, _BISECTIONS)
+    return bisect(low, high, _BISECTIONS, below)
 
 
 def met_intervals[

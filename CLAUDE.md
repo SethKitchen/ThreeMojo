@@ -20,16 +20,49 @@ ThreeMojo ports three.js to Mojo. Read the [README](README.md) first and [CONTRI
 
 ## Toolchain
 
-The pin is exact: Mojo `1.2.0` (`2016d0cd`), and MAX `26.7.0` for the GPU
-half. It is a pin and not a floor, because one source cannot serve both 1.1
-and 1.2: 1.1 cannot parse `__async`, and 1.2 has no `std.hashlib`. Several
-things moved, and all are easy to write back the old way by habit:
+The pin is exact: Mojo `1.3.0` (`421b1046`), and MAX `26.8.0` for the GPU
+half. It is a pin and not a floor, because one source cannot serve both 1.2
+and 1.3: 1.3 cannot parse a `capturing` closure, and `String.find` returns a
+different type. Several things moved, and all are easy to write back the old
+way by habit:
+
+- `String.find` and `rfind` return an `Optional[Int]`. A comparison with `-1`
+  still compiles, and it is always false. Write `needle in text` for a test,
+  and `text.find(needle).or_else(-1)` for an index.
+- A closure is a runtime argument with a capture list. Write
+  `def below(x: Float64) {imm} -> Bool:` and `bisect(low, high, steps, below)`.
+  `{mut total}` captures `total` for a write. `capturing` is gone.
+- `guard`, `union` and `enum` are keywords. Do not use them as names.
+- A pointer or span into a value ends when the value changes. So
+  `text = "0" + text` is an aliasing error. Write
+  `var padded = "0" + text`, then `text = padded^`.
+- Numeric limits are lowercase: `Int.max`, `Float32.max_finite`. So are address
+  spaces: `AddressSpace.global`. `StringSlice` is `StringSpan`, and
+  `ImmutAnyOrigin` is `ImmAnyOrigin`.
+- `OpaquePointer`, `alloc`, `dealloc` and `Layout` come from `std.memory`. A
+  layout takes `length=`, not `count=`.
+- Pass `--num-threads 1` to `mojo build` and `mojo run`. With more threads,
+  1.3.0 can delete a live comparison and give no error. `mojo doc` does not
+  accept the flag. See [Mojo compiler faults](docs/wiki/Mojo-compiler-faults.md).
+- In `__init__`, do not name `self` in a loop that has a loop inside it before
+  every field has a value. 1.3.0 then destroys the fields that have no value.
+  Fill local variables, and move them into the fields after the loops.
+- A `Pointer` cannot be null. `Pointer(unsafe_from_address=0)` aborts at run
+  time. Use `Optional[Pointer]` where C can pass or return null. All the
+  `external_call`s of one C function in a program must use the same argument
+  types, and an `Optional[Pointer]` is not the same type as a `Pointer`.
+- `Dict.find` and some project `find` methods return an `Optional` of their
+  own. Do not add `.or_else(-1)` to them.
+- `exit()` returns `Never`. A `return` after it is unreachable, and `--Werror`
+  makes that an error.
+- `TestSuite` prints `pass`, `fail` and `skip` in lowercase.
+  `tools/run_suite.mojo` reads these words.
 
 - `TaskGroup` is `from std.runtime._asyncrt import TaskGroup`. The public
   `std.runtime` keeps only `parallelism_level` and `initialize_runtime`, and
   nothing public in `std` runs work on a thread pool. This is one of two places
   the project reaches past a leading underscore. 1.0 has no `_asyncrt`; 1.1
-  and 1.2 have no `asyncrt`. Production modules import the adapter in
+  and later have no `asyncrt`. Production modules import the adapter in
   `render/tasks.mojo`, which holds the private import.
 - A task function is `__async def`, and an await is `__await`. 1.2 renamed
   the keywords to mark async as unstable. The bare `async def` still parses,
@@ -38,7 +71,7 @@ things moved, and all are easy to write back the old way by habit:
 - Coverage writes are the second narrow exception for a private import.
   `coverage/runtime.mojo` is the adapter boundary for `std.sys._libc_errno`.
   Keep this import inside that file in production code. It uses the pinned
-  Mojo `1.2.0` accessor for thread-local `errno` on Linux and macOS.
+  Mojo `1.3.0` accessor for thread-local `errno` on Linux and macOS.
   Retry only `-1` with `EINTR`. Short writes and other errors must still abort
   the capture. `tools/check_coverage_protocol.mojo` tests the accessor without
   an interposer, then tests repeated `EINTR`, real pipe interruptions, and
@@ -55,8 +88,10 @@ things moved, and all are easy to write back the old way by habit:
   descriptor in `write`. Code that can run at compile time, such as the
   coverage probes, writes through `std.sys.stderr` there.
 - `has_apple_gpu_accelerator()` and its two siblings are gone. Ask the target:
-  `default_accelerator().is_apple_gpu()`, from `std.sys`.
-- Do not write `x^` where the callee only reads its argument. 1.2 warns that
+  `default_accelerator().is_apple_gpu()`, from `max.gpu.host`. Only GPU code
+  can import it, because it needs MAX. A bare `DeviceContext` type is unbound.
+  Write `DeviceContext[]` in a field or an argument.
+- Do not write `x^` where the callee only reads its argument. Mojo warns that
   the move has no effect, and `--Werror` makes that an error. Pass `x`.
 - A module beside the file being compiled now beats any `-I` path. That is
   why `make coverage` copies the suites and the coverage tool into

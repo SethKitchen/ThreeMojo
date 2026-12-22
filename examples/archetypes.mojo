@@ -6,7 +6,7 @@
 """Seven callings, each as a man and a woman, with their hair and cloaks in
 motion.
 
-    mojo run -I . examples/archetypes.mojo [path.png] [frames] [cards]
+    mojo run --num-threads 1 -I . examples/archetypes.mojo [path.png] [frames] [cards]
 
 The page is Outfits and armor. A farmer, a barbarian, a royal, a wizard,
 a warlock, a ranger and a warrior stand side by side, the men in front

@@ -5,7 +5,7 @@
 
 """An icosahedron drawn by the shared rasterizer the GPU backend also runs.
 
-    mojo run -I . examples/gpu_backend.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/gpu_backend.mojo [path.png]
 
 The GPU kernel is the same per-pixel loop. This file uses the CPU
 `Renderer` so it runs without MAX, and still shows the picture both

@@ -259,7 +259,7 @@ def test_the_builders_refuse_what_no_pass_could_run() raises:
     with assert_raises(contains="glitch map"):
         _ = glitch_pass(4097)
     with assert_raises(contains="glitch map"):
-        _ = glitch_pass(Int.MAX)
+        _ = glitch_pass(Int.max)
     with assert_raises(contains="halftone radius"):
         _ = halftone_pass(0)
     with assert_raises(contains="must name a texture"):
@@ -416,7 +416,7 @@ def test_the_glitch_starts_as_three_js_s_constructor_draws() raises:
     assert_equal(settings.state, Int(random.state))
     assert_true(settings.trigger >= 120 and settings.trigger <= 240)
     assert_equal(len(glitch_heightmap(0, 7)), 0)
-    var huge = GlitchSettings(Int.MAX, 3)
+    var huge = GlitchSettings(Int.max, 3)
     assert_equal(huge.trigger, 120)
     assert_equal(huge.state, 0)
     with assert_raises(contains="glitch map"):
@@ -430,7 +430,7 @@ def test_the_glitch_starts_as_three_js_s_constructor_draws() raises:
     with assert_raises(contains="glitch map"):
         _ = glitch_heightmap(4097, 7)
     with assert_raises(contains="glitch map"):
-        _ = glitch_heightmap(Int.MAX, 7)
+        _ = glitch_heightmap(Int.max, 7)
 
 
 def test_the_glitch_draws_wild_then_small_then_bypasses() raises:
@@ -1105,7 +1105,7 @@ def test_bokeh2_keeps_its_focus_sharp_and_blurs_the_rest() raises:
     assert_true(abs(soft.r - frame.colors[5 * WIDTH + 12].r) > 1e-4)
     # A count the rings cannot finish keeps the pixel.
     var huge = settings
-    huge.rings = Int.MAX
+    huge.rings = Int.max
     var held = bokeh2_pixel(view, depth, 12, 5, huge)
     assert_almost_equal(held.r, frame.colors[5 * WIDTH + 12].r, atol=1e-5)
     huge.rings = 3
@@ -1149,7 +1149,7 @@ def test_bokeh2_settings_are_checked() raises:
     assert_almost_equal(defaults.focal_length, Float32(24))
     check_bokeh2(defaults)
     var bad = Bokeh2Settings()
-    bad.fstop = Float32.MAX * 2
+    bad.fstop = Float32.max * 2
     with assert_raises(contains="finite"):
         check_bokeh2(bad)
     var small = Bokeh2Settings()
@@ -1173,11 +1173,11 @@ def test_bokeh2_settings_are_checked() raises:
     with assert_raises(contains="a ring"):
         check_bokeh2(sampleless)
     var wide = Bokeh2Settings()
-    wide.rings = Int.MAX
+    wide.rings = Int.max
     with assert_raises(contains="larger than this port"):
         check_bokeh2(wide)
     wide.rings = 3
-    wide.samples = Int.MAX
+    wide.samples = Int.max
     with assert_raises(contains="larger than this port"):
         check_bokeh2(wide)
     wide.rings = 100

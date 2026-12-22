@@ -5,7 +5,7 @@
 
 """Six heads from six genomes, in a lit studio.
 
-    mojo run -I . examples/genomes.mojo [path.png] [quality] [frames]
+    mojo run --num-threads 1 -I . examples/genomes.mojo [path.png] [quality] [frames]
 
 The page is Genome. Each head is the six-foot template with a different
 genome: its skin tone, its hair and eye color, and the shape of its

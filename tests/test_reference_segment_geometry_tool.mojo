@@ -17,11 +17,10 @@ from tools.reference_segment_geometry import bits, distance, run, slab, val
 def test_the_native_fixture_matches_the_exact_oracle() raises:
     var summary = run(0)
     assert_true(
-        summary.find('"native_fixture_words_and_expectations_verified": true')
-        >= 0
+        '"native_fixture_words_and_expectations_verified": true' in summary
     )
-    assert_true(summary.find('"distance_cases": 226') >= 0)
-    assert_true(summary.find('"slab_cases": 157') >= 0)
+    assert_true('"distance_cases": 226' in summary)
+    assert_true('"slab_cases": 157' in summary)
 
 
 def test_float32_words_round_as_struct_pack_does() raises:

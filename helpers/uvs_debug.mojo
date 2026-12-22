@@ -84,7 +84,7 @@ def _wrap(x: Float32) -> Float32:
     Returns:
         The fractional part, from zero up to but not including one.
     """
-    if not isfinite(x) or not (x < Float32(Int.MAX)):
+    if not isfinite(x) or not (x < Float32(Int.max)):
         return 0
     var whole = floor(x)
     return x - whole

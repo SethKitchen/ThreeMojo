@@ -27,7 +27,7 @@ struct Tree(Movable):
 
     def write(self, relative: String, text: String) raises:
         """Write a file, and make its directories."""
-        var slash = relative.rfind("/")
+        var slash = relative.rfind("/").or_else(-1)
         if slash > 0:
             makedirs(
                 self.root + "/" + String(relative[byte=:slash]), exist_ok=True

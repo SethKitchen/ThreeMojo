@@ -5,7 +5,7 @@
 
 """A clear coat and a tinted highlight, each varied by a map.
 
-    mojo run -I . examples/coats.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/coats.mojo [path.png]
 
 The page is Materials. The left sphere is red paint. Its clear coat is
 on only where the map's red channel is one, so glossy bands cross a

@@ -1,10 +1,10 @@
 # The Mojo compiler hang
 
-A `Bool` variable that is set to `True` inside a nested `for` loop and read after the loop hangs `mojo build`. Mojo 1.0.0 and Mojo 1.1.0 hang, and Mojo 1.2.0 builds the file. The coverage instrumenter emits an `Int` counter instead. Two reproducers are in `docs/mojo-compiler-issue/`.
+A `Bool` variable that is set to `True` inside a nested `for` loop and read after the loop hangs `mojo build`. Mojo 1.0.0 and Mojo 1.1.0 hang, and Mojo 1.2.0 and Mojo 1.3.0 build the file. The coverage instrumenter emits an `Int` counter instead. Two reproducers are in `docs/mojo-compiler-issue/`.
 
 ## Affects
 
-Mojo 1.0.0 and Mojo 1.1.0 hang. Mojo 1.2.0, the pinned toolchain, does not. Each toolchain was installed with `uv pip install mojo`. Each build of `repro_bool.mojo` had a limit of 60 seconds.
+Mojo 1.0.0 and Mojo 1.1.0 hang. Mojo 1.2.0 and Mojo 1.3.0, the pinned toolchain, do not. Each toolchain was installed with `uv pip install mojo`. Each build of `repro_bool.mojo` had a limit of 60 seconds.
 
 | Toolchain | Platform | `repro_bool.mojo` | `repro_int.mojo` |
 |---|---|---|---|
@@ -12,8 +12,9 @@ Mojo 1.0.0 and Mojo 1.1.0 hang. Mojo 1.2.0, the pinned toolchain, does not. Each
 | 1.0.0 (`ed45d567`) | Linux, x86-64 | Hangs | 2 s |
 | 1.1.0 (`8189361e`) | Linux, x86-64 | Hangs | 2 s |
 | 1.2.0 (`2016d0cd`) | Linux, x86-64 | 2 s | 2 s |
+| 1.3.0 (`421b1046`) | Linux, x86-64 | 4 s | 4 s |
 
-The macOS row is the first report. The Linux rows are a later check of all three toolchains on one machine. Mojo 1.1.0 and Mojo 1.2.0 are not checked on macOS.
+The macOS row is the first report. The next three Linux rows are a later check of three toolchains on one machine. The 1.3.0 row is from a different machine, which ran other builds at the same time. Mojo 1.1.0, Mojo 1.2.0 and Mojo 1.3.0 are not checked on macOS.
 
 The `Int` counter stays in the coverage instrumenter and in the library. It is correct on every toolchain, and it costs nothing.
 
@@ -74,7 +75,7 @@ These two patterns have no reproducer file. A short file for each one was built 
 
 ## Reproduce it
 
-Two files, identical except for the flag type. Use Mojo 1.0.0 or Mojo 1.1.0: Mojo 1.2.0 builds both files. Do not add `repro_bool.mojo` to any build target. Time-box it:
+Two files, identical except for the flag type. Use Mojo 1.0.0 or Mojo 1.1.0: Mojo 1.2.0 and Mojo 1.3.0 build both files. Do not add `repro_bool.mojo` to any build target. Time-box it:
 
 ```bash
 perl -e 'alarm 25; exec @ARGV' .venv/bin/mojo build -o /tmp/b docs/mojo-compiler-issue/repro_bool.mojo

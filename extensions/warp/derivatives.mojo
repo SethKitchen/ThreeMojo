@@ -42,7 +42,7 @@ comptime FieldPointer[space: AddressSpace] = MutPointer[
 """
 
 
-def field_pointer(data: List[Float64]) -> FieldPointer[AddressSpace.GENERIC]:
+def field_pointer(data: List[Float64]) -> FieldPointer[AddressSpace.generic]:
     """Return a pointer to the values of a list on the host.
 
     Args:

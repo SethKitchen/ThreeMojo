@@ -5,7 +5,7 @@
 
 """A grid, the axes, a box around a cube and the frustum of a second camera.
 
-    mojo run -I . examples/outlines.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/outlines.mojo [path.png]
 
 The page is Helpers. Every helper is a line geometry drawn by the line
 pass, so the camera circling the scene draws them behind the cube and in

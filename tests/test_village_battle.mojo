@@ -96,7 +96,7 @@ def test_a_press_is_a_button_held_now_and_not_before() raises:
         whirlwind=True,
         ground_wave=True,
         dodge=True,
-        guard=True,
+        guarding=True,
         lock=True,
         high=True,
         middle=True,
@@ -116,7 +116,7 @@ def test_a_press_is_a_button_held_now_and_not_before() raises:
         fresh.whirlwind,
         fresh.ground_wave,
         fresh.dodge,
-        fresh.guard,
+        fresh.guarding,
         fresh.lock,
         fresh.high,
         fresh.middle,
@@ -135,7 +135,7 @@ def test_a_press_is_a_button_held_now_and_not_before() raises:
             held.whirlwind,
             held.ground_wave,
             held.dodge,
-            held.guard,
+            held.guarding,
             held.lock,
             held.high,
             held.middle,
@@ -391,14 +391,14 @@ def test_a_bandit_comes_and_strikes_and_a_guard_blocks() raises:
     assert_true(arena.battle.fighter.health < 500)
     assert_true(arena.battle.drawn)
     # Locked on and guarding, the player takes its blows on stamina.
-    var guard = no_input()
-    guard.guard = True
-    guard.lock = True
+    var held = no_input()
+    held.guarding = True
+    held.lock = True
     var health = arena.battle.fighter.health
     var blocked = False
     var clanged = False
     for _ in range(200):
-        arena.tick(guard)
+        arena.tick(held)
         if holds_text(popup_texts(arena.battle), "BLOCKED"):
             blocked = True
         for impact in arena.battle.impacts:
@@ -415,10 +415,10 @@ def test_a_bandit_comes_and_strikes_and_a_guard_blocks() raises:
 def test_a_pierce_goes_through_a_guard_and_a_heavy_cut_counters_it() raises:
     var arena = Arena(arena_parameters(1, 0))
     stand_piercing(arena, 0.6)
-    var guard = no_input()
-    guard.guard = True
+    var held = no_input()
+    held.guarding = True
     for _ in range(6):
-        arena.tick(guard)
+        arena.tick(held)
     assert_true(arena.battle.fighter.health < 500)
     # The display marks the way the blow came from: the bandit's.
     assert_true(len(arena.battle.hurts) > 0)
@@ -443,9 +443,9 @@ def test_a_pierce_goes_through_a_guard_and_a_heavy_cut_counters_it() raises:
 def test_a_fresh_guard_parries_and_a_late_dodge_is_perfect() raises:
     var arena = Arena(arena_parameters(1, 0))
     stand_swinging(arena, 0.1)
-    var guard = no_input()
-    guard.guard = True
-    arena.tick(guard)
+    var held = no_input()
+    held.guarding = True
+    arena.tick(held)
     assert_true(holds_text(popup_texts(arena.battle), "PARRY"))
     assert_true(arena.battle.foes[0].fighter.move == FLINCH)
     var dodger = Arena(arena_parameters(1, 0))

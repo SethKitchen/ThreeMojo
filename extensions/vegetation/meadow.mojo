@@ -140,10 +140,10 @@ comptime SHADED_GROUND = Float32(250)
 
 
 __async def _build_task(
-    field: Pointer[GrassField, ImmutAnyOrigin],
-    wind: Pointer[Wind, ImmutAnyOrigin],
-    jobs: Pointer[Int, ImmutAnyOrigin],
-    bands: Pointer[Int, ImmutAnyOrigin],
+    field: Pointer[GrassField, ImmAnyOrigin],
+    wind: Pointer[Wind, ImmAnyOrigin],
+    jobs: Pointer[Int, ImmAnyOrigin],
+    bands: Pointer[Int, ImmAnyOrigin],
     time: Duration,
     grown: MutPointer[Optional[BufferGeometry], MutAnyOrigin],
     failed: MutPointer[Bool, MutAnyOrigin],
@@ -191,16 +191,16 @@ def _build_clusters(
             _build_task(
                 Pointer(to=field)
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=wind)
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 jobs.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 bands.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 time,
                 grown.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 failed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
@@ -1024,17 +1024,19 @@ struct Meadow(Movable):
             parameters.sun_elevation, parameters.sun_azimuth
         )
         # Each crown at each level, with the sun baked into its leaves.
-        self.woods = List[GeometryId]()
-        self.leaves = List[GeometryId]()
+        var woods = List[GeometryId]()
+        var leaves = List[GeometryId]()
         for crown in range(len(parameters.crowns)):  # pragma: no branch
             ref kind = parameters.crowns[crown]
             var grown = grow_crown(kind, toward)
-            for level in range(len(self.levels)):  # pragma: no branch
-                var dressed = dress(grown, kind, self.levels[level])
-                self.woods.append(assets.geometries.add(dressed.wood.clone()))
-                self.leaves.append(
-                    assets.geometries.add(dressed.leaves.clone())
-                )
+            for level in range(
+                len(parameters.crown_levels)
+            ):  # pragma: no branch
+                var dressed = dress(grown, kind, parameters.crown_levels[level])
+                woods.append(assets.geometries.add(dressed.wood.clone()))
+                leaves.append(assets.geometries.add(dressed.leaves.clone()))
+        self.woods = woods^
+        self.leaves = leaves^
         self.trees = List[_Tree]()
         var first_level = len(self.levels)
         for index in range(len(parameters.plantings)):

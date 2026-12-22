@@ -110,7 +110,8 @@ def fixed4(value: Float32) -> String:
         scaled = -scaled
     var fraction = String(scaled % 10000)
     while fraction.byte_length() < 4:
-        fraction = "0" + fraction
+        var padded = "0" + fraction
+        fraction = padded^
     return sign + String(scaled // 10000) + "." + fraction
 
 
@@ -155,7 +156,7 @@ struct ScriptedHid(HidSource):
         Raises:
             Error: For a missing device.
         """
-        if path.find("missing") >= 0:
+        if "missing" in path:
             raise Error("missing")
         return ScriptedHid()
 

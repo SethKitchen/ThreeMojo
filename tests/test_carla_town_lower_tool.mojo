@@ -48,7 +48,7 @@ def test_a_far_prop_is_dropped_and_a_road_stays() raises:
     )
     var lowered = lower_text(_STRIP)
     assert_true(lowered.startswith('{"action":"mesh","positions":'))
-    assert_true(lowered.find('"triangles":') >= 0)
+    assert_true('"triangles":' in lowered)
 
 
 def test_one_leaf_card_stays_whole() raises:

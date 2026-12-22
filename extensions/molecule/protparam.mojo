@@ -55,7 +55,7 @@ def _codes(sequence: String) raises -> List[Int]:
     var codes = String(_CODES)
     var out = List[Int]()
     for code in sequence.codepoint_slices():  # pragma: no branch
-        var at = codes.find(String(code))
+        var at = codes.find(String(code)).or_else(-1)
         if at < 0:
             raise Error("A sequence holds only the twenty one-letter codes")
         out.append(at)
@@ -157,10 +157,10 @@ def isoelectric_point(sequence: String) raises -> Float64:
     """
     var codes = _codes(sequence)
 
-    def charged(ph: Float64) raises capturing -> Bool:
+    def charged(ph: Float64) raises {imm} -> Bool:
         return _charge(codes, ph) > 0
 
-    return bisect[charged](0.0, 14.0, _BISECTIONS)
+    return bisect(0.0, 14.0, _BISECTIONS, charged)
 
 
 def average_mass(sequence: String) raises -> MolarMass64:
@@ -208,7 +208,7 @@ def average_mass(sequence: String) raises -> MolarMass64:
 
 def _count(codes: List[Int], code: String) -> Int:
     """Return how many residues hold one code."""
-    var at = String(_CODES).find(code)
+    var at = String(_CODES).find(code).or_else(-1)
     var out = 0
     for k in codes:  # pragma: no branch
         if k == at:

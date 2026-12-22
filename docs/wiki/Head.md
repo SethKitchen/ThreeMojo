@@ -313,7 +313,7 @@ A game humanoid with no strands draws only the hair's shell. A designed style's 
 | `TWIN_BRAIDS` | A narrow tail from each tie behind the ears, down beside the neck. |
 | `SLICKED` | A short fall to the nape. |
 
-A tail and a bun take their ties from the groom, and join the shell in a smooth fillet. The tails pass behind the neck, but they do not know the body, so the lowest part of a braid can sink into the back. `GROWN`, `LAYERED` and `MOHAWK` are drawn as they are. Run `examples/game_hairstyles.mojo` with zero cards to draw each style's shell alone: `mojo run -I . examples/game_hairstyles.mojo out/shells.png 140 0`. A long tail stretches the shell's box. So the mesh takes more cells, up to 64, and each cell stays the size it is on the head alone.
+A tail and a bun take their ties from the groom, and join the shell in a smooth fillet. The tails pass behind the neck, but they do not know the body, so the lowest part of a braid can sink into the back. `GROWN`, `LAYERED` and `MOHAWK` are drawn as they are. Run `examples/game_hairstyles.mojo` with zero cards to draw each style's shell alone: `mojo run --num-threads 1 -I . examples/game_hairstyles.mojo out/shells.png 140 0`. A long tail stretches the shell's box. So the mesh takes more cells, up to 64, and each cell stays the size it is on the head alone.
 
 A style keeps no head of its own. Each root is a point of a unit cranium, and each strand is kept as offsets from its root in the cranium's frame there. So a style fits every head a genome makes. `HairStyleFile.strand` puts a strand on a person's cranium. The groom then walks its root onto the skin and lifts any point of it that would pass under the skin. The follow strands, the clumping and the shading are the grown hair's.
 
@@ -370,5 +370,5 @@ The cards lie on the beard and follow its locks, so a forked beard parts in its 
 `examples/head.mojo` draws a six-foot male neck and head twice and writes `out/head.png`. The left copy shows the bones, the joint tissues and the muscles. The right copy shows the skin, the hair and the eyes. The program also prints the mass of several head parts.
 
 ```bash
-.venv/bin/mojo run -I . examples/head.mojo out/head.png
+.venv/bin/mojo run --num-threads 1 -I . examples/head.mojo out/head.png
 ```

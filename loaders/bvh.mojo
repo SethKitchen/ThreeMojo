@@ -254,7 +254,7 @@ def _read_joint(
         var count = js_parse_int(channels[1])
         # A count at or above 2^63 does not fit. `Int` of it is not the
         # number, so it is refused before the conversion.
-        var fits = count >= 0 and count < Float64(Int.MAX)
+        var fits = count >= 0 and count < Float64(Int.max)
         var matches = fits and Int(count) == len(channels) - 2
         if not matches:
             raise Error("BVH: CHANNELS does not name as many as it counts")
@@ -378,8 +378,8 @@ def parse_bvh(
     )
     if (
         isnan(frames)
-        or frames <= -Float64(Int.MAX)
-        or frames >= Float64(Int.MAX)
+        or frames <= -Float64(Int.max)
+        or frames >= Float64(Int.max)
     ):
         raise Error("BVH: the number of frames is not a number")
     var time_line = lines.tokens()

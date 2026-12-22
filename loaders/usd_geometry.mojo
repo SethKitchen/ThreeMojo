@@ -1002,16 +1002,16 @@ def _triangle_count(
     if total != total:
         # `new Int32Array( NaN )` is empty.
         total = 0
-    # `Float64(Int.MAX)` rounds up to 2^63. A total at or above it does
+    # `Float64(Int.max)` rounds up to 2^63. A total at or above it does
     # not fit, and `Int` of it is not the number.
-    if total < 0 or total >= Float64(Int.MAX):
+    if total < 0 or total >= Float64(Int.max):
         raise Error("USD: face counts whose triangle count is not whole")
     if total != Float64(Int(total)):
         raise Error("USD: face counts whose triangle count is not whole")
     var triangles = Int(total)
     # Each triangle is stored as nine floats. A count that fits in `Int`
     # can still wrap that product, and the wrapped length looks small.
-    if triangles > Int.MAX // 9:
+    if triangles > Int.max // 9:
         raise Error("USD: face counts whose triangle count is not whole")
     return (triangles, starts^)
 

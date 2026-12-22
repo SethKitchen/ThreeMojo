@@ -5,7 +5,7 @@
 
 """An ideal peptide drawn as a cartoon ribbon and as its excluded surface.
 
-    mojo run -I . examples/molecule.mojo [out/molecule.png]
+    mojo run --num-threads 1 -I . examples/molecule.mojo [out/molecule.png]
 
 The page is Molecular structures. The peptide builder places the backbone
 of 30 residues: a helix, a loop and a strand. The top panel is the

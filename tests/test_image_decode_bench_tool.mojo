@@ -223,7 +223,7 @@ def _measured_row(
     var names: List[String] = []
     var values: List[String] = []
     for pair in pairs:
-        var at = pair.find(" ")
+        var at = pair.find(" ").or_else(-1)
         names.append(String(pair[byte=:at]))
         values.append(String(pair[byte = at + 1 :]))
     for extra in [
@@ -559,7 +559,7 @@ def _alive(pid: String) raises -> Bool:
         return False
     try:
         var text = Path(stat).read_text()
-        var close = text.rfind(")")
+        var close = text.rfind(")").or_else(-1)
         return not String(text[byte = close + 1 :]).strip().startswith("Z")
     except:
         return False

@@ -270,10 +270,10 @@ def _checked_density_samples(ratio: Float32) raises -> Int:
     )
     if rounded <= 1:
         return 1
-    # Int.MIN is exactly -2^(width-1) on the supported signed Int widths.
-    # Convert that exact power before negation; never negate Int.MIN as Int.
-    # Float32(Int.MAX) rounds up to the excluded limit and is not inclusive.
-    var exclusive_limit = -Float32(Int.MIN)
+    # Int.min is exactly -2^(width-1) on the supported signed Int widths.
+    # Convert that exact power before negation; never negate Int.min as Int.
+    # Float32(Int.max) rounds up to the excluded limit and is not inclusive.
+    var exclusive_limit = -Float32(Int.min)
     if rounded >= exclusive_limit:
         raise Error("Hair density sample count is not representable")
     return Int(rounded)

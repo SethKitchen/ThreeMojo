@@ -124,10 +124,10 @@ def test_remainder_keeps_integer_sign_and_original_type_refusals() raises:
 
 def test_signed_opcode_classification_checks_both_closed_interval_bounds() raises:
     for raw in [
-        Int.MIN,
+        Int.min,
         nodes.NODE_INT_ADD.value - 1,
         nodes.NODE_INT_LAST.value + 1,
-        Int.MAX,
+        Int.max,
     ]:
         assert_false(nodes._is_signed_operation(raw))
     for raw in [nodes.NODE_INT_ADD.value, nodes.NODE_INT_LAST.value]:

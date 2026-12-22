@@ -236,7 +236,7 @@ To verify a snapshot file against its SHA-256, run this command from the
 repository root:
 
 ```sh
-mojo run -I . tools/humanoid_fidelity.mojo canonical.json --sha256 DIGEST
+mojo run --num-threads 1 -I . tools/humanoid_fidelity.mojo canonical.json --sha256 DIGEST
 ```
 
 The command does not change the file. It prints the same text and exits

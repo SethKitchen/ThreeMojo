@@ -91,7 +91,7 @@ struct HairWind(ImplicitlyCopyable):
 # past it is a jump, not motion: the hair is not carried through it.
 comptime MAX_CARRY = Float32(0.5)
 
-# The most settles one step runs on a strand. `range` of `Int.MAX`
+# The most settles one step runs on a strand. `range` of `Int.max`
 # never ends, and a larger count is not an exact `Float32` divisor.
 comptime MAX_HAIR_ITERATIONS = 16777216
 
@@ -333,7 +333,7 @@ struct HairSimulation(Movable):
             group.create_task(
                 _step_task(
                     Pointer(to=self).unsafe_origin_cast[MutAnyOrigin](),
-                    Pointer(to=collider).unsafe_origin_cast[ImmutAnyOrigin](),
+                    Pointer(to=collider).unsafe_origin_cast[ImmAnyOrigin](),
                     wind,
                     task * strands // tasks,
                     (task + 1) * strands // tasks,
@@ -541,7 +541,7 @@ struct HairSimulation(Movable):
         for task in range(tasks):
             group.create_task(
                 _write_task(
-                    Pointer(to=self).unsafe_origin_cast[ImmutAnyOrigin](),
+                    Pointer(to=self).unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=groom).unsafe_origin_cast[MutAnyOrigin](),
                     task * strands // tasks,
                     (task + 1) * strands // tasks,
@@ -571,7 +571,7 @@ __async def _step_task[
     F: DistanceField
 ](
     simulation: Pointer[HairSimulation, MutAnyOrigin],
-    collider: Pointer[F, ImmutAnyOrigin],
+    collider: Pointer[F, ImmAnyOrigin],
     wind: HairWind,
     first_strand: Int,
     past: Int,
@@ -588,7 +588,7 @@ __async def _lay_task(
 
 
 __async def _write_task(
-    simulation: Pointer[HairSimulation, ImmutAnyOrigin],
+    simulation: Pointer[HairSimulation, ImmAnyOrigin],
     groom: Pointer[HairGroom, MutAnyOrigin],
     first_strand: Int,
     past: Int,

@@ -529,8 +529,8 @@ def bake_occlusion(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _occlusion_task(
-                Pointer(to=model).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=surface).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=model).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=surface).unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=solids).unsafe_origin_cast[MutAnyOrigin](),
                 out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 reach,
@@ -544,8 +544,8 @@ def bake_occlusion(
 
 
 __async def _occlusion_task(
-    model: Pointer[SdfModel, ImmutAnyOrigin],
-    surface: Pointer[SurfaceMesh, ImmutAnyOrigin],
+    model: Pointer[SdfModel, ImmAnyOrigin],
+    surface: Pointer[SurfaceMesh, ImmAnyOrigin],
     solids: Pointer[List[Int], MutAnyOrigin],
     shade: MutPointer[Float64, MutAnyOrigin],
     reach: Float64,

@@ -230,11 +230,11 @@ def gamepad_type_from_vidpid(
         if product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_LEFT:
             return GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT
         if product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_RIGHT:
-            if name.find("NES Controller") >= 0:
+            if "NES Controller" in name:
                 return GAMEPAD_TYPE_STANDARD
             return GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT
         if product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_GRIP:
-            if name.find("(L)") >= 0:
+            if "(L)" in name:
                 return GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_LEFT
             return GAMEPAD_TYPE_NINTENDO_SWITCH_JOYCON_RIGHT
         if product == USB_PRODUCT_NINTENDO_SWITCH_JOYCON_PAIR:

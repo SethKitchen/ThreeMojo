@@ -94,7 +94,7 @@ comptime TEMPORAL_SHIFT = Float32(5.588238)
 # The frames the noise cycles over, three.js's `TEMPORAL_CYCLE`.
 comptime TEMPORAL_CYCLE = 64
 # The most cones one pixel traces. A larger count is not an exact
-# `Float32`, and `range` of `Int.MAX` never ends.
+# `Float32`, and `range` of `Int.max` never ends.
 comptime MAX_VXGI_CONES = 16777216
 # The steps of the debug walk, three.js's `512`.
 comptime DEBUG_STEPS = 512

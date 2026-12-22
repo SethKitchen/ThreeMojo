@@ -5,7 +5,7 @@
 
 """A large triangle turning slowly, so fixed-point coverage stays locked.
 
-    mojo run -I . examples/edges.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/edges.mojo [path.png]
 
 The edge test is 24.8 fixed point, not a float. A float edge on a
 slowly moving triangle would swim. These pixels stay put until the edge

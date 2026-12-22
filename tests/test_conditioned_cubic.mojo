@@ -531,7 +531,6 @@ def _horner(
     samples.append(high)
     for x in samples:
         var local = _f(x) - _f(station)
-        var fa = _f(a)
         var fb = _f(b)
         var fc = _f(c)
         var fd = _f(d)
@@ -869,38 +868,34 @@ def test_the_town_fixture_uses_the_local_model() raises:
     var text = Path("assets/carla/town.xodr").read_text()
     var start = text.find(
         '<road name="curvy" length="57" id="5" junction="-1">'
-    )
-    var end = text.find("</road>", start)
+    ).or_else(-1)
+    var end = text.find("</road>", start).or_else(-1)
     assert_true(start >= 0 and end > start)
     var road = String(text[byte=start:end])
     var first_elevation = road.find(
         '<elevation s="0" a="1" b="0.02" c="0" d="0"/>'
-    )
+    ).or_else(-1)
     var second_elevation = road.find(
         '<elevation s="30" a="1.6" b="0" c="0.001" d="0"/>'
-    )
+    ).or_else(-1)
     assert_true(first_elevation >= 0 and second_elevation > first_elevation)
     var first_offset = road.find(
         '<laneOffset s="0" a="0.5" b="0" c="0" d="0"/>'
-    )
+    ).or_else(-1)
     var second_offset = road.find(
         '<laneOffset s="20" a="0.5" b="0.01" c="0" d="0"/>'
-    )
+    ).or_else(-1)
     assert_true(first_offset >= 0 and second_offset > first_offset)
-    assert_true(road.find('<laneSection s="0">') >= 0)
+    assert_true('<laneSection s="0">' in road)
     assert_true(
-        road.find(
-            '<lane id="-1" type="driving">\n            <width sOffset="0"'
-            ' a="3.5" b="0" c="0" d="0"/>'
-        )
-        >= 0
+        '<lane id="-1" type="driving">\n            <width sOffset="0"'
+        ' a="3.5" b="0" c="0" d="0"/>'
+        in road
     )
     assert_true(
-        road.find(
-            '<lane id="-2" type="shoulder">\n            <width sOffset="0"'
-            ' a="1.5" b="0" c="0" d="0"/>'
-        )
-        >= 0
+        '<lane id="-2" type="shoulder">\n            <width sOffset="0"'
+        ' a="1.5" b="0" c="0" d="0"/>'
+        in road
     )
     var samples = List[Float64]()
     samples.append(0.0)

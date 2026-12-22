@@ -277,13 +277,13 @@ def read_fbx_animations(
         var owner = found[0].id
         var relation = found[0].relation
         var axis: String
-        if relation.find("X") >= 0:
+        if "X" in relation:
             axis = "x"
-        elif relation.find("Y") >= 0:
+        elif "Y" in relation:
             axis = "y"
-        elif relation.find("Z") >= 0:
+        elif "Z" in relation:
             axis = "z"
-        elif relation.find("DeformPercent") >= 0 and owner in nodes:
+        elif "DeformPercent" in relation and owner in nodes:
             axis = "morph"
         else:
             continue
@@ -335,12 +335,7 @@ def read_fbx_animations(
 def _is_read(attr: String) -> Bool:
     """Return True for a curve node three.js reads: one whose name matches
     `/S|R|T|DeformPercent/`."""
-    return (
-        attr.find("S") >= 0
-        or attr.find("R") >= 0
-        or attr.find("T") >= 0
-        or attr.find("DeformPercent") >= 0
-    )
+    return "S" in attr or "R" in attr or "T" in attr or "DeformPercent" in attr
 
 
 def _has_layer(below: List[_Link], layers: Dict[Int, List[_Entry]]) -> Bool:

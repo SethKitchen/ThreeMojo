@@ -209,3 +209,4 @@
 - [Scans as building models](Why-scans-become-building-models)
 - [CUDA teardown hang](The-CUDA-teardown-hang)
 - [Mojo compiler hang](The-Mojo-compiler-hang)
+- [Mojo compiler faults](Mojo-compiler-faults)

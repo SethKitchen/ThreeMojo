@@ -107,7 +107,7 @@ def _debruijn() -> List[UInt8]:
 
 def test_streams_match_fflate() raises:
     var text = String(
-        StringSlice(
+        StringSpan(
             unsafe_from_utf8=open(
                 "assets/deflate/fflate.json", "r"
             ).read_bytes()

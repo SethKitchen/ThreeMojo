@@ -5,7 +5,7 @@
 
 """Three people dressed from the skin out, walking: clothing and armor.
 
-    mojo run -I . examples/armory.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/armory.mojo [path.png]
 
 The page is Outfits and armor. A peasant woman wears a shirt, hose, a
 tunic, a hood, boots and a wool cloak that swings as she walks. A

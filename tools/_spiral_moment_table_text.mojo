@@ -114,7 +114,7 @@ def _cut_comment(line: String) -> String:
     Returns:
         The line up to, and not including, the first `#`.
     """
-    var index = line.find("#")
+    var index = line.find("#").or_else(-1)
     if index < 0:
         return line
     return String(line[byte=0:index])

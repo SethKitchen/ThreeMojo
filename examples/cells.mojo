@@ -5,7 +5,7 @@
 
 """Voronoi cells drift over a turning sphere.
 
-    mojo run -I . examples/cells.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/cells.mojo [path.png]
 
 The page is TSL functions. `voronoi2d` reads the sphere's texture
 coordinate and the frame's time. `remap_clamp` turns that distance into

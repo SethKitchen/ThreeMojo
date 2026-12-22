@@ -5,7 +5,7 @@
 
 """A ribbon eight pixels wide turns around a box.
 
-    mojo run -I . examples/wide.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/wide.mojo [path.png]
 
 The page is Lines. `Line2` draws the path as triangles, so the width is
 in pixels and the caps are round. The color runs along the path. A

@@ -125,7 +125,7 @@ def test_the_command_packs_one_package() raises:
     assert_equal(result.status, 0)
     var packed = Path(directory + "/pack.glb").read_bytes()
     assert_equal(sha256_hex(Span(packed)), _PACK_SHA)
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_glb"],
         30,

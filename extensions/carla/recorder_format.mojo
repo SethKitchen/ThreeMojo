@@ -260,7 +260,8 @@ def c_general(value: Float64) -> String:
             text += "." + _digit_run(d, 1, n)
         var magnitude = String(abs(e))
         if magnitude.byte_length() < 2:
-            magnitude = "0" + magnitude
+            var padded = "0" + magnitude
+            magnitude = padded^
         text += ("e-" if e < 0 else "e+") + magnitude
     elif e >= 0:
         text = _digit_run(d, 0, e + 1)

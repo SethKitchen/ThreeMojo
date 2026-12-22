@@ -126,7 +126,7 @@ def _before_alias(item: String) -> String:
 
 def _code(line: String) -> String:
     """Return a line without its comment."""
-    var hash = line.find("#")
+    var hash = line.find("#").or_else(-1)
     if hash < 0:
         return line
     return _slice(line, 0, hash)
@@ -211,8 +211,8 @@ def imported_names(source: String) -> List[String]:
         var module = String()
         var rest = String()
         if _from_import(lines[index], module, rest):
-            if rest.find("(") >= 0:
-                while rest.find(")") < 0 and index + 1 < len(lines):
+            if "(" in rest:
+                while ")" not in rest and index + 1 < len(lines):
                     index += 1
                     rest += " " + lines[index]
             rest = _code(rest).replace("(", " ").replace(")", " ")
@@ -280,7 +280,7 @@ def defines_main(source: String) -> Bool:
                 var paren = _skip_spaces(bytes, after + 4)
                 if paren < len(bytes) and bytes[paren] == 40:
                     return True
-        var newline = source.find("\n", start)
+        var newline = source.find("\n", start).or_else(-1)
         if newline < 0:
             break
         start = newline + 1
@@ -296,7 +296,7 @@ def dirname(path: String) -> String:
     Returns:
         Everything before the last `/`, or an empty string.
     """
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash < 0:
         return String()
     return _slice(path, 0, slash)

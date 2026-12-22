@@ -424,7 +424,7 @@ def test_unrepaired_localization_is_pinned_and_shows_each_issue_pair() raises:
             Int(tree.value(tree.item(five, "overlap_samples"))), entry[1]
         )
     var text = Path("docs/validation/anatomy-overlaps-595.md").read_text()
-    assert_true(text.find(BEFORE_SOURCE_SHA256) >= 0)
+    assert_true(BEFORE_SOURCE_SHA256 in text)
 
 
 def _mutate(mut tree: JsonTree, report: Int, mutation: Int) raises:

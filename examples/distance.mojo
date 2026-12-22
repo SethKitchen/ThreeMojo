@@ -5,7 +5,7 @@
 
 """A sphere shows its distance from a point, packed into color.
 
-    mojo run -I . examples/distance.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/distance.mojo [path.png]
 
 The page is Materials. `distance_material` writes how far each fragment
 is from a reference point. The fraction is packed into four channels, so

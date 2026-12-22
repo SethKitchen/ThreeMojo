@@ -5,7 +5,7 @@
 
 """A ray through the image center, marked where it hits a sphere.
 
-    mojo run -I . examples/raycast.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/raycast.mojo [path.png]
 
 The camera rides a pivot. Each frame the center pixel is picked again.
 The marker is a small cube placed at `Hit.point`. That is what

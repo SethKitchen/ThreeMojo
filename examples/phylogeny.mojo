@@ -5,7 +5,7 @@
 
 """The neighbor-joining tree of a synthetic outbreak in three wards.
 
-    mojo run -I . examples/phylogeny.mojo [out/phylogeny.png]
+    mojo run --num-threads 1 -I . examples/phylogeny.mojo [out/phylogeny.png]
 
 The page is Molecular structures. A protein of 300 residues of a synthetic
 pathogen spreads from one source into three wards. In each ward, it

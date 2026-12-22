@@ -7,7 +7,7 @@ The rendering modules turn a CARLA world into images. They build a town from the
 Images can include CC BY 4.0 CARLA vehicles and town content.
 Keep the [asset credits](CARLA-assets#credit-the-assets) with shared images.
 
-To render the stills, run `mojo run -I . examples/carla_town.mojo out/carla_town.png`. Each view is also written alone, at 800 by 600: `out/carla_town_clear_noon.png`, `out/carla_town_wet_sunset.png`, `out/carla_town_rain.png` and `out/carla_town_night.png`.
+To render the stills, run `mojo run --num-threads 1 -I . examples/carla_town.mojo out/carla_town.png`. Each view is also written alone, at 800 by 600: `out/carla_town_clear_noon.png`, `out/carla_town_wet_sunset.png`, `out/carla_town_rain.png` and `out/carla_town_night.png`.
 
 `examples/carla_towns.mojo` draws CARLA's Town10HD in the same four weathers.
 

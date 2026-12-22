@@ -114,7 +114,7 @@ def _count(text: String, needle: String) -> Int:
     var rest = text
     var width = needle.byte_length()
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             return count
         count += 1
@@ -199,7 +199,7 @@ def validate_capture(
         raise Error("\n".join(errors))
     if len(slow_tests(stdout, 5.0)) > 0:
         raise Error(stdout)
-    if stdout.find("2 tests run: 2 passed , 0 failed , 0 skipped") < 0:
+    if "2 tests run: 2 passed , 0 failed , 0 skipped" not in stdout:
         raise Error("native test inventory or status changed")
     if _count(stderr_text, "COVLINE:diagnostic:1\n") != 3:
         raise Error("ordinary diagnostic multiplicity changed")
@@ -371,7 +371,8 @@ def capture_program(
         for argument in arguments:
             command += " " + shell_quote(argument)
         if directory.byte_length() > 0:
-            command = "cd -- " + shell_quote(directory) + " && " + command
+            var padded = "cd -- " + shell_quote(directory) + " && " + command
+            command = padded^
         var script = (
             "out="
             + shell_quote(output)

@@ -5,7 +5,7 @@
 
 """Retarget the LLVM IR that Mojo writes for the host to wasm32.
 
-Mojo 1.2 has no WebAssembly backend, but `mojo build --emit llvm` writes
+Mojo 1.3 has no WebAssembly backend, but `mojo build --emit llvm` writes
 plain LLVM IR. This program swaps the module's data layout and triple for
 those of wasm32 and drops the host CPU attributes, so that a stock clang can
 compile the module. `build.sh` runs it:
@@ -128,7 +128,7 @@ def _strip_attribute(text: String, key: String) -> String:
     var result = String()
     var rest = text
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             return result + rest
         result += String(rest[byte=:at])
@@ -631,7 +631,7 @@ def exact_floats(line: String) raises -> String:
     Raises:
         Error: Never for IR that LLVM wrote.
     """
-    if line.find('"') >= 0:
+    if '"' in line:
         var parts = line.split('"')
         var rewritten = List[String]()
         for index in range(len(parts)):
@@ -665,7 +665,7 @@ def replace_shuffle(text: String) -> String:
         renamed, and `SWIZZLE` added. A module that does not name the
         shuffle is returned as it is.
     """
-    if text.find(PSHUFB) < 0:
+    if PSHUFB not in text:
         return text
     var declaration = "declare <16 x i8> " + PSHUFB + "("
     var kept = List[String]()

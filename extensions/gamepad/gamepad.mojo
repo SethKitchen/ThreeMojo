@@ -326,7 +326,7 @@ struct Gamepad(Movable):
         )
         if (
             self.face_style == FACE_STYLE_UNKNOWN
-            and mapping.mapping.find(BUTTON_LABELS_HINT) >= 0
+            and BUTTON_LABELS_HINT in mapping.mapping
         ):
             self.face_style = FACE_STYLE_BAYX
         if self.face_style == FACE_STYLE_UNKNOWN:

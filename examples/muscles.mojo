@@ -5,7 +5,7 @@
 
 """Leg layers and athleticism, turning under a lamp.
 
-    mojo run -I . examples/muscles.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/muscles.mojo [path.png]
 
 The page is Muscles. A six-foot male right leg is drawn three times:
 bones only, untoned muscles, and toned muscles.

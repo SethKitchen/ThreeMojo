@@ -257,7 +257,7 @@ def test_an_endpoint_past_an_integer_lies_past_the_image() raises:
     assert_equal(
         major_at(Vector2(near, 0.5), Vector2(near, 0.5), 0), -(1 << 62)
     )
-    assert_equal(span_of(Vector2(near, 0.5), Vector2(far, 0.5)), Int.MAX)
+    assert_equal(span_of(Vector2(near, 0.5), Vector2(far, 0.5)), Int.max)
     assert_false(covers(Vector2(far, 0.5), Vector2(far, 0.5), 4, 0))
     assert_false(covers(Vector2(near, 3.5), Vector2(near, 3.5), 0, 3))
     # A finite end still names the pixels the line crosses on the image.
@@ -566,44 +566,44 @@ def one_band(
         _frame_band(
             no_triangles.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             no_surfaces.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             no_ramps.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             no_starts.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             no_rows.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             bands,
-            segments.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+            segments.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
             segment_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-            points.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+            points.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
             no_rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             no_splats.unsafe_ptr()
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
-            draws.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
+            draws.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
             len(draws),
             Pointer(to=target).unsafe_origin_cast[MutAnyOrigin](),
             SHADE_LIT,
-            Pointer(to=textures).unsafe_origin_cast[ImmutAnyOrigin](),
-            Pointer(to=lighting).unsafe_origin_cast[ImmutAnyOrigin](),
-            Pointer(to=lighting).unsafe_origin_cast[ImmutAnyOrigin](),
+            Pointer(to=textures).unsafe_origin_cast[ImmAnyOrigin](),
+            Pointer(to=lighting).unsafe_origin_cast[ImmAnyOrigin](),
+            Pointer(to=lighting).unsafe_origin_cast[ImmAnyOrigin](),
             errors.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             band,
             band * target.height // bands,
             (band + 1) * target.height // bands - 1,
             FogView.none(),
-            Pointer(to=cubes).unsafe_origin_cast[ImmutAnyOrigin](),
-            Pointer(to=transmission).unsafe_origin_cast[ImmutAnyOrigin](),
-            Pointer(to=programs).unsafe_origin_cast[ImmutAnyOrigin](),
-            Pointer(to=volumes).unsafe_origin_cast[ImmutAnyOrigin](),
-            Pointer(to=arrays).unsafe_origin_cast[ImmutAnyOrigin](),
+            Pointer(to=cubes).unsafe_origin_cast[ImmAnyOrigin](),
+            Pointer(to=transmission).unsafe_origin_cast[ImmAnyOrigin](),
+            Pointer(to=programs).unsafe_origin_cast[ImmAnyOrigin](),
+            Pointer(to=volumes).unsafe_origin_cast[ImmAnyOrigin](),
+            Pointer(to=arrays).unsafe_origin_cast[ImmAnyOrigin](),
         )
     )
     group.wait()

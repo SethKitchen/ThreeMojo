@@ -7,7 +7,7 @@
 The picture comes from `examples/wijnendale.mojo`. It takes about half a minute on 24 CPU threads. The sun is where it stands over Torhout at 15:00 local time on 19 October 2026. The moat is Clearwater's water, and the castle and the wood are reflected in it. The same castle is a scan of 3.65 million splats in [Virtual scans](Virtual-scans). That scan draws in milliseconds and can be walked through.
 
 ```bash
-.venv/bin/mojo run -I . examples/wijnendale.mojo out/wijnendale.png
+.venv/bin/mojo run --num-threads 1 -I . examples/wijnendale.mojo out/wijnendale.png
 ```
 
 ## Modules

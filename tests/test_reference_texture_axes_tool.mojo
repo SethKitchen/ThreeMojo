@@ -26,10 +26,8 @@ def test_the_fixture_verifies() raises:
     var outcome = verify("docs/fixtures/glsl614/footprint_axes.json")
     assert_equal(outcome[0], 0, outcome[1])
     assert_true(
-        outcome[1].find(
-            "PASS general_scale1: 9.271108627319336, 0.215723916888237\n"
-        )
-        >= 0
+        "PASS general_scale1: 9.271108627319336, 0.215723916888237\n"
+        in outcome[1]
     )
     assert_true(
         outcome[1].endswith("Verified 55 exact-input singular-value fixtures\n")

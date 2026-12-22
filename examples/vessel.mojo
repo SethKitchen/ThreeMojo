@@ -5,7 +5,7 @@
 
 """A curved vessel found, followed and straightened.
 
-    mojo run -I . examples/vessel.mojo [out/vessel.png]
+    mojo run --num-threads 1 -I . examples/vessel.mojo [out/vessel.png]
 
 A synthetic vessel with contrast winds through a block of soft tissue in
 all three axes, and narrows to half its radius partway along. A

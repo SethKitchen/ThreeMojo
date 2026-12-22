@@ -415,12 +415,12 @@ def ellingham_crossing(
     if (d_lo < 0) == (d_hi < 0):
         raise Error("The lines do not cross in the range")
 
-    def below(kelvin: Float64) raises capturing -> Bool:
+    def below(kelvin: Float64) raises {imm} -> Bool:
         var t = Temperature64(kelvin)
         var d = ellingham(a, t).value - ellingham(b, t).value
         return (d < 0) == (d_lo < 0)
 
-    return Temperature64(bisect[below](low.kelvin, high.kelvin, _BISECTIONS))
+    return Temperature64(bisect(low.kelvin, high.kelvin, _BISECTIONS, below))
 
 
 struct LabelMap(Copyable, Movable):

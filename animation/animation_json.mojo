@@ -162,7 +162,7 @@ def _word(text: String) -> Bool:
 def _split_index(part: String) raises -> Tuple[String, String]:
     """Return a part's name and the text in its brackets, or an empty
     index when it has none."""
-    var open = part.find("[")
+    var open = part.find("[").or_else(-1)
     if open < 0:
         return (part, String(""))
     if not part.endswith("]") or part.byte_length() - open - 2 < 1:
@@ -246,7 +246,7 @@ def parse_track_name(name: String) raises -> TrackPath:
                 + name
             )
     if object_name == "":
-        var last_dot = node.rfind(".")
+        var last_dot = node.rfind(".").or_else(-1)
         if last_dot >= 0:
             var tail = String(node[byte = last_dot + 1 :])
             if (

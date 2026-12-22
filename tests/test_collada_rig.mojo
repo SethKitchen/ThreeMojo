@@ -45,7 +45,7 @@ def rig() raises -> String:
 
 def swap(text: String, old: String, new: String) raises -> String:
     """Return the text with one piece replaced, which must be there."""
-    if text.find(old) < 0:
+    if old not in text:
         raise Error("the fixture has no " + old)
     return text.replace(old, new)
 
@@ -537,8 +537,8 @@ def test_refused_skins() raises:
 
 
 def test_a_file_with_no_clips_plays_every_animation() raises:
-    var start = rig().find("<library_animation_clips>")
-    var end = rig().find("</library_animation_clips>")
+    var start = rig().find("<library_animation_clips>").or_else(-1)
+    var end = rig().find("</library_animation_clips>").or_else(-1)
     var text = String(rig()[byte=0:start]) + String(
         rig()[byte = end + String("</library_animation_clips>").byte_length() :]
     )
@@ -549,8 +549,8 @@ def test_a_file_with_no_clips_plays_every_animation() raises:
     assert_equal(model.animations[0].name, "default")
     assert_equal(model.animations[0].track_count(), 6)
     # And none at all when no animation makes a track.
-    start = text.find("<library_animations>")
-    end = text.find("</library_animations>")
+    start = text.find("<library_animations>").or_else(-1)
+    end = text.find("</library_animations>").or_else(-1)
     var none = (
         String(text[byte=0:start])
         + "<library_animations/>"
@@ -733,8 +733,8 @@ def test_refused_animations() raises:
         ),
         "must be #id",
     )
-    var start = text.find("<library_animations>")
-    var end = text.find("</library_animations>")
+    var start = text.find("<library_animations>").or_else(-1)
+    var end = text.find("</library_animations>").or_else(-1)
     refused(
         String(text[byte=0:start])
         + "<library_animations/>"

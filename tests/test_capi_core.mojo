@@ -19,6 +19,7 @@ from controls.input import (
     POINTER_MOVE as INPUT_POINTER_MOVE,
     WHEEL as INPUT_WHEEL,
 )
+from std.memory import OpaquePointer
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from window.capi_abi import (
     ABI_VERSION,
@@ -61,7 +62,7 @@ def _make(width: Int, height: Int) raises -> Handle:
 
 def _frame(app: Handle) -> List[UInt8]:
     """Draw the app, and copy the frame out."""
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var copy = List[UInt8](capacity=FRAME_BYTES)
     for index in range(FRAME_BYTES):
         copy.append(bytes.unsafe_offset(index).unsafe_load())
@@ -238,7 +239,7 @@ def test_the_pointer_stays_inside_the_frame() raises:
 def test_a_marker_at_a_corner_is_cut_by_the_frame() raises:
     var app = _make(3, 3)
     tm_event(app, Int32(POINTER_MOVE), Int32(0), Int32(0), Int32(-1))
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     # The five by five square covers all nine pixels of a three by three
     # frame, and nothing is written outside it.
     for index in range(9):
@@ -260,7 +261,7 @@ def test_a_triangle_wound_the_other_way_draws_nothing() raises:
 
 def test_a_frame_of_one_pixel_is_drawn() raises:
     var app = _make(1, 1)
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     assert_equal(bytes.unsafe_offset(3).unsafe_load(), UInt8(255))
     tm_destroy(app)
 
@@ -283,7 +284,7 @@ def test_null_handles_are_ignored() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(POINTER_MOVE), Int32(1), Int32(1), Int32(-1))
     tm_step(empty, Int32(TICK_MICROSECONDS))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
 

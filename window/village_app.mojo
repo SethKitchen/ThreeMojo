@@ -65,7 +65,7 @@ from renderers.game_gpu import (
     POINTER_DEPTH,
 )
 from renderers.renderer import Renderer
-from std.memory import Layout
+from std.memory import Layout, alloc
 from std.os import getenv
 from std.pathlib import Path
 from units.si import SECOND, Duration
@@ -647,6 +647,6 @@ def new_app(
     var app = VillageApp(width, height, parameters, bed^, gpu)
     app.resume(getenv(PROGRESS_VARIABLE, ""))
     app.start_at(hour, weather)
-    var slot = alloc(Layout[VillageApp](count=1)).unsafe_leak()
+    var slot = alloc(Layout[VillageApp](length=1)).unsafe_leak()
     slot.unsafe_write(app^)
     return slot

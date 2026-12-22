@@ -219,10 +219,10 @@ def sharpen_light(mut frame: RenderTarget, settings: UpscaleSettings):
         settings: The sharpness and whether it denoises.
     """
 
-    def pixel(view: LightView, x: Int, y: Int) capturing -> FloatColor:
+    def pixel(view: LightView, x: Int, y: Int) {imm} -> FloatColor:
         return rcas_pixel(view, x, y, settings.sharpness, settings.denoise)
 
-    replace_light[pixel](frame)
+    replace_light(frame, pixel)
 
 
 # --- EASU --------------------------------------------------------------------

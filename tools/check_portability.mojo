@@ -206,7 +206,7 @@ def parent_path(path: String) -> String:
         The path without its last part.
     """
     var normal = normal_path(path)
-    var slash = normal.rfind("/")
+    var slash = normal.rfind("/").or_else(-1)
     if slash < 0:
         return "."
     if slash == 0:
@@ -532,7 +532,7 @@ def check_scratch(
     binary: String, suite: String, mojo: String, folder: String
 ) raises:
     """Check the temporary roots: direct runs, errors, nesting, borrowed
-    roots, `TMPDIR`, concurrency and a cleanup error.
+    roots, `TMPDIR`, concurrency and a cleanup of a link.
 
     Args:
         binary: The built probe.
@@ -562,7 +562,7 @@ def check_scratch(
         _owned_root(_marked(marker), parent)
         _require_empty(parent)
     # A relative TMPDIR becomes an absolute, process-owned root.
-    var tmpdir_name = String(parent[byte = parent.rfind("/") + 1 :])
+    var tmpdir_name = String(parent[byte = parent.rfind("/").or_else(-1) + 1 :])
     _ = run_child([binary], _with(env, [("TMPDIR", tmpdir_name)]), folder)
     _owned_root(_marked(marker), parent)
     # The stdlib can select relative TMP/TEMP when TMPDIR is empty. Cleanup
@@ -614,7 +614,7 @@ def check_scratch(
         )
         _require_empty(parent)
     _check_concurrent(binary, folder, parent, env)
-    _check_cleanup_error(binary, folder, parent, env)
+    _check_cleanup_link(binary, folder, parent, env)
     # Built direct execution and literal mojo run need no wrapper or root
     # variable.
     var direct: List[Setting] = [("TMPDIR", parent)]
@@ -713,12 +713,11 @@ def _check_concurrent(
             child.close()
 
 
-def _check_cleanup_error(
+def _check_cleanup_link(
     binary: String, folder: String, parent: String, env: List[Setting]
 ) raises:
-    """The pinned stdlib refuses symlinks during cleanup. That error must not
-    bypass environment restoration or touch the target. This process removes
-    the deliberately retained test fixture afterward."""
+    """The pinned stdlib removes a symlink during cleanup and does not follow
+    it. The root must go, and the link's target must stay as it was."""
     var external = folder + "/symlink-target"
     mkdir(external)
     Path(external + "/sentinel").write_text("keep")
@@ -739,11 +738,11 @@ def _check_cleanup_error(
     try:
         while not _nonempty(bad_marker):
             if _seconds_since(start) >= Float64(SECONDS) or child.poll():
-                raise Error("Cleanup-error process did not become ready")
+                raise Error("Cleanup-link process did not become ready")
             sleep(0.005)
         var root = _marked(bad_marker)
         var normal = normal_path(root)
-        var name = String(normal[byte = normal.rfind("/") + 1 :])
+        var name = String(normal[byte = normal.rfind("/").or_else(-1) + 1 :])
         _require(
             parent_path(root) == parent and name.startswith("threemojo-test-"),
             "Unexpected root: " + root,
@@ -757,16 +756,14 @@ def _check_cleanup_error(
             max(0.001, Float64(SECONDS) - _seconds_since(start))
         )
         _require(
-            ended[0] > 0
-            and ended[0] <= 128
-            and "can not be a symbolic link" in ended[1],
+            ended[0] == 0 and PASS_MARKER in ended[1],
             "Unexpected cleanup result: " + ended[1],
         )
         _require(
             Path(external + "/sentinel").read_text() == "keep",
             "Link target was changed",
         )
-        _remove_tree(root)
+        _require(not Path(root).exists(), "Root was not removed: " + root)
         _require_empty(parent)
     finally:
         child.close()

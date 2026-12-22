@@ -11,6 +11,7 @@ difference of the 8-bit channels. Each test that opens a device skips, and
 says so, on a machine without a GPU.
 """
 
+from std.memory import OpaquePointer
 from std.sys import has_accelerator
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from window.capi_abi import ABI_VERSION, MAX_SIDE, null_pointer
@@ -58,7 +59,7 @@ def _state(app: Handle) -> Pointer[GpuWaterApp, MutUntrackedOrigin]:
 
 def _copy(app: Handle) -> List[UInt8]:
     """Draw the app, and copy the frame out."""
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var copy = List[UInt8](capacity=FRAME_BYTES)
     for index in range(FRAME_BYTES):
         copy.append(bytes.unsafe_offset(index).unsafe_load())
@@ -87,7 +88,7 @@ def test_a_side_out_of_range_makes_no_app() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(KEY_DOWN), Int32(0), Int32(0), Int32(KEY_SPACE))
     tm_step(empty, Int32(STEP_MICROSECONDS))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
 

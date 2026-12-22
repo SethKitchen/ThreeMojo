@@ -171,17 +171,12 @@ def test_missing_stale_and_unreviewed_rows_fail() raises:
         ),
     )
     assert_true(
-        outcome[1].find(
-            "Unreviewed classification: ('extensions/carla/v2x.mojo', 'Sensor',"
-            " 'table'"
-        )
-        >= 0
+        "Unreviewed classification: ('extensions/carla/v2x.mojo', 'Sensor',"
+        " 'table'"
+        in outcome[1]
     )
     assert_true(
-        outcome[1].find(
-            "Missing rationale: ('extensions/carla/v2x.mojo', 'Old'"
-        )
-        >= 0
+        "Missing rationale: ('extensions/carla/v2x.mojo', 'Old'" in outcome[1]
     )
     tree.close()
 

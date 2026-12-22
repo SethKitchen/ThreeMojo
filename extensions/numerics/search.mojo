@@ -5,11 +5,11 @@
 
 """Searches along one variable: bisection and golden-section search.
 
-- `bisect[below](low, high, steps)` finds where a test changes, between
+- `bisect(low, high, steps, below)` finds where a test changes, between
   two ends. `below(x)` must hold from `low` up to the change, and fail
   from the change up to `high`. Each step halves the bracket, so 60
   steps reach the last place of a bracket of order 1.
-- `golden_minimum[cost](low, high, steps)` finds the least of a cost
+- `golden_minimum(low, high, steps, cost)` finds the least of a cost
   with one minimum between two ends. Each step keeps 0.618 of the
   bracket and evaluates the cost once. Negate a cost to find its
   largest value.
@@ -25,17 +25,18 @@ step keeps."""
 
 
 def bisect[
-    below: def(Float64) raises capturing[_] -> Bool
-](low: Float64, high: Float64, steps: Int) raises -> Float64:
+    F: def(Float64) raises -> Bool, //
+](low: Float64, high: Float64, steps: Int, below: F) raises -> Float64:
     """Return where a test changes, by bisection.
 
     Parameters:
-        below: True for a point below the change.
+        F: The type of the test.
 
     Args:
         low: The low end. The test holds there.
         high: The high end. The test fails there.
         steps: The number of halvings, 0 or more.
+        below: True for a point below the change.
 
     Returns:
         The middle of the last bracket.
@@ -55,18 +56,19 @@ def bisect[
 
 
 def golden_minimum[
-    cost: def(Float64) raises capturing[_] -> Float64
-](low: Float64, high: Float64, steps: Int) raises -> Float64:
+    F: def(Float64) raises -> Float64, //
+](low: Float64, high: Float64, steps: Int, cost: F) raises -> Float64:
     """Return the least of a cost with one minimum, by golden section.
 
     Parameters:
-        cost: The cost of a point.
+        F: The type of the cost.
 
     Args:
         low: The low end.
         high: The high end.
         steps: The number of steps, 0 or more. The cost runs `steps + 2`
             times: at the two inner points, then once at each step.
+        cost: The cost of a point.
 
     Returns:
         The middle of the last bracket.

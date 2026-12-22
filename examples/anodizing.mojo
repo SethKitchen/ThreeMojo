@@ -5,7 +5,7 @@
 
 """The colors of anodized titanium, from thin-film interference.
 
-    mojo run -I . examples/anodizing.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/anodizing.mojo [path.png]
 
 The page is Process chemistry. Each swatch is titanium under an anodic
 TiO2 film grown to a voltage, from 0 to 120 V. Light reflects from the

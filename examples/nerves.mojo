@@ -5,7 +5,7 @@
 
 """One connected stature-scaled leg, with bones and nerves.
 
-    mojo run -I . examples/nerves.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/nerves.mojo [path.png]
 
 The page is Nerves. A six-foot male right leg stands with bones, knee
 tissues and the named peripheral nerves.

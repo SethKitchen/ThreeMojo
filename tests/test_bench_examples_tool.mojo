@@ -228,7 +228,7 @@ def test_host_and_toolchain_changes_or_missing_metadata_are_refused() raises:
         try:
             require_same_measurement_host(tree, old, host)
         except error:
-            refused = String(error).find("host/toolchain") >= 0
+            refused = "host/toolchain" in String(error)
         assert_true(refused, key)
     var blank = tree.parse(HOST)
     tree.set_text(blank, "cpu", "")
@@ -328,11 +328,11 @@ def test_slim_rows_and_tables_show_recorded_dates() raises:
     )
     assert_equal(measurement_label(tree, _row(tree, slim, 0)), "2026-10-01")
     var table = example_table(tree, tree.item(slim, "examples"), False, NOTHING)
-    assert_true(table.find("| Measured |") >= 0)
-    assert_true(table.find("| Draw winner |") >= 0)
-    assert_true(table.find("| 2026-10-01 |") >= 0)
-    assert_true(table.find("per-row measurement date is unknown") >= 0)
-    assert_true(table.find("background-color") < 0)
+    assert_true("| Measured |" in table)
+    assert_true("| Draw winner |" in table)
+    assert_true("| 2026-10-01 |" in table)
+    assert_true("per-row measurement date is unknown" in table)
+    assert_true("background-color" not in table)
 
 
 def test_draw_winner_uses_frame_time_and_refused_compiles_stay_out() raises:
@@ -352,7 +352,7 @@ def test_draw_winner_uses_frame_time_and_refused_compiles_stay_out() raises:
     tree.set(row, "threejs_flat", flat)
     var rows = tree.array()
     tree.append(rows, row)
-    assert_true(example_table(tree, rows, True, NOTHING).find("| Mojo |") >= 0)
+    assert_true("| Mojo |" in example_table(tree, rows, True, NOTHING))
     var refused = tree.parse(_example_text("spin"))
     tree.set(
         refused,
@@ -371,9 +371,9 @@ def test_draw_winner_uses_frame_time_and_refused_compiles_stay_out() raises:
         refused_rows,
         ["1.2.0", "1.1.0"],
     )
-    assert_true(version.find("`spin`") < 0)
-    assert_true(version.find("Refused catalog rows: 1") >= 0)
-    assert_true(version.find("background-color") < 0)
+    assert_true("`spin`" not in version)
+    assert_true("Refused catalog rows: 1" in version)
+    assert_true("background-color" not in version)
 
 
 def test_cross_host_ratios_do_not_assume_macos_is_faster() raises:
@@ -398,24 +398,16 @@ def test_cross_host_ratios_do_not_assume_macos_is_faster() raises:
         var report = cross_report(tree, linux_path, mac_path)
         var shown = fmt_ratio(ratio)
         assert_true(
-            report.find("Linux/macOS whole-process time ratio is " + shown) >= 0
+            "Linux/macOS whole-process time ratio is " + shown in report
         )
+        assert_true("Linux/macOS compile-time ratio is " + shown in report)
+        assert_true("Each ratio is Linux time divided by macOS time." in report)
         assert_true(
-            report.find("Linux/macOS compile-time ratio is " + shown) >= 0
+            "The Linux date is 2026-10-01. The macOS date is 2026-09-01."
+            in report
         )
-        assert_true(
-            report.find("Each ratio is Linux time divided by macOS time.") >= 0
-        )
-        assert_true(
-            report.find(
-                "The Linux date is 2026-10-01. The macOS date is 2026-09-01."
-            )
-            >= 0
-        )
-        assert_true(
-            report.find("These ratios do not isolate hardware speed.") >= 0
-        )
-        assert_true(report.find("faster") < 0)
+        assert_true("These ratios do not isolate hardware speed." in report)
+        assert_true("faster" not in report)
     var tree = JsonTree()
     assert_equal(
         cross_report(tree, folder + "/none.json", mac_path),
@@ -468,7 +460,7 @@ def _run_main(incompatible: Bool) raises:
     if incompatible:
         assert_equal(status, 2)
         assert_equal(Path(path).read_text(), old)
-        assert_true(machine.stderr.find("host/toolchain") >= 0)
+        assert_true("host/toolchain" in machine.stderr)
         assert_equal(len(machine.commands), 0)
     else:
         assert_equal(status, 0)

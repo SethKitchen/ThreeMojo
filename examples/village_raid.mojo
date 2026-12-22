@@ -6,7 +6,7 @@
 """Fight the Stone Warden of the village with a party, by a scripted
 gamepad that reads the fight.
 
-    mojo run -I . examples/village_raid.mojo [path.png] [seconds]
+    mojo run --num-threads 1 -I . examples/village_raid.mojo [path.png] [seconds]
 
 The page is Village raid. The player stands twelve meters before the
 warden's ring of stones, with its four raiders behind them. The raiders

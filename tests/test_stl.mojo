@@ -248,7 +248,7 @@ def test_a_binary_number_must_be_finite() raises:
     put_face(
         bytes,
         Vector3(0, 0, 1),
-        [Vector3(0, 0, 0), Vector3(Float32.MAX * 2, 0, 0), Vector3(0, 1, 0)],
+        [Vector3(0, 0, 0), Vector3(Float32.max * 2, 0, 0), Vector3(0, 1, 0)],
         0,
     )
     var seen = String()
@@ -261,7 +261,7 @@ def test_a_binary_number_must_be_finite() raises:
     put_u32(bad_normal, 1)
     put_face(
         bad_normal,
-        Vector3(0, Float32.MAX * 2, 1),
+        Vector3(0, Float32.max * 2, 1),
         [Vector3(0, 0, 0), Vector3(1, 0, 0), Vector3(0, 1, 0)],
         0,
     )

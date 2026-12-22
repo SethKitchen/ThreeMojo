@@ -5,7 +5,7 @@
 
 """A coarse sphere, close up, so per-fragment shading crosses each face.
 
-    mojo run -I . examples/fragments.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/fragments.mojo [path.png]
 
 The triangles are large on purpose. Lighting is evaluated at every pixel
 from an interpolated unit normal. Shading only at the corners would crease

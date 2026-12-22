@@ -1036,7 +1036,7 @@ def test_the_mip_map_depth_of_field_pass_is_checked() raises:
     with assert_raises(contains="must not be negative"):
         _ = dof_mipmap_pass(max_blur=-1)
     with assert_raises(contains="finite"):
-        _ = dof_mipmap_pass(focus=Float32.MAX * 2)
+        _ = dof_mipmap_pass(focus=Float32.max * 2)
     var defaults = DofMipMapSettings()
     assert_almost_equal(defaults.max_blur, Float32(1))
 

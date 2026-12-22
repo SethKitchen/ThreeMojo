@@ -383,7 +383,8 @@ def generate_one(
         var size = sizes[index]
         var number = String(index)
         while number.byte_length() < 4:
-            number = "0" + number
+            var padded = "0" + number
+            number = padded^
         var name = "image-" + number + ".png"
         var pixels = rgba(size, index + 1)
         base_hash = fnv64(Span(pixels), base_hash)
@@ -651,7 +652,7 @@ def main() raises:
         var value = String()
         var has_value = False
         if word.startswith("--") and "=" in word:
-            var at = word.find("=")
+            var at = word.find("=").or_else(-1)
             value = String(word[byte = at + 1 :])
             var name = String(word[byte=:at])
             word = name

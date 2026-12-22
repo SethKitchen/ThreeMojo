@@ -505,10 +505,10 @@ def boundary_faces(mesh: TetMesh) -> List[Int]:
             faces.append(c)
             faces.append(e)
 
-    def before(a: Int, b: Int) capturing -> Bool:
+    def before(a: Int, b: Int) {imm} -> Bool:
         return _less(keys[a], keys[b])
 
-    var order = order_by[before](len(keys))
+    var order = order_by(len(keys), before)
     var out = List[Int]()
     var at = 0
     while at < len(order):

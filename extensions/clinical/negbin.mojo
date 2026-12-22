@@ -258,11 +258,11 @@ def negative_binomial_regression(
     # The golden-section search of log(alpha), each start from the last fit.
     var beta = poisson.coefficients.copy()
 
-    def cost(log_alpha: Float64) raises capturing -> Float64:
+    def cost(log_alpha: Float64) raises {imm, mut beta} -> Float64:
         return -_profile(data, log_alpha, beta)
 
-    var log_alpha = golden_minimum[cost](
-        _LEAST_LOG_ALPHA, _MOST_LOG_ALPHA, _SEARCH_STEPS
+    var log_alpha = golden_minimum(
+        _LEAST_LOG_ALPHA, _MOST_LOG_ALPHA, _SEARCH_STEPS, cost
     )
     if log_alpha < _LEAST_LOG_ALPHA + 1.0:
         raise Error(

@@ -5,7 +5,7 @@
 
 """A cube turning along a slerp, not by adding Euler angles.
 
-    mojo run -I . examples/rotations.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/rotations.mojo [path.png]
 
 `slerp` walks the short arc at a constant speed. Averaging four quaternion
 numbers would speed up in the middle and stop being a rotation.

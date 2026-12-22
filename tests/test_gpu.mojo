@@ -29,7 +29,7 @@ The tests that open no device, and only lay data out on the host, are in
 `tests/test_gpu_layout.mojo`. CI runs that suite on a runner with no GPU.
 """
 
-from max.gpu.host import DeviceContext
+from max.gpu.host import DeviceContext, default_accelerator
 
 from render.color_spaces import (
     ColorSpaceId,
@@ -119,7 +119,6 @@ from geometries.sphere import sphere
 from math.matrix4 import translation, scaling, Matrix4, rotation_x
 from math.vector2 import Vector2
 from std.math import cos, inf, isinf, max, pi, sin
-from std.sys import default_accelerator
 from math.vector3 import Vector3
 from objects.instanced_mesh import InstancedMesh, BatchedMesh
 from objects.line import LOOP, Line, SEGMENTS

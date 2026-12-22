@@ -40,9 +40,9 @@ weights' sum positive with room to spare."""
 
 @always_inline
 def sharpen_row(
-    row: Pointer[UInt8, ImmutAnyOrigin],
-    up: Pointer[UInt8, ImmutAnyOrigin],
-    down: Pointer[UInt8, ImmutAnyOrigin],
+    row: Pointer[UInt8, ImmAnyOrigin],
+    up: Pointer[UInt8, ImmAnyOrigin],
+    down: Pointer[UInt8, ImmAnyOrigin],
     dest: MutPointer[UInt8, MutAnyOrigin],
     width: Int,
     peak: Float32,
@@ -95,7 +95,7 @@ def sharpen_row(
 
 
 __async def _sharpen_task(
-    source: Pointer[UInt8, ImmutAnyOrigin],
+    source: Pointer[UInt8, ImmAnyOrigin],
     width: Int,
     peak: Float32,
     target: MutPointer[UInt8, MutAnyOrigin],
@@ -145,7 +145,7 @@ def sharpen(mut frame: Framebuffer, strength: Float32) raises:
             _sharpen_task(
                 source.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 width,
                 peak,
                 frame.pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

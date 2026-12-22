@@ -98,7 +98,7 @@ def _stop_decode(next: MutPointer[UInt64, MutAnyOrigin], count: Int):
 __async def _decode_worker[
     Source: TextureDecodeSource
 ](
-    source: Pointer[Source, ImmutAnyOrigin],
+    source: Pointer[Source, ImmAnyOrigin],
     next: MutPointer[UInt64, MutAnyOrigin],
     count: Int,
     results: MutPointer[Optional[Texture], MutAnyOrigin],
@@ -109,7 +109,7 @@ __async def _decode_worker[
         var claimed = _claim_decode(next)
         # Check the unsigned terminal range before narrowing to Int. Each
         # worker makes at most one terminal claim. A count and worker limit
-        # each bounded by Int.MAX cannot overflow this UInt64 cursor.
+        # each bounded by Int.max cannot overflow this UInt64 cursor.
         if claimed >= UInt64(count):
             return
         var index = Int(claimed)
@@ -169,7 +169,7 @@ def decode_textures[
     for _ in range(decode_batch_size(count, workers)):
         group.create_task(
             _decode_worker(
-                Pointer(to=source).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=source).unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=next).unsafe_origin_cast[MutAnyOrigin](),
                 count,
                 results.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

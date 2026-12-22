@@ -208,7 +208,7 @@ def test_a_zoom_that_is_not_above_zero_is_refused() raises:
     camera.zoom = 0
     with assert_raises(contains="zoom"):
         _ = camera.projection_matrix()
-    camera.zoom = Float32.MAX * 2
+    camera.zoom = Float32.max * 2
     with assert_raises(contains="zoom"):
         _ = camera.projection_matrix()
 
@@ -607,7 +607,7 @@ def test_a_zoom_film_or_focus_that_is_not_one_is_refused() raises:
     with assert_raises(contains="zoom"):
         _ = zero.projection_matrix()
     var endless = square_camera()
-    endless.zoom = Float32.MAX * 2
+    endless.zoom = Float32.max * 2
     with assert_raises(contains="zoom"):
         _ = endless.projection_matrix()
     var gauge = square_camera()
@@ -615,7 +615,7 @@ def test_a_zoom_film_or_focus_that_is_not_one_is_refused() raises:
     with assert_raises(contains="film gauge"):
         _ = gauge.projection_matrix()
     var offset = square_camera()
-    offset.film_offset = Length(Float32.MAX * 2, METER)
+    offset.film_offset = Length(Float32.max * 2, METER)
     with assert_raises(contains="film offset"):
         _ = offset.projection_matrix()
     var focus = square_camera()
@@ -627,7 +627,7 @@ def test_a_zoom_film_or_focus_that_is_not_one_is_refused() raises:
 def test_a_view_offset_that_is_not_one_is_refused() raises:
     var camera = square_camera()
     with assert_raises(contains="finite"):
-        camera.set_view_offset(100, 100, Float32.MAX * 2, 0, 50, 50)
+        camera.set_view_offset(100, 100, Float32.max * 2, 0, 50, 50)
     with assert_raises(contains="positive"):
         camera.set_view_offset(100, 0, 0, 0, 50, 50)
     # Refused, it left the camera as it was.

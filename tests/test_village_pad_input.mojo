@@ -220,7 +220,7 @@ def _all(input: MoveInput) -> List[Bool]:
         input.ground_wave,
         input.ultimate,
         input.dodge,
-        input.guard,
+        input.guarding,
         input.lock,
         input.high,
         input.middle,
@@ -265,7 +265,7 @@ def test_the_shoulders_and_the_trigger_fight() raises:
     var low = _fight(south=True, left_shoulder=True)
     assert_false(low.jump)
     assert_true(low.low)
-    assert_true(low.guard)
+    assert_true(low.guarding)
     # The west button uses, or takes the middle stance, or makes the ground
     # wave.
     assert_true(_fight(west=True).use)
@@ -332,7 +332,7 @@ def test_a_pad_reads_its_fight_buttons() raises:
         high.analog_buttons[button] = 1
     var stance = _pad(high)
     assert_true(stance.high)
-    assert_true(stance.guard)
+    assert_true(stance.guarding)
     var lock = _state()
     lock.digital_buttons[11] = True
     lock.analog_buttons[11] = 1
@@ -389,7 +389,7 @@ def test_the_fight_buttons_add() raises:
         ground_wave=True,
         ultimate=True,
         dodge=True,
-        guard=True,
+        guarding=True,
         lock=True,
         high=True,
         middle=True,

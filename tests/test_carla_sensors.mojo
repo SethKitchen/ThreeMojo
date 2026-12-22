@@ -494,7 +494,7 @@ def test_a_lidar_channel_count_this_port_cannot_cast_is_refused() raises:
         d.validate()
     with assert_raises(contains="larger than this port"):
         _ = d.laser_angles()
-    d.channels = Int.MAX
+    d.channels = Int.max
     with assert_raises(contains="larger than this port"):
         _ = d.laser_angles()
     d.channels = 1

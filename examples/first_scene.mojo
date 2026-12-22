@@ -5,7 +5,7 @@
 
 """One lit cube, rendered to a PNG file.
 
-    mojo run -I . examples/first_scene.mojo
+    mojo run --num-threads 1 -I . examples/first_scene.mojo
 
 The finished program of the wiki tutorial "Render your first scene", whose
 source is docs/wiki/Tutorial-Render-your-first-scene.md. The tutorial

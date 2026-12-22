@@ -39,7 +39,7 @@ def test_counts_keep_the_existing_float32_boundary_rule() raises:
 
 
 def test_invalid_counts_do_not_advance_the_random_generator() raises:
-    var boundary = Float32(Int.MAX // 3) / 10
+    var boundary = Float32(Int.max // 3) / 10
     for value in [
         inf[DType.float32](),
         -inf[DType.float32](),
@@ -84,12 +84,12 @@ def test_a_key_count_above_the_store_is_refused_before_the_walk() raises:
 
 
 def test_representable_boundary_is_counted_without_allocating() raises:
-    var boundary = Float32(Int.MAX // 3) / 10
+    var boundary = Float32(Int.max // 3) / 10
     var below = bitcast[DType.float32](bitcast[DType.uint32](boundary) - 1)
     var count = _key_count(Duration(below, SECOND))
     assert_equal(count, Int(below * 10))
-    assert_equal(count > Int.MAX // 6, True)
-    assert_equal(count <= Int.MAX // 3, True)
+    assert_equal(count > Int.max // 6, True)
+    assert_equal(count <= Int.max // 3, True)
 
 
 def test_nonpositive_duration_keeps_the_empty_track_error() raises:

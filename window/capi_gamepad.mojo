@@ -35,7 +35,7 @@ from extensions.gamepad.web import (
     WebGamepadState,
     WebHub,
 )
-from std.memory import Layout
+from std.memory import Layout, OpaquePointer, alloc
 from units.si import Duration64, SECOND
 from window.capi_abi import ABI_VERSION, MAX_SIDE, null_pointer
 
@@ -115,7 +115,7 @@ struct GamepadApp(Movable):
 
 
 def _app(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) -> Pointer[GamepadApp, MutUntrackedOrigin]:
     """View a host's handle as the app it points at.
 
@@ -125,7 +125,7 @@ def _app(
     Returns:
         A pointer to the app.
     """
-    return handle.unsafe_bitcast[GamepadApp]()
+    return handle.value().unsafe_bitcast[GamepadApp]()
 
 
 @export("tm_abi_version")
@@ -147,7 +147,7 @@ def tm_init() abi("C") -> None:
 
 def create_app(
     width: Int, height: Int, mapping: String
-) -> OptionalPointer[GamepadApp, MutUntrackedOrigin]:
+) -> Optional[MutPointer[GamepadApp, MutUntrackedOrigin]]:
     """Make an app with a frame of a size and a default mapping.
 
     Args:
@@ -163,10 +163,10 @@ def create_app(
     var h = height
     if w < 1 or h < 1 or w > MAX_SIDE or h > MAX_SIDE:
         return None
-    var pixels = alloc(Layout[UInt8](count=w * h * 4)).unsafe_leak()
+    var pixels = alloc(Layout[UInt8](length=w * h * 4)).unsafe_leak()
     try:
         var app = GamepadApp(w, h, pixels, mapping)
-        var slot = alloc(Layout[GamepadApp](count=1)).unsafe_leak()
+        var slot = alloc(Layout[GamepadApp](length=1)).unsafe_leak()
         slot.unsafe_write(app^)
         return slot
     except:
@@ -177,7 +177,7 @@ def create_app(
 @export("tm_create")
 def tm_create(
     width: Int32, height: Int32
-) abi("C") -> OptionalPointer[GamepadApp, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[GamepadApp, MutUntrackedOrigin]]:
     """Make an app with a frame of a size.
 
     Args:
@@ -191,13 +191,15 @@ def tm_create(
 
 
 @export("tm_destroy")
-def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
+def tm_destroy(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> None:
     """Free an app and its frame. The handle must not be used again.
 
     Args:
         handle: A handle from `tm_create`.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     app[].pixels.unsafe_free()
@@ -207,7 +209,7 @@ def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
 
 @export("tm_event")
 def tm_event(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     kind: Int32,
     x: Int32,
     y: Int32,
@@ -228,7 +230,7 @@ def tm_event(
 
 @export("tm_step")
 def tm_step(
-    handle: OpaquePointer[MutUntrackedOrigin], microseconds: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], microseconds: Int32
 ) abi("C") -> None:
     """Move an app on by a time delta, and run the rumble timers.
 
@@ -237,7 +239,7 @@ def tm_step(
         microseconds: The time since the last step. Negative time is
             ignored.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     if microseconds < 0:
@@ -321,8 +323,8 @@ def _draw(mut app: GamepadApp):
 
 @export("tm_frame")
 def tm_frame(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
     """Draw the first pad and return the frame.
 
     Args:
@@ -333,7 +335,7 @@ def tm_frame(
         `tm_width * tm_height * 4` bytes. It stays valid until the next
         call on this app.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[UInt8]()
     var app = _app(handle)
     _draw(app[])
@@ -341,7 +343,9 @@ def tm_frame(
 
 
 @export("tm_width")
-def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_width(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame width.
 
     Args:
@@ -350,13 +354,15 @@ def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The width, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].width)
 
 
 @export("tm_height")
-def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_height(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame height.
 
     Args:
@@ -365,7 +371,7 @@ def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The height, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].height)
 
@@ -373,7 +379,7 @@ def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
 @export("tm_alloc")
 def tm_alloc(
     size: Int32,
-) abi("C") -> OptionalPointer[UInt8, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[UInt8, MutUntrackedOrigin]]:
     """Make room for a pad's id, which the host writes there.
 
     Args:
@@ -385,26 +391,28 @@ def tm_alloc(
     """
     if size <= 0 or Int(size) > MAX_ID:
         return None
-    return alloc(Layout[UInt8](count=Int(size))).unsafe_leak()
+    return alloc(Layout[UInt8](length=Int(size))).unsafe_leak()
 
 
 @export("tm_free")
-def tm_free(room: Pointer[UInt8, MutUntrackedOrigin]) abi("C") -> None:
+def tm_free(
+    room: Optional[Pointer[UInt8, MutUntrackedOrigin]]
+) abi("C") -> None:
     """Give back room from `tm_alloc`.
 
     Args:
         room: An address that `tm_alloc` returned.
     """
-    if Int(room) == 0:
+    if not room:
         return
-    room.unsafe_free()
+    room.value().unsafe_free()
 
 
 @export("tm_gamepad_connect")
 def tm_gamepad_connect(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     index: Int32,
-    id: Pointer[UInt8, MutUntrackedOrigin],
+    id: Optional[Pointer[UInt8, MutUntrackedOrigin]],
     id_length: Int32,
     axes: Int32,
     buttons: Int32,
@@ -425,16 +433,16 @@ def tm_gamepad_connect(
         1 if the pad was connected, and 0 if it is connected already or
         the id is too long.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     if id_length < 0 or Int(id_length) > MAX_ID:
         return 0
-    if id_length > 0 and Int(id) == 0:
+    if id_length > 0 and not id:
         return 0
     var bytes = List[UInt8](capacity=Int(id_length))
     for at in range(Int(id_length)):
-        bytes.append(id.unsafe_offset(at).unsafe_load())
+        bytes.append(id.value().unsafe_offset(at).unsafe_load())
     var state = WebGamepadState(
         Int(index),
         String(from_utf8_lossy=bytes),
@@ -449,7 +457,7 @@ def tm_gamepad_connect(
 
 @export("tm_gamepad_disconnect")
 def tm_gamepad_disconnect(
-    handle: OpaquePointer[MutUntrackedOrigin], index: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], index: Int32
 ) abi("C") -> Int32:
     """Disconnect a pad: the browser's `gamepaddisconnected` event.
 
@@ -460,7 +468,7 @@ def tm_gamepad_disconnect(
     Returns:
         1 if the pad was connected, else 0.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     var at = app[].stage(Int(index))
@@ -473,7 +481,7 @@ def tm_gamepad_disconnect(
 
 @export("tm_gamepad_set_axis")
 def tm_gamepad_set_axis(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     index: Int32,
     axis: Int32,
     value: Float64,
@@ -487,7 +495,7 @@ def tm_gamepad_set_axis(
             ignored.
         value: `Gamepad.axes[axis]`, from -1 to 1.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     var at = app[].stage(Int(index))
@@ -498,7 +506,7 @@ def tm_gamepad_set_axis(
 
 @export("tm_gamepad_set_button")
 def tm_gamepad_set_button(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     index: Int32,
     button: Int32,
     pressed: Int32,
@@ -514,7 +522,7 @@ def tm_gamepad_set_button(
         pressed: `Gamepad.buttons[button].pressed`: 1 or 0.
         value: `Gamepad.buttons[button].value`, from 0 to 1.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     var at = app[].stage(Int(index))
@@ -530,7 +538,7 @@ def tm_gamepad_set_button(
 
 @export("tm_gamepad_sample")
 def tm_gamepad_sample(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     index: Int32,
     timestamp: Float64,
 ) abi("C") -> Int32:
@@ -545,7 +553,7 @@ def tm_gamepad_sample(
         How many gamepad events the state made, or -1 when the pad is not
         connected.
     """
-    if Int(handle) == 0:
+    if not handle:
         return -1
     var app = _app(handle)
     var at = app[].stage(Int(index))
@@ -558,7 +566,7 @@ def tm_gamepad_sample(
 
 @export("tm_gamepad_count")
 def tm_gamepad_count(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) abi("C") -> Int32:
     """Return how many pads are connected.
 
@@ -568,14 +576,14 @@ def tm_gamepad_count(
     Returns:
         The number of pads.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(len(_app(handle)[].hub.pads))
 
 
 @export("tm_gamepad_index")
 def tm_gamepad_index(
-    handle: OpaquePointer[MutUntrackedOrigin], slot: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], slot: Int32
 ) abi("C") -> Int32:
     """Return a connected pad's `Gamepad.index`.
 
@@ -587,7 +595,7 @@ def tm_gamepad_index(
     Returns:
         The index, or -1 for a slot out of range.
     """
-    if Int(handle) == 0:
+    if not handle:
         return -1
     var app = _app(handle)
     if slot < 0 or Int(slot) >= len(app[].hub.pads):
@@ -597,7 +605,9 @@ def tm_gamepad_index(
 
 @export("tm_gamepad_axis")
 def tm_gamepad_axis(
-    handle: OpaquePointer[MutUntrackedOrigin], index: Int32, axis: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+    index: Int32,
+    axis: Int32,
 ) abi("C") -> Int32:
     """Return a gamepad axis. SDL: `SDL_GetGamepadAxis`.
 
@@ -610,7 +620,7 @@ def tm_gamepad_axis(
         The value: -32768 to 32767 for a stick, 0 to 32767 for a trigger,
         and 0 for an axis or pad that does not exist.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     var at = app[].hub.find(Int(index))
@@ -621,7 +631,9 @@ def tm_gamepad_axis(
 
 @export("tm_gamepad_button")
 def tm_gamepad_button(
-    handle: OpaquePointer[MutUntrackedOrigin], index: Int32, button: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+    index: Int32,
+    button: Int32,
 ) abi("C") -> Int32:
     """Return a gamepad button. SDL: `SDL_GetGamepadButton`.
 
@@ -633,7 +645,7 @@ def tm_gamepad_button(
     Returns:
         1 while it is down, else 0.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     var at = app[].hub.find(Int(index))
@@ -646,7 +658,7 @@ def tm_gamepad_button(
 
 @export("tm_gamepad_rumble")
 def tm_gamepad_rumble(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     index: Int32,
     low: Int32,
     high: Int32,
@@ -664,7 +676,7 @@ def tm_gamepad_rumble(
     Returns:
         1 if the pad rumbles, else 0.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     var at = app[].hub.find(Int(index))
@@ -690,7 +702,7 @@ def tm_gamepad_rumble(
 
 @export("tm_gamepad_take_rumble")
 def tm_gamepad_take_rumble(
-    handle: OpaquePointer[MutUntrackedOrigin], index: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], index: Int32
 ) abi("C") -> Int32:
     """Take the rumble the page must play on a pad.
 
@@ -702,7 +714,7 @@ def tm_gamepad_take_rumble(
         1 if there is one: read it with `tm_gamepad_rumble_strength`.
         0 if there is none.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     var at = app[].hub.find(Int(index))
@@ -717,7 +729,7 @@ def tm_gamepad_take_rumble(
 
 @export("tm_gamepad_rumble_strength")
 def tm_gamepad_rumble_strength(
-    handle: OpaquePointer[MutUntrackedOrigin], motor: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], motor: Int32
 ) abi("C") -> Int32:
     """Return a strength of the rumble that `tm_gamepad_take_rumble` took.
 
@@ -728,7 +740,7 @@ def tm_gamepad_rumble_strength(
     Returns:
         The strength, 0 to 65535, or 0 for another motor number.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var app = _app(handle)
     if motor == RUMBLE_LOW:

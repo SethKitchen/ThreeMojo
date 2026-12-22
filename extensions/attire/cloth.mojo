@@ -352,8 +352,8 @@ struct ClothSolver(Movable):
                 (points[pairs[2 * c + 1]] - points[pairs[2 * c]]).length()
             )
         # Tether each free particle to its nearest pin, at rest.
-        self.tethers = List[Int](length=count, fill=-1)
-        self.reaches = List[Float32](length=count, fill=0)
+        var tethers = List[Int](length=count, fill=-1)
+        var reaches = List[Float32](length=count, fill=0)
         for k in range(count):
             if pinned[k]:
                 continue
@@ -372,8 +372,10 @@ struct ClothSolver(Movable):
             if best < 0:
                 best = k
                 closest = 0
-            self.tethers[k] = best
-            self.reaches[k] = closest
+            tethers[k] = best
+            reaches[k] = closest
+        self.tethers = tethers^
+        self.reaches = reaches^
         self.previous = points.copy()
         self.targets = points.copy()
         self.points = points^

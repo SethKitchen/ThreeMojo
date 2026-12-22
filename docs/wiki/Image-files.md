@@ -71,7 +71,7 @@ Path("out/turn.png").write_bytes(encode(frames, delay_ms=60))
 `tools/optimize_png.mojo` makes a PNG or APNG file smaller without a change to its pixels. Use it after you write an image.
 
 ```sh
-mojo run -I . tools/optimize_png.mojo out/NAME.png
+mojo run --num-threads 1 -I . tools/optimize_png.mojo out/NAME.png
 ```
 
 The tool decodes each image stream and encodes it again at DEFLATE level 9. A stream is a run of `IDAT` chunks, or a run of `fdAT` chunks after one `fcTL` chunk. The new stream goes into the first chunk of the run. The other chunks of the run become empty. A stream that expands past the image is refused before the extra bytes are stored.

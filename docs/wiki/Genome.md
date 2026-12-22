@@ -130,8 +130,8 @@ The skin is tinted: every mesh it paints must carry a `color` attribute. The hea
 ![Two parents and their two grown children turn in a row](out/family.png)
 
 ```bash
-.venv/bin/mojo run -I . examples/genomes.mojo out/genomes.png high 24
-.venv/bin/mojo run -I . examples/family.mojo out/family.png high 36
+.venv/bin/mojo run --num-threads 1 -I . examples/genomes.mojo out/genomes.png high 24
+.venv/bin/mojo run --num-threads 1 -I . examples/family.mojo out/family.png high 36
 ```
 
 

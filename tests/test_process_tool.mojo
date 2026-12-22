@@ -109,7 +109,7 @@ def test_bad_requests_are_refused() raises:
     with assert_raises(contains="positive time limit"):
         _ = run_program(_sh("true"), 0)
     with assert_raises(contains="positive time limit"):
-        _ = run_program(_sh("true"), Float64.MAX * -1)
+        _ = run_program(_sh("true"), Float64.max * -1)
 
 
 def test_shell_quote_matches_python() raises:

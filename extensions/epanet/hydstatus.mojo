@@ -59,10 +59,12 @@ def valvestatus(mut pr: Project) -> Bool:
         var h2 = pr.hyd.node_head[n2]
         if t == PRV:
             var hset = pr.net.node[n2].el + pr.hyd.link_setting[k]
-            pr.hyd.link_status[k] = _prvstatus(pr, k, status, hset, h1, h2)
+            var updated = _prvstatus(pr, k, status, hset, h1, h2)
+            pr.hyd.link_status[k] = updated
         elif t == PSV:
             var hset = pr.net.node[n1].el + pr.hyd.link_setting[k]
-            pr.hyd.link_status[k] = _psvstatus(pr, k, status, hset, h1, h2)
+            var updated = _psvstatus(pr, k, status, hset, h1, h2)
+            pr.hyd.link_status[k] = updated
         else:
             continue
         if status != pr.hyd.link_status[k]:
@@ -92,17 +94,20 @@ def linkstatus(mut pr: Project) -> Bool:
         if status == XHEAD or status == TEMPCLOSED:
             pr.hyd.link_status[k] = OPEN
         if t == CVPIPE:
-            pr.hyd.link_status[k] = _cvstatus(
+            var updated = _cvstatus(
                 pr, pr.hyd.link_status[k], dh, pr.hyd.link_flow[k]
             )
+            pr.hyd.link_status[k] = updated
         if (
             t == PUMP
             and pr.hyd.link_status[k].value >= OPEN.value
             and pr.hyd.link_setting[k] > 0.0
         ):
-            pr.hyd.link_status[k] = _pumpstatus(pr, k, -dh)
+            var updated = _pumpstatus(pr, k, -dh)
+            pr.hyd.link_status[k] = updated
         if t == FCV and pr.hyd.link_setting[k] != MISSING:
-            pr.hyd.link_status[k] = _fcvstatus(pr, k, status, h1, h2)
+            var updated = _fcvstatus(pr, k, status, h1, h2)
+            pr.hyd.link_status[k] = updated
         if n1 > njuncs:
             _tankstatus(pr, k, n1, pr.hyd.link_flow[k])
         if n2 > njuncs:

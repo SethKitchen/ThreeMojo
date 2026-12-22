@@ -196,8 +196,8 @@ def _title(text: String, line: Int) raises -> String:
     Raises:
         Error: If the title is not in double quotes.
     """
-    var open = text.find('"')
-    var close = text.rfind('"')
+    var open = text.find('"').or_else(-1)
+    var close = text.rfind('"').or_else(-1)
     if open < 0 or close <= open:
         raise Error(_where(line) + "a TITLE is in double quotes")
     return String(text[byte = open + 1 : close])

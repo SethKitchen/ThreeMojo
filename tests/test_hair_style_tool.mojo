@@ -198,7 +198,7 @@ def test_rejects_invalid_versions_offsets_and_nonfinite_positions() raises:
     var folder = _folder()
     var path = folder + "/hair.tfx"
     var valid = _tfx_bytes(_line())
-    var inf = Float64.MAX_FINITE * 2
+    var inf = Float64.max_finite * 2
     var nan = inf - inf
     var malformed = List[List[UInt8]]()
     for version in [3.0, 5.0, 99.0, nan, inf]:

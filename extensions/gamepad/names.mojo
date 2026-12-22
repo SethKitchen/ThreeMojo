@@ -427,7 +427,7 @@ def should_ignore_gamepad(
     _ = version
     if name.endswith(" Motion Sensors"):
         return True
-    if name.startswith("Nintendo ") and name.find(" IMU") >= 0:
+    if name.startswith("Nintendo ") and " IMU" in name:
         return True
     if (
         name.endswith(" Accelerometer")

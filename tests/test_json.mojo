@@ -146,7 +146,7 @@ def test_the_number_grammar_is_read_and_held_to() raises:
     assert_almost_equal(document.number(document.at(root, 6)), Float64(125))
     assert_equal(document.integer(document.at(root, 7)), 123456789)
     # A leading zero, a bare dot, a bare exponent and a plus are refused.
-    assert_true(refused("01").find("byte") >= 0)
+    assert_true("byte" in refused("01"))
     _ = refused("1.")
     _ = refused(".5")
     _ = refused("1e")
@@ -209,7 +209,7 @@ def test_a_text_that_bends_the_grammar_is_refused_where_it_bent() raises:
         closed += "]"
     _ = parse_json(opened + closed)
     assert_equal(
-        refused("[" + opened + closed + "]").find("nested too deep") >= 0, True
+        "nested too deep" in refused("[" + opened + closed + "]"), True
     )
 
 

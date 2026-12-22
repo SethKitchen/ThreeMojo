@@ -121,7 +121,7 @@ See `THIRD-PARTY-NOTICES.md` for attribution and source links.
 Run the checker from the repository root:
 
 ```sh
-mojo run -I . tools/check_converted_asset_manifest.mojo
+mojo run --num-threads 1 -I . tools/check_converted_asset_manifest.mojo
 ```
 
 This checks local hashes and the complete provenance metadata. It also
@@ -139,13 +139,13 @@ conversion takes less than a minute. Ordinary tests do not perform this
 download or run.
 
 ```sh
-mojo run -I . tools/check_converted_asset_manifest.mojo --source-cache /path/to/converted-sources --fetch-sources
+mojo run --num-threads 1 -I . tools/check_converted_asset_manifest.mojo --source-cache /path/to/converted-sources --fetch-sources
 ```
 
 To reuse an existing cache without network access, omit `--fetch-sources`:
 
 ```sh
-mojo run -I . tools/check_converted_asset_manifest.mojo --source-cache /path/to/converted-sources
+mojo run --num-threads 1 -I . tools/check_converted_asset_manifest.mojo --source-cache /path/to/converted-sources
 ```
 
 You can also populate the cache from your own upstream checkouts. Use

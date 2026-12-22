@@ -5,7 +5,7 @@
 
 """The negative energy of an Alcubierre bubble, as a solid that turns.
 
-    mojo run -I . examples/warp_surface.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/warp_surface.mojo [path.png]
 
 The page is Warp drives. The exact solver finds the energy density that
 the Eulerian observer measures, on a grid around a bubble that moves

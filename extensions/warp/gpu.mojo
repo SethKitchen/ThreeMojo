@@ -20,10 +20,10 @@ refuse to run, and `warp_gpu_available` is False.
 """
 
 from max.gpu import global_idx
-from max.gpu.host import DeviceBuffer, DeviceContext
+from max.gpu.host import DeviceBuffer, DeviceContext, default_accelerator
 from std.math import ceildiv
 from std.memory import AddressSpace, stack_allocation
-from std.sys import default_accelerator, has_accelerator
+from std.sys import has_accelerator
 
 from extensions.warp.derivatives import FieldPointer, Stencil
 from extensions.warp.kinds import (
@@ -37,7 +37,7 @@ from extensions.warp.quantities import einstein_coupling
 from extensions.warp.solver import Curvature, StressEnergy, solve_point
 from extensions.warp.tensor import Matrix4, Metric, TensorField
 
-comptime _GLOBAL = AddressSpace.GLOBAL
+comptime _GLOBAL = AddressSpace.global
 comptime _Floats = FieldPointer[_GLOBAL]
 comptime _Flags = MutPointer[Int32, MutAnyOrigin, address_space=_GLOBAL]
 
@@ -75,7 +75,7 @@ def warp_solve_kernel(
     """Solve one point of a metric, as one CPU task solves each of its points.
 
     Args:
-        metric: g_ab of point p at (4 a + b) N + p.
+        metric: The g_ab of point p at (4 a + b) N + p.
         counts: The stencil's counts.
         strides: The stencil's strides.
         steps: The stencil's steps.

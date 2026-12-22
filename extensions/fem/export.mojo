@@ -278,7 +278,8 @@ def series_names(stem: String, count: Int) raises -> List[String]:
     for k in range(count):  # pragma: no branch
         var number = String(k)
         while number.byte_length() < width:
-            number = "0" + number
+            var padded = "0" + number
+            number = padded^
         out.append(stem + "_" + number + ".vtk")
     return out^
 

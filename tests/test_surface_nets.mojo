@@ -188,7 +188,7 @@ def test_the_mesher_refuses_what_it_cannot_mesh() raises:
             Vector3(1, 1, 1),
             8,
             "ball",
-            smoothing=Int.MAX,
+            smoothing=Int.max,
         )
     # A box that holds none of the surface.
     with assert_raises(contains="no surface"):

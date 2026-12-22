@@ -24,7 +24,7 @@ from tests._tree import Tree, copy_suite_runner, tool_mojo
 from tools._process import ProcessResult, run_program
 
 comptime PASS = (
-    "Running 1 tests for stub.mojo\nPASS [ 1.0 ] test_stub\n"
+    "Running 1 tests for stub.mojo\npass [ 1.0 ] test_stub\n"
     "Summary [ 1.0 ] 1 tests run: 1 passed , 0 failed , 0 skipped\n"
 )
 
@@ -33,7 +33,7 @@ def _fail() -> String:
     """Return the output of a suite whose one test failed."""
     return (
         String(PASS)
-        .replace("PASS [", "FAIL [")
+        .replace("pass [", "fail [")
         .replace("1 passed , 0 failed", "0 passed , 1 failed")
     )
 
@@ -47,12 +47,12 @@ def _run(
     var end: Int
     var target: String
     if device:
-        start = source.find("test-gpu-device:\n")
-        end = source.find("\n# The GPU suites", start)
+        start = source.find("test-gpu-device:\n").or_else(-1)
+        end = source.find("\n# The GPU suites", start).or_else(-1)
         target = "test-gpu-device"
     else:
-        start = source.find("$(TEST_GPU_HOST_STAMP):\n")
-        end = source.find("\ngpu-status:", start)
+        start = source.find("$(TEST_GPU_HOST_STAMP):\n").or_else(-1)
+        end = source.find("\ngpu-status:", start).or_else(-1)
         target = "host"
     assert_true(start >= 0 and end > start)
     var tree = Tree()
@@ -124,7 +124,7 @@ def test_empty_failed_and_malformed_output_cannot_pass() raises:
             var outcome = _run(device, output, 0)
             assert_true(outcome[0].status != 0, output)
             assert_false(outcome[1])
-            assert_true(outcome[0].output.find("suites passed.") < 0)
+            assert_true("suites passed." not in outcome[0].output)
 
 
 def test_valid_results_and_device_skip_notices_are_kept() raises:
@@ -132,9 +132,7 @@ def test_valid_results_and_device_skip_notices_are_kept() raises:
         var outcome = _run(device, "SKIP (no accelerator): notice\n" + PASS, 0)
         assert_equal(outcome[0].status, 0, outcome[0].output)
         assert_equal(outcome[1], not device)
-        assert_true(
-            outcome[0].output.find("SKIP (no accelerator): notice") >= 0
-        )
+        assert_true("SKIP (no accelerator): notice" in outcome[0].output)
 
 
 def test_a_child_failure_is_not_hidden_by_valid_output() raises:

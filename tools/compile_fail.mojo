@@ -235,8 +235,10 @@ def _errors(clean: String) -> List[_Located]:
 
 def _contains_after(line: String, first: String, then: String) -> Bool:
     """Return whether `then` occurs after an occurrence of `first`."""
-    var at = line.find(first)
-    return at >= 0 and line.find(then, at + first.byte_length()) >= 0
+    var at = line.find(first).or_else(-1)
+    return (
+        at >= 0 and line.find(then, at + first.byte_length()).or_else(-1) >= 0
+    )
 
 
 def is_infrastructure(clean: String) -> Bool:
@@ -282,7 +284,7 @@ def is_infrastructure(clean: String) -> Bool:
     for raw in split_lines(clean):
         var line = raw.lower()
         for phrase in phrases:
-            if line.find(phrase) >= 0:
+            if phrase in line:
                 return True
         if _contains_after(line, "module ", "not found") or _contains_after(
             line, "assertion ", "failed"
@@ -821,10 +823,7 @@ def repository_errors(root: String, manifest: String) raises -> List[String]:
             if String(name).endswith(".yml"):
                 sources.append(".github/workflows/" + String(name))
     for source in _sorted_unique_strings(sources^):
-        if (
-            Path(root + "/" + source).read_text().find("--update-expectations")
-            >= 0
-        ):
+        if "--update-expectations" in Path(root + "/" + source).read_text():
             errors.append("regeneration must stay manual: " + source)
     return errors^
 
@@ -871,7 +870,7 @@ def parse_options(arguments: List[String]) raises -> Options:
         var name = argument
         var value = String("")
         var has_value = False
-        var equals = argument.find("=")
+        var equals = argument.find("=").or_else(-1)
         if argument.startswith("--") and equals >= 0:
             name = String(argument[byte=:equals])
             value = String(argument[byte = equals + 1 :])

@@ -5,7 +5,7 @@
 
 """A checkerboard cube turning under a warm bulb, as an animated PNG.
 
-    mojo run -I . examples/lit_scene.mojo
+    mojo run --num-threads 1 -I . examples/lit_scene.mojo
 
 The finished program of the wiki tutorial "Light, texture and animate a
 scene", whose source is docs/wiki/Tutorial-Light-texture-and-animate.md. The

@@ -5,7 +5,7 @@
 
 """One leg and its foot, with skin and without it, in a lit studio.
 
-    mojo run -I . examples/limb.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/limb.mojo [path.png]
 
 The pages are Leg, Foot and Integument. A six-foot male right limb
 stands twice on a floor. The left copy shows bones, knee tissues,

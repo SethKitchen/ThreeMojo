@@ -5,7 +5,7 @@
 
 """Bake and reload an audio-aligned visual game face.
 
-    mojo run -I . examples/audio_game_humanoid.mojo [character.glb]
+    mojo run --num-threads 1 -I . examples/audio_game_humanoid.mojo [character.glb]
 
 This example has synthetic alignment and simulated media-clock observations.
 It does not synthesize, decode, align or play audio. Replace these observations

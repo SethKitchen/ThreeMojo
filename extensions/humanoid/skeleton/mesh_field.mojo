@@ -322,15 +322,15 @@ struct MeshTree(Movable):
                 "A mesh field's triangle names no vertex",
             )
         var count = len(triangles) // 3
-        self.faces = List[Vector3](capacity=count)
-        self.normals = List[Vector3](length=len(points), fill=Vector3(0, 0, 0))
+        var faces = List[Vector3](capacity=count)
+        var normals = List[Vector3](length=len(points), fill=Vector3(0, 0, 0))
         for t in range(count):  # pragma: no branch
             var n = cross(
                 points[triangles[t * 3 + 1]] - points[triangles[t * 3]],
                 points[triangles[t * 3 + 2]] - points[triangles[t * 3]],
             )
             n.normalize()
-            self.faces.append(n)
+            faces.append(n)
             for c in range(3):  # pragma: no branch
                 var v = triangles[t * 3 + c]
                 var e1 = points[triangles[t * 3 + (c + 1) % 3]] - points[v]
@@ -338,10 +338,10 @@ struct MeshTree(Movable):
                 e1.normalize()
                 e2.normalize()
                 var angle = acos(clamp_unit(e1.dot(e2)))
-                self.normals[v] = self.normals[v] + n * angle
+                normals[v] = normals[v] + n * angle
         # Each edge's two faces, found through a key of its two ends. An
         # edge with one face is an open edge: its normal is that face's.
-        self.edges = List[Vector3](length=count * 3, fill=Vector3(0, 0, 0))
+        var edges = List[Vector3](length=count * 3, fill=Vector3(0, 0, 0))
         var seen = Dict[Int, Int]()
         for t in range(count):  # pragma: no branch
             for k in range(3):  # pragma: no branch
@@ -349,14 +349,17 @@ struct MeshTree(Movable):
                 var b = triangles[t * 3 + (k + 1) % 3]
                 var key = min(a, b) * len(points) + max(a, b)
                 var slot = t * 3 + k
-                self.edges[slot] = self.faces[t] * 2
+                edges[slot] = faces[t] * 2
                 var other = seen.get(key, -1)
                 if other < 0:
                     seen[key] = slot
                 else:
-                    var both = self.faces[t] + self.faces[other // 3]
-                    self.edges[slot] = both
-                    self.edges[other] = both
+                    var both = faces[t] + faces[other // 3]
+                    edges[slot] = both
+                    edges[other] = both
+        self.faces = faces^
+        self.normals = normals^
+        self.edges = edges^
         self.points = points^
         self.triangles = triangles^
         self.low = List[Vector3]()

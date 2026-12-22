@@ -5,7 +5,7 @@
 
 """A simply supported square plate bending under a uniform pressure.
 
-    mojo run -I . examples/plate.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/plate.mojo [path.png]
 
 The page is Shell analysis. A 10 m concrete plate, 0.2 m thick, is cut
 into 16 by 16 squares of two flat shells each. Its edges rest on supports.

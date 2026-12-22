@@ -100,7 +100,7 @@ def check(file: String) raises:
         )
         var order = doc.get(o, "renderOrder")
         if doc.kind(order) == doc.kind(doc.get(o, "name")):
-            assert_equal(node.render_order, Int.MIN)
+            assert_equal(node.render_order, Int.min)
         else:
             assert_equal(node.render_order, doc.integer(order))
         var p = doc.get(o, "position")

@@ -141,7 +141,7 @@ def require(condition: Bool, message: String) raises:
 
 def _index(text: String, part: String) raises -> Int:
     """Return where a string first starts, as `str.index` does."""
-    var at = text.find(part)
+    var at = text.find(part).or_else(-1)
     if at < 0:
         raise Error("ValueError: substring not found")
     return at
@@ -161,7 +161,7 @@ def preflight(text: String, harness: String) raises:
             ordered statement is missing.
     """
     require(
-        text.find("if ((device || inode) && !enabled)\n        abort();") >= 0,
+        "if ((device || inode) && !enabled)\n        abort();" in text,
         (
             "qualification check failed: 'if ((device || inode) &&"
             " !enabled)\\n        abort();' in text"
@@ -176,27 +176,25 @@ def preflight(text: String, harness: String) raises:
         ),
     )
     require(
-        text.find(
-            "pthread_atfork(before_fork, after_parent_fork, child_after_fork)"
-        )
-        >= 0,
+        "pthread_atfork(before_fork, after_parent_fork, child_after_fork)"
+        in text,
         (
             "qualification check failed: all fork transition hooks must be"
             " registered"
         ),
     )
     require(
-        text.find("O_WRONLY | O_NONBLOCK | O_CLOEXEC") >= 0,
+        "O_WRONLY | O_NONBLOCK | O_CLOEXEC" in text,
         (
             "qualification check failed: 'O_WRONLY | O_NONBLOCK | O_CLOEXEC' in"
             " text"
         ),
     )
     var copies = 0
-    var at = text.find("memcpy(slot->bytes, bytes, size);")
+    var at = text.find("memcpy(slot->bytes, bytes, size);").or_else(-1)
     while at >= 0:
         copies += 1
-        at = text.find("memcpy(slot->bytes, bytes, size);", at + 1)
+        at = text.find("memcpy(slot->bytes, bytes, size);", at + 1).or_else(-1)
     require(
         copies == 1,
         (
@@ -205,7 +203,7 @@ def preflight(text: String, harness: String) raises:
         ),
     )
     require(
-        harness.find("#include TRANSPORT_SOURCE") >= 0,
+        "#include TRANSPORT_SOURCE" in harness,
         (
             "qualification check failed: '#include TRANSPORT_SOURCE' in"
             " harness_bytes.decode()"
@@ -316,7 +314,8 @@ def fault_receipt[R: Runner](options: Options, mut runner: R) raises -> Receipt:
             makedirs(options.build_dir.value(), exist_ok=True)
             var folder = options.build_dir.value()
             if not folder.startswith("/"):
-                folder = realpath(".") + "/" + folder
+                var padded = realpath(".") + "/" + folder
+                folder = padded^
             parent = normal_path(folder)
         var directory = mkdtemp(prefix="transport-review-", dir=parent)
         try:

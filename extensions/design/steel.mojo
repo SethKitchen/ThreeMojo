@@ -76,7 +76,7 @@ def require_positive(value: Float64, message: String) raises:
     Raises:
         Error: If the value is not positive and finite.
     """
-    if not (value > 0 and value < Float64.MAX):
+    if not (value > 0 and value < Float64.max):
         raise Error(message)
 
 
@@ -536,9 +536,9 @@ def flexural_strength(
     var fy = yield_strength.to(KSI)
     require_positive(fy, "A yield strength must be positive")
     var lb = unbraced.to(INCH64)
-    if not (lb >= 0 and lb < Float64.MAX):
+    if not (lb >= 0 and lb < Float64.max):
         raise Error("An unbraced length must be zero or more")
-    if not (moment_gradient >= 1 and moment_gradient < Float64.MAX):
+    if not (moment_gradient >= 1 and moment_gradient < Float64.max):
         raise Error("Cb must be 1.0 or more")
     var e = STEEL_MODULUS_KSI
     var zx = shape.plastic_modulus.to(CUBIC_INCH)
@@ -861,9 +861,9 @@ def combined_ratio(
     Raises:
         Error: If a ratio is negative or not finite.
     """
-    if not (axial_ratio >= 0 and axial_ratio < Float64.MAX):
+    if not (axial_ratio >= 0 and axial_ratio < Float64.max):
         raise Error("An axial ratio must be zero or more and finite")
-    if not (flexural_ratio >= 0 and flexural_ratio < Float64.MAX):
+    if not (flexural_ratio >= 0 and flexural_ratio < Float64.max):
         raise Error("A flexural ratio must be zero or more and finite")
     if axial_ratio >= 0.2:
         return axial_ratio + 8.0 / 9.0 * flexural_ratio

@@ -132,7 +132,7 @@ def test_the_command_prints_the_normals_and_refuses_bad_use() raises:
     var failed = _cli(root + "/missing.json")
     assert_equal(failed.status, 1)
     assert_true(failed.errors.startswith("carla_area_normals:"))
-    assert_true(failed.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in failed.errors)
     _remove(root)
 
 

@@ -138,7 +138,7 @@ def test_the_tool_writes_the_split_buffer() raises:
     assert_equal(len(output), 112)
     assert_equal(_u32(output, 88), 0)
     assert_equal(_u32(output, 100), 3)
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     _ = run_program(["rm", "-rf", directory], 10)
 
 

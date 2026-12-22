@@ -145,7 +145,7 @@ def _cli(var args: List[String]) raises -> String:
     command.append("carla_town_budget")
     command.extend(args^)
     var result = run_program(command, 30, merge_errors=False)
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     if result.status != 0:
         raise Error(result.errors)
     return result.output
@@ -189,7 +189,7 @@ def test_the_command_and_the_worker_agree() raises:
         merge_errors=False,
     )
     assert_equal(bad.status, 1)
-    assert_true(bad.errors.find("not decimal") >= 0)
+    assert_true("not decimal" in bad.errors)
     var script = (
         "printf '%s\\n' "
         + shell_quote("kind\t/Game/Carla/Static/Building/House")
@@ -209,7 +209,7 @@ def test_the_command_and_the_worker_agree() raises:
         + "err\tusage: carla_town_budget kind|near|far|object ...\n"
         + "ok\tStaticMesh\t/Game/A/B\tB\n",
     )
-    assert_true(served.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in served.errors)
 
 
 def main() raises:

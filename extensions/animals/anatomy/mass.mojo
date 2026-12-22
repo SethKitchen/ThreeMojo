@@ -304,8 +304,8 @@ def _require_nonnegative_candidate(candidate: Int) raises:
 
 @always_inline
 def _sample_task_checked(
-    model: Pointer[SdfModel, ImmutAnyOrigin],
-    input: Pointer[_Input, ImmutAnyOrigin],
+    model: Pointer[SdfModel, ImmAnyOrigin],
+    input: Pointer[_Input, ImmAnyOrigin],
     grid: _Grid,
     tallies: MutPointer[InertiaTally, MutAnyOrigin],
     stats: MutPointer[Float64, MutAnyOrigin],
@@ -415,8 +415,8 @@ def _sample_task_checked(
 
 
 __async def _sample_task(
-    model: Pointer[SdfModel, ImmutAnyOrigin],
-    input: Pointer[_Input, ImmutAnyOrigin],
+    model: Pointer[SdfModel, ImmAnyOrigin],
+    input: Pointer[_Input, ImmAnyOrigin],
     grid: _Grid,
     tallies: MutPointer[InertiaTally, MutAnyOrigin],
     stats: MutPointer[Float64, MutAnyOrigin],
@@ -453,8 +453,8 @@ def _launch(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _sample_task(
-                Pointer(to=model).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=input).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=model).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=input).unsafe_origin_cast[ImmAnyOrigin](),
                 grid,
                 tallies.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 stats.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

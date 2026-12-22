@@ -1382,12 +1382,12 @@ def god_rays_size(size: Int, scale: Float32) raises -> Int:
         Error: If the product is not finite or does not fit in an integer.
     """
     var scaled = scaled_side(size, scale)
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the size. A float below `-2^63` is not one either.
     if (
         not isfinite(scaled)
-        or scaled < -Float64(Int.MAX)
-        or scaled >= Float64(Int.MAX)
+        or scaled < -Float64(Int.max)
+        or scaled >= Float64(Int.max)
     ):
         raise Error("A god-ray size does not fit in an integer")
     return max(1, Int(scaled))

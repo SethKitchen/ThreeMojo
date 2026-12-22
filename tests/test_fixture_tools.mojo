@@ -222,11 +222,9 @@ def test_duplicates_versions_and_provenance_are_reported() raises:
         repo.root, repo.manifest(repo.family_text() + ", " + other)
     )
     var text = String("\n").join(errors)
-    assert_true(
-        text.find("duplicate generator: assets/js_number/srgb.mjs") >= 0
-    )
-    assert_true(text.find("three_version must be exact") >= 0)
-    assert_true(text.find("missing provenance or commands") >= 0)
+    assert_true("duplicate generator: assets/js_number/srgb.mjs" in text)
+    assert_true("three_version must be exact" in text)
+    assert_true("missing provenance or commands" in text)
     repo.close()
 
 
@@ -327,9 +325,7 @@ def test_package_and_lock_pins_cannot_drift() raises:
     )
     var errors = runtime_metadata_errors(repo.root, manifest, family)
     assert_equal(len(errors), 1)
-    assert_true(
-        errors[0].find("cannot check runtime package pins: [Errno 2]") >= 0
-    )
+    assert_true("cannot check runtime package pins: [Errno 2]" in errors[0])
     repo.close()
 
 
@@ -407,7 +403,7 @@ def test_word_diff_preserves_direction_and_float32_effect() raises:
     var two: List[UInt64] = [0x4000000000000000]
     var changed = JsonWriter()
     write_word_differences(one, two, changed)
-    assert_true(changed.text().find('"float32_unchanged": false') >= 0)
+    assert_true('"float32_unchanged": false' in changed.text())
     var short = new.copy()
     _ = short.pop()
     var refused = JsonWriter()
@@ -554,8 +550,11 @@ comptime _SRGB_760_SOURCE_SHA256 = (
 comptime _SRGB_MOJO_1_2_SOURCE_SHA256 = (
     "a7f8cd0bdaf91756b5583de24cf27e7d8ee86c7cc91cb68ab2da2dec3bd9b19d"
 )
-comptime _SRGB_CURRENT_SOURCE_SHA256 = (
+comptime _SRGB_ROUND_TRIP_SOURCE_SHA256 = (
     "781d7935278d9de07a73046b6df4fb4454e095a0d7ec189dfae09839fd88db7b"
+)
+comptime _SRGB_CURRENT_SOURCE_SHA256 = (
+    "53dac8241009ca57f7aeba0023878c77a89547b8e5d40c4763d6f6737f9dbcca"
 )
 comptime _SRGB_RUNTIME_REPORT_SHA256 = (
     "c45b8ee4c2d08d1d7486985e1c9460d2b037e1816dc04571ccf192260f93494b"
@@ -626,6 +625,11 @@ def test_srgb_source_successor_preserves_the_accepted_runtime_words() raises:
         (
             String("docs/fixtures/srgb-source-successor-round-trip.json"),
             String(_SRGB_MOJO_1_2_SOURCE_SHA256),
+            String(_SRGB_ROUND_TRIP_SOURCE_SHA256),
+        ),
+        (
+            String("docs/fixtures/srgb-source-successor-mojo-1-3.json"),
+            String(_SRGB_ROUND_TRIP_SOURCE_SHA256),
             String(_SRGB_CURRENT_SOURCE_SHA256),
         ),
     ]

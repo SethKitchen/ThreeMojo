@@ -306,12 +306,14 @@ struct Arms(Movable):
         ]:  # pragma: no branch
             sword[move.value] = sword[CAST.value]
         var ready = body.mixer.add(AnimationAction(ready_clip(bones, rig)))
-        var guard = body.mixer.add(AnimationAction(guard_clip(bones, rig)))
+        var guard_action = body.mixer.add(
+            AnimationAction(guard_clip(bones, rig))
+        )
         self.table = List[Int]()
         for _ in range(STYLES):  # pragma: no branch
             self.table.extend(sword.copy())
         self.readies = List[Int](length=STYLES, fill=ready)
-        self.guards = List[Int](length=STYLES, fill=guard)
+        self.guards = List[Int](length=STYLES, fill=guard_action)
         self.armed = List[Bool](length=STYLES, fill=False)
         self.held = List[NodeId]()
         self.stowed = List[NodeId]()

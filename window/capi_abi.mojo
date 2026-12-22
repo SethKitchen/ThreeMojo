@@ -160,16 +160,17 @@ comptime SPLAT_VIEW_FLOATS = 48
 """How many floats the `SPLAT_VIEW` part holds."""
 
 
-@no_inline
-def null_pointer[
-    T: AnyType
-](address: Int = 0) -> Pointer[T, MutUntrackedOrigin]:
-    """Return a C pointer with the given raw address, zero by default.
+def null_pointer[T: AnyType]() -> Optional[Pointer[T, MutUntrackedOrigin]]:
+    """Return the C pointer `NULL`.
 
-    Args:
-        address: The raw address, zero for `NULL`.
+    A `Pointer` cannot be zero, so each C function that takes or returns a
+    pointer that can be `NULL` uses an `Optional`. It has the layout of the
+    pointer, and `None` is `NULL`.
+
+    Parameters:
+        T: The type that the pointer would point at.
 
     Returns:
-        The pointer value for C ABI boundaries.
+        `NULL`.
     """
-    return Pointer[T, MutUntrackedOrigin](unsafe_from_address=address)
+    return None

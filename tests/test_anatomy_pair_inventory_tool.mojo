@@ -57,7 +57,7 @@ def _change(mut tree: JsonTree, rows: List[Int], name: String) raises:
     elif name == "same label":
         tree.set(rows[1], "label", tree.item(rows[0], "label"))
     elif name == "nan bound":
-        var nan = Float64.MAX * 2 - Float64.MAX * 2
+        var nan = Float64.max * 2 - Float64.max * 2
         tree.set(rows[0], "low_m", tree.numbers([nan, 0, 0]))
     elif name == "flat box":
         tree.set(rows[0], "high_m", tree.numbers([0, 0, 0]))
@@ -216,7 +216,7 @@ def test_batches_are_exhaustive_bounded_and_never_drop_large_pairs() raises:
             expected.append(index)
     assert_true(order == expected)
     # A Boolean step cannot reach this typed function at all.
-    var nan = Float64.MAX * 2 - Float64.MAX * 2
+    var nan = Float64.max * 2 - Float64.max * 2
     for step in [0.0, 1.0, 21.0, nan]:
         with assert_raises():
             _ = pair_batches(plan, rows, Num(step, False))
@@ -254,7 +254,7 @@ def test_probe_protocol_retains_unknowns_and_refuses_invalid_evidence() raises:
     tree.set(empty, "signed_field_witness_m", tree.integer(0))
     var zero = validate_pair_row(tree, empty, a, disjoint)
     assert_true(tree.is_null(tree.item(zero, "signed_field_witness_m")))
-    var inf = Float64.MAX * 2
+    var inf = Float64.max * 2
     var changes = List[Tuple[String, Int]]()
     changes.append(("first_id", tree.string("missing")))
     changes.append(("samples", tree.boolean(True)))

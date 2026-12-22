@@ -75,7 +75,7 @@ def test_a_4k_output_renders_at_the_known_sizes() raises:
     assert_equal(estimated_render_size(MODE_OFF, output), output)
     # `Float64` of a side at 2^63 rounds up. Adding a half then cast that
     # to zero. A scale of one is the side itself.
-    var wide = FrameSize(Int.MAX, 8)
+    var wide = FrameSize(Int.max, 8)
     assert_equal(estimated_render_size(MODE_DLAA, wide), wide)
     assert_equal(
         estimated_render_size(MODE_OFF, FrameSize(1 << 62, 4)),

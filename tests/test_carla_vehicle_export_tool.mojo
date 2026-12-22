@@ -148,8 +148,8 @@ def test_a_body_and_one_glass_mesh_are_exported() raises:
         raise Error(ran.errors + ran.output)
     if not ran.output.startswith("OK   " + _pad("vehicle.audi.a2")):
         raise Error(ran.output + ran.errors)
-    assert_true(ran.output.find("SK_Body + 1 attachments, ") >= 0)
-    assert_true(ran.output.find(" MB\n") >= 0)
+    assert_true("SK_Body + 1 attachments, " in ran.output)
+    assert_true(" MB\n" in ran.output)
     assert_true(
         Path(root + "/packages/vehicle.audi.a2/vehicle.audi.a2.gltf").exists()
     )

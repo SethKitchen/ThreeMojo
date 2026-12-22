@@ -29,16 +29,16 @@ def _words(source: String, name: String) raises -> List[String]:
         Error: If the array is missing.
     """
     var marker = "var " + name + ": List[UInt64] = ["
-    var start = source.find(marker)
+    var start = source.find(marker).or_else(-1)
     if start < 0:
         raise Error("missing " + name)
     var rest = String(source[byte = start + marker.byte_length() :])
-    var end = rest.find("]")
+    var end = rest.find("]").or_else(-1)
     var body = String(rest[byte=:end])
     var words = List[String]()
     var at = 0
     while True:
-        var found = String(body[byte=at:]).find("0x")
+        var found = String(body[byte=at:]).find("0x").or_else(-1)
         if found < 0:
             break
         at += found

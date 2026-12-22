@@ -98,7 +98,7 @@ def _check_extent(width: Int, height: Int, depth: Int, channels: Int) raises:
     # multiplying dimensions, including when the input has fewer channels.
     var length = width
     for factor in [height, depth, VOLUME_CHANNELS]:  # pragma: no branch
-        if length > Int.MAX // factor:
+        if length > Int.max // factor:
             raise Error("A volume texture's size cannot fit in Int")
         length *= factor
 

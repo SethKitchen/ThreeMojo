@@ -6,6 +6,7 @@
 """Files, links and stub programs for the tests of the CARLA asset tools."""
 
 from std.ffi import c_int, external_call
+from std.memory import OpaquePointer
 from std.os import listdir
 from std.os.path import isdir, islink
 from std.tempfile import mkdtemp
@@ -73,7 +74,7 @@ def put_bytes(path: String, data: List[UInt8]) raises:
     Raises:
         Error: If it cannot be written.
     """
-    var cut = path.rfind("/")
+    var cut = path.rfind("/").or_else(-1)
     if cut > 0:
         make_dirs(String(path[byte=:cut]))
     write_file(path, Span(data))

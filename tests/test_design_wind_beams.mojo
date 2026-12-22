@@ -103,7 +103,7 @@ def test_velocity_and_wall_pressure() raises:
         elevation_factor(Length64(1000, FOOT64)), exp(-0.0362), atol=1e-12
     )
     with assert_raises(contains="ground elevation"):
-        _ = elevation_factor(Length64(Float64.MAX * 2))
+        _ = elevation_factor(Length64(Float64.max * 2))
     var q = velocity_pressure(Velocity64(115, MILE_PER_HOUR), 0.85, 1, 0.85, 1)
     assert_almost_equal(q.to(PSF), 0.00256 * 0.85 * 0.85 * 115 * 115, atol=1e-9)
     with assert_raises(contains="wind speed"):
@@ -186,7 +186,7 @@ def test_beam_refuses_bad_inputs() raises:
     with assert_raises(contains="one load per span"):
         _ = continuous_beam(one, List[LineLoad64](), ei[0], ei[1])
     with assert_raises(contains="finite"):
-        var bad: List[LineLoad64] = [LineLoad64(Float64.MAX * 2)]
+        var bad: List[LineLoad64] = [LineLoad64(Float64.max * 2)]
         _ = continuous_beam(one, bad, ei[0], ei[1])
     with assert_raises(contains="E must"):
         _ = continuous_beam(one, w, Pressure64(0), ei[1])
@@ -208,7 +208,7 @@ def test_number_text() raises:
     with assert_raises(contains="0 to 10"):
         _ = fixed(1, 11)
     with assert_raises(contains="finite"):
-        _ = fixed(Float64.MAX * 2, 1)
+        _ = fixed(Float64.max * 2, 1)
     assert_equal(feet_inches(feet(18.41667), 2), "18'-5\"")
     assert_equal(feet_inches(inches(108.5), 2), "9'-0 1/2\"")
     assert_equal(feet_inches(inches(3.75), 4), "0'-3 3/4\"")
@@ -273,7 +273,7 @@ def test_tikz_body() raises:
     with assert_raises(contains="radius"):
         b.circle("x", 0, 0, 0)
     with assert_raises(contains="finite"):
-        b.line("x", Float64.MAX * 2, 0, 0, 0)
+        b.line("x", Float64.max * 2, 0, 0, 0)
     makedirs("out", exist_ok=True)
     b.write("out/test_design_body.tex")
     assert_equal(Path("out/test_design_body.tex").read_text(), text)

@@ -305,7 +305,7 @@ def _write_jpeg(path: String, packed: String) raises:
 def _array_of(text: String, key: String) raises -> String:
     """Return the JSON value stored at `key`."""
     var marker = String('"') + key + '":'
-    var start = text.find(marker)
+    var start = text.find(marker).or_else(-1)
     if start < 0:
         raise Error("bake result has no " + key)
     var raw = text.as_bytes()

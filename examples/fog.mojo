@@ -5,7 +5,7 @@
 
 """One cube walking into a linear fog and back.
 
-    mojo run -I . examples/fog.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/fog.mojo [path.png]
 
 The cube is the only mesh. As it recedes it takes the fog color. That is
 `scene.fog`, mixed after shading, in linear light.

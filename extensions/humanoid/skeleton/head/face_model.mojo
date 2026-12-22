@@ -253,6 +253,14 @@ def _aligned(at: Int) -> Int:
     return (at + 3) // 4 * 4
 
 
+def _name(bytes: List[UInt8], at: Int, length: Int) -> String:
+    """Return the `length` bytes from `at` as text, one character each."""
+    var name = String()
+    for k in range(length):  # pragma: no branch
+        name += chr(Int(bytes[at + k]))
+    return name
+
+
 def _shorts(bytes: List[UInt8], at: Int, count: Int) -> List[Int]:
     """Return `count` little-endian 16-bit integers from `at`, a
     multiple of two."""
@@ -467,10 +475,7 @@ struct FaceModel(Movable):
             _need(self.bytes, at, 1)
             var length = Int(self.bytes[at])
             _need(self.bytes, at + 1, length)
-            var name = String()
-            for k in range(length):  # pragma: no branch
-                name += chr(Int(self.bytes[at + 1 + k]))
-            self.expression_names.append(name)
+            self.expression_names.append(_name(self.bytes, at + 1, length))
             at = _aligned(at + 1 + length)
             _need(self.bytes, at, 8)
             var moved = little_endian_u32(self.bytes, at)

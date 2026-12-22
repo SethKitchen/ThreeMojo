@@ -232,7 +232,7 @@ def test_the_grid_helper_refuses_a_grid_that_is_not_one() raises:
     with assert_raises(contains="larger than this port"):
         _ = grid_helper(Length(1.0, METER), 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = grid_helper(Length(1.0, METER), Int.MAX)
+        _ = grid_helper(Length(1.0, METER), Int.max)
 
 
 def test_a_grid_is_drawn_by_a_line_with_the_helper_material() raises:

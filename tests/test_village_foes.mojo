@@ -258,7 +258,7 @@ def test_a_waiting_bandit_sometimes_guards_an_attack() raises:
         )
         if brain.state == GUARDING:
             guarded += 1
-            assert_true(intent.guard)
+            assert_true(intent.guarding)
             assert_almost_equal(brain.timer, GUARD_TIME, atol=1e-6)
         else:
             waited += 1
@@ -269,12 +269,12 @@ def test_a_waiting_bandit_sometimes_guards_an_attack() raises:
     _ = far.think(_sight(Vector3(0, 0, 5), threat=True), _frame())
     assert_true(far.state == CIRCLING)
     # A guard holds for its time, then the bandit waits again.
-    var guard = _brain(GUARDING, 0.5)
-    var intent = guard.think(_sight(Vector3(0, 0, 3)), _frame())
-    assert_true(intent.guard)
-    intent = guard.think(_sight(Vector3(0, 0, 3)), Duration(1.0, SECOND))
-    assert_false(intent.guard)
-    assert_true(guard.state == CIRCLING)
+    var sentry = _brain(GUARDING, 0.5)
+    var intent = sentry.think(_sight(Vector3(0, 0, 3)), _frame())
+    assert_true(intent.guarding)
+    intent = sentry.think(_sight(Vector3(0, 0, 3)), Duration(1.0, SECOND))
+    assert_false(intent.guarding)
+    assert_true(sentry.state == CIRCLING)
 
 
 def test_an_attacking_bandit_comes_strikes_and_backs_off() raises:
@@ -399,7 +399,7 @@ def test_a_wolf_bites_and_leaps_back_from_attacks() raises:
         var intent = shy.think(_sight(Vector3(0, 0, 3), threat=True), _frame())
         if shy.state == RETREATING:
             leapt += 1
-            assert_false(intent.guard)
+            assert_false(intent.guarding)
             assert_true(intent.way.z < 0)
     assert_true(leapt > 0)
     # Wolves are wild and weaker than bandits, and keep a den.
@@ -448,7 +448,7 @@ def test_a_threatened_bandit_guards_or_sidesteps() raises:
         )
         if brain.state == GUARDING:
             guards += 1
-            assert_true(intent.guard)
+            assert_true(intent.guarding)
         elif intent.dodge.length() > 0:
             steps += 1
             assert_true(brain.state == CIRCLING)

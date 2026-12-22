@@ -1178,7 +1178,7 @@ def star_union(
     Returns:
         The star-shaped outline, as flat pairs.
     """
-    var union = List[Float64]()
+    var outline = List[Float64]()
     for r in range(rays):
         var phi = 2.0 * pi * Float64(r) / Float64(rays)
         var dx = cos(phi)
@@ -1203,9 +1203,9 @@ def star_union(
                 var hit = c > 0.0 and u >= 0.0 and u <= 1.0
                 if hit:
                     far = max(far, c)
-        union.append(cx + dx * max(far, 1e-4))
-        union.append(cy + dy * max(far, 1e-4))
-    return union^
+        outline.append(cx + dx * max(far, 1e-4))
+        outline.append(cy + dy * max(far, 1e-4))
+    return outline^
 
 
 def tail_fan(
@@ -1281,23 +1281,23 @@ def tail_fan(
         polys.append(flat^)
     cx0 /= Float64(count)
     cy0 /= Float64(count)
-    var union = star_union(polys, cx0, cy0, 40)
+    var outline = star_union(polys, cx0, cy0, 40)
     var lo_x = 1e9
     var hi_x = -1e9
     var lo_y = 1e9
     var hi_y = -1e9
     # Forty rays make forty points.
-    for e in range(0, len(union), 2):  # pragma: no branch
-        lo_x = min(lo_x, union[e])
-        hi_x = max(hi_x, union[e])
-        lo_y = min(lo_y, union[e + 1])
-        hi_y = max(hi_y, union[e + 1])
+    for e in range(0, len(outline), 2):  # pragma: no branch
+        lo_x = min(lo_x, outline[e])
+        hi_x = max(hi_x, outline[e])
+        lo_y = min(lo_y, outline[e + 1])
+        hi_y = max(hi_y, outline[e + 1])
     var cx = 0.5 * (lo_x + hi_x)
     var cy = 0.5 * (lo_y + hi_y)
     # Forty rays make forty points.
-    for e in range(0, len(union), 2):  # pragma: no branch
-        union[e] -= cx
-        union[e + 1] -= cy
+    for e in range(0, len(outline), 2):  # pragma: no branch
+        outline[e] -= cx
+        outline[e + 1] -= cy
     var tag = (
         String("rectrix#")
         + String(Int(cx * 1e5))
@@ -1323,7 +1323,7 @@ def tail_fan(
             oo + aa * cx + vv * cy,
             aa,
             vv,
-            union,
+            outline,
             thickness,
             k=k,
             part=part,
@@ -1358,10 +1358,10 @@ def card_point(tag: String, local: V3, right: Bool) raises -> CardPoint:
     Raises:
         Error: If the tag is not a feather card's.
     """
-    var fin = tag.find("#")
-    var at = fin if fin >= 0 else tag.find("@")
-    var comma = tag.find(",")
-    var slash = tag.find("/")
+    var fin = tag.find("#").or_else(-1)
+    var at = fin if fin >= 0 else tag.find("@").or_else(-1)
+    var comma = tag.find(",").or_else(-1)
+    var slash = tag.find("/").or_else(-1)
     var cond2 = at < 0 or comma < at or slash < comma
     if cond2:
         raise Error("Not a feather card's tag: " + tag)
@@ -1391,7 +1391,7 @@ def is_card(tag: String) -> Bool:
     Returns:
         Whether `feather_fins` made it.
     """
-    return tag.find("@") >= 0 or tag.find("#") >= 0
+    return "@" in tag or "#" in tag
 
 
 @fieldwise_init

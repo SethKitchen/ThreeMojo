@@ -122,7 +122,7 @@ struct CausticField(CausticTexels, Movable):
         require_ocean_patch(patch.value)
         # Three floats a texel. A side past 2^31 wraps that product, so
         # the texture looks empty.
-        if n > (Int.MAX // 3) // n:
+        if n > (Int.max // 3) // n:
             raise Error("A caustic texture is larger than this port builds")
         self.n = n
         self.patch = patch.value
@@ -287,10 +287,10 @@ def render_caustics(
     # One vertex past the last cell, three floats a color. A side of 2^31
     # wraps that product, so the ray buffer looks short and the walk does
     # not finish.
-    if grid > Int.MAX - 1:
+    if grid > Int.max - 1:
         raise Error("A caustic ray grid is larger than this port builds")
     var verts = grid + 1
-    if verts > (Int.MAX // 3) // verts:
+    if verts > (Int.max // 3) // verts:
         raise Error("A caustic ray grid is larger than this port builds")
     var image = CausticField(resolution, surface.patch)
     var shift = flat_shift(sun, depth.value)
@@ -363,24 +363,24 @@ def render_caustics(
     var xs = (
         floor_x.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var zs = (
         floor_z.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var lives = (
         live.unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
     var group = TaskGroup()
     for channel in range(3):  # pragma: no branch
         var settings = (
             Pointer(to=splats[channel])
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin]()
+            .unsafe_origin_cast[ImmAnyOrigin]()
         )
         if serial:
             _splat_channel(plane, xs, zs, lives, settings)
@@ -416,10 +416,10 @@ struct _Splat(ImplicitlyCopyable):
 
 __async def _splat_task(
     plane: MutPointer[Float32, MutAnyOrigin],
-    floor_x: Pointer[Float32, ImmutAnyOrigin],
-    floor_z: Pointer[Float32, ImmutAnyOrigin],
-    live: Pointer[Int, ImmutAnyOrigin],
-    splat: Pointer[_Splat, ImmutAnyOrigin],
+    floor_x: Pointer[Float32, ImmAnyOrigin],
+    floor_z: Pointer[Float32, ImmAnyOrigin],
+    live: Pointer[Int, ImmAnyOrigin],
+    splat: Pointer[_Splat, ImmAnyOrigin],
 ):
     """Splat one channel on a worker."""
     _splat_channel(plane, floor_x, floor_z, live, splat)
@@ -427,10 +427,10 @@ __async def _splat_task(
 
 def _splat_channel(
     plane: MutPointer[Float32, MutAnyOrigin],
-    floor_x: Pointer[Float32, ImmutAnyOrigin],
-    floor_z: Pointer[Float32, ImmutAnyOrigin],
-    live: Pointer[Int, ImmutAnyOrigin],
-    settings: Pointer[_Splat, ImmutAnyOrigin],
+    floor_x: Pointer[Float32, ImmAnyOrigin],
+    floor_z: Pointer[Float32, ImmAnyOrigin],
+    live: Pointer[Int, ImmAnyOrigin],
+    settings: Pointer[_Splat, ImmAnyOrigin],
 ):
     """Splat every refracted triangle of one channel into its plane, in
     the serial order."""
@@ -462,8 +462,8 @@ def _splat_channel(
 
 
 def _cell_reach(
-    floor_x: Pointer[Float32, ImmutAnyOrigin],
-    floor_z: Pointer[Float32, ImmutAnyOrigin],
+    floor_x: Pointer[Float32, ImmAnyOrigin],
+    floor_z: Pointer[Float32, ImmAnyOrigin],
     a: Int,
     b: Int,
     c: Int,
@@ -489,8 +489,8 @@ def _cell_reach(
 
 
 def _floor_patches(
-    floor_x: Pointer[Float32, ImmutAnyOrigin],
-    floor_z: Pointer[Float32, ImmutAnyOrigin],
+    floor_x: Pointer[Float32, ImmAnyOrigin],
+    floor_z: Pointer[Float32, ImmAnyOrigin],
     vertex: Int,
     splat: _Splat,
 ) -> Tuple[Float32, Float32]:
@@ -505,9 +505,9 @@ def _floor_patches(
 
 def _splat(
     plane: MutPointer[Float32, MutAnyOrigin],
-    floor_x: Pointer[Float32, ImmutAnyOrigin],
-    floor_z: Pointer[Float32, ImmutAnyOrigin],
-    live: Pointer[Int, ImmutAnyOrigin],
+    floor_x: Pointer[Float32, ImmAnyOrigin],
+    floor_z: Pointer[Float32, ImmAnyOrigin],
+    live: Pointer[Int, ImmAnyOrigin],
     a: Int,
     b: Int,
     c: Int,

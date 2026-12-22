@@ -134,7 +134,8 @@ def run_program(
         for argument in arguments:
             command += " " + shell_quote(argument)
         if directory.byte_length() > 0:
-            command = "cd -- " + shell_quote(directory) + " && " + command
+            var padded = "cd -- " + shell_quote(directory) + " && " + command
+            command = padded^
         var errors = " 2>&1" if merge_errors else ' 2>"$out.err"'
         var script = (
             "out="

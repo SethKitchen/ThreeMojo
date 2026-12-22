@@ -84,7 +84,8 @@ def fixed_decimal(value: Float64, places: Int) raises -> String:
         whole = whole + BigInt(1)
     var digits = whole.to_string()
     while digits.byte_length() <= places:
-        digits = "0" + digits
+        var padded = "0" + digits
+        digits = padded^
     var text = digits
     if places > 0:
         var split = digits.byte_length() - places

@@ -76,7 +76,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="alpha source"):
         check_temporal_denoise(bad)
     bad = TemporalDenoiseSettings()
-    bad.luma_phi = Float32.MAX * 2
+    bad.luma_phi = Float32.max * 2
     with assert_raises(contains="finite"):
         check_temporal_denoise(bad)
     bad = TemporalDenoiseSettings()
@@ -88,11 +88,11 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="frame limit"):
         check_temporal_denoise(bad)
     bad = TemporalDenoiseSettings()
-    bad.max_velocity_length = Float32.MAX * 2
+    bad.max_velocity_length = Float32.max * 2
     with assert_raises(contains="frame limit"):
         check_temporal_denoise(bad)
     bad = TemporalDenoiseSettings()
-    bad.max_frames = Float32.MAX * 2
+    bad.max_frames = Float32.max * 2
     with assert_raises(contains="frame limit"):
         check_temporal_denoise(bad)
     bad = TemporalDenoiseSettings()
@@ -651,7 +651,7 @@ def test_the_mode_is_checked() raises:
     with assert_raises(contains="diffuse or specular"):
         check_temporal_denoise(bad)
     bad = TemporalDenoiseSettings()
-    bad.roughness_phi = Float32.MAX * 2
+    bad.roughness_phi = Float32.max * 2
     with assert_raises(contains="finite"):
         check_temporal_denoise(bad)
 
@@ -701,7 +701,7 @@ def test_a_point_is_projected_onto_the_last_frame() raises:
     assert_equal(lost.y, -1)
     # A place that is not finite is no place.
     var huge = Matrix4()
-    huge.elements[0] = Float32.MAX
+    huge.elements[0] = Float32.max
     var far = project_world_to_uv(Vector3(10, 0.5, 0), Matrix4(), huge)
     assert_equal(far.x, -1)
     assert_equal(far.y, -1)

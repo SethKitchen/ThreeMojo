@@ -449,7 +449,8 @@ struct _Reader(Movable):
         """Add an index to a set once."""
         var key = name + "#" + String(index)
         if is_node:
-            key = "N" + key
+            var padded = "N" + key
+            key = padded^
         if key in self.members:
             return
         self.members[key] = True

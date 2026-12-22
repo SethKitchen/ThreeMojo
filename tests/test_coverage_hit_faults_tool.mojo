@@ -101,9 +101,7 @@ def test_default_remains_compiler_free_and_discloses_unrun_native_checks() raise
     var runner = Recorder(List[Outcome]())
     var receipt = fault_receipt(_options(False), runner)
     assert_equal(receipt.native_harness, "not compiled or run")
-    assert_true(
-        receipt.text.find('"native_harness": "not compiled or run"') >= 0
-    )
+    assert_true('"native_harness": "not compiled or run"' in receipt.text)
     assert_true(receipt.text.endswith('"source_unchanged": true\n}\n'))
     assert_equal(len(runner.commands), 0)
 
@@ -112,11 +110,9 @@ def test_failed_compilation_never_runs_or_reports_a_native_pass() raises:
     var runner = Recorder([(42, String(), String("original compiler error"))])
     var receipt = fault_receipt(_options(True), runner)
     assert_equal(receipt.native_harness, "compile failed")
-    assert_true(
-        receipt.text.find('"compile_stderr": "original compiler error"') >= 0
-    )
-    assert_true(receipt.text.find('"compile_returncode": 42') >= 0)
-    assert_equal(receipt.text.find("run_returncode"), -1)
+    assert_true('"compile_stderr": "original compiler error"' in receipt.text)
+    assert_true('"compile_returncode": 42' in receipt.text)
+    assert_equal(receipt.text.find("run_returncode").or_else(-1), -1)
     assert_equal(len(runner.commands), 1)
 
 
@@ -129,8 +125,8 @@ def test_failed_native_control_is_preserved_and_returns_failure() raises:
     )
     var receipt = fault_receipt(_options(True), runner)
     assert_equal(receipt.native_harness, "failed")
-    assert_true(receipt.text.find('"run_returncode": -6') >= 0)
-    assert_true(receipt.text.find('"run_stderr": "failed assertion"') >= 0)
+    assert_true('"run_returncode": -6' in receipt.text)
+    assert_true('"run_stderr": "failed assertion"' in receipt.text)
     assert_equal(runner.timeouts[1], 5.0)
     assert_equal(runner.timeouts[0], 30.0)
 
@@ -141,7 +137,7 @@ def test_success_keeps_exact_source_harness_and_command_receipts() raises:
     )
     var receipt = fault_receipt(_options(True), runner)
     assert_equal(receipt.native_harness, "passed")
-    assert_true(receipt.text.find('"run_stdout": "PASS41"') >= 0)
+    assert_true('"run_stdout": "PASS41"' in receipt.text)
     var command = runner.commands[0].copy()
     assert_equal(command[0], "cc")
     var werror = False
@@ -155,9 +151,9 @@ def test_success_keeps_exact_source_harness_and_command_receipts() raises:
     assert_equal(runner.commands[1][0], command[10])
     assert_true(command[10].endswith("/transport-fault-harness"))
     # Each digest has 64 hexadecimal digits.
-    var at = receipt.text.find('"source_sha256": "')
+    var at = receipt.text.find('"source_sha256": "').or_else(-1)
     assert_equal(receipt.text[byte = at + 18 + 64 : at + 18 + 66], '",')
-    at = receipt.text.find('"harness_sha256": "')
+    at = receipt.text.find('"harness_sha256": "').or_else(-1)
     assert_equal(receipt.text[byte = at + 19 + 64 : at + 19 + 66], '",')
     assert_true(receipt.text.endswith('"source_unchanged": true\n}\n'))
     # The keys keep the Python tool's order.
@@ -178,7 +174,7 @@ def test_success_keeps_exact_source_harness_and_command_receipts() raises:
     ]
     var last = -1
     for key in keys:
-        var found = receipt.text.find('\n  "' + key + '": ')
+        var found = receipt.text.find('\n  "' + key + '": ').or_else(-1)
         assert_true(found > last, key)
         last = found
 

@@ -1560,19 +1560,19 @@ struct VillageGame(Movable):
                 _shelter_task(
                     image.depth.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     under.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     w,
                     h,
                     Pointer(to=inverse)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=index)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=self.terrain.floors)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     t * h // tasks,
                     (t + 1) * h // tasks,
                 )
@@ -2135,13 +2135,13 @@ struct VillageGame(Movable):
 
 
 __async def _shelter_task(
-    depth: Pointer[Float32, ImmutAnyOrigin],
+    depth: Pointer[Float32, ImmAnyOrigin],
     under: MutPointer[Bool, MutAnyOrigin],
     w: Int,
     h: Int,
-    inverse: Pointer[Matrix4, ImmutAnyOrigin],
-    index: Pointer[FloorIndex, ImmutAnyOrigin],
-    floors: Pointer[List[Floor], ImmutAnyOrigin],
+    inverse: Pointer[Matrix4, ImmAnyOrigin],
+    index: Pointer[FloorIndex, ImmAnyOrigin],
+    floors: Pointer[List[Floor], ImmAnyOrigin],
     first: Int,
     past: Int,
 ):

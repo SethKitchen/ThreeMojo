@@ -478,7 +478,7 @@ def optical_flow_data_degrees(
             numbers a pixel, or the pixel count does not fit.
     """
     _ = _nonnegative_si(Float64(fov))
-    if width > 0 and height > (Int.MAX // 2) // width:
+    if width > 0 and height > (Int.max // 2) // width:
         raise Error("An optical flow image is larger than this port writes")
     if len(flow) != 2 * width * height:
         raise Error("An optical flow image needs two numbers a pixel")

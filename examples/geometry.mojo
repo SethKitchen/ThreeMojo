@@ -5,7 +5,7 @@
 
 """A torus knot turning, one builder and nothing else.
 
-    mojo run -I . examples/geometry.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/geometry.mojo [path.png]
 
 The page is Geometry. This file draws one built solid, not a row of them.
 """

@@ -301,7 +301,7 @@ def _require_ultrahdr_extent(width: Int, height: Int) raises:
     """
     if width < 1 or height < 1:
         raise Error("An UltraHDR image must be at least one pixel each way")
-    if width > (Int.MAX // 4) // height:
+    if width > (Int.max // 4) // height:
         raise Error("An UltraHDR image is larger than this port scales")
 
 

@@ -257,13 +257,13 @@ struct Critters(Movable):
         for haunt in haunts:
             haunt.check()
         var before = len(scene.meshes)
-        self.triangles = 0
-        self.fireflies = List[NodeId]()
-        self.butterflies = List[NodeId]()
-        self.wings = List[NodeId]()
-        self.homes = List[Vector3]()
-        self.reaches = List[Float32]()
-        self.phases = List[Float32]()
+        var triangles = 0
+        var fireflies = List[NodeId]()
+        var butterflies = List[NodeId]()
+        var wings = List[NodeId]()
+        var homes = List[Vector3]()
+        var reaches = List[Float32]()
+        var phases = List[Float32]()
         self.clock = 0
         var mote = _firefly()
         var glow = assets.geometries.add(mote.geometry())
@@ -286,9 +286,9 @@ struct Critters(Movable):
                     var x = haunt.x.to(METER) + cos(a) * d
                     var z = haunt.z.to(METER) + sin(a) * d
                     var y = max(ground.height_at(x, z), level)
-                    self.homes.append(Vector3(x, y, z))
-                    self.reaches.append(r * (0.3 + 0.4 * hash01(seed, 3, 91)))
-                    self.phases.append(hash01(seed, 4, 91))
+                    homes.append(Vector3(x, y, z))
+                    reaches.append(r * (0.3 + 0.4 * hash01(seed, 3, 91)))
+                    phases.append(hash01(seed, 4, 91))
                     var node = Object3D()
                     node.visible = False
                     var at = scene.add(node^)
@@ -296,11 +296,11 @@ struct Critters(Movable):
                         scene.add_mesh(
                             Mesh(glow, looks.daylight, at, cast_shadow=False)
                         )
-                        self.triangles += mote.triangles()
-                        self.fireflies.append(at)
+                        triangles += mote.triangles()
+                        fireflies.append(at)
                         continue
                     scene.add_mesh(Mesh(bodies, silk, at, cast_shadow=False))
-                    self.triangles += body.triangles()
+                    triangles += body.triangles()
                     var color = wing_color(seed)
                     for side in range(2):
                         var hinge = Object3D()
@@ -315,9 +315,16 @@ struct Critters(Movable):
                                 cast_shadow=False,
                             )
                         )
-                        self.triangles += wing.triangles()
-                        self.wings.append(held)
-                    self.butterflies.append(at)
+                        triangles += wing.triangles()
+                        wings.append(held)
+                    butterflies.append(at)
+        self.triangles = triangles
+        self.homes = homes^
+        self.reaches = reaches^
+        self.phases = phases^
+        self.fireflies = fireflies^
+        self.butterflies = butterflies^
+        self.wings = wings^
         self.meshes = len(scene.meshes) - before
 
     def update(
