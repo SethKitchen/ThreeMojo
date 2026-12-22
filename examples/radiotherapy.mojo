@@ -5,7 +5,7 @@
 
 """A synthetic radiotherapy dose over a CT, and the DVH of its regions.
 
-    mojo run -I . examples/radiotherapy.mojo [out/radiotherapy.png]
+    mojo run --num-threads 1 -I . examples/radiotherapy.mojo [out/radiotherapy.png]
 
 The page is Medical imaging. The CT is the head phantom on 128 voxels of
 1.56 mm. Two regions are drawn as contours on its slices, as an RT

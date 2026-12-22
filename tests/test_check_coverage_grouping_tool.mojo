@@ -64,11 +64,11 @@ def test_every_mask_and_throwing_position_has_a_result_row() raises:
 def test_repeated_truth_keeps_the_value_alive() raises:
     var native = repeated_truth_source(False)
     var probe = repeated_truth_source(True)
-    assert_true(native.find('print("FIRST", kept.__bool__())') >= 0)
-    assert_equal(native.find("coverage.runtime"), -1)
-    assert_true(probe.find("comptime assert _borrowed(") >= 0)
-    assert_equal(probe.find("COVEVAL2"), -1)
-    assert_true(probe.find('print("COUNT", count, kept.count[])') >= 0)
+    assert_true('print("FIRST", kept.__bool__())' in native)
+    assert_equal(native.find("coverage.runtime").or_else(-1), -1)
+    assert_true("comptime assert _borrowed(" in probe)
+    assert_equal(probe.find("COVEVAL2").or_else(-1), -1)
+    assert_true('print("COUNT", count, kept.count[])' in probe)
 
 
 def test_the_lifetime_fixture_matches_the_pinned_text() raises:
@@ -97,16 +97,16 @@ def test_repeated_records_reduce_to_the_first_copy() raises:
 def test_the_identity_fixture_matches_the_pinned_text() raises:
     assert_equal(
         sha256_hex(identity_source("not kept or False").as_bytes()),
-        "c5d35a3906009b2f70c7a5cba999dcb97a5be75bc0a35b67253a06d7c5252a7a",
+        "ed503fa76c65f99073db3853ae4f6c04110648bfbfcd00199e4b8638ff562de3",
     )
 
 
 def test_the_last_use_fixture_drops_the_trailing_reads() raises:
     var source = identity_last_use_source("not kept or False")
-    assert_equal(source.find("RETAINED"), -1)
+    assert_equal(source.find("RETAINED").or_else(-1), -1)
     assert_equal(
         sha256_hex(source.as_bytes()),
-        "064262fd3be99a794b8d0e497f6c3a978bc9e7c4a2b4b34937eca21460523e3d",
+        "b13a4cbbd1a25fbc172a8b9ea6f7507d88e4f43ce1b2d659d2039e6b6dbfbaaf",
     )
 
 
@@ -116,7 +116,7 @@ def test_the_temporary_identity_fixture_matches_the_pinned_text() raises:
     )
     assert_equal(
         sha256_hex(source.as_bytes()),
-        "8159a7f5605c3ae2ee16987901c8bbd69bc540058f6a2837a309faaf8a366891",
+        "8edfd24dd64a814ef7de1588d3efee0ae9f6932ba80ee2b834b5d80f4fe3ae4e",
     )
 
 
@@ -129,8 +129,7 @@ def test_the_generic_pair_fixture_matches_the_pinned_text() raises:
         "c224718ba677f218cdf8c2e0c5b47c6b5a7ff358ab996cb010b66f6a1f591d94",
     )
     assert_true(
-        source.find("def generic_pair[A: Made, B: Made](state: Cell) -> Bool:")
-        >= 0
+        "def generic_pair[A: Made, B: Made](state: Cell) -> Bool:" in source
     )
     var expected = generic_pair_expected()
     assert_equal(
@@ -187,8 +186,8 @@ def test_the_custom_truth_model_matches_the_pinned_rows() raises:
         sha256_hex(source.as_bytes()),
         "6f45fbda2c547306d100449921a34d47866fb74a5f50e3da9ff52f6b8fe90d98",
     )
-    assert_true(source.find("def truth_0(") >= 0)
-    assert_true(source.find("def truth_42(") >= 0)
+    assert_true("def truth_0(" in source)
+    assert_true("def truth_42(" in source)
     assert_equal(
         sha256_hex(truth_model_rows().as_bytes()),
         "25f58af42cbb9e5d2118a66f0b95c71d7158d20f5b9f86fdc8b80c46d57c9d85",
@@ -204,10 +203,10 @@ def test_the_accepted_truth_traces_match_the_pinned_text() raises:
         truth_records(1, 0, -1, False, 180),
         "COVLINE:truth:180.0:F\nCOVLINE:truth:180:F\nCOVEVAL2:truth:180:F:F-;\n",
     )
-    assert_true(truth_accepted_traces(False).find("?") < 0)
-    assert_true(truth_accepted_traces(True).find("?") >= 0)
-    assert_true(truth_accepted_traces(False, "collision").find("?") < 0)
-    assert_true(truth_accepted_traces(True, "collision").find("?") >= 0)
+    assert_true("?" not in truth_accepted_traces(False))
+    assert_true("?" in truth_accepted_traces(True))
+    assert_true("?" not in truth_accepted_traces(False, "collision"))
+    assert_true("?" in truth_accepted_traces(True, "collision"))
     assert_equal(
         sha256_hex(truth_accepted_traces(False).as_bytes()),
         "f4cd305b17bbbadf58da1cd073318940d95f97868a76ec7c63c747fb3f435a55",
@@ -238,8 +237,8 @@ def test_the_accepted_truth_traces_match_the_pinned_text() raises:
         sha256_hex(collision_accepted.as_bytes()),
         "b0ae675b225e8361b804b6eb9ad07942ba4348a09fb662a45a00957fa5642d6c",
     )
-    assert_true(collision_native.find("def _cov_eval_leaf(") >= 0)
-    assert_true(collision_accepted.find("var List = ") >= 0)
+    assert_true("def _cov_eval_leaf(" in collision_native)
+    assert_true("var List = " in collision_accepted)
     var source = Path("tools/fixtures/coverage_truth_accepted.txt").read_text()
     assert_equal(
         sha256_hex(source.as_bytes()),
@@ -257,8 +256,8 @@ def test_the_mixed_truth_fixtures_match_the_native_functions() raises:
         ).read_text()
         blob += source
         var signature = "def truth_" + String(number) + "("
-        assert_true(native.find(signature) >= 0, signature)
-        assert_true(source.find(signature) >= 0, signature)
+        assert_true(signature in native, signature)
+        assert_true(signature in source, signature)
     assert_equal(
         sha256_hex(blob.as_bytes()),
         "c6cd61b271f639733d1bbd7c87fe831bd76c558288aa5c08e70ecd5857410482",
@@ -292,7 +291,7 @@ def test_the_control_fixtures_match_the_pinned_text() raises:
         sha256_hex(lines.as_bytes()),
         "7e855043c5977068be4d09e23cee75e02cd503f38aba7f25209eae9d976ba585",
     )
-    assert_true(mixed.find("from render.tasks import TaskGroup") >= 0)
+    assert_true("from render.tasks import TaskGroup" in mixed)
     assert_equal(len(lines.splitlines()), 24)
 
 
@@ -306,10 +305,10 @@ def test_the_refusal_fixtures_match_the_pinned_text() raises:
     var count = 0
     for line in index.splitlines():
         var text = String(line)
-        var first = text.find("|")
+        var first = text.find("|").or_else(-1)
         var name = String(text[byte=:first])
         var rest = String(text[byte = first + 1 :])
-        var second = rest.find("|")
+        var second = rest.find("|").or_else(-1)
         var kind = String(rest[byte=:second])
         var source = Path(
             "tools/fixtures/coverage_refusal_" + name + ".txt"
@@ -340,7 +339,7 @@ def test_the_lifecycle_fixtures_match_the_pinned_text() raises:
     var refusals = 0
     for line in index.splitlines():
         var text = String(line)
-        var cut = text.find("|")
+        var cut = text.find("|").or_else(-1)
         var kind = String(text[byte=:cut])
         var rest = String(text[byte = cut + 1 :])
         if kind == "reject":
@@ -407,17 +406,14 @@ def test_compile_time_helpers_have_no_string_search() raises:
     names.append("_optional_lifecycle")
     for name in names:
         var body = helper_body(source, name)
-        assert_equal(body.find(".startswith("), -1, name)
-        assert_equal(body.find(".find("), -1, name)
+        assert_equal(body.find(".startswith(").or_else(-1), -1, name)
+        assert_equal(body.find(".find(").or_else(-1), -1, name)
     var standard = helper_body(source, "_standard_string_optional")
-    assert_true(standard.find("comptime if T == Candidate:") >= 0)
+    assert_true("comptime if T == Candidate:" in standard)
     assert_true(
-        standard.find(
-            "return _standard_string_optional[T, Optional[Candidate]]()"
-        )
-        >= 0
+        "return _standard_string_optional[T, Optional[Candidate]]()" in standard
     )
-    assert_equal(standard.find("def _optional_lifecycle"), -1)
+    assert_equal(standard.find("def _optional_lifecycle").or_else(-1), -1)
     var original = "    comptime if T == Candidate:\n"
     assert_equal(_count_lines(source, original), 1)
     var mutant = source.replace(
@@ -426,7 +422,7 @@ def test_compile_time_helpers_have_no_string_search() raises:
         + original,
     )
     var mutant_body = helper_body(mutant, "_standard_string_optional")
-    assert_true(mutant_body.find(".startswith(") >= 0)
+    assert_true(".startswith(" in mutant_body)
 
 
 def _count_lines(text: String, needle: String) -> Int:
@@ -434,7 +430,7 @@ def _count_lines(text: String, needle: String) -> Int:
     var rest = text
     var width = needle.byte_length()
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             return count
         count += 1

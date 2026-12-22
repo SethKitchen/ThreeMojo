@@ -18,7 +18,7 @@ var parameters = PlayParameters(game_quality(LOW))
 On the command line, give the preset after the window's size:
 
 ```sh
-mojo run -I . examples/village_walk.mojo --play 1920 1080 low
+mojo run --num-threads 1 -I . examples/village_walk.mojo --play 1920 1080 low
 ```
 
 | Setting | `LOW` | `MEDIUM` | `HIGH` | `ULTRA` |
@@ -93,7 +93,7 @@ A frame over the budget shrinks the share by a step. It shrinks to `DYNAMIC_FLOO
 ## Measure a frame
 
 ```sh
-mojo run -I . bench/village_game_bench.mojo low 1920 1080 240
+mojo run --num-threads 1 -I . bench/village_game_bench.mojo low 1920 1080 240
 ```
 
 The bench walks a scripted player through the village. It prints the median, the 95th percentile and the slowest time of each stage, as JSON. These are the times on the four-core host that the project tests on:

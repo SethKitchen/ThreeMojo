@@ -94,11 +94,11 @@ def _check_wall_inputs(
 ) raises:
     """Refuse wall loads that cannot be analyzed."""
     require_positive(span.value, "A wall span must be positive")
-    if not (soil_height.value >= 0 and soil_height.value < Float64.MAX):
+    if not (soil_height.value >= 0 and soil_height.value < Float64.max):
         raise Error("A soil height must be zero or more and finite")
-    if not (fluid_pressure.value >= 0 and fluid_pressure.value < Float64.MAX):
+    if not (fluid_pressure.value >= 0 and fluid_pressure.value < Float64.max):
         raise Error("An equivalent fluid pressure must be zero or more")
-    if not (surcharge.value >= 0 and surcharge.value < Float64.MAX):
+    if not (surcharge.value >= 0 and surcharge.value < Float64.max):
         raise Error("A lateral surcharge must be zero or more")
 
 
@@ -338,7 +338,7 @@ def wall_section_effects(
     """
     _check_wall_inputs(span, soil_height, fluid_pressure, surcharge)
     var mb = base_moment.value
-    if not (abs(mb) < Float64.MAX):
+    if not (abs(mb) < Float64.max):
         raise Error("A base moment must be finite")
     var l = span.value
     var y = height.value
@@ -435,7 +435,7 @@ def one_way_shear_strength(
     require_positive(b, "A shear width must be positive")
     require_positive(d, "A shear depth must be positive")
     require_positive(fc, "A concrete strength must be positive")
-    if not (area >= 0 and area < Float64.MAX):
+    if not (area >= 0 and area < Float64.max):
         raise Error("A steel area must be zero or more and finite")
     var root = min(sqrt(fc), 100.0)
     var rho = area / (b * d)
@@ -477,7 +477,7 @@ def two_way_shear_stress(
     require_positive(bo, "A critical perimeter must be positive")
     require_positive(location, "alpha_s must be positive")
     require_positive(fc, "A concrete strength must be positive")
-    if not (aspect >= 1 and aspect < Float64.MAX):
+    if not (aspect >= 1 and aspect < Float64.max):
         raise Error("beta must be 1 or more")
     var root = min(sqrt(fc), 100.0)
     var factor = min(4.0, 2 + 4 / aspect, 2 + location * d / bo)
@@ -558,7 +558,7 @@ def square_footing_side(
         Error: If the load is negative, the allowable pressure is not
             positive, or the self weight is negative or uses it all.
     """
-    if not (load.value >= 0 and load.value < Float64.MAX):
+    if not (load.value >= 0 and load.value < Float64.max):
         raise Error("A footing load must be zero or more and finite")
     require_positive(allowable.value, "An allowable pressure must be positive")
     if not (self_weight.value >= 0 and self_weight.value < allowable.value):
@@ -584,7 +584,7 @@ def strip_footing_width(
         Error: If the load is negative, the allowable pressure is not
             positive, or the self weight is negative or uses it all.
     """
-    if not (load.value >= 0 and load.value < Float64.MAX):
+    if not (load.value >= 0 and load.value < Float64.max):
         raise Error("A footing load must be zero or more and finite")
     require_positive(allowable.value, "An allowable pressure must be positive")
     if not (self_weight.value >= 0 and self_weight.value < allowable.value):
@@ -689,7 +689,7 @@ def plain_two_way_shear_strength(
     require_positive(bo, "A perimeter must be positive")
     require_positive(h, "A thickness must be positive")
     require_positive(fc, "A concrete strength must be positive")
-    if not (aspect_ratio >= 1 and aspect_ratio < Float64.MAX):
+    if not (aspect_ratio >= 1 and aspect_ratio < Float64.max):
         raise Error("beta must be 1 or more")
     var factor = min(4.0 / 3.0 + 8.0 / (3.0 * aspect_ratio), 2.66)
     return Force64(factor * sqrt(fc) * bo * h, POUND64)

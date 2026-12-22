@@ -417,7 +417,7 @@ def _relative(vehicle_id: String) -> String:
     var rows = _lines(_catalog())
     for index in range(len(rows)):
         var row = rows[index]
-        var tab = row.find("\t")
+        var tab = row.find("\t").or_else(-1)
         if tab < 0:
             continue
         if String(row[byte=:tab]) == vehicle_id:
@@ -431,7 +431,7 @@ def _all_ids() -> List[String]:
     var ids = List[String]()
     for index in range(len(rows)):
         var row = rows[index]
-        var tab = row.find("\t")
+        var tab = row.find("\t").or_else(-1)
         if tab > 0:
             ids.append(String(row[byte=:tab]))
     return ids^

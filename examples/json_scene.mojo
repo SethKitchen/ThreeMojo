@@ -5,7 +5,7 @@
 
 """A cube written as three.js JSON, read back, and turned.
 
-    mojo run -I . examples/json_scene.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/json_scene.mojo [path.png]
 
 The page is Scene JSON. The scene, its lamp and its camera are written
 with `write_object_json` and read with `load_object_json`. The picture

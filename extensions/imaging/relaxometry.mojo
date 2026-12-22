@@ -202,10 +202,10 @@ def _linear(
 def _search(x: List[Float64], y: List[Float64]) raises -> Float64:
     """Return the log T1 of the least sum of squares, by golden section."""
 
-    def cost(log_t1: Float64) capturing -> Float64:
+    def cost(log_t1: Float64) {imm} -> Float64:
         return _linear(x, y, precise_exp(log_t1))[2]
 
-    return golden_minimum[cost](_LEAST_LOG_T1, _MOST_LOG_T1, _SEARCH_STEPS)
+    return golden_minimum(_LEAST_LOG_T1, _MOST_LOG_T1, _SEARCH_STEPS, cost)
 
 
 def _polish(

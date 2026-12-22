@@ -5,7 +5,7 @@
 
 """A head that talks: its mouth follows the words, its face the mood.
 
-    mojo run -I . examples/talking.mojo [path.png] [quality] [frames]
+    mojo run --num-threads 1 -I . examples/talking.mojo [path.png] [quality] [frames]
 
 The page is Head. A woman says four phrases. Her mouth takes each
 word's visemes in turn. Her face greets, smiles, frowns and is

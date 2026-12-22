@@ -5,7 +5,7 @@
 
 """What a passenger sees from the center of an Alcubierre bubble.
 
-    mojo run -I . examples/warp_view.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/warp_view.mojo [path.png]
 
 The page is Warp drives. Each panel looks ahead, along the direction of
 travel, with a field of view of 120 degrees, at a test sky: a globe of

@@ -5,7 +5,7 @@
 
 """Three cubes in a fog. The middle one keeps its color.
 
-    mojo run -I . examples/unfogged.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/unfogged.mojo [path.png]
 
 The page is Materials. The scene fog veils by distance. The middle cube
 has `fog` off, so it stays orange while the other two fade. The camera

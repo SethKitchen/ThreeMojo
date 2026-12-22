@@ -8,7 +8,7 @@ server and the Metal C string.
 """
 
 from std.ffi import c_int, external_call
-from std.memory import bitcast
+from std.memory import OpaquePointer, bitcast
 from std.pathlib import Path
 from std.testing import (
     TestSuite,
@@ -213,7 +213,7 @@ def test_fixed_decimal_matches_python_format() raises:
     assert_equal(fixed_decimal(negative_zero, 4), "-0.0000")
     assert_equal(fixed_decimal(negative_zero, 0), "-0")
     with assert_raises():
-        _ = fixed_decimal(Float64.MAX * 2, 1)
+        _ = fixed_decimal(Float64.max * 2, 1)
 
 
 def test_compare_reports_pass_and_failure() raises:
@@ -370,13 +370,13 @@ def test_retarget_swaps_the_x86_byte_shuffle_for_a_swizzle() raises:
     )
     var shuffled = replace_shuffle(source)
     assert_true(shuffled.startswith("\n  %r = call <16 x i8> @tm_pshufb("))
-    assert_true(shuffled.find("@llvm.x86.ssse3.pshuf.b.128") < 0)
+    assert_true("@llvm.x86.ssse3.pshuf.b.128" not in shuffled)
     assert_true(
         shuffled.endswith(
             "declare <16 x i8> @llvm.wasm.swizzle(<16 x i8>, <16 x i8>)\n"
         )
     )
-    assert_true(shuffled.find("splat (i8 -113)") > 0)
+    assert_true(shuffled.find("splat (i8 -113)").or_else(-1) > 0)
     assert_equal(replace_shuffle("no shuffle\n"), "no shuffle\n")
 
 
@@ -432,7 +432,9 @@ def test_retarget_command_writes_the_module() raises:
     var target = tree.root + "/out.ll"
     Path(source).write_text('target triple = "host"\n')
     assert_equal(retarget_command([clang, source, target]), 0)
-    assert_true(Path(target).read_text().find("wasm32-unknown-unknown") > 0)
+    assert_true(
+        Path(target).read_text().find("wasm32-unknown-unknown").or_else(-1) > 0
+    )
     assert_equal(retarget_command([clang]), 1)
     tree.close()
 
@@ -468,15 +470,15 @@ def test_metal_header_escapes_and_matches_the_shader() raises:
     var out = tree.root + "/splat_msl.h"
     Path(source).write_text("void f() {}\n")
     assert_equal(metal_command([source, out]), 0)
-    assert_true(Path(out).read_text().find("void f() {}") > 0)
+    assert_true(Path(out).read_text().find("void f() {}").or_else(-1) > 0)
     assert_equal(metal_command([source]), 1)
     # The string is named for the file.
     var village = tree.root + "/village.metal"
     Path(village).write_text("void g() {}\n")
     assert_equal(metal_command([village, out]), 0)
     var named = Path(out).read_text()
-    assert_true(named.find("static const char VILLAGE_MSL[] =") > 0)
-    assert_true(named.find("from village.metal") > 0)
+    assert_true(named.find("static const char VILLAGE_MSL[] =").or_else(-1) > 0)
+    assert_true(named.find("from village.metal").or_else(-1) > 0)
     tree.close()
 
 
@@ -501,31 +503,41 @@ def test_http_serves_files_and_refuses_the_rest() raises:
     var home_text = _text(home)
     assert_true(home_text.startswith("HTTP/1.1 200 OK\r\n"))
     assert_true(
-        home_text.find("Cross-Origin-Opener-Policy: same-origin\r\n") > 0
+        home_text.find("Cross-Origin-Opener-Policy: same-origin\r\n").or_else(
+            -1
+        )
+        > 0
     )
     assert_true(
-        home_text.find("Cross-Origin-Embedder-Policy: require-corp\r\n") > 0
+        home_text.find(
+            "Cross-Origin-Embedder-Policy: require-corp\r\n"
+        ).or_else(-1)
+        > 0
     )
-    assert_true(home_text.find("Cache-Control: no-store\r\n") > 0)
-    assert_true(home_text.find("Content-Type: text/html\r\n") > 0)
+    assert_true(home_text.find("Cache-Control: no-store\r\n").or_else(-1) > 0)
+    assert_true(home_text.find("Content-Type: text/html\r\n").or_else(-1) > 0)
     assert_equal(_body(home), "<p>home</p>\n")
     var wasm = http_response(
         tree.root, _bytes("GET /app.wasm?x=1 HTTP/1.1\r\nHost: t\r\n\r\n")
     )
-    assert_true(_text(wasm).find("Content-Type: application/wasm\r\n") > 0)
+    assert_true(
+        _text(wasm).find("Content-Type: application/wasm\r\n").or_else(-1) > 0
+    )
     assert_equal(_body(wasm), "wasm-bytes")
     var head = http_response(
         tree.root, _bytes("HEAD /note.txt HTTP/1.0\r\n\r\n")
     )
     assert_true(_text(head).startswith("HTTP/1.1 200 OK\r\n"))
-    assert_true(_text(head).find("Content-Type: text/plain\r\n") > 0)
+    assert_true(
+        _text(head).find("Content-Type: text/plain\r\n").or_else(-1) > 0
+    )
     assert_equal(_body(head), "")
-    assert_true(_text(head).find("Content-Length: 6\r\n") > 0)
+    assert_true(_text(head).find("Content-Length: 6\r\n").or_else(-1) > 0)
     var moved = http_response(
         tree.root, _bytes("GET /dir?q=1 HTTP/1.1\r\n\r\n")
     )
     assert_true(_text(moved).startswith("HTTP/1.1 301 Moved Permanently\r\n"))
-    assert_true(_text(moved).find("Location: /dir/?q=1\r\n") > 0)
+    assert_true(_text(moved).find("Location: /dir/?q=1\r\n").or_else(-1) > 0)
     var nested = http_response(tree.root, _bytes("GET /dir/ HTTP/1.1\r\n\r\n"))
     assert_equal(_body(nested), "nested\n")
     var missing = http_response(tree.root, _bytes("GET /nope HTTP/1.1\r\n\r\n"))
@@ -536,7 +548,7 @@ def test_http_serves_files_and_refuses_the_rest() raises:
     assert_true(
         _text(climb).startswith("HTTP/1.1 404 Not Found\r\n"), _text(climb)
     )
-    assert_false(_body(climb).find("secret") >= 0)
+    assert_false("secret" in _body(climb))
     var escaped = http_response(
         tree.root, _bytes("GET /escape HTTP/1.1\r\n\r\n")
     )
@@ -614,9 +626,11 @@ def test_one_connection_serves_index() raises:
     var got = _socket_read(client)
     _ = external_call["close", c_int](c_int(client))
     server.close()
-    assert_true(got.find("HTTP/1.1 200 OK") >= 0, got)
-    assert_true(got.find("page\n") > 0)
-    assert_true(got.find("Cross-Origin-Opener-Policy: same-origin") > 0)
+    assert_true("HTTP/1.1 200 OK" in got, got)
+    assert_true(got.find("page\n").or_else(-1) > 0)
+    assert_true(
+        got.find("Cross-Origin-Opener-Policy: same-origin").or_else(-1) > 0
+    )
     assert_equal(serve_command([".", "nope"]), 2)
     tree.close()
 
@@ -624,13 +638,13 @@ def test_one_connection_serves_index() raises:
 def test_shell_scripts_call_the_mojo_tools() raises:
     var build = Path("examples/capi/build.sh").read_text()
     var run = Path("examples/capi/run.sh").read_text()
-    assert_true(build.find("tools/capi_retarget.mojo") > 0)
-    assert_true(build.find("tools/capi_metal_string.mojo") > 0)
-    assert_false(build.find("retarget.py") >= 0)
-    assert_true(run.find("tools/capi_serve.mojo") > 0)
-    assert_true(run.find("tools/capi_compare_ppm.mojo") > 0)
-    assert_false(run.find("serve.py") >= 0)
-    assert_false(run.find("compare_ppm.py") >= 0)
+    assert_true(build.find("tools/capi_retarget.mojo").or_else(-1) > 0)
+    assert_true(build.find("tools/capi_metal_string.mojo").or_else(-1) > 0)
+    assert_false("retarget.py" in build)
+    assert_true(run.find("tools/capi_serve.mojo").or_else(-1) > 0)
+    assert_true(run.find("tools/capi_compare_ppm.mojo").or_else(-1) > 0)
+    assert_false("serve.py" in run)
+    assert_false("compare_ppm.py" in run)
 
 
 def test_the_capi_host_tools_live_in_tools() raises:
@@ -640,7 +654,7 @@ def test_the_capi_host_tools_live_in_tools() raises:
     for name in ["compare_ppm", "metal_string", "retarget", "serve"]:
         assert_false(Path("examples/capi/" + name + ".mojo").exists(), name)
         var tool = Path("tools/capi_" + name + ".mojo").read_text()
-        assert_true(tool.find("\ndef main(") >= 0, name)
+        assert_true("\ndef main(" in tool, name)
 
 
 def main() raises:

@@ -94,7 +94,7 @@ comptime CUSTOM_SPLIT = CsmMode(3)
 # three.js's `lerp` weight between the uniform and the logarithmic breaks
 # in a practical split.
 comptime PRACTICAL_LAMBDA = Float32(0.5)
-# The most slices a split walks. `range` of `Int.MAX` never ends, and a
+# The most slices a split walks. `range` of `Int.max` never ends, and a
 # count past 2^24 is not an exact `Float32` step.
 comptime MAX_CSM_CASCADES = 16777216
 

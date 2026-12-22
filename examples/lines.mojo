@@ -5,7 +5,7 @@
 
 """A box with a loop drawn around it and a dashed path drawn through it.
 
-    mojo run -I . examples/lines.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/lines.mojo [path.png]
 
 The page is Lines. The loop closes and the path does not, which is the
 whole of the difference between `LOOP` and `STRIP`. Both turn with the

@@ -38,7 +38,7 @@ def test_the_command_prints_the_cube() raises:
     )
     assert_equal(result.status, 0)
     assert_equal(result.output, cube_text() + "\n")
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var extra = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_cube", "more"],
         30,

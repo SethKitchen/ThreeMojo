@@ -255,7 +255,7 @@ def test_a_parametric_surface_needs_cells_and_finite_points() raises:
     with assert_raises(contains="larger than this port"):
         _ = parametric(SurfaceFunction[parametric_plane](), 16777217, 1)
     with assert_raises(contains="larger than this port"):
-        _ = parametric(SurfaceFunction[parametric_plane](), 1, Int.MAX)
+        _ = parametric(SurfaceFunction[parametric_plane](), 1, Int.max)
     with assert_raises(contains="larger than this port"):
         _ = parametric(SurfaceFunction[parametric_plane](), 4097, 4096)
     for axis in range(3):
@@ -1030,7 +1030,7 @@ def test_a_rounded_box_needs_extents_segments_and_a_radius() raises:
     with assert_raises(contains="larger than this port"):
         _ = rounded_box(one, one, one, 2048)
     with assert_raises(contains="larger than this port"):
-        _ = rounded_box(one, one, one, Int.MAX)
+        _ = rounded_box(one, one, one, Int.max)
 
 
 def main() raises:

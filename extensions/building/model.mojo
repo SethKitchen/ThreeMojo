@@ -562,10 +562,10 @@ def quads_apart(a: List[Point2], b: List[Point2]) -> Bool:
             var q = shape[(i + 1) % 4]
             var nx = q.y - p.y
             var ny = p.x - q.x
-            var a_low = Float64.MAX
-            var a_high = -Float64.MAX
-            var b_low = Float64.MAX
-            var b_high = -Float64.MAX
+            var a_low = Float64.max
+            var a_high = -Float64.max
+            var b_low = Float64.max
+            var b_high = -Float64.max
             for k in range(4):  # pragma: no branch
                 var pa = a[k].x * nx + a[k].y * ny
                 var pb = b[k].x * nx + b[k].y * ny

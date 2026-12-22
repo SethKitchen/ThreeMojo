@@ -119,10 +119,10 @@ def _parse(text: String) raises -> List[List[Float64]]:
     var parsed = List[List[Float64]]()
     var at = 0
     while True:
-        var open = text.find("(", at)
+        var open = text.find("(", at).or_else(-1)
         if open < 0:
             break
-        var close = text.find(")", open)
+        var close = text.find(")", open).or_else(-1)
         if close < 0:
             raise Error("a reference row does not close")
         var values = List[Float64]()
@@ -151,8 +151,8 @@ def check(root: String) raises -> Bool:
         Error: If the test file has no reference rows.
     """
     var source = Path(root + "/tests/test_geotech_wall.mojo").read_text()
-    var start = source.find(BEGIN)
-    var end = source.find(END, start)
+    var start = source.find(BEGIN).or_else(-1)
+    var end = source.find(END, start).or_else(-1)
     if start < 0 or end < 0:
         raise Error("tests/test_geotech_wall.mojo has no reference rows")
     var actual = _parse(

@@ -994,7 +994,7 @@ struct GlobalRoutePlanner(Movable):
         self, map: Map, current: Waypoint, waypoints: List[Waypoint]
     ) raises -> Int:
         var at = map.compute_transform(current).location
-        var min_distance = Float64.MAX
+        var min_distance = Float64.max
         var closest = -1
         for i in range(len(waypoints)):
             var d = _distance(map.compute_transform(waypoints[i]).location, at)

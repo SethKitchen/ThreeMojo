@@ -446,7 +446,7 @@ def _replace_first(
 ) raises -> List[UInt8]:
     """Return the bytes with the first occurrence of old replaced."""
     var text = String(unsafe_from_utf8=Span(data))
-    var at = text.find(old)
+    var at = text.find(old).or_else(-1)
     if at < 0:
         raise Error("missing " + old)
     var changed = (
@@ -463,7 +463,7 @@ def _corruptions(original: List[UInt8]) raises -> List[List[UInt8]]:
     """Return the original changed in a word, an import, an assertion,
     a space, the newlines, the length and the encoding."""
     var text = String(unsafe_from_utf8=Span(original))
-    var start = text.find("UInt64(0x") + "UInt64(0x".byte_length()
+    var start = text.find("UInt64(0x").or_else(-1) + "UInt64(0x".byte_length()
     var numeric = original.copy()
     numeric[start] = UInt8(ord("F")) if numeric[start] != UInt8(
         ord("F")
@@ -586,7 +586,7 @@ def test_directed_rounding_brackets_rationals() raises:
     assert_equal(next_up(0.0), next_up(-0.0))
     assert_equal(next_down(1.0), toward_zero(1.0))
     assert_equal(next_up(-1.0), toward_zero(-1.0))
-    var infinity = next_up(Float64.MAX_FINITE)
+    var infinity = next_up(Float64.max_finite)
     assert_equal(next_up(infinity), infinity)
     assert_equal(next_down(-infinity), -infinity)
     # An exact value is one point; a third lies between two neighbors.
@@ -596,13 +596,13 @@ def test_directed_rounding_brackets_rationals() raises:
     var third = bracket(Fraction.of(BigInt(1), BigInt(3)))
     assert_equal(next_up(third[0]), third[1])
     # Past the range, the bracket runs from the largest finite double.
-    var huge = Fraction.from_float(Float64.MAX_FINITE) * Fraction(2)
+    var huge = Fraction.from_float(Float64.max_finite) * Fraction(2)
     var above = bracket(huge)
-    assert_equal(above[0], Float64.MAX_FINITE)
+    assert_equal(above[0], Float64.max_finite)
     assert_equal(above[1], infinity)
     var below = bracket(-huge)
     assert_equal(below[0], -infinity)
-    assert_equal(below[1], -Float64.MAX_FINITE)
+    assert_equal(below[1], -Float64.max_finite)
 
 
 def test_the_stored_capture_is_this_build() raises:

@@ -89,7 +89,7 @@ if [ -n "$stale" ]; then
     # before the program is, so that a program always has its list.
     partial=$program.$$
     sources_of "tools/$name.mojo" > "$partial.d"
-    if ! $mojo build -I . -o "$partial" "tools/$name.mojo" >&2; then
+    if ! $mojo build -I . --num-threads 1 -o "$partial" "tools/$name.mojo" >&2; then
         rm -f "$partial" "$partial.d"
         echo "tools/tool.sh: could not build tools/$name.mojo" >&2
         exit 2

@@ -39,7 +39,7 @@ def check_texture_side(size: Int) raises:
     """
     if size < 1:
         raise Error("A texture needs at least one texel on a side")
-    if size > (Int.MAX // 4) // size:
+    if size > (Int.max // 4) // size:
         raise Error("A texture is larger than this port builds")
 
 

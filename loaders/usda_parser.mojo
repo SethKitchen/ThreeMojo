@@ -693,7 +693,7 @@ def usda_tree(text: String) raises -> UsdaTree:
     var stack: List[Int] = [0]
     for raw in preprocess_usda(text).split("\n"):  # pragma: no branch
         var line = String(raw)
-        if line.find("=") >= 0:
+        if "=" in line:
             var equals = find_assignment(line)
             if equals < 0:
                 named = _trim(line)
@@ -715,10 +715,10 @@ def usda_tree(text: String) raises -> UsdaTree:
                 target = meta
             else:
                 tree.set(target, lhs, rhs, -1)
-        elif line.find(":") >= 0:
+        elif ":" in line:
             # A time sample, such as `1.5: (1, 2, 3)`. Any other line with
             # a `:` and no `=` is dropped.
-            var colon = line.find(":")
+            var colon = line.find(":").or_else(-1)
             var key = _trim(String(line[byte=:colon]))
             if _is_frame(key):
                 _write(target)
@@ -755,7 +755,7 @@ def usda_tree(text: String) raises -> UsdaTree:
         elif line.endswith("("):
             var meta = tree.add()
             stack.append(meta)
-            var head = _trim(String(line[byte = : line.find("(")]))
+            var head = _trim(String(line[byte = : line.find("(").or_else(-1)]))
             if head != "":
                 named = head
             _write(target)
@@ -1099,12 +1099,8 @@ struct _Reader(Movable):
             if value_type.startswith("quat"):
                 self.reorder_quaternions(id)
             return id
-        var vector = (
-            value_type.find("3") >= 0
-            or value_type.find("2") >= 0
-            or value_type.find("4") >= 0
-        )
-        if vector or value_type.find("matrix") >= 0:
+        var vector = "3" in value_type or "2" in value_type or "4" in value_type
+        if vector or "matrix" in value_type:
             return self.layer.add(usd_numbers(_float_list(text)))
         if value_type.startswith("quat"):
             var parts = _float_list(text)
@@ -1232,7 +1228,7 @@ struct _Reader(Movable):
             if key.startswith("rel "):
                 self.relationship(group, slot, path)
                 continue
-            if key.find("xformOpOrder") >= 0:
+            if "xformOpOrder" in key:
                 var text = self.text_of(group, slot, key)
                 var ops = List[String]()
                 for part in (

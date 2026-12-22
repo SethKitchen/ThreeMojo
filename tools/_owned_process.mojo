@@ -35,7 +35,7 @@ found on `PATH` in the parent. A failed `execv` reaches the parent as an
 """
 
 from std.ffi import c_int, external_call
-from std.memory import Pointer
+from std.memory import OpaquePointer, Pointer
 from std.os import getenv, setenv, unsetenv
 from std.sys import CompilationTarget, argv
 from std.time import perf_counter_ns
@@ -83,8 +83,19 @@ comptime _SET_BYTES = 128
 
 
 def _at(address: Int) -> OpaquePointer[MutAnyOrigin]:
-    """Return an address as a C pointer; zero is `NULL`."""
+    """Return an address that is not zero as a C pointer."""
     return OpaquePointer[MutAnyOrigin](unsafe_from_address=address)
+
+
+def _nullable(address: Int) -> Optional[OpaquePointer[MutAnyOrigin]]:
+    """Return an address as a C pointer that can be `NULL`; zero is `NULL`.
+
+    A C function has one signature in a program. So a parameter that is `NULL`
+    in one call takes this type in every call.
+    """
+    if address == 0:
+        return None
+    return _at(address)
 
 
 def _linux() -> Bool:
@@ -414,7 +425,7 @@ def current_mask() -> SignalSet:
     """
     var mask = SignalSet()
     _ = external_call["pthread_sigmask", c_int](
-        mask_how_block(), _at(0), _at(mask.address())
+        mask_how_block(), _nullable(0), _nullable(mask.address())
     )
     return mask^
 
@@ -528,7 +539,7 @@ def hold_signals(numbers: List[Int]) raises -> SignalHold:
         return hold^
     _ = setenv(_MARK, text, True)
     _ = external_call["pthread_sigmask", c_int](
-        mask_how_block(), _at(block.address()), _at(0)
+        mask_how_block(), _nullable(block.address()), _nullable(0)
     )
     var words = List[List[UInt8]]()
     var given = argv()
@@ -548,7 +559,7 @@ def hold_signals(numbers: List[Int]) raises -> SignalHold:
         if number not in hold.first_blocked:
             undo.remove(number)
     _ = external_call["pthread_sigmask", c_int](
-        mask_how_set(), _at(undo.address()), _at(0)
+        mask_how_set(), _nullable(undo.address()), _nullable(0)
     )
     _ = unsetenv(_MARK)
     return hold^
@@ -593,11 +604,11 @@ def _queue_signals(mut hold: SignalHold):
         if (
             external_call["kevent", c_int](
                 c_int(queue),
-                _at(Int(change.unsafe_ptr())),
+                _nullable(Int(change.unsafe_ptr())),
                 c_int(1),
-                _at(0),
+                _nullable(0),
                 c_int(0),
-                _at(0),
+                _nullable(0),
             )
             != 0
         ):
@@ -607,7 +618,7 @@ def _queue_signals(mut hold: SignalHold):
     var action = List[Int64](length=2, fill=0)
     for number in hold.numbers:
         _ = external_call["sigaction", c_int](
-            c_int(number), _at(0), _at(Int(action.unsafe_ptr()))
+            c_int(number), _nullable(0), _at(Int(action.unsafe_ptr()))
         )
         if action[0] == _SIG_IGN:
             hold.first_ignored.append(number)
@@ -633,11 +644,11 @@ def take_signal(hold: SignalHold) -> Int:
         var no_wait = List[Int64](length=2, fill=0)
         var count = external_call["kevent", c_int](
             c_int(hold.queue),
-            _at(0),
+            _nullable(0),
             c_int(0),
-            _at(Int(event.unsafe_ptr())),
+            _nullable(Int(event.unsafe_ptr())),
             c_int(1),
-            _at(Int(no_wait.unsafe_ptr())),
+            _nullable(Int(no_wait.unsafe_ptr())),
         )
         return Int(event[0]) if count == 1 else 0
     var pending = SignalSet()
@@ -815,7 +826,7 @@ def spawn(
         if null_fd >= 0:
             _ = external_call["dup2", c_int](c_int(null_fd), c_int(2))
         _ = external_call["pthread_sigmask", c_int](
-            mask_how_set(), _at(mask.address()), _at(0)
+            mask_how_set(), _nullable(mask.address()), _nullable(0)
         )
         _close_from(3, pipe[1])
         report[0] = Int32(plan.run())

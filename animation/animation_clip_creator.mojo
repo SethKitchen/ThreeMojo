@@ -139,7 +139,7 @@ def _key_count(duration: Duration) raises -> Int:
     if seconds <= 0:
         return 0
     var limit = seconds * KEYS_A_SECOND
-    if not isfinite(limit) or Float64(limit) >= Float64(Int.MAX // 3):
+    if not isfinite(limit) or Float64(limit) >= Float64(Int.max // 3):
         raise Error("An animation needs a finite, representable key count")
     return Int(ceil(limit))
 

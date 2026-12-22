@@ -1629,7 +1629,7 @@ def _fgrad(m: SdfModel, list: List[Int], p: V3) -> V3:
 
 __async def _project_task(
     model: Pointer[SdfModel, MutAnyOrigin],
-    fleece: Pointer[List[Int], ImmutAnyOrigin],
+    fleece: Pointer[List[Int], ImmAnyOrigin],
     starts: Pointer[List[V3], MutAnyOrigin],
     projected: MutPointer[V3, MutAnyOrigin],
     landed: MutPointer[Bool, MutAnyOrigin],
@@ -1732,7 +1732,7 @@ def _locks(
         group.create_task(
             _project_task(
                 Pointer(to=m).unsafe_origin_cast[MutAnyOrigin](),
-                Pointer(to=fleece).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=fleece).unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=starts).unsafe_origin_cast[MutAnyOrigin](),
                 projected.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 landed.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

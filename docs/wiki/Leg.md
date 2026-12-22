@@ -70,7 +70,7 @@ A left leg mirrors a right leg across the body midline.
 `examples/leg.mojo` draws one six foot male right leg and writes `out/leg.png`. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/leg.mojo out/leg.png
+.venv/bin/mojo run --num-threads 1 -I . examples/leg.mojo out/leg.png
 ```
 
 `examples/legs.mojo` draws both legs. Femoral heads sit at plus and minus ten centimeters. It writes `out/legs.png`.
@@ -80,7 +80,7 @@ A left leg mirrors a right leg across the body midline.
 Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/legs.mojo out/legs.png
+.venv/bin/mojo run --num-threads 1 -I . examples/legs.mojo out/legs.png
 ```
 
 ## Ankle
@@ -113,5 +113,5 @@ The gallery uses the physical looks. A room environment lights it through a PMRE
 Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/limb.mojo out/limb.png
+.venv/bin/mojo run --num-threads 1 -I . examples/limb.mojo out/limb.png
 ```

@@ -218,7 +218,7 @@ def test_an_obj_reads_back_to_the_same_world_geometry() raises:
     var built = Built()
     var text = export_obj(built.scene, built.assets)
     assert_true(text.startswith("o first\nv "))
-    assert_true(text.find("f 1/1/1 2/2/2 3/3/3") >= 0)
+    assert_true("f 1/1/1 2/2/2 3/3/3" in text)
     var model = parse_obj(text)
     var meshes = world_meshes(built.scene, built.assets)
     assert_equal(model.count(), 4)
@@ -274,8 +274,8 @@ def test_an_obj_writes_a_material_list_as_runs_that_read_back() raises:
     scene.update()
     scene.add_mesh(Mesh(shape, [red, blue], node))
     var text = export_obj(scene, assets)
-    assert_true(text.find("usemtl material0\nf 4 5 6\n") >= 0)
-    assert_true(text.find("usemtl material1\nf 1 2 3\n") >= 0)
+    assert_true("usemtl material0\nf 4 5 6\n" in text)
+    assert_true("usemtl material1\nf 1 2 3\n" in text)
     var model = parse_obj(text)
     assert_equal(model.count(), 1)
     assert_equal(len(model.objects[0].materials), 2)
@@ -284,7 +284,7 @@ def test_an_obj_writes_a_material_list_as_runs_that_read_back() raises:
     # A list whose groups name nothing writes no face.
     scene.meshes[0] = Mesh(shape, [MaterialId(9)], node)
     assets.geometries.geometries[0].clear_groups()
-    assert_equal(export_obj(scene, assets).find("f "), -1)
+    assert_equal(export_obj(scene, assets).find("f ").or_else(-1), -1)
 
 
 def test_an_obj_name_that_would_not_read_back_is_refused() raises:
@@ -492,8 +492,8 @@ def test_an_ascii_ply_reads_back_to_the_same_vertices() raises:
     var built = Built()
     var text = String(unsafe_from_utf8=export_ply(built.scene, built.assets))
     assert_true(text.startswith("ply\nformat ascii 1.0\nelement vertex 20\n"))
-    assert_true(text.find("element face 8\n") >= 0)
-    assert_true(text.find("\n3 0 1 2\n") >= 0)
+    assert_true("element face 8\n" in text)
+    assert_true("\n3 0 1 2\n" in text)
 
 
 def test_a_binary_ply_reads_back_in_either_byte_order() raises:
@@ -515,9 +515,9 @@ def test_a_ply_writes_only_the_properties_some_mesh_has() raises:
     scene.add_mesh(Mesh(bare, paint, node))
     scene.update()
     var text = String(unsafe_from_utf8=export_ply(scene, assets))
-    assert_equal(text.find("nx"), -1)
-    assert_equal(text.find("property float s"), -1)
-    assert_equal(text.find("red"), -1)
+    assert_equal(text.find("nx").or_else(-1), -1)
+    assert_equal(text.find("property float s").or_else(-1), -1)
+    assert_equal(text.find("red").or_else(-1), -1)
     var got = parse_ply(List[UInt8](text.as_bytes()))
     assert_false(got.has_attribute(String(NORMAL)))
     assert_equal(got.vertex_count(), 4)

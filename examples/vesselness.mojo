@@ -6,7 +6,7 @@
 """A synthetic angiogram: a branching vessel tree among a blob and a plate,
 and its Frangi vesselness.
 
-    mojo run -I . examples/vesselness.mojo [out/vesselness.png]
+    mojo run --num-threads 1 -I . examples/vesselness.mojo [out/vesselness.png]
 
 The page is Medical imaging. The volume has 80 by 80 by 40 voxels of 1
 mm. A trunk of 3 mm radius runs across it, and three branches of 2, 1.5

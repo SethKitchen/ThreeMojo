@@ -95,7 +95,7 @@ def continuous_beam(
         raise Error("A beam needs one load per span")
     # There is one load per span, so the loop always runs.
     for w in loads:  # pragma: no branch
-        if not (w.value > -Float64.MAX and w.value < Float64.MAX):
+        if not (w.value > -Float64.max and w.value < Float64.max):
             raise Error("A beam load must be finite")
     require_positive(modulus.value, "E must be positive")
     require_positive(inertia.value, "I must be positive")

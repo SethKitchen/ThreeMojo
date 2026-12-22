@@ -231,8 +231,8 @@ def _expected_diagnostics(source: String) raises -> String:
 
 def _no_sentinel(result: ProcessResult) raises:
     var text = result.output + result.errors
-    assert_equal(text.find("must-not-be-printed"), -1)
-    assert_equal(text.find("LINT_CONTEXT_PRIVATE_SENTINEL"), -1)
+    assert_equal(text.find("must-not-be-printed").or_else(-1), -1)
+    assert_equal(text.find("LINT_CONTEXT_PRIVATE_SENTINEL").or_else(-1), -1)
 
 
 def _assert_context(
@@ -283,11 +283,8 @@ def test_target_override_is_build_only_and_default_doc_flags_are_preserved() rai
     assert_true(_same_calls(project.calls(), expected^))
     var source = Path("Makefile").read_text()
     assert_true(
-        source.find(
-            "--setting=$(call quote,lint-cpu-build-flags:"
-            "$(LINT_CPU_BUILD_FLAGS))"
-        )
-        >= 0
+        "--setting=$(call quote,lint-cpu-build-flags:$(LINT_CPU_BUILD_FLAGS))"
+        in source
     )
     project.close()
 
@@ -307,7 +304,7 @@ def test_progress_names_each_command_and_preserves_failure_status() raises:
             assert_equal(len(lines), 2)
             var prefix = " lint-" + operation + "-start: "
             var first = String(lines[0])
-            var at = first.find(prefix)
+            var at = first.find(prefix).or_else(-1)
             assert_true(at >= 0)
             assert_true(
                 shell_split(String(first[byte = at + prefix.byte_length() :]))
@@ -373,9 +370,9 @@ def test_build_failure_keeps_all_entries_and_blocks_docs_and_stamp() raises:
     var expected: List[String] = ["examples/first.mojo", "tools/second.mojo"]
     assert_true(sources == expected)
     assert_true(
-        result.errors.find("lint-cpu failed: examples/first.mojo (exit 7)") >= 0
+        "lint-cpu failed: examples/first.mojo (exit 7)" in result.errors
     )
-    assert_equal(result.output.find("No warnings"), -1)
+    assert_equal(result.output.find("No warnings").or_else(-1), -1)
     assert_false(project.stamped())
     project.close()
 
@@ -396,10 +393,8 @@ def test_doc_failure_keeps_all_selected_inputs_and_blocks_stamp() raises:
         "tools/second.mojo",
     ]
     assert_true(sources == expected)
-    assert_true(
-        result.errors.find("lint-cpu failed: math/first.mojo (exit 7)") >= 0
-    )
-    assert_equal(result.output.find("No warnings"), -1)
+    assert_true("lint-cpu failed: math/first.mojo (exit 7)" in result.errors)
+    assert_equal(result.output.find("No warnings").or_else(-1), -1)
     assert_false(project.stamped())
     project.close()
 

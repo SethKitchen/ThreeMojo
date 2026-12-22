@@ -21,29 +21,8 @@ from std.math import min
 
 
 def stable_sort[
-    T: ImplicitlyCopyable & Deinitable, //, before: def(T, T) thin -> Bool
-](mut items: List[T]):
-    """Sort stably with a plain comparator. See the closure overload.
-
-    Parameters:
-        T: The value type.
-        before: True when the first value must precede the second.
-
-    Args:
-        items: The values to sort in place.
-    """
-
-    def compare(a: T, b: T) capturing -> Bool:
-        return before(a, b)
-
-    stable_sort[compare](items)
-
-
-def stable_sort[
-    T: ImplicitlyCopyable & Deinitable,
-    //,
-    before: def(T, T) capturing[_] -> Bool,
-](mut items: List[T]):
+    T: ImplicitlyCopyable & Deinitable, F: def(T, T) -> Bool, //
+](mut items: List[T], before: F):
     """Sort by a strict ordering and keep equal items in their input order.
 
     Short lists use insertion sort without allocation. Longer lists use
@@ -52,10 +31,11 @@ def stable_sort[
 
     Parameters:
         T: The value type.
-        before: True when the first value must precede the second.
+        F: The type of the comparator, a function or a closure.
 
     Args:
         items: The values to sort in place.
+        before: True when the first value must precede the second.
     """
     var count = len(items)
     if count <= 32:

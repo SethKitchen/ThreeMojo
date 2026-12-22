@@ -574,8 +574,8 @@ def resolve_block[
 
 
 def _encode_run(
-    colors: Pointer[FloatColor, ImmutAnyOrigin],
-    data: Pointer[Bool, ImmutAnyOrigin],
+    colors: Pointer[FloatColor, ImmAnyOrigin],
+    data: Pointer[Bool, ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -583,9 +583,9 @@ def _encode_run(
     exposure: Float32,
     clear: FloatColor,
     clear_shown: Color,
-    program: Pointer[List[Float32], ImmutAnyOrigin],
+    program: Pointer[List[Float32], ImmAnyOrigin],
     output: OutputEncoding,
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
 ):
     """Encode the pixels in `[first, past)` from linear light to bytes.
 
@@ -632,8 +632,8 @@ def _encode_run(
 
 
 __async def _encode_band(
-    colors: Pointer[FloatColor, ImmutAnyOrigin],
-    data: Pointer[Bool, ImmutAnyOrigin],
+    colors: Pointer[FloatColor, ImmAnyOrigin],
+    data: Pointer[Bool, ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -641,9 +641,9 @@ __async def _encode_band(
     exposure: Float32,
     clear: FloatColor,
     clear_shown: Color,
-    program: Pointer[List[Float32], ImmutAnyOrigin],
+    program: Pointer[List[Float32], ImmAnyOrigin],
     output: OutputEncoding,
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
 ):
     """`_encode_run` as a task, one per worker; see `resolve`."""
     _encode_run(
@@ -754,7 +754,7 @@ struct RenderTarget(Movable, SampleSource):
         )
         # Divide before multiplying. A wrapped product would allocate the
         # wrong number of pixels.
-        if width > Int.MAX // height:
+        if width > Int.max // height:
             raise Error("A render target is larger than this port draws")
         check_target(type, outputs)
         check_samples(samples)
@@ -1565,7 +1565,7 @@ struct RenderTarget(Movable, SampleSource):
         var count = self.width * self.height
         var pixels = List[UInt8](length=count * Framebuffer.CHANNELS, fill=0)
         # The background, by the same three steps every other pixel takes.
-        var words = Pointer(to=program).unsafe_origin_cast[ImmutAnyOrigin]()
+        var words = Pointer(to=program).unsafe_origin_cast[ImmAnyOrigin]()
         var clear_shown = output.encode(
             tone_map_with(
                 self.clear.unpremultiplied(),
@@ -1579,13 +1579,13 @@ struct RenderTarget(Movable, SampleSource):
         var table = (
             Pointer(to=srgb_bytes)
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin]()
+            .unsafe_origin_cast[ImmAnyOrigin]()
         )
         var bands = min(workers, count)
         if bands == 1:
             _encode_run(
-                self.colors.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
-                self.data.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
+                self.colors.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
+                self.data.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 0,
                 count,
@@ -1604,10 +1604,10 @@ struct RenderTarget(Movable, SampleSource):
                 group.create_task(
                     _encode_band(
                         self.colors.unsafe_ptr().unsafe_origin_cast[
-                            ImmutAnyOrigin
+                            ImmAnyOrigin
                         ](),
                         self.data.unsafe_ptr().unsafe_origin_cast[
-                            ImmutAnyOrigin
+                            ImmAnyOrigin
                         ](),
                         pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                         band * count // bands,

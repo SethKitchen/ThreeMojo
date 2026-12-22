@@ -22,7 +22,7 @@ from loaders.js_number import js_to_fixed
 
 def _n(value: Float64) raises -> String:
     """Return a coordinate with two decimals."""
-    if not (value > -Float64.MAX and value < Float64.MAX):
+    if not (value > -Float64.max and value < Float64.max):
         raise Error("A drawing coordinate must be finite")
     return js_to_fixed(value, 2)
 

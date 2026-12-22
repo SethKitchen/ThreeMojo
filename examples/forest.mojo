@@ -5,7 +5,7 @@
 
 """A forest plot of the trials of the BCG vaccine against tuberculosis.
 
-    mojo run -I . examples/forest.mojo [out/forest.png]
+    mojo run --num-threads 1 -I . examples/forest.mojo [out/forest.png]
 
 The page is Meta-analysis. The data are the 13 trials of Colditz and others
 (1994), of `assets/meta/bcg.txt`. The effect of each trial is its log risk

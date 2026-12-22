@@ -88,7 +88,7 @@ def test_a_settle_count_this_port_cannot_run_is_refused() raises:
     with assert_raises(contains="larger than this port"):
         hair.step(_collider(), HairWind(Vector3(1, 0, 0), 0))
     var maximum = HairPhysics()
-    maximum.iterations = Int.MAX
+    maximum.iterations = Int.max
     var hung = HairSimulation(_hanging(0), maximum)
     with assert_raises(contains="larger than this port"):
         hung.step(_collider(), HairWind(Vector3(1, 0, 0), 0))

@@ -14,6 +14,7 @@ failure command and a random format id. This program prints the same text.
 """
 
 from std.ffi import c_int, external_call
+from std.memory import OpaquePointer
 from std.sys import argv, exit, stderr
 
 from tools._process import shell_quote
@@ -105,7 +106,8 @@ def _digits(value: Int, width: Int) -> String:
     """Return `value` with leading zeros."""
     var text = String(value)
     while text.byte_length() < width:
-        text = "0" + text
+        var padded = "0" + text
+        text = padded^
     return text
 
 

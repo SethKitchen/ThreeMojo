@@ -5,7 +5,7 @@
 
 """An office floor's rooms through a summer day, colored by temperature.
 
-    mojo run -I . examples/heat.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/heat.mojo [path.png]
 
 The page is Building energy. The thermal view turns a generated floor
 into zones. `simulate` runs the heat balance through a clear July day

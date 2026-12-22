@@ -1165,7 +1165,8 @@ def hex_text(value: UInt32) -> String:
     var out = String()
     var rest = value
     while rest > 0:
-        out = String(digits[byte=Int(rest & 15)]) + out
+        var padded = String(digits[byte=Int(rest & 15)]) + out
+        out = padded^
         rest >>= 4
     return "0x" + out
 

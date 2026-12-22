@@ -8,7 +8,7 @@
 - `ascending_order(keys)` gives the indexes of the keys from the least.
 - `descending_order(keys)` gives them from the largest.
 - `sorted_values(values)` gives a copy from the least.
-- `order_by[before](count)` gives the indexes from 0 to `count - 1` in
+- `order_by(count, before)` gives the indexes from 0 to `count - 1` in
   the order of a comparison of indexes, for keys that are not numbers.
 
 Each sort is stable: equal keys keep their order. It is the merge sort of
@@ -19,16 +19,15 @@ neither less nor more than another.
 from math.sort_utils import stable_sort
 
 
-def order_by[
-    before: def(Int, Int) capturing[_] -> Bool
-](count: Int) -> List[Int]:
+def order_by[F: def(Int, Int) -> Bool, //](count: Int, before: F) -> List[Int]:
     """Return the indexes from 0 to `count - 1`, sorted stably.
 
     Parameters:
-        before: True when the first index must precede the second.
+        F: The type of the comparison.
 
     Args:
         count: The number of indexes.
+        before: True when the first index must precede the second.
 
     Returns:
         The indexes in the order of `before`. Indexes that neither
@@ -37,7 +36,7 @@ def order_by[
     var out = List[Int](capacity=max(count, 0))
     for i in range(count):
         out.append(i)
-    stable_sort[before](out)
+    stable_sort(out, before)
     return out^
 
 
@@ -52,10 +51,10 @@ def ascending_order(keys: List[Float64]) -> List[Int]:
         keys keep their order.
     """
 
-    def before(a: Int, b: Int) capturing -> Bool:
+    def before(a: Int, b: Int) {imm} -> Bool:
         return keys[a] < keys[b]
 
-    return order_by[before](len(keys))
+    return order_by(len(keys), before)
 
 
 def descending_order(keys: List[Float64]) -> List[Int]:
@@ -69,10 +68,10 @@ def descending_order(keys: List[Float64]) -> List[Int]:
         keys keep their order.
     """
 
-    def before(a: Int, b: Int) capturing -> Bool:
+    def before(a: Int, b: Int) {imm} -> Bool:
         return keys[a] > keys[b]
 
-    return order_by[before](len(keys))
+    return order_by(len(keys), before)
 
 
 def sorted_values(values: List[Float64]) -> List[Float64]:
@@ -86,8 +85,8 @@ def sorted_values(values: List[Float64]) -> List[Float64]:
     """
     var out = values.copy()
 
-    def before(a: Float64, b: Float64) capturing -> Bool:
+    def before(a: Float64, b: Float64) -> Bool:
         return a < b
 
-    stable_sort[before](out)
+    stable_sort(out, before)
     return out^

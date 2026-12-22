@@ -5,7 +5,7 @@
 
 """A synthetic PET fused over a CT, with the uptake of a lesion measured.
 
-    mojo run -I . examples/fusion.mojo [out/fusion.png]
+    mojo run --num-threads 1 -I . examples/fusion.mojo [out/fusion.png]
 
 The page is Medical imaging. The CT is the head phantom on 128 voxels of
 1.56 mm. The PET is synthetic, on a coarser grid of 4 mm voxels that is

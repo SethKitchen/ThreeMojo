@@ -104,10 +104,10 @@ def section(source: String, start: String, end: String) raises -> String:
     Raises:
         Error: If a marker is missing.
     """
-    var first = source.find(start)
+    var first = source.find(start).or_else(-1)
     if first < 0:
         raise Error("missing Makefile text: " + start)
-    var last = source.find(end, first)
+    var last = source.find(end, first).or_else(-1)
     if last < 0:
         raise Error("missing Makefile text: " + end)
     return String(source[byte=first:last])

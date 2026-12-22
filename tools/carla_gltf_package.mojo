@@ -334,7 +334,7 @@ def _file_text(path: String) raises -> String:
 def _folder_of(path: String) -> String:
     """Return the folder a file path names, the part before its last
     slash."""
-    return String(path[byte = : path.rfind("/")])
+    return String(path[byte = : path.rfind("/").or_else(-1)])
 
 
 def _write_gltf(doc: PyJson) raises -> String:

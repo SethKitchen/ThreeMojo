@@ -61,7 +61,6 @@ def main() raises:
     except error:
         print("GPU detection failed: " + String(error), file=stderr)
         exit(2)
-        return
     var result = outcome("--available" in command.flags, available)
     if result[1].byte_length() > 0:
         print(result[1])

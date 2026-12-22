@@ -5,7 +5,7 @@
 
 """A compute kernel walks points around a sphere.
 
-    mojo run -I . examples/particles.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/particles.mojo [path.png]
 
 The page is Compute nodes. Each point's position gains the cross product
 of up and itself, so the cloud orbits. The new positions are copied into

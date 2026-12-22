@@ -257,7 +257,7 @@ def require_smaa_extent(width: Int, height: Int) raises:
     """
     if width < 1 or height < 1:
         raise Error("An SMAA frame must be at least one pixel each way")
-    if width > Int.MAX // height:
+    if width > Int.max // height:
         raise Error("An SMAA frame is larger than this port builds")
 
 

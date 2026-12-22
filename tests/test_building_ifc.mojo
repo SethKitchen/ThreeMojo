@@ -191,7 +191,7 @@ def test_reals_round_trip_in_step_form() raises:
     var third = 1.0 / 3.0
     assert_equal(atof(format_real(third)), third)
     with assert_raises(contains="finite"):
-        _ = format_real(Float64.MAX * 2)
+        _ = format_real(Float64.max * 2)
 
 
 def test_strings_escape_and_decode() raises:
@@ -254,9 +254,9 @@ def test_a_built_file_numbers_its_entities() raises:
     assert_equal(b, 2)
     f.add_header("FILE_SCHEMA", [f.list([f.string("IFC4")])])
     var text = f.write()
-    assert_true(text.find("#2=IFCB(#1,.E.,$,*);") >= 0)
+    assert_true("#2=IFCB(#1,.E.,$,*);" in text)
     with assert_raises(contains="finite"):
-        _ = f.real(Float64.MAX * 2)
+        _ = f.real(Float64.max * 2)
     with assert_raises(contains="No STEP entity"):
         _ = f.entity(5)
     with assert_raises(contains="no attribute"):
@@ -715,8 +715,8 @@ def test_a_model_round_trips_exactly() raises:
     glazing.visible_transmittance = 0.63
     b.openings[0].glazing = glazing
     var text = write_ifc(b, "2026-01-01T00:00:00")
-    assert_true(text.find("FILE_SCHEMA(('IFC4'))") >= 0)
-    assert_true(text.find("IFCARBITRARYPROFILEDEFWITHVOIDS") >= 0)
+    assert_true("FILE_SCHEMA(('IFC4'))" in text)
+    assert_true("IFCARBITRARYPROFILEDEFWITHVOIDS" in text)
     var back = read_ifc(text, Length64(1e-6, METER))
     assert_equal(len(back.storeys), 3)
     assert_equal(len(back.spaces), 4)
@@ -894,7 +894,7 @@ def test_step_end_of_file_cases() raises:
     assert_equal(f.as_real(f.argument(1, 0)), 1000)
     assert_equal(f.as_real(f.argument(1, 1)), 1000)
     _ = f.add("Z", List[Int]())
-    assert_true(f.write().find("=Z();") >= 0)
+    assert_true("=Z();" in f.write())
     with assert_raises(contains="more than 1 entities"):
         _ = parse(_bad("#1=X();\n#2=Y();"), max_entities=1)
 

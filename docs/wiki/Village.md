@@ -63,7 +63,7 @@ Fetch a scan first. Then give its id to the example:
 
 ```sh
 sh tools/tool.sh .venv/bin/mojo building_scans fetch seem-church
-mojo run -I . examples/village.mojo out/village-church.png seem-church
+mojo run --num-threads 1 -I . examples/village.mojo out/village-church.png seem-church
 ```
 
 The id names a scan in `assets/building_scans/manifest.json`. A path to a scan file that `extensions.scan.files` reads works too. A scan's license can require a credit. See [Scanned buildings](Scanned-buildings).

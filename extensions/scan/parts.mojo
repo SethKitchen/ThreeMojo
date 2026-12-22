@@ -334,8 +334,8 @@ def scan_parts_on(
                     labels[next] = len(found)
                     stack.append(next)
         sort(voxels)
-        var low = SIMD[DType.int64, 4](Int64.MAX)
-        var high = SIMD[DType.int64, 4](Int64.MIN)
+        var low = SIMD[DType.int64, 4](Int64.max)
+        var high = SIMD[DType.int64, 4](Int64.min)
         for index in voxels:  # pragma: no branch
             var at = SIMD[DType.int64, 4](
                 Int64(index % grid.nx),
@@ -597,7 +597,7 @@ def part_mass(
     if not fill.is_valid():
         raise Error("Scan parts: a fill is 0 or 1, not " + String(fill.value))
     var rho = density.to(KILOGRAM_PER_CUBIC_METER)
-    if not (rho > 0 and rho < Float64.MAX):
+    if not (rho > 0 and rho < Float64.max):
         raise Error("Scan parts: a density must be positive and finite")
     var voxels: List[Int]
     if fill == PART_SOLID:
@@ -760,7 +760,7 @@ def part_footing(
             and finite.
     """
     var g = gravity.to(METER_PER_SECOND_SQUARED)
-    if not (g > 0 and g < Float64.MAX):
+    if not (g > 0 and g < Float64.max):
         raise Error("Scan parts: gravity must be positive and finite")
     parts.check(label)
     ref part = parts.parts[label]
@@ -793,7 +793,7 @@ def part_footing(
         corners.append(low + Vec3d(edge, edge, 0))
         corners.append(low + Vec3d(0, edge, 0))
     var hull = _plan_hull(corners^)
-    var margin = Float64.MAX
+    var margin = Float64.max
     for at in range(len(hull)):  # pragma: no branch
         var a = hull[at]
         var b = hull[(at + 1) % len(hull)]
@@ -858,7 +858,7 @@ def part_hull(
             edge if d.z > 0 else 0,
         )
         var best = Vec3d(0, 0, 0)
-        var reach = -Float64.MAX
+        var reach = -Float64.max
         for index in part.voxels:  # pragma: no branch
             var i: Int
             var j: Int
@@ -978,8 +978,8 @@ def part_bed(
     var bed = ground_grid(grid, parts.ground)
     var edge = grid.voxel.to(METER)
     var slack = edge * BED_SLACK
-    var low = SIMD[DType.float64, 4](Float64.MAX)
-    var high = SIMD[DType.float64, 4](-Float64.MAX)
+    var low = SIMD[DType.float64, 4](Float64.max)
+    var high = SIMD[DType.float64, 4](-Float64.max)
     for v in hull.vertices:  # pragma: no branch
         var at = SIMD[DType.float64, 4](
             Float64(v.x), Float64(v.y), Float64(v.z), 0
@@ -987,8 +987,8 @@ def part_bed(
         low = min(low, at)
         high = max(high, at)
     # The fourth lane parts nothing.
-    low[3] = -Float64.MAX
-    high[3] = Float64.MAX
+    low[3] = -Float64.max
+    high[3] = Float64.max
     for index in range(len(bed.weights)):  # pragma: no branch
         if bed.weights[index] == 0:
             continue

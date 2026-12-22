@@ -339,7 +339,7 @@ def _binomial_step(
             var value = digits[index] * limb + product[index + offset] + carry
             product[index + offset] = value & 0xFFFFFFFF
             carry = value >> 32
-    # The remainder stays below divisor <= Int.MAX / 2. Its next shift fits
+    # The remainder stays below divisor <= Int.max / 2. Its next shift fits
     # UInt64, including when the divisor itself needs more than one limb.
     var remainder = UInt64(0)
     for index in range(33, -1, -1):  # pragma: no branch
@@ -354,7 +354,7 @@ def _binomial_step(
 
 
 def _coefficient_overflows(digits: List[UInt64]) -> Bool:
-    """Compare an exact nonnegative coefficient with Float64.MAX's integer."""
+    """Compare an exact nonnegative coefficient with Float64.max's integer."""
     if digits[33] != 0 or digits[32] != 0:
         return True
     if digits[31] != 0xFFFFFFFF:
@@ -388,11 +388,13 @@ def _coefficient_float(digits: List[UInt64]) -> Float64:
             (digits[bit // 32] >> UInt64(bit % 32)) & 1
         )
     if shift != 0:
-        var guard = (digits[(shift - 1) // 32] >> UInt64((shift - 1) % 32)) & 1
+        var guard_bit = (
+            digits[(shift - 1) // 32] >> UInt64((shift - 1) % 32)
+        ) & 1
         var sticky = UInt64(0)
         for bit in range(shift - 1):
             sticky |= (digits[bit // 32] >> UInt64(bit % 32)) & 1
-        significand += guard & (sticky | (significand & 1))
+        significand += guard_bit & (sticky | (significand & 1))
     var value = Float64(significand)
     for _ in range(shift):
         value *= 2.0

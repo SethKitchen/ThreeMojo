@@ -5,7 +5,7 @@
 
 """One box, six materials, one on each face.
 
-    mojo run -I . examples/faces.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/faces.mojo [path.png]
 
 The page is Meshes and assets. The box geometry has a group for each
 face. The mesh wears a list, and each group draws with the material its

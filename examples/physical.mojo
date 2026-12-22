@@ -5,7 +5,7 @@
 
 """Ten spheres from chalk to mirror, and from dielectric to metal.
 
-    mojo run -I . examples/physical.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/physical.mojo [path.png]
 
 The page is Materials. The top row is a dielectric and the bottom row a
 metal, and the roughness runs from one on the left to zero on the right.

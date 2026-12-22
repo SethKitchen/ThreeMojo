@@ -772,7 +772,7 @@ def test_colliding_source_prefixes_bind_distinct_exact_symbols() raises:
             String(ENTRY)
             + symbols[index]
             + "\n"
-            + String(other[byte = other.find("\n") + 1 :])
+            + String(other[byte = other.find("\n").or_else(-1) + 1 :])
         )
         with assert_raises(contains="does not match compiler-returned"):
             _ = mismatches(swapped, kernels_list[index])
@@ -780,7 +780,7 @@ def test_colliding_source_prefixes_bind_distinct_exact_symbols() raises:
 
 def test_entry_name_must_be_present_once_before_ir() raises:
     var valid = kernel_module(_copy_bytes())
-    var cut = valid.find("\n")
+    var cut = valid.find("\n").or_else(-1)
     var entry = String(valid[byte=:cut])
     var ir = String(valid[byte = cut + 1 :])
     for module in [
@@ -931,7 +931,7 @@ def test_all_empty_records_fail() raises:
 def test_entry_names_cannot_be_missing_duplicated_or_reused() raises:
     var found = _found()
     var first = kernel_module(found[0])
-    var cut = first.find("\n")
+    var cut = first.find("\n").or_else(-1)
     var entry = String(first[byte=:cut])
     var ir = String(first[byte = cut + 1 :])
     for bad in [ir, first + entry + "\n"]:

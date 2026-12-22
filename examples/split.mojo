@@ -5,7 +5,7 @@
 
 """A split screen: a circling camera on the left, a plan view on the right.
 
-    mojo run -I . examples/split.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/split.mojo [path.png]
 
 The page is Renderer. Two viewports and two scissors draw into one
 target. Each half is cleared to its own background and drawn by its own

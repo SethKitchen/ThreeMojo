@@ -40,7 +40,7 @@ def mat_text(path: String) raises -> String:
     var lines = _lines(text)
     for index in range(len(lines)):
         var line = lines[index]
-        var eq = line.find("=")
+        var eq = line.find("=").or_else(-1)
         if eq < 0:
             continue
         var key = String(line[byte=:eq])

@@ -307,7 +307,7 @@ def _check_paragraph(
             )
     var lowered = " " + text.lower() + " "
     for word in ["should", "may", "might"]:
-        if lowered.find(" " + word + " ") >= 0:
+        if " " + word + " " in lowered:
             problems.append(
                 place
                 + "'"
@@ -322,7 +322,7 @@ def _check_paragraph(
     for word in ["greyhound"]:
         plain = plain.replace(word, " ")
     for index in range(len(british)):
-        if plain.find(british[index]) >= 0:
+        if british[index] in plain:
             problems.append(
                 place
                 + "'"
@@ -2866,7 +2866,7 @@ def _named_entity(name: String, mut out: List[UInt8]) -> Bool:
     A name that HTML does not define stays literal text, as in CommonMark.
     """
     var table = String(_ENTITIES)
-    var at = table.find("\n" + name + " ")
+    var at = table.find("\n" + name + " ").or_else(-1)
     if at < 0:
         return False
     var bytes = table.as_bytes()
@@ -4028,7 +4028,7 @@ def _drops(ch: String) -> Bool:
         var code = _codepoint(bytes)
         var table = String(_SLUG_DROPS)
         for line in table.split("\n"):
-            var cut = line.find(" ")
+            var cut = line.find(" ").or_else(-1)
             if cut < 0:
                 continue
             var span = line.as_bytes()
@@ -4347,7 +4347,7 @@ def _is_page(name: String) -> Bool:
 
 def _folder(path: String) -> String:
     var clean = path.removeprefix("./")
-    var cut = clean.rfind("/")
+    var cut = clean.rfind("/").or_else(-1)
     return String(clean[byte=:cut]) if cut >= 0 else String("")
 
 
@@ -4388,7 +4388,7 @@ def check_links(
                 target = rest^
             elif not in_wiki and not target.startswith("#"):
                 continue
-            var cut = target.find("#")
+            var cut = target.find("#").or_else(-1)
             var page = percent_decode(
                 String(target[byte=:cut]) if cut >= 0 else target
             )
@@ -4438,11 +4438,11 @@ def check_file(path: String) raises -> List[String]:
         number += 1
         var stripped = String(String(raw).strip())
         if in_comment:
-            if stripped.find("-->") >= 0:
+            if "-->" in stripped:
                 in_comment = False
             continue
         if stripped.startswith("<!--"):
-            if stripped.find("-->") < 0:
+            if "-->" not in stripped:
                 in_comment = True
             continue
         if fence.is_code(stripped):

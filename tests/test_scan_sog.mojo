@@ -230,8 +230,8 @@ def test_the_codebooks_hold_256_finite_numbers() raises:
         )
     with assert_raises(contains="the scales codebook must be finite"):
         var key = '"scales":{"codebook":['
-        var cut = meta.find(key) + key.byte_length()
-        var end = meta.find(",", cut)
+        var cut = meta.find(key).or_else(-1) + key.byte_length()
+        var end = meta.find(",", cut).or_else(-1)
         _ = parse_sog(
             String(meta[byte=0:cut]) + "1e300" + String(meta[byte=end:]), files
         )

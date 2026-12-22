@@ -575,7 +575,7 @@ def _before(text: String, byte: String) -> String:
     Returns:
         The text before the first separator.
     """
-    var at = text.find(byte)
+    var at = text.find(byte).or_else(-1)
     return text if at < 0 else String(text[byte=:at])
 
 
@@ -690,8 +690,8 @@ def resolve_url(url: String, path: String) -> String:
         "https://"
     )
     if http and url.startswith("/"):
-        var host_start = path.find("//") + 2
-        var host_end = path.find("/", host_start)
+        var host_start = path.find("//").or_else(-1) + 2
+        var host_end = path.find("/", host_start).or_else(-1)
         base = path if host_end < 0 else String(path[byte=:host_end])
     var lower = url.lower()
     var absolute = (
@@ -701,7 +701,7 @@ def resolve_url(url: String, path: String) -> String:
     )
     if absolute:
         return url
-    if lower.startswith("data:") and url.find(",") >= 0:
+    if lower.startswith("data:") and "," in url:
         return url
     if lower.startswith("blob:"):
         return url
@@ -841,7 +841,7 @@ struct _Composer(Movable):
             if spec_type == SPEC_PRIM:
                 self.index_prim(k, path)
             elif spec_type == SPEC_ATTRIBUTE or spec_type == SPEC_RELATIONSHIP:
-                var dot = path.rfind(".")
+                var dot = path.rfind(".").or_else(-1)
                 if dot > 0:
                     var prim = String(path[byte=:dot])
                     var name = String(path[byte = dot + 1 :])
@@ -860,7 +860,7 @@ struct _Composer(Movable):
             spec: The prim's spec.
             path: Its path.
         """
-        var slash = path.rfind("/")
+        var slash = path.rfind("/").or_else(-1)
         if slash > 0:
             self.children.add(String(path[byte=:slash]), path)
         elif slash == 0 and path.byte_length() > 1:
@@ -883,7 +883,7 @@ struct _Composer(Movable):
                 if is_material:
                     self.shaders_by_material.add(ancestor, path)
                     break
-                var up = ancestor.rfind("/")
+                var up = ancestor.rfind("/").or_else(-1)
                 if up <= 0:
                     break
                 var cut = String(ancestor[byte=:up])
@@ -1160,7 +1160,7 @@ struct _Composer(Movable):
             return -1
         if self.depth >= MAX_REFERENCE_DEPTH:
             raise Error("USD: references nest more than 64 deep")
-        var slash = file.rfind("/")
+        var slash = file.rfind("/").or_else(-1)
         var base = String(file[byte=:slash]) if slash >= 0 else String("")
         var composer = _Composer(
             assets.layers[asset].copy(), base, sets^, choices^, self.depth + 1
@@ -1641,11 +1641,11 @@ struct _Composer(Movable):
                 or name.endswith(":elementSize")
                 or name.endswith(":indices")
             )
-            if tail or name.find("skel:") >= 0:
+            if tail or "skel:" in name:
                 continue
             var type_name = attrs.get(name + ":typeName")
             if self.layer.is_string(type_name):
-                if self.layer.text(type_name).find("texCoord") >= 0:
+                if "texCoord" in self.layer.text(type_name):
                     return (attrs.get(name), attrs.get(name + ":indices"))
         return (
             self.either(attrs, "primvars:st", "primvars:UVMap"),

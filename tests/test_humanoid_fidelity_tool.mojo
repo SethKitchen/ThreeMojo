@@ -78,7 +78,7 @@ comptime SNAPSHOT_DIGEST = (
 )
 """The digest of the synthetic snapshot."""
 comptime HELD_DIGEST = (
-    "110d16aec6511e0191a15b0ed20f595ed69e1e08db7f966f048136ceb9c674b9"
+    "39bd853a499c8d8493ca651451513bf3800122559b68317adc6ac042a6086fb6"
 )
 """The digest of the snapshot that holds the committed evidence. It
 changes whenever the evidence is regenerated."""
@@ -700,7 +700,9 @@ def test_part_adapter_moves_geometry_and_physics_together() raises:
         "explicit-target-reference",
     )
     assert_true(
-        _text(shifted).find('"inertia_kg_m2":[29.0,24.0,15.0,-3.8,-5.7,-11.6]')
+        _text(shifted)
+        .find('"inertia_kg_m2":[29.0,24.0,15.0,-3.8,-5.7,-11.6]')
+        .or_else(-1)
         > 0
     )
     with assert_raises(contains="tensor about the COM"):
@@ -1074,7 +1076,10 @@ def test_cli_reports_verified_bytes_or_a_controlled_error() raises:
         80,
     )
     assert_true(
-        missing.errors.find("[Errno 2] No such file or directory: '") > 0
+        missing.errors.find("[Errno 2] No such file or directory: '").or_else(
+            -1
+        )
+        > 0
     )
     # The usage, the help and the argument errors are argparse's.
     var usage = "usage: humanoid_fidelity.py [-h] --sha256 SHA256 snapshot\n"

@@ -25,8 +25,9 @@ chi-square distributions.
   `gamma_upper_quantile` invert them.
 - `chi_square_p_value` gives the upper tail of the chi-square
   distribution, Q(k / 2, x / 2).
-- Each exponential is `precise_exp` of `numerics.elementary`. The `exp`
-  of Mojo 1.2 is off by about 3e-11 near -70, and a p value is an `exp`.
+- Each exponential is `precise_exp` of `numerics.elementary`. A p
+  value is an `exp`, and the `exp` of Mojo 1.2 was off by about 3e-11
+  near -70.
 
 A quantile comes from Newton steps on the tail, kept inside a bracket by
 bisection. The degrees of freedom are real numbers, as the interval of an

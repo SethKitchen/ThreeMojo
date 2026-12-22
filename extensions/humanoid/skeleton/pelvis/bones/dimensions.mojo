@@ -455,7 +455,7 @@ struct HipBoneShape(Copyable, Movable):
         """
         var S = dimensions.stature.value
         var d = dimensions
-        self.plates = List[_Plate]()
+        var plates = List[_Plate]()
         # The iliac wing: a fan from above the socket to the rim, which
         # runs from the anterior inferior spine over the crest and down
         # to the sciatic notch. A spline through the rim gives the fan
@@ -481,8 +481,9 @@ struct HipBoneShape(Copyable, Movable):
                 var here = catmull_rom_point(
                     before, rim[span], rim[span + 1], after, t
                 )
-                self.plates.append(_Plate(d.hub, previous, here))
+                plates.append(_Plate(d.hub, previous, here))
                 previous = here
+        self.plates = plates^
         # The walls of the socket's two columns.
         self.plates.append(_Plate(d.hub, d.notch, d.ischium))
         self.plates.append(_Plate(d.hub, d.eminence, d.aiis))

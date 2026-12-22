@@ -329,7 +329,7 @@ def task_count(threads: Int, points: Int) raises -> Int:
 
 
 __async def _solve_chunk(
-    metric: Pointer[Metric, ImmutAnyOrigin],
+    metric: Pointer[Metric, ImmAnyOrigin],
     stencil: Stencil,
     first_out: MutPointer[Float64, MutAnyOrigin],
     second_out: MutPointer[Float64, MutAnyOrigin],
@@ -394,7 +394,7 @@ def _solve(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _solve_chunk(
-                Pointer(to=metric).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=metric).unsafe_origin_cast[ImmAnyOrigin](),
                 stencil,
                 first_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 second_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

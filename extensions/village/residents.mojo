@@ -1291,8 +1291,8 @@ struct AnimalLook(Movable):
 
 
 __async def _pose_task(
-    animal: Pointer[Animal, ImmutAnyOrigin],
-    poses: Pointer[List[Pose], ImmutAnyOrigin],
+    animal: Pointer[Animal, ImmAnyOrigin],
+    poses: Pointer[List[Pose], ImmAnyOrigin],
     meshes: Pointer[List[BufferGeometry], MutAnyOrigin],
     failures: Pointer[List[String], MutAnyOrigin],
     index: Int,
@@ -1332,8 +1332,8 @@ def mesh_poses(
     for index in range(len(poses)):  # pragma: no branch
         group.create_task(
             _pose_task(
-                Pointer(to=animal).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=poses).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=animal).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=poses).unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=meshes).unsafe_origin_cast[MutAnyOrigin](),
                 Pointer(to=failures).unsafe_origin_cast[MutAnyOrigin](),
                 index,
@@ -1518,20 +1518,20 @@ struct Residents(Movable):
                 cannot be built.
         """
         parameters.check()
-        self.bodies = List[Body]()
-        self.people = List[Character]()
-        self.walks = List[Route]()
+        var bodies = List[Body]()
+        var people = List[Character]()
+        var walks = List[Route]()
         self.holds = List[Float32](length=len(parameters.villagers), fill=0)
         self.faces = List[Vector3](
             length=len(parameters.villagers), fill=Vector3(0, 0, 0)
         )
-        self.homeward = List[Route]()
-        self.outward = List[Route]()
+        var homeward = List[Route]()
+        var outward = List[Route]()
         self.leaving = List[Bool](length=len(parameters.villagers), fill=False)
         self.sheltering = False
         for index in range(len(parameters.villagers)):
             ref villager = parameters.villagers[index]
-            self.bodies.append(
+            bodies.append(
                 Body(
                     scene,
                     assets,
@@ -1580,12 +1580,12 @@ struct Residents(Movable):
                     len(going.points) - 1, -1, -1
                 ):  # pragma: no branch
                     back.append(going.points[k])
-                self.outward.append(Route(back^, Duration(0.2, SECOND)))
-                self.homeward.append(going^)
+                outward.append(Route(back^, Duration(0.2, SECOND)))
+                homeward.append(going^)
             else:
-                self.homeward.append(route.copy())
-                self.outward.append(route.copy())
-            self.people.append(
+                homeward.append(route.copy())
+                outward.append(route.copy())
+            people.append(
                 Character(
                     CharacterParameters(),
                     start.x,
@@ -1594,7 +1594,12 @@ struct Residents(Movable):
                     terrain,
                 )
             )
-            self.walks.append(route^)
+            walks.append(route^)
+        self.bodies = bodies^
+        self.people = people^
+        self.walks = walks^
+        self.homeward = homeward^
+        self.outward = outward^
         self.books = List[Flipbook]()
         self.beasts = List[Beast]()
         var paints = animal_paints(assets)

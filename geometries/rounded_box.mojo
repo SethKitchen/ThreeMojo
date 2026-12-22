@@ -185,8 +185,8 @@ def rounded_box(
         segments, "A rounded box needs one segment round each edge"
     )
     # The face grid is `2 * segments + 1` cells each way. A segment count
-    # of `Int.MAX` wraps that sum, and the walk then does not finish.
-    if segments > (Int.MAX - 1) // 2:
+    # of `Int.max` wraps that sum, and the walk then does not finish.
+    if segments > (Int.max - 1) // 2:
         raise Error(
             "A rounded box's segment count is larger than this port builds"
         )

@@ -5,7 +5,7 @@
 
 """A whole scene through the CPU renderer, timed stage by stage.
 
-    mojo run -I . bench/scene_bench.mojo
+    mojo run --num-threads 1 -I . bench/scene_bench.mojo
 
 `raster_bench` fills one flat triangle, which measures coverage and nothing
 else. A frame of an actual scene is transforms, clipping, per-fragment

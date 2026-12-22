@@ -190,13 +190,13 @@ def _covered_index(edge: Float32, round_up: Bool) -> Int:
         round_up: True to round toward positive infinity.
 
     Returns:
-        The index, or `Int.MAX` or `Int.MIN` when `edge` does not fit.
+        The index, or `Int.max` or `Int.min` when `edge` does not fit.
     """
-    var limit = Float32(Int.MAX)
+    var limit = Float32(Int.max)
     if not (edge < limit):
-        return Int.MAX
+        return Int.max
     if edge <= -limit:
-        return Int.MIN
+        return Int.min
     if round_up:
         return Int(ceil(edge))
     return Int(floor(edge))
@@ -219,7 +219,7 @@ def first_covered(center: Float32, size: Float32) -> Int:
         size: How many pixels across the point is.
 
     Returns:
-        The column or row, or `Int.MAX` or `Int.MIN` when the edge does
+        The column or row, or `Int.max` or `Int.min` when the edge does
         not fit.
     """
     return _covered_index(center - size / 2 - 0.5, False)
@@ -238,7 +238,7 @@ def last_covered(center: Float32, size: Float32) -> Int:
         size: How many pixels across the point is.
 
     Returns:
-        The column or row, or `Int.MAX` or `Int.MIN` when the edge does
+        The column or row, or `Int.max` or `Int.min` when the edge does
         not fit.
     """
     return _covered_index(center + size / 2 - 0.5, True)

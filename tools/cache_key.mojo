@@ -246,7 +246,7 @@ def _is_input(path: String, name: String) -> Bool:
     """Return whether a file is a build input."""
     if path.startswith("assets/") or name == "Makefile":
         return True
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     if dot <= 0:
         return False
     var suffix = String(name[byte=dot:])

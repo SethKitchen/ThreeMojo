@@ -25,7 +25,7 @@ runs find it cached.
 
 from extensions.water.gpu import GpuWater
 from extensions.water.view import FRAME
-from std.memory import Layout
+from std.memory import Layout, OpaquePointer, alloc
 from std.runtime import initialize_runtime
 from units.si import RADIAN, Angle
 from window.capi_abi import ABI_VERSION, MAX_SIDE, null_pointer
@@ -59,7 +59,7 @@ struct GpuWaterApp(Movable):
 
 
 def _app(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) -> Pointer[GpuWaterApp, MutUntrackedOrigin]:
     """View a host's handle as the app it points at.
 
@@ -69,7 +69,7 @@ def _app(
     Returns:
         A pointer to the app.
     """
-    return handle.unsafe_bitcast[GpuWaterApp]()
+    return handle.value().unsafe_bitcast[GpuWaterApp]()
 
 
 @export("tm_abi_version")
@@ -95,7 +95,7 @@ def tm_init() abi("C") -> None:
 @export("tm_create")
 def tm_create(
     width: Int32, height: Int32
-) abi("C") -> OptionalPointer[GpuWaterApp, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[GpuWaterApp, MutUntrackedOrigin]]:
     """Make an app with a frame of a size, and open the GPU for it.
 
     Args:
@@ -112,7 +112,7 @@ def tm_create(
         return None
     try:
         var app = GpuWaterApp(w, h, BED)
-        var slot = alloc(Layout[GpuWaterApp](count=1)).unsafe_leak()
+        var slot = alloc(Layout[GpuWaterApp](length=1)).unsafe_leak()
         slot.unsafe_write(app^)
         return slot
     except:
@@ -120,13 +120,15 @@ def tm_create(
 
 
 @export("tm_destroy")
-def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
+def tm_destroy(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> None:
     """Free an app and release its GPU. The handle must not be used again.
 
     Args:
         handle: A handle from `tm_create`.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     _ = app.unsafe_take_pointee()
@@ -135,7 +137,7 @@ def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
 
 @export("tm_event")
 def tm_event(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     kind: Int32,
     x: Int32,
     y: Int32,
@@ -155,14 +157,14 @@ def tm_event(
         detail: The key code of a key event. A pointer event's button is not
             used.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     _app(handle)[].app.handle(Int(kind), Int(y), Int(detail))
 
 
 @export("tm_step")
 def tm_step(
-    handle: OpaquePointer[MutUntrackedOrigin], microseconds: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], microseconds: Int32
 ) abi("C") -> None:
     """Move an app on by a time delta, as `window.capi_water` does.
 
@@ -170,15 +172,15 @@ def tm_step(
         handle: A handle from `tm_create`.
         microseconds: The time since the last step, in microseconds.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     _app(handle)[].app.advance(Int(microseconds))
 
 
 @export("tm_frame")
 def tm_frame(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
     """Shade an app's water on the GPU and return the frame.
 
     Water that cannot be drawn, or a device step that fails, leaves the last
@@ -192,7 +194,7 @@ def tm_frame(
         `tm_width * tm_height * 4` bytes. It stays valid until the next
         call on this app.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[UInt8]()
     var app = _app(handle)
     try:
@@ -212,7 +214,9 @@ def tm_frame(
 
 
 @export("tm_width")
-def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_width(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame width.
 
     Args:
@@ -221,13 +225,15 @@ def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The width, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].app.width)
 
 
 @export("tm_height")
-def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_height(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame height.
 
     Args:
@@ -236,6 +242,6 @@ def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The height, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].app.height)

@@ -448,7 +448,7 @@ def _range_fits(start: Int, count: Int, limit: Int) -> Bool:
 
 # The largest count a batch accepts when none is given. three.js has no
 # default: its constructor asks for all three.
-comptime NO_LIMIT = Int.MAX
+comptime NO_LIMIT = Int.max
 
 
 def require_batched_geometry(id: GeometryId) raises:

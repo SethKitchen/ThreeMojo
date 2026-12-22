@@ -15,8 +15,8 @@ For steps, requirements and windows, see [Process chemistry](Process-chemistry).
 Print the steps and the cost of an example run:
 
 ```sh
-.venv/bin/mojo run -I . tools/process_report.mojo hpht
-.venv/bin/mojo run -I . tools/process_report.mojo mpcvd
+.venv/bin/mojo run --num-threads 1 -I . tools/process_report.mojo hpht
+.venv/bin/mojo run --num-threads 1 -I . tools/process_report.mojo mpcvd
 ```
 
 ## HPHT growth

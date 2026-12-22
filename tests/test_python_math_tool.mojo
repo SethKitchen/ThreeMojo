@@ -99,7 +99,7 @@ def test_distances_follow_math_dist() raises:
     assert_equal(python_repr(dist([0.0, 0.0, 0.0], [0.0, 0.0, 0.0])), "0.0")
     assert_equal(python_repr(dist([1.5], [0.0])), "1.5")
     assert_equal(python_repr(dist([0.0, 0.0], [3.0, 4.0])), "5.0")
-    var inf = Float64.MAX_FINITE * 2
+    var inf = Float64.max_finite * 2
     assert_equal(python_repr(dist([inf, 0.0], [0.0, 1.0])), "inf")
     assert_equal(python_repr(dist([inf - inf, 0.0], [0.0, 1.0])), "nan")
     with assert_raises(contains="same number"):

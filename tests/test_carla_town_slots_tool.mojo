@@ -61,7 +61,7 @@ def test_the_command_prints_the_chosen_names() raises:
     )
     assert_equal(result.status, 0)
     assert_equal(result.output, '["Red"]\n')
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_slots"],
         30,

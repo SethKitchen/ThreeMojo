@@ -41,11 +41,11 @@ def test_nonfinite_and_native_overflow_are_refused() raises:
 def test_large_representable_timeouts_stay_nonnegative() raises:
     var got = poll_milliseconds(Duration(2e6, SECOND))
     assert_true(got > 0)
-    assert_true(got <= Int32.MAX)
+    assert_true(got <= Int32.max)
 
 
 def test_native_limit_uses_the_original_duration_before_narrowing() raises:
-    # These adjacent Float32 seconds straddle Int32.MAX milliseconds.
+    # These adjacent Float32 seconds straddle Int32.max milliseconds.
     assert_equal(poll_milliseconds(Duration(2147483.5, SECOND)), 2147483500)
     with assert_raises(contains="finite"):
         _ = poll_milliseconds(Duration(2147483.75, SECOND))

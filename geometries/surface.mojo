@@ -267,7 +267,7 @@ def require_grid_cells(across: Int, down: Int, message: String) raises:
     """Refuse a grid this port does not build.
 
     Nothing. The call returns when the cell count fits. `across` must
-    already be at least one, so the division stands. A side of `Int.MAX`
+    already be at least one, so the division stands. A side of `Int.max`
     wraps the extra vertex and the walk does not finish.
 
     Args:

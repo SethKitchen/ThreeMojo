@@ -318,7 +318,7 @@ def _number(table: CifTable, at: Int) raises -> Float64:
     """Read the number of a value, without the uncertainty in
     parentheses."""
     var text = table.values[at]
-    var open = text.find("(")
+    var open = text.find("(").or_else(-1)
     if open >= 0:
         text = String(table.values[at][byte=:open])
     try:

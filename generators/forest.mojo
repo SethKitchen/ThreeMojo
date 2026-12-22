@@ -116,7 +116,7 @@ struct ForestParameters(Copyable, Movable):
         require_non_negative(
             self.count, "A forest's tree count must be zero or more"
         )
-        if self.count > Int.MAX // 14:
+        if self.count > Int.max // 14:
             raise Error("A forest's tree count does not fit")
         require_non_negative(
             self.detail, "A forest's blob detail must be zero or more"

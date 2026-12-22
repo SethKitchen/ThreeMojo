@@ -243,7 +243,7 @@ struct RecordedDevice(EvdevSource):
 
     @staticmethod
     def open(path: String) raises -> Self:
-        var name = String(path[byte = path.rfind("/") + 1 :])
+        var name = String(path[byte = path.rfind("/").or_else(-1) + 1 :])
         if name == "sony":
             return _sony()
         if name == "keyboard" or name == "event1":

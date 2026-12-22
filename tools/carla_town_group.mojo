@@ -398,7 +398,7 @@ def _triangles_json(values: List[Int]) -> String:
 def _array_of(text: String, key: String) raises -> String:
     """Return the JSON array stored at `key`."""
     var marker = String('"') + key + '":'
-    var start = text.find(marker)
+    var start = text.find(marker).or_else(-1)
     if start < 0:
         raise Error("placed mesh has no " + key)
     var raw = text.as_bytes()
@@ -427,7 +427,7 @@ def _array_of(text: String, key: String) raises -> String:
 
 def _split_cell(text: String) raises -> Tuple[Int, Int]:
     """Return the column and row in a cell answer."""
-    var tab = text.find("\t")
+    var tab = text.find("\t").or_else(-1)
     if tab < 0:
         raise Error("tile failed")
     var column = Int(parse_float(String(text[byte=:tab])))

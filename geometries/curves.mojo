@@ -38,7 +38,7 @@ def _check_order(order: List[Int], count: Int) raises:
 
 # One more split multiplies the points by four or by eight. Eleven splits
 # of a square, and seven of a cube, are 16777216 points. The next split
-# does not finish, and a count near `Int.MAX` never returns from the
+# does not finish, and a count near `Int.max` never returns from the
 # recursion.
 comptime MAX_HILBERT2D_ITERATIONS = 11
 comptime MAX_HILBERT3D_ITERATIONS = 7

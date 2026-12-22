@@ -325,7 +325,7 @@ def test_a_scene_read_back_renders_the_same() raises:
     # Each cube is written once, and the same scene writes the same text.
     assert_equal(read.cube_textures.count(), 2)
     assert_equal(text, object_to_json(scene, assets))
-    assert_true(text.find('"mapping":301') >= 0)
+    assert_true('"mapping":301' in text)
     ref stores = read
     ref materials = stores.materials
     ref meshes = again.meshes
@@ -336,7 +336,7 @@ def test_a_scene_read_back_renders_the_same() raises:
     # three.js's layout: the px image is the face along -x and the nx
     # image the face along +x, each as it is.
     var urls = '"url":["' + _data_url(1) + '","' + _data_url(0) + '","'
-    assert_true(text.find(urls + _data_url(2) + '"') >= 0)
+    assert_true(urls + _data_url(2) + '"' in text)
     # The faces come back as they were.
     ref face = stores.cube_textures.get(sky).faces[1]
     ref first = assets.cube_textures.get(CubeTextureId(0)).faces[1]
@@ -682,7 +682,8 @@ def test_morph_influences_as_written() raises:
         )
     )
     assert_equal(
-        object_to_json(scene, assets).find("morphTargetInfluences"), -1
+        object_to_json(scene, assets).find("morphTargetInfluences").or_else(-1),
+        -1,
     )
 
 
@@ -811,7 +812,9 @@ def test_the_writer_refuses_a_reflection_three_js_would_change() raises:
             shared.add(Object3D()),
         )
     )
-    assert_equal(object_to_json(shared, assets).find('"envMap"'), -1)
+    assert_equal(
+        object_to_json(shared, assets).find('"envMap"').or_else(-1), -1
+    )
     # A cube whose faces differ, or hold floats, has no PNG form.
     var mixed = _cube_texture()
     mixed.faces[3].mag_filter = NEAREST

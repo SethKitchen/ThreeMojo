@@ -121,5 +121,5 @@ Stature must lie in 1.2 m through 2.5 m. `Sex` must be `MALE` or `FEMALE`. `Body
 `examples/tibia.mojo` draws four tibias in a row and writes `out/tibia.png`. The row is a five foot female, a five foot six female, a six foot male and a six foot six male. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/tibia.mojo out/tibia.png
+.venv/bin/mojo run --num-threads 1 -I . examples/tibia.mojo out/tibia.png
 ```

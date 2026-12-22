@@ -5,7 +5,7 @@
 
 """Hills from simplex noise turn under a lamp.
 
-    mojo run -I . examples/terrain.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/terrain.mojo [path.png]
 
 The page is Math addons. `SimplexNoise` sets the height of a grid, and
 the height sets the vertex color. The ground turns one whole turn. The

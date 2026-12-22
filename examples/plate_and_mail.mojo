@@ -5,7 +5,7 @@
 
 """Eight people in plate and mail: four kits, each on a man and a woman.
 
-    mojo run -I . examples/plate_and_mail.mojo [path.png] [turn]
+    mojo run --num-threads 1 -I . examples/plate_and_mail.mojo [path.png] [turn]
 
 The page is Outfits and armor, "Plate". Four men stand in front and
 four women behind them, each in one of four kits:

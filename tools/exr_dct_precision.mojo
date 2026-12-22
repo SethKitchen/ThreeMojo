@@ -119,10 +119,10 @@ def lookup(source: String) raises -> List[Int]:
         Error: If the table is missing.
     """
     var text = Path(source + "/src/lib/OpenEXR/dwaLookups.h").read_text()
-    var start = text.find("dwaCompressorToLinear[] =")
+    var start = text.find("dwaCompressorToLinear[] =").or_else(-1)
     if start < 0:
         raise Error("dwaCompressorToLinear is missing")
-    var stop = text.find("}", start)
+    var stop = text.find("}", start).or_else(-1)
     var bytes = text.as_bytes()
     var table = List[Int]()
     var index = start

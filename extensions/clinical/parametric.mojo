@@ -449,10 +449,10 @@ def fit_weibull(
         high = low
         low /= 2.0
 
-    def rising(shape: Float64) raises capturing -> Bool:
+    def rising(shape: Float64) raises {imm} -> Bool:
         return group.score(shape) > 0
 
-    var rho = bisect[rising](low, high, _BISECTIONS)
+    var rho = bisect(low, high, _BISECTIONS, rising)
     var d = Float64(group.events)
     var sum = 0.0
     var event_logs = 0.0

@@ -32,7 +32,7 @@ struct BigInt(Absable, Comparable, Copyable, Movable, Writable):
         """
         self.negative = value < 0
         self.limbs = List[UInt32]()
-        # The magnitude of Int.MIN does not fit an Int, so take it unsigned.
+        # The magnitude of Int.min does not fit an Int, so take it unsigned.
         var magnitude = UInt64(value) if value >= 0 else UInt64(0) - UInt64(
             value
         )
@@ -195,7 +195,7 @@ struct BigInt(Absable, Comparable, Copyable, Movable, Writable):
                 top += 1
             value = Float64(top)
             var rest = shift
-            while rest > 0 and value < Float64.MAX:
+            while rest > 0 and value < Float64.max:
                 var step = min(rest, 60)
                 value *= Float64(1 << step)
                 rest -= step

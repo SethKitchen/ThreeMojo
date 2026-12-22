@@ -437,7 +437,7 @@ def _parse_optional(parser: _Parser, word: String) -> List[_Match]:
                 return out^
     if word.byte_length() == 1:
         return out^
-    var equals = word.find("=")
+    var equals = word.find("=").or_else(-1)
     if equals >= 0:
         var head = String(word[byte=:equals])
         var tail = String(word[byte = equals + 1 :])
@@ -483,7 +483,7 @@ def _parse_optional(parser: _Parser, word: String) -> List[_Match]:
                         out.append(_Match(index, name, "\x00", "", False))
     if len(out) > 0:
         return out^
-    if _negative_number(word) or word.find(" ") >= 0:
+    if _negative_number(word) or " " in word:
         return out^
     out.append(_Match(-1, word, "\x00", "", False))
     return out^
@@ -1345,7 +1345,7 @@ struct _Folders(Movable):
         """Refuse a folder whose name no longer names its descriptor."""
         for index in range(1, len(self.keys)):
             var key = self.keys[index]
-            var cut = key.rfind("/")
+            var cut = key.rfind("/").or_else(-1)
             var parent = String(key[byte=:cut]) if cut >= 0 else String()
             var name = String(key[byte = cut + 1 :])
             var current = stat_at(self.find(parent), name, False)

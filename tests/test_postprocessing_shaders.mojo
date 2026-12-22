@@ -897,9 +897,9 @@ def test_the_god_ray_sizes_steps_and_sun() raises:
     # A Float32 product of 16777217 is 16777216, one pixel short.
     assert_equal(god_rays_size(16777217, 1), 16777217)
     with assert_raises(contains="does not fit"):
-        _ = god_rays_size(Int.MAX, 1)
+        _ = god_rays_size(Int.max, 1)
     with assert_raises(contains="does not fit"):
-        _ = god_rays_size(Int.MIN, 1.5)
+        _ = god_rays_size(Int.min, 1.5)
     with assert_raises(contains="does not fit"):
         _ = god_rays_size(1, nan[DType.float32]())
     near(god_rays_step(1, 1), 1.0 / 6.0)

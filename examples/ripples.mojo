@@ -5,7 +5,7 @@
 
 """A computed ripple field plays across a turning sphere.
 
-    mojo run -I . examples/ripples.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/ripples.mojo [path.png]
 
 The page is GPU computation. `GPUComputationRenderer` steps one float
 image with a fragment shader. Each frame the image becomes the sphere's

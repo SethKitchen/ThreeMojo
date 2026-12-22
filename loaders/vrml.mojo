@@ -663,7 +663,7 @@ def _intensity(value: VrmlValue) raises -> UInt8:
     if not plain:
         raise Error("VRML: a pixel value that three.js reads by its exponent")
     # A magnitude at 2^63 is a multiple of 2048, so the byte is zero.
-    if not (abs(v) < Float64(Int.MAX)):
+    if not (abs(v) < Float64(Int.max)):
         return UInt8(0)
     var whole = Int(trunc(v))
     return UInt8(((whole % 256) + 256) % 256)
@@ -934,7 +934,7 @@ struct _Builder(Movable):
                 sky_color = _numbers(field)
         var object = Object3D()
         object.name = name
-        object.render_order = Int.MIN
+        object.render_order = Int.min
         var index = self.add_object(object^, VRML_GROUP, -1, -1, scene)
         var group = self.model.objects[index].node
         var radius = Float64(VRML_BACKGROUND_RADIUS.value)
@@ -1985,7 +1985,7 @@ def parse_vrml(
         Error: If the text has no `#VRML V2.0`, and for anything
             `parse_vrml_text` or `vrml_scene` refuses.
     """
-    if text.find("#VRML V2.0") < 0:
+    if "#VRML V2.0" not in text:
         raise Error("VRML: only version 2.0 is read")
     return vrml_scene(
         parse_vrml_text(text), scene, assets, resource_path, parent

@@ -1347,11 +1347,11 @@ def test_model_nodes() raises:
         with assert_raises():
             decompose_onto(node, flat, "test")
     var infinite = Matrix4()
-    infinite.elements[12] = Float32.MAX * 2
+    infinite.elements[12] = Float32.max * 2
     with assert_raises():
         decompose_onto(node, infinite, "test")
     assert_equal(authored_color(1, 0.5, 0, "test").g, 128)
-    for bad in [Float64(-0.5), Float64(1.5), Float64.MAX * 2 - Float64.MAX * 2]:
+    for bad in [Float64(-0.5), Float64(1.5), Float64.max * 2 - Float64.max * 2]:
         with assert_raises():
             _ = authored_color(bad, 0, 0, "test")
     with assert_raises():

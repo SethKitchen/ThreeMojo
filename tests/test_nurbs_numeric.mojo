@@ -43,8 +43,8 @@ def test_binomial_edges_symmetry_and_exact_integer_oracles() raises:
     near(k_over_i(1029, 514), 1.429820686498904e308, 2e-14)
     assert_equal(k_over_i(1030, 515), inf[DType.float64]())
     # The overflow exit makes an otherwise impractical count bounded by Float64.
-    assert_equal(k_over_i(Int.MAX, Int.MAX // 2), inf[DType.float64]())
-    assert_equal(k_over_i(Int.MAX, 1), Float64(Int.MAX))
+    assert_equal(k_over_i(Int.max, Int.max // 2), inf[DType.float64]())
+    assert_equal(k_over_i(Int.max, 1), Float64(Int.max))
 
 
 def test_polynomial_padding_does_not_multiply_infinity_by_zero() raises:
@@ -508,7 +508,7 @@ def test_basis_derivative_factors_do_not_overflow_an_integer() raises:
 
 def test_exact_overflow_thresholds_at_several_orders() raises:
     # Each top value is the largest n with math.comb(n, order) <= the exact
-    # integer value of Float64.MAX, found independently by integer binary search.
+    # integer value of Float64.max, found independently by integer binary search.
     var orders: List[Int] = [19, 32, 64, 128, 256, 514]
     var tops: List[Int] = [
         132784659504925514,

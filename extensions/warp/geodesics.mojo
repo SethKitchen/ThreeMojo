@@ -346,7 +346,7 @@ def sky_direction[
 __async def _view_chunk[
     M: AnalyticMetric
 ](
-    metric: Pointer[M, ImmutAnyOrigin],
+    metric: Pointer[M, ImmAnyOrigin],
     observer: Vector4,
     columns: Int,
     rows: Int,
@@ -422,7 +422,7 @@ def passenger_view[
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _view_chunk(
-                Pointer(to=metric).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=metric).unsafe_origin_cast[ImmAnyOrigin](),
                 observer,
                 columns,
                 rows,

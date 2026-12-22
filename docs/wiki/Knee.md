@@ -103,7 +103,7 @@ Stature must lie in 1.2 m through 2.5 m. `Sex` must be `MALE` or `FEMALE`. `Body
 `examples/knee.mojo` draws a close view of one six foot male right knee and writes `out/knee.png`. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/knee.mojo out/knee.png
+.venv/bin/mojo run --num-threads 1 -I . examples/knee.mojo out/knee.png
 ```
 
 The connected-leg figures live on [Leg](Leg).

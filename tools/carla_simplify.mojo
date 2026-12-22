@@ -757,10 +757,10 @@ def _indice_mapping(collapses: List[_C], count: Int) raises -> List[Int]:
     if len(origin) > 0:
         for index in range(len(origin)):
             mapping[origin[index]] = dest[index]
-        var guard = 0
+        var rounds = 0
         while True:
-            guard += 1
-            if guard > count + 2:
+            rounds += 1
+            if rounds > count + 2:
                 raise Error("collapse map does not settle")
             var rhs = List[Int]()
             for index in range(len(origin)):

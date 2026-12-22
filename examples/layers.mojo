@@ -5,7 +5,7 @@
 
 """Sheen, a thin film and a stretched highlight, side by side.
 
-    mojo run -I . examples/layers.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/layers.mojo [path.png]
 
 The page is Materials. The left sphere is cloth: a pink sheen on a dark
 base. The middle sphere is a metal under a thin film, so its color shifts

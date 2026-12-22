@@ -198,9 +198,9 @@ Area costs must be finite and at least 1. Both the setter and the read boundary 
 
 Each queue push and pop costs O(log n) for n pending entries. This change does not speed up graph construction or spatial queries. [Lane endpoint corrections](CARLA-maps#lane-endpoints) retain dead-end topology and keep backward traversal on its starting road.
 
-Run `mojo run -I . bench/carla_search_queue_bench.mojo` to compare queue operations at 100, 1,000 and 10,000 entries. This benchmark excludes map lookup and geometry work. The tests compare complete generated paths with linear-selection references. The route reference uses the same zero-heuristic policy. A separate all-pairs oracle checks that route costs are minimum.
+Run `mojo run --num-threads 1 -I . bench/carla_search_queue_bench.mojo` to compare queue operations at 100, 1,000 and 10,000 entries. This benchmark excludes map lookup and geometry work. The tests compare complete generated paths with linear-selection references. The route reference uses the same zero-heuristic policy. A separate all-pairs oracle checks that route costs are minimum.
 
-Run `mojo run -I . bench/carla_route_search_bench.mojo` to compare complete searches on generated sparse and wide-frontier graphs with 100, 1,000 and 10,000 nodes. Graph construction is outside the timed region. Both searches must return the same path.
+Run `mojo run --num-threads 1 -I . bench/carla_route_search_bench.mojo` to compare complete searches on generated sparse and wide-frontier graphs with 100, 1,000 and 10,000 nodes. Graph construction is outside the timed region. Both searches must return the same path.
 
 ## Search budgets
 
@@ -256,13 +256,13 @@ These limits do not bound graph construction, map localization, mesh building, o
 
 ```sh
 cc -shared -fPIC -O2 bench/navigation_allocations.c -o /tmp/navigation_allocations.so
-mojo build -I . bench/carla_navigation_budget_bench.mojo -o /tmp/navigation_budget_bench
+mojo build --num-threads 1 -I . bench/carla_navigation_budget_bench.mojo -o /tmp/navigation_budget_bench
 LD_PRELOAD=/tmp/navigation_allocations.so /tmp/navigation_budget_bench /tmp/navigation_allocations.so
 ```
 
 The complete-search comparison in `bench/carla_route_search_bench.mojo` supplies explicit sufficient budgets for its existing 10,000-node workloads. It still checks every output node against the former linear-selection search.
 
 
-Run `mojo run -I . bench/carla_navigation_headroom_bench.mojo` to measure the default policy on the project fixtures. The route measurements used 1,072 queries over the town, long-road, and two-lane fixtures. Their maxima were 7 records, 7 expansions, 2 heap entries, 7 pops, and 8 edges. Across 384 sampled mesh queries, the maxima were 389 records, 375 expansions, 180 heap entries, 481 pops, and 1,309 edges.
+Run `mojo run --num-threads 1 -I . bench/carla_navigation_headroom_bench.mojo` to measure the default policy on the project fixtures. The route measurements used 1,072 queries over the town, long-road, and two-lane fixtures. Their maxima were 7 records, 7 expansions, 2 heap entries, 7 pops, and 8 edges. Across 384 sampled mesh queries, the maxima were 389 records, 375 expansions, 180 heap entries, 481 pops, and 1,309 edges.
 
 These measurements establish headroom for these fixtures only.

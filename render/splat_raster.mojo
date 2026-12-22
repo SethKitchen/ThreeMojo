@@ -460,7 +460,7 @@ def rasterize_splats(
             band_of.append(band)
     var reach = List[Int32](length=count * 2, fill=0)
     var counts = List[Int](length=runs * bands, fill=0)
-    var splats_at = splats.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    var splats_at = splats.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
     var band_at = band_of.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var reach_at = reach.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var count_at = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
@@ -538,7 +538,7 @@ def rasterize_splats(
 
 
 def _band_reach(
-    splats: Pointer[ProjectedSplat, ImmutAnyOrigin],
+    splats: Pointer[ProjectedSplat, ImmAnyOrigin],
     band_of: MutPointer[Int, MutAnyOrigin],
     height: Int,
     reach: MutPointer[Int32, MutAnyOrigin],
@@ -574,7 +574,7 @@ def _band_reach(
 
 
 __async def _band_reach_task(
-    splats: Pointer[ProjectedSplat, ImmutAnyOrigin],
+    splats: Pointer[ProjectedSplat, ImmAnyOrigin],
     band_of: MutPointer[Int, MutAnyOrigin],
     height: Int,
     reach: MutPointer[Int32, MutAnyOrigin],
@@ -642,7 +642,7 @@ __async def _band_place_task(
 
 __async def _splat_band(
     target: MutPointer[RenderTarget, MutAnyOrigin],
-    splats: Pointer[ProjectedSplat, ImmutAnyOrigin],
+    splats: Pointer[ProjectedSplat, ImmAnyOrigin],
     members: MutPointer[Int, MutAnyOrigin],
     count: Int,
     errors: MutPointer[String, MutAnyOrigin],
@@ -709,10 +709,10 @@ def _splat_low(value: Float32, floor_at: Int) -> Int:
         The column or row the walk starts at, or past the image.
     """
     var index = pixel_index(value, False)
-    if index == Int.MIN:
+    if index == Int.min:
         return floor_at
-    if index == Int.MAX:
-        return Int.MAX
+    if index == Int.max:
+        return Int.max
     return max(index - 1, floor_at)
 
 
@@ -727,10 +727,10 @@ def _splat_high(value: Float32, ceil_at: Int) -> Int:
         The column or row the walk ends at, or before the image.
     """
     var index = pixel_index(value, True)
-    if index == Int.MAX:
+    if index == Int.max:
         return ceil_at
-    if index == Int.MIN:
-        return Int.MIN
+    if index == Int.min:
+        return Int.min
     return min(index + 1, ceil_at)
 
 
@@ -786,13 +786,13 @@ def splat_rows(splat: ProjectedSplat) -> Tuple[Int, Int]:
     Returns:
         The first and the last row of its quad, with a row of margin at
         each end, as `rasterize_splat` takes them. An edge that is not
-        finite, or that does not fit in an integer, is `Int.MAX` or
-        `Int.MIN`, past every row.
+        finite, or that does not fit in an integer, is `Int.max` or
+        `Int.min`, past every row.
     """
     var reach = splat_reach(splat)
     return (
-        _splat_low(splat.y - reach[1], Int.MIN),
-        _splat_high(splat.y + reach[1], Int.MAX),
+        _splat_low(splat.y - reach[1], Int.min),
+        _splat_high(splat.y + reach[1], Int.max),
     )
 
 
@@ -1015,7 +1015,7 @@ def _blend_row(
             scissor.
     """
     # The row is inside the target, so it is read and written unchecked.
-    var depth = target.depth.unsafe_ptr().unsafe_offset(y * target.width)
+    var row = y * target.width
     var first = left
     while first <= right:
         var alphas = splat_alphas(splat, first, y)
@@ -1029,10 +1029,10 @@ def _blend_row(
             if not alpha > 0:
                 continue
             if not splat_depth_passes(
-                target.depth_mode, splat.depth, depth[unsafe_offset=x]
+                target.depth_mode, splat.depth, target.depth.unsafe_get(row + x)
             ):
                 continue
-            blend_splat_pixel(target, y * target.width + x, splat, alpha)
+            blend_splat_pixel(target, row + x, splat, alpha)
         first += SPLAT_LANES
 
 

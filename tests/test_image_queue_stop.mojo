@@ -46,7 +46,7 @@ def test_stale_observation_cannot_claim_after_stop() raises:
 
 
 def test_terminal_claims_do_not_wrap_at_signed_limit() raises:
-    var count = Int.MAX
+    var count = Int.max
     var next = UInt64(count) - 1
     var pointer = Pointer(to=next).unsafe_origin_cast[MutAnyOrigin]()
     assert_equal(_claim_decode(pointer), UInt64(count) - 1)
@@ -114,7 +114,7 @@ def _join_catch_workers[
     for _ in range(2):
         group.create_task(
             _decode_worker(
-                Pointer(to=source).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=source).unsafe_origin_cast[ImmAnyOrigin](),
                 next,
                 count,
                 results,

@@ -804,8 +804,8 @@ struct Ray(ImplicitlyCopyable):
         # have |center-origin|/radius < 725. Their pre-narrowing coordinate
         # error is below 2^-28*radius + u*abs(exact_coordinate).
         var scale = projection * projection + norm_sq * radius_sq
-        var guard = 0.0000019073486328125 * scale
-        if discriminant < -guard:
+        var margin = 0.0000019073486328125 * scale
+        if discriminant < -margin:
             return None
         # q has at most gamma_5 relative error; r^2 is exact. Sixteen
         # neighboring binary64 values enclose the origin-side uncertainty.
@@ -814,7 +814,7 @@ struct Ray(ImplicitlyCopyable):
             - bitcast[DType.uint64](radius_sq)
             + UInt64(16)
         )
-        if unlikely(not discriminant > guard or boundary <= UInt64(32)):
+        if unlikely(not discriminant > margin or boundary <= UInt64(32)):
             var precise = self._intersect_sphere_fallback(sphere)
             if not precise.found:
                 return None
@@ -858,15 +858,15 @@ struct Ray(ImplicitlyCopyable):
         var discriminant = projection * projection - norm * outside
         # 32u bounds the complete quadratic evaluation, including rounded
         # coordinate differences. This is a filter, never a hit tolerance.
-        var guard = 0.000000000000003552713678800501 * (
+        var margin = 0.000000000000003552713678800501 * (
             projection * projection + norm * (distance + radius)
         )
-        if discriminant < -guard:
+        if discriminant < -margin:
             return False
         # A certified crossing with a forward projection already meets the
         # half-line. Only a backward projection needs the origin-side filter
         # to distinguish a containing sphere from one behind the ray.
-        if discriminant > guard:
+        if discriminant > margin:
             if projection >= 0:
                 return True
             var boundary = (

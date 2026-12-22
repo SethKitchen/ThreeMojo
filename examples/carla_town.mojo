@@ -5,7 +5,7 @@
 
 """A CARLA town in four weathers, seen by an RGB camera behind a car.
 
-    mojo run -I . examples/carla_town.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/carla_town.mojo [path.png]
 
 The page is CARLA rendering. The town is `assets/carla/town.xodr`: a road
 with sidewalks that meets a junction, with a traffic light, a stop sign

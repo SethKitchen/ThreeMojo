@@ -160,16 +160,16 @@ def test_a_thrower_throws_knives_that_a_guard_blocks() raises:
     assert_equal(len(arena.battle.knives), 0)
     # A guard blocks the next.
     arena.battle.foes[0].brain.timer = 0
-    var guard = no_input()
-    guard.guard = True
-    arena.run(1.2, guard)
+    var held = no_input()
+    held.guarding = True
+    arena.run(1.2, held)
     assert_almost_equal(arena.battle.fighter.health, 478, atol=1e-3)
     assert_true(holds_text(popup_texts(arena.battle), "BLOCKED"))
     # A knife thrown wide falls.
     var blow = arena.battle.foes[0].fighter.blow()
     var wide = Vector3(5, 1, 0)
     arena.battle.knives.append(Knife(wide, Vector3(1, 0, 0), wide, 0, blow, 0))
-    arena.run(1.5, guard)
+    arena.run(1.5, held)
     assert_equal(len(arena.battle.knives), 0)
 
 

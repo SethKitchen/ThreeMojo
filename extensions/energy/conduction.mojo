@@ -128,9 +128,9 @@ struct LayeredWall(Copyable, Movable):
             initial.is_valid(), "A wall's initial temperature must be valid"
         )
         self.step = dt
-        self.capacity = [0.0]
-        self.conductance = List[Float64]()
-        self.depth = [0.0]
+        var capacity: List[Float64] = [0.0]
+        var conductance = List[Float64]()
+        var depth: List[Float64] = [0.0]
         var x = 0.0
         for i in range(len(construction.layers)):  # pragma: no branch
             ref layer = construction.layers[i]
@@ -148,11 +148,14 @@ struct LayeredWall(Copyable, Movable):
             var dx = thickness / Float64(count)
             for _ in range(count):  # pragma: no branch
                 var half = rho_c * dx / 2
-                self.capacity[len(self.capacity) - 1] += half
-                self.capacity.append(half)
-                self.conductance.append(k / dx)
+                capacity[len(capacity) - 1] += half
+                capacity.append(half)
+                conductance.append(k / dx)
                 x += dx
-                self.depth.append(x)
+                depth.append(x)
+        self.capacity = capacity^
+        self.conductance = conductance^
+        self.depth = depth^
         self.temperature = List[Float64](
             length=len(self.capacity), fill=initial.kelvin
         )

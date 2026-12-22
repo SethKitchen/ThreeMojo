@@ -163,7 +163,7 @@ def test_optical_depth_revalidates_public_settings_without_changing_grid() raise
     # All floor coordinates are zero, even for the large invalid resolution.
     var offset = density.cell * 0.25
     var first_cell = density.low + Vector3(offset, offset, offset)
-    for resolution in [Int(0), -1, 3, 65, Int.MAX // 2 + 1]:
+    for resolution in [Int(0), -1, 3, 65, Int.max // 2 + 1]:
         density.resolution = resolution
         with assert_raises(contains="cells"):
             _ = density.optical_depth(first_cell, right)
@@ -238,7 +238,7 @@ def test_density_sample_count_checks_before_integer_conversion() raises:
     var limit_bits = UInt32((8 * size_of[Int]() + 126) << 23)
     var below = bitcast[DType.float32](limit_bits - 1)
     var limit = bitcast[DType.float32](limit_bits)
-    assert_equal(_checked_density_samples(below), Int.MAX - (Int.MAX >> 24))
+    assert_equal(_checked_density_samples(below), Int.max - (Int.max >> 24))
     for refused in [
         nan[DType.float32](),
         inf[DType.float32](),

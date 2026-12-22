@@ -196,6 +196,7 @@ Understand why.
 - [Why scans become building models](Why-scans-become-building-models)
 - [The CUDA teardown hang](The-CUDA-teardown-hang)
 - [The Mojo compiler hang](The-Mojo-compiler-hang)
+- [Mojo compiler faults](Mojo-compiler-faults)
 
 ## Where the pages live
 

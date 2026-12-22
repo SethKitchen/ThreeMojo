@@ -122,7 +122,7 @@ def _check(
     )
     # Four channels, and four bytes a float sample. A side of 2^31 wraps
     # `width * height * 4` to zero, so an empty buffer looks complete.
-    if width > (Int.MAX // 16) // height:
+    if width > (Int.max // 16) // height:
         raise Error("EXR export: the image is larger than this port writes")
     if count != width * height * 4:
         raise Error(

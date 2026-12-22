@@ -27,7 +27,8 @@ def _fixed(value: Float64) -> String:
         fraction += "0"
     text = String(parts[0]) + "." + String(fraction[byte=0:3])
     while text.byte_length() < 8:
-        text = " " + text
+        var padded = " " + text
+        text = padded^
     return text
 
 
@@ -38,7 +39,8 @@ def _atom(name: String, residue: String, seq: Int, x: Float64) -> String:
         field += " "
     var seq_text = String(seq)
     while seq_text.byte_length() < 4:
-        seq_text = " " + seq_text
+        var padded = " " + seq_text
+        seq_text = padded^
     return (
         "ATOM      1  "
         + field

@@ -192,7 +192,7 @@ def test_the_command_prints_the_names_and_refuses_bad_use() raises:
     var failed = _cli(missing^)
     assert_equal(failed.status, 1)
     assert_true(failed.errors.startswith("carla_town_paths:"))
-    assert_true(failed.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in failed.errors)
     _remove(root)
 
 
@@ -295,9 +295,9 @@ def test_drive_runs_each_batch_and_skips_a_file() raises:
         + "exported 1 of 1 materials\n0 not exported\n",
     )
     var text = Path(log).read_text()
-    assert_true(text.find("-gltf\n") >= 0)
-    assert_true(text.find("A/B.uasset\n") >= 0)
-    assert_true(text.find("A/Red.uasset\n") >= 0)
+    assert_true("-gltf\n" in text)
+    assert_true("A/B.uasset\n" in text)
+    assert_true("A/Red.uasset\n" in text)
     Path(root + "/raw_town/A/B.gltf").write_text("kept")
     var again = List[String]()
     again.append("drive")

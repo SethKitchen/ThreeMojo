@@ -219,10 +219,10 @@ def _count(value: Float64, what: String) raises -> Int:
         Error: If it is not a whole number of zero or more, or it does
             not fit in an integer.
     """
-    # `Float64(Int.MAX)` rounds up to 2^63. A value at or above it does
+    # `Float64(Int.max)` rounds up to 2^63. A value at or above it does
     # not fit, and `Int` of it is not the number.
     var whole = (
-        value >= 0 and value < Float64(Int.MAX) and floor(value) == value
+        value >= 0 and value < Float64(Int.max) and floor(value) == value
     )
     if not whole:
         raise Error("IES: " + what + " is not a whole number")
@@ -439,7 +439,7 @@ def ies_byte(value: Float64) -> UInt8:
     var scaled = min(value * 255, 255)
     # The positive side is held at 255. Only a large negative product, or
     # negative infinity, sits at or past 2^63.
-    if scaled < -Float64(Int.MAX):
+    if scaled < -Float64(Int.max):
         return 0
     var whole = Int(scaled)
     return UInt8(((whole % 256) + 256) % 256)

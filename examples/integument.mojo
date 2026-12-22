@@ -5,7 +5,7 @@
 
 """One connected stature-scaled leg, as skin and hair.
 
-    mojo run -I . examples/integument.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/integument.mojo [path.png]
 
 The page is Integument. A six-foot male right leg stands as a skin
 envelope with short thigh and calf hair.

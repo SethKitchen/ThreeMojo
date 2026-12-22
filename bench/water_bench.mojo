@@ -5,7 +5,7 @@
 
 """Measure persistent Clearwater frames on the CPU (#300).
 
-    mojo run -I . bench/water_bench.mojo [frames]
+    mojo run --num-threads 1 -I . bench/water_bench.mojo [frames]
 
 It builds one `WaterScene` with the page's settings. For each image size
 it draws warm-up frames, then times each frame's `advance` and `draw`

@@ -5,7 +5,7 @@
 
 """One connected stature-scaled leg, with bones and vessels.
 
-    mojo run -I . examples/vessels.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/vessels.mojo [path.png]
 
 The page is Vessels. A six-foot male right leg stands with bones, knee
 tissues, arteries and veins.

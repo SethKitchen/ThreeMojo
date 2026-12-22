@@ -306,7 +306,7 @@ def generate_range(a: Int, b: Int) raises -> List[Int]:
         low = b
         high = a
     # `high - low` overflows when the ends are too far apart.
-    if low < 0 and high > Int.MAX + low:
+    if low < 0 and high > Int.max + low:
         raise Error("A generated range is larger than this port walks")
     if high - low > _MAX_GENERATED_RANGE - 1:
         raise Error("A generated range is larger than this port walks")

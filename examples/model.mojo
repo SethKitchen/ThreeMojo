@@ -5,7 +5,7 @@
 
 """A cube loaded from a Wavefront OBJ file, then turned.
 
-    mojo run -I . examples/model.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/model.mojo [path.png]
 
 `assets/cube.obj` is eight corners and six quads. `read_obj` turns that
 into a BufferGeometry. After that it is an ordinary mesh.

@@ -266,14 +266,14 @@ def test_a_solver_iteration_count_this_port_cannot_run_is_refused() raises:
     world.velocity_iterations = 16777217
     with assert_raises(contains="larger than this port"):
         world.step(Duration(H, SECOND))
-    world.velocity_iterations = Int.MAX
+    world.velocity_iterations = Int.max
     with assert_raises(contains="larger than this port"):
         world.step(Duration(H, SECOND))
     world.velocity_iterations = 10
     world.position_iterations = 16777217
     with assert_raises(contains="larger than this port"):
         world.step(Duration(H, SECOND))
-    world.position_iterations = Int.MAX
+    world.position_iterations = Int.max
     with assert_raises(contains="larger than this port"):
         world.step(Duration(H, SECOND))
     assert_false(

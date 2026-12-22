@@ -268,13 +268,13 @@ def _shade_groom_into(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _shade_task(
-                Pointer(to=groom).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=groom).unsafe_origin_cast[ImmAnyOrigin](),
                 look,
-                Pointer(to=lights).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=lights).unsafe_origin_cast[ImmAnyOrigin](),
                 camera,
                 ambient,
                 colors.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                Pointer(to=optical_depths).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=optical_depths).unsafe_origin_cast[ImmAnyOrigin](),
                 task * strands // tasks,
                 (task + 1) * strands // tasks,
             )
@@ -283,13 +283,13 @@ def _shade_groom_into(
 
 
 __async def _shade_task(
-    groom: Pointer[HairGroom, ImmutAnyOrigin],
+    groom: Pointer[HairGroom, ImmAnyOrigin],
     look: HairLook,
-    lights: Pointer[List[HairLight], ImmutAnyOrigin],
+    lights: Pointer[List[HairLight], ImmAnyOrigin],
     camera: Vector3,
     ambient: Vector3,
     colors: MutPointer[Float32, MutAnyOrigin],
-    optical_depths: Pointer[List[Float32], ImmutAnyOrigin],
+    optical_depths: Pointer[List[Float32], ImmAnyOrigin],
     first: Int,
     past: Int,
 ):

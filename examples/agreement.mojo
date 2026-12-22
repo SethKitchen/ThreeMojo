@@ -5,7 +5,7 @@
 
 """The agreement of two readers who measure the same tumors.
 
-    mojo run -I . examples/agreement.mojo [out/agreement.png]
+    mojo run --num-threads 1 -I . examples/agreement.mojo [out/agreement.png]
 
 The page is Diagnostic tests. The data are the volumes of 40 synthetic
 tumors in milliliters, by reader A and by reader B, of

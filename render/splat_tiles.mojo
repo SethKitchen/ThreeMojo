@@ -153,7 +153,7 @@ def splat_tile_box(
 
 
 def _count_run(
-    splats: Pointer[ProjectedSplat, ImmutAnyOrigin],
+    splats: Pointer[ProjectedSplat, ImmAnyOrigin],
     boxes: MutPointer[Int32, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -185,7 +185,7 @@ def _count_run(
 
 
 __async def _count_task(
-    splats: Pointer[ProjectedSplat, ImmutAnyOrigin],
+    splats: Pointer[ProjectedSplat, ImmAnyOrigin],
     boxes: MutPointer[Int32, MutAnyOrigin],
     width: Int,
     height: Int,
@@ -297,7 +297,7 @@ def bin_splats(
     var runs = max(1, min(workers, count // SPLAT_TILE_RUN))
     var boxes = List[Int32](length=count * 4, fill=0)
     var counts = List[Int](length=runs * tiles, fill=0)
-    var splats_at = splats.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    var splats_at = splats.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
     var box_at = boxes.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     var count_at = counts.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin]()
     if runs == 1:

@@ -87,7 +87,7 @@ def _skip_until(text: String, at: Int, marker: String) raises -> Int:
         Error: If the marker is absent.
     """
     var rest = String(text[byte=at:])
-    var found = rest.find(marker)
+    var found = rest.find(marker).or_else(-1)
     if found < 0:
         raise Error("unclosed XML marker")
     return at + found + marker.byte_length()
@@ -403,7 +403,7 @@ def _read_town(text: String) raises -> Town:
     var size = text.byte_length()
     while at < size:
         var rest = String(text[byte=at:])
-        var mark = rest.find("<")
+        var mark = rest.find("<").or_else(-1)
         if mark < 0:
             break
         at += mark
@@ -821,7 +821,7 @@ def repository() raises -> String:
     for _ in range(8):
         if Path(directory + "/assets/carla/town.xodr").exists():
             return directory
-        var slash = directory.rfind("/")
+        var slash = directory.rfind("/").or_else(-1)
         if slash <= 0:
             break
         var parent = String(directory[byte=:slash])

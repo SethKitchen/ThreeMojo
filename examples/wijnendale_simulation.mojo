@@ -5,7 +5,7 @@
 
 """A day at Wijnendale Castle: the sun, the shadows, the moat and the wind.
 
-    mojo run -I . examples/wijnendale_simulation.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/wijnendale_simulation.mojo [path.png]
 
 The page is Castle analysis. The example draws the castle each hour from 09:00
 to 18:00 local time on 19 October 2026 and writes the pictures as an animated
@@ -108,10 +108,12 @@ def _fixed(value: Float64, places: Int) -> String:
     if places > 0:
         var digits = String(scaled % scale)
         while digits.byte_length() < places:
-            digits = "0" + digits
+            var padded = "0" + digits
+            digits = padded^
         text += "." + digits
     if value < 0.0 and scaled > 0:
-        text = "-" + text
+        var padded = "-" + text
+        text = padded^
     return text
 
 
@@ -125,7 +127,8 @@ def _left(text: String, width: Int) -> String:
     """Return a text padded on the left to a width."""
     var padded = text
     while padded.byte_length() < width:
-        padded = " " + padded
+        var widened = " " + padded
+        padded = widened^
     return padded
 
 

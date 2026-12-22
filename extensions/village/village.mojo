@@ -794,8 +794,8 @@ struct Village(Movable):
         meadow.lots.extend(lots.copy())
         self.meadow = Meadow(scene, assets, renderer, meadow)
         ref ground = meadow.ground
-        self.houses = List[StandingHouse]()
-        self.doors = Doors()
+        var houses = List[StandingHouse]()
+        var doors = Doors()
         var looks = house_looks(assets, SURFACE_TEXELS, 17)
         self.looks = looks
         for index in range(len(parameters.houses)):
@@ -805,8 +805,10 @@ struct Village(Movable):
             )
             # `house_model` gives every house a front door.
             for hinge in standing.hinges:  # pragma: no branch
-                self.doors.add(hinge, standing.interior.doorways[hinge.door])
-            self.houses.append(standing^)
+                doors.add(hinge, standing.interior.doorways[hinge.door])
+            houses.append(standing^)
+        self.doors = doors^
+        self.houses = houses^
         self.props = stand_props(scene, assets, looks, parameters.props, ground)
         self.shore = stand_shore(
             scene, assets, looks, parameters.shore, ground, meadow.lots

@@ -144,11 +144,11 @@ def table_words(source: String) raises -> List[UInt64]:
     Raises:
         Error: If the table is missing or malformed.
     """
-    var start = source.find(_TABLE_START)
+    var start = source.find(_TABLE_START).or_else(-1)
     if start < 0:
         raise Error("accepted sRGB table was not found")
     start += _TABLE_START.byte_length()
-    var end = source.find("]", start)
+    var end = source.find("]", start).or_else(-1)
     if end < 0:
         raise Error("accepted sRGB table was not found")
     return output_words(String(source[byte=start:end]))
@@ -505,7 +505,7 @@ def main() raises:
         var option = argument
         var value = String()
         var has_value = False
-        var equals = argument.find("=")
+        var equals = argument.find("=").or_else(-1)
         if argument.startswith("--") and equals >= 0:
             option = String(argument[byte=:equals])
             value = String(argument[byte = equals + 1 :])
@@ -552,6 +552,5 @@ def main() raises:
     except error:
         print("Fixture verification failed: " + String(error), file=stderr)
         exit(2)
-        return
     print(report[0])
     exit(0 if report[1] and not diagnose else 1)

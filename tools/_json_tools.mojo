@@ -419,7 +419,7 @@ struct JsonWriter(Movable):
         elif isinf(value):
             self.out += "Infinity" if value > 0 else "-Infinity"
         else:
-            # Mojo's own float text does not always read back exactly.
+            # Python writes some numbers in a different form, such as `1e-05`.
             try:
                 self.out += python_repr(value)
             except:

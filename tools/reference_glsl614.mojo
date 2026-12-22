@@ -39,7 +39,7 @@ from tools._sha256 import sha256_hex
 
 comptime U32 = 0xFFFFFFFF
 """The largest unsigned 32-bit value."""
-comptime MOJO_VERSION = "1.2.0 (2016d0cd)"
+comptime MOJO_VERSION = "1.3.0 (421b1046)"
 """The pinned Mojo toolchain. A regenerated catalog records this version."""
 comptime TOLERANCE = 2e-6
 """The absolute tolerance of each float32 lane."""
@@ -1776,7 +1776,8 @@ def hex4(value: Int) -> String:
     var out = String()
     var rest = value
     while rest > 0 or out.byte_length() < 4:
-        out = chr(Int(digits[rest & 15])) + out
+        var padded = chr(Int(digits[rest & 15])) + out
+        out = padded^
         rest >>= 4
     return out^
 
@@ -2368,7 +2369,8 @@ def two_digits(value: Int, width: Int = 2) -> String:
     """
     var out = String(value)
     while out.byte_length() < width:
-        out = "0" + out
+        var padded = "0" + out
+        out = padded^
     return out^
 
 
@@ -2891,7 +2893,7 @@ def parse_options(arguments: List[String]) -> Options:
         var name = word
         var value = String()
         var has_value = False
-        var equals = word.find("=")
+        var equals = word.find("=").or_else(-1)
         if word.startswith("--") and equals > 0:
             name = String(word[byte=:equals])
             value = String(word[byte = equals + 1 :])

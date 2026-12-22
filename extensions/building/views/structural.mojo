@@ -376,7 +376,7 @@ def _tributary(
                 samples.append(p)
     for s in range(len(samples)):  # pragma: no branch
         var best = 0
-        var best_distance = Float64.MAX
+        var best_distance = Float64.max
         for k in range(len(beams)):  # pragma: no branch
             ref member = model.members[beams[k]]
             var d = _plan_distance(
@@ -465,7 +465,7 @@ def structural_view(
         for _ in range(len(triangles) // 3):  # pragma: no branch
             owner.append(s)
     var member_element = List[ElementId]()
-    var lowest = Float64.MAX
+    var lowest = Float64.max
     for f in range(len(frames)):
         ref e = building.elements[frames[f]]
         if e.kind == COLUMN:

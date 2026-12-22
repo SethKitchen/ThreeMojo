@@ -6,7 +6,7 @@
 """The helical wheels of two antimicrobial peptides, with their hydrophobic
 moments.
 
-    mojo run -I . examples/helical_wheel.mojo [out/helical-wheel.png]
+    mojo run --num-threads 1 -I . examples/helical_wheel.mojo [out/helical-wheel.png]
 
 The page is Molecular structures. The left wheel is magainin 2, a peptide
 from the skin of the African clawed frog that kills bacteria. The right

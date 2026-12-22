@@ -136,7 +136,7 @@ struct MarchingCubes(Movable):
         )
         # Three floats a cell, for the normal cache and the palette. A
         # resolution near 2^21 wraps that product, so the field looks small.
-        if resolution > (Int.MAX // 3) // resolution // resolution:
+        if resolution > (Int.max // 3) // resolution // resolution:
             raise Error(
                 "A marching cubes field is larger than this port builds"
             )

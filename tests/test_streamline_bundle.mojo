@@ -279,11 +279,11 @@ def test_a_frame_must_be_one_streamline_can_run() raises:
     # A side wider than the file's 32-bit field is refused before the
     # values are counted.
     var wide = good.copy()
-    wide[1].width = Int(UInt32.MAX) + 1
+    wide[1].width = Int(UInt32.max) + 1
     with assert_raises(contains="must fill it"):
         bundle.add(constants, wide)
     var tall = good.copy()
-    tall[1].height = Int(UInt32.MAX) + 1
+    tall[1].height = Int(UInt32.max) + 1
     with assert_raises(contains="must fill it"):
         bundle.add(constants, tall)
     with assert_raises(contains="not tagged"):
@@ -381,7 +381,7 @@ def test_a_result_must_be_whole_and_finite() raises:
         _ = encode_result(colors, FrameSize(2, 2))
     # A width whose area would overflow is refused before it is multiplied.
     with assert_raises(contains="fill the result"):
-        _ = encode_result(colors, FrameSize(Int.MAX, 2))
+        _ = encode_result(colors, FrameSize(Int.max, 2))
 
 
 def main() raises:

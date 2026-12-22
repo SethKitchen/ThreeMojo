@@ -145,7 +145,7 @@ def reflect_in_water[
     )
     var was = scene.get(sky).visible
     _show(scene, sky, False)
-    var seen = Framebuffer(width, height, Color(0, 0, 0, 0))
+    var seen: Framebuffer
     try:
         seen = view.render(scene, assets, seen_by)
     finally:

@@ -47,7 +47,7 @@ struct Layers(Equatable, ImplicitlyCopyable, Writable):
         What `Lighting` resolves against when no camera is asking: every
         light, whatever layer it is on.
         """
-        return Layers(UInt32.MAX)
+        return Layers(UInt32.max)
 
     def set(mut self, layer: Int) raises:
         """Make `layer` the only layer in the set.

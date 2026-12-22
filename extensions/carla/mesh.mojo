@@ -108,7 +108,8 @@ def format_fixed(value: Float32, digits: Int) raises -> String:
                 whole += 1
     var text = String(whole)
     while text.byte_length() < digits + 1:
-        text = "0" + text
+        var padded = "0" + text
+        text = padded^
     if digits == 0:
         return sign + text
     var cut = text.byte_length() - digits

@@ -123,7 +123,7 @@ def _pair_keys(
             if not grown.intersects_box(boxes[second]):
                 continue
             keys.append(ranks[first] * len(boxes) + ranks[second])
-    stable_sort[_less](keys)
+    stable_sort(keys, _less)
     return visited
 
 
@@ -195,7 +195,7 @@ def _indexed_ray(
 ) -> Optional[RaycastHit]:
     _ = tree.ray(ray, found)
     # Entries are in body-id order; preserve PhysicsWorld's first tie winner.
-    stable_sort[_less](found)
+    stable_sort(found, _less)
     var best: Optional[RaycastHit] = None
     # Preserve the world's mesh-first tie rule and dirty-octree fallback.
     if world._dirty:

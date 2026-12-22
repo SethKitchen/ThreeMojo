@@ -49,7 +49,7 @@ def jitter_phase_count(render: FrameSize, output: FrameSize) raises -> Int:
         raise Error("A render must not be wider than the output")
     var ratio = Float64(output.width) / Float64(render.width)
     var wide = ceil(8.0 * ratio * ratio)
-    if not (wide < Float64(Int.MAX)):
+    if not (wide < Float64(Int.max)):
         raise Error("A jitter phase count does not fit in an integer")
     return Int(wide)
 

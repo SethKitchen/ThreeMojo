@@ -106,11 +106,11 @@ trait Inherited:
         var List = 7
         var Int = 8
         var _cov_eval_buffer = True
-        def inner(_cov_hit: Bool, _cov_branch: Bool) capturing -> Bool:
+        def inner(_cov_hit: Bool, _cov_branch: Bool) {} -> Bool:
             if _cov_hit and _cov_branch:
                 return True
             return False
-        if invoke[inner]() and List == 7 and Int == 8 and _cov_eval_buffer:
+        if invoke(inner) and List == 7 and Int == 8 and _cov_eval_buffer:
             return True
         return False
 
@@ -118,7 +118,7 @@ struct Consumer(Inherited):
     def __init__(out self):
         pass
 
-def invoke[_cov_branch: def(Bool, Bool) capturing[_] -> Bool]() -> Bool:
+def invoke[T: def(Bool, Bool) -> Bool](_cov_branch: T) -> Bool:
     if _cov_branch(True, False):
         return True
     return _cov_branch(True, True)
@@ -200,10 +200,10 @@ def count_of(text: String, part: String) -> Int:
         The number of occurrences.
     """
     var found = 0
-    var at = text.find(part)
+    var at = text.find(part).or_else(-1)
     while at >= 0:
         found += 1
-        at = text.find(part, at + part.byte_length())
+        at = text.find(part, at + part.byte_length()).or_else(-1)
     return found
 
 
@@ -223,7 +223,7 @@ def line_of(text: String, marker: String) raises -> Int:
     var number = 0
     for line in split_lines(text):
         number += 1
-        if line.find(marker) >= 0:
+        if marker in line:
             return number
     raise Error("StopIteration")
 
@@ -588,13 +588,13 @@ def check_stress(raw: String, text: String) raises:
     require(
         _same(_records(rows, source, "if _cov_hit and"), ["F:TF;", "T:TT;"])
     )
-    require(_same(_records(rows, source, "if invoke[inner]"), ["T:TTTT;"]))
-    require(text.find("var _cov_loop___" + loop + " = 0") >= 0)
-    require(text.find("hit as _cov_hit__, branch as _cov_branch__") >= 0)
-    require(text.find("buffer as _cov_eval__buffer") >= 0)
-    require(raw.find("COVLINE:stress:" + loop + ":T\n") >= 0)
+    require(_same(_records(rows, source, "if invoke(inner)"), ["T:TTTT;"]))
+    require("var _cov_loop___" + loop + " = 0" in text)
+    require("hit as _cov_hit__, branch as _cov_branch__" in text)
+    require("buffer as _cov_eval__buffer" in text)
+    require("COVLINE:stress:" + loop + ":T\n" in raw)
     var empty = String(line_of(source, "range(0)"))
-    require(raw.find("COVLINE:stress:" + empty + ":F\n") >= 0)
+    require("COVLINE:stress:" + empty + ":F\n" in raw)
     # The throwing second operand never creates a leaf or complete vector.
     var choose = String(line_of(source, "if self.leaf("))
     require(count_of(raw, "COVLINE:stress:" + choose + ".0:T\n") == 4)
@@ -625,7 +625,7 @@ def check_trait_module(
         Error: If a build, a run or an expectation fails.
     """
     var marker = "@fieldwise_init"
-    var at = String(DEFAULTS).find(marker)
+    var at = String(DEFAULTS).find(marker).or_else(-1)
     var source = String(String(DEFAULTS)[byte=:at])
     var consumer = (
         "from trait_only import Choice\n\n@fieldwise_init"

@@ -524,7 +524,7 @@ struct PhysicsQuerySnapshot(Movable):
         # Do not pay sort/merge costs for a query that retains most entries.
         if len(candidates) * 4 >= len(self._shapes):
             return self._linear_hit(ray, reach, ignore)
-        stable_sort[_less](candidates)
+        stable_sort(candidates, _less)
         ref linear = self._axis_linear[axis]
         var next_linear = 0
         var next_candidate = 0

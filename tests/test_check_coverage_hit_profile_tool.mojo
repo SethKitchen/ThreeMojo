@@ -30,8 +30,8 @@ def _stdout() -> String:
     """Return a passing two-test summary."""
     return (
         "Running 2 tests for fixture.mojo\n"
-        "    PASS [ 1.000 ] test_phase\n"
-        "    PASS [ 1.000 ] test_vectors\n"
+        "    pass [ 1.000 ] test_phase\n"
+        "    pass [ 1.000 ] test_vectors\n"
         "Summary [ 2.000 ] 2 tests run: 2 passed , 0 failed , 0 skipped\n"
     )
 
@@ -99,7 +99,7 @@ def test_a_missing_vector_is_refused() raises:
     var streams = _streams()
     var cold = streams["aot-hits\ncold"]
     var needle = "COVEVAL2:cached:3:F:TF;\n"
-    var cut = cold.find(needle)
+    var cut = cold.find(needle).or_else(-1)
     var head = String(cold[byte=:cut])
     var tail = String(cold[byte = cut + needle.byte_length() :])
     streams["aot-hits\ncold"] = head + tail
@@ -172,13 +172,10 @@ def test_the_adapter_command_stays_in_the_repository() raises:
     var text = "\n".join(command)
     assert_equal(command[0], "env")
     assert_true(
-        text.find(
-            "/opt/mojo\nrun\n-I\n/repo\n/repo/tools/coverage_hit_aot.mojo\n"
-        )
-        >= 0
+        "/opt/mojo\nrun\n-I\n/repo\n/repo/tools/coverage_hit_aot.mojo\n" in text
     )
-    assert_true(text.find("-I\n/repo\nidentity.mojo\n") >= 0)
-    assert_true(text.find("--\n/opt/mojo\nrun\n") >= 0)
+    assert_true("-I\n/repo\nidentity.mojo\n" in text)
+    assert_true("--\n/opt/mojo\nrun\n" in text)
     assert_equal(command[len(command) - 1], "argument with spaces")
     var root = absolute_path(".")
     var compiler = absolute_path(".venv/bin/mojo")

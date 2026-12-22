@@ -5,7 +5,7 @@
 
 """A furnished floor of homes, cut away above its ceiling.
 
-    mojo run -I . examples/interiors.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/interiors.mojo [path.png]
 
 The page is Floor plans and interiors. The tower's shaft holds homes. The
 render view draws the storeys up to the first shaft storey, so the plan,

@@ -412,10 +412,10 @@ def crt_light(mut frame: RenderTarget, settings: FilterSettings):
         settings: The CRT's settings.
     """
 
-    def pixel(view: LightView, x: Int, y: Int) capturing -> FloatColor:
+    def pixel(view: LightView, x: Int, y: Int) {imm} -> FloatColor:
         return crt_pixel(view, x, y, settings)
 
-    replace_light[pixel](frame)
+    replace_light(frame, pixel)
 
 
 # --- radialBlur --------------------------------------------------------------
@@ -506,10 +506,10 @@ def radial_blur_light(mut frame: RenderTarget, settings: FilterSettings):
         settings: The radial blur's settings.
     """
 
-    def pixel(view: LightView, x: Int, y: Int) capturing -> FloatColor:
+    def pixel(view: LightView, x: Int, y: Int) {imm} -> FloatColor:
         return radial_blur_pixel(view, x, y, settings)
 
-    replace_light[pixel](frame)
+    replace_light(frame, pixel)
 
 
 # --- BilateralBlurNode -------------------------------------------------------

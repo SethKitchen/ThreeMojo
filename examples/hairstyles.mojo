@@ -5,7 +5,7 @@
 
 """One woman in every hairstyle.
 
-    mojo run -I . examples/hairstyles.mojo [path.png] [quality] [turn]
+    mojo run --num-threads 1 -I . examples/hairstyles.mojo [path.png] [quality] [turn]
 
 The page is Head. The same head wears each named style, left to right
 and top to bottom: grown, layered, mohawk, long, ponytail, bun, high

@@ -488,7 +488,7 @@ def test_a_ply_with_faces_needs_whole_triangles() raises:
         _ = export_ply(scene, assets)
     # A point cloud has no faces, and needs none.
     var text = as_text(export_ply(scene, assets, exclude_index=True))
-    assert_equal(text.find("element face"), -1)
+    assert_equal(text.find("element face").or_else(-1), -1)
     assert_true(text.endswith("1 1 0\n\n"))
     write_ply("out/cloud.ply", scene, assets, exclude_index=True)
     assert_equal(read_ply("out/cloud.ply").vertex_count(), 4)

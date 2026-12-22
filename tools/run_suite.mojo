@@ -83,7 +83,7 @@ struct _Cursor:
 
     def word(mut self, word: String) -> Bool:
         """Take `word` when it comes next."""
-        if self.text.find(word, self.at) == self.at:
+        if self.text.find(word, self.at).or_else(-1) == self.at:
             self.at += word.byte_length()
             return True
         return False
@@ -151,10 +151,10 @@ def strip_color(text: String) -> String:
 
 
 struct Result(Copyable, Movable):
-    """One `PASS`, `FAIL` or `SKIP` record."""
+    """One `pass`, `fail` or `skip` record."""
 
     var status: String
-    """`PASS`, `FAIL` or `SKIP`."""
+    """`pass`, `fail` or `skip`."""
     var milliseconds: Float64
     """The test's time."""
     var name: String
@@ -164,7 +164,7 @@ struct Result(Copyable, Movable):
         """Make a record.
 
         Args:
-            status: `PASS`, `FAIL` or `SKIP`.
+            status: `pass`, `fail` or `skip`.
             milliseconds: The test's time.
             name: The test's name.
         """
@@ -174,7 +174,7 @@ struct Result(Copyable, Movable):
 
 
 def parse_result(line: String) -> Optional[Result]:
-    """Read `PASS [ 2000.245 ] test_name` at the start of a line.
+    """Read `pass [ 2000.245 ] test_name` at the start of a line.
 
     Args:
         line: One line without color codes.
@@ -185,7 +185,7 @@ def parse_result(line: String) -> Optional[Result]:
     var cursor = _Cursor(line)
     _ = cursor.spaces()
     var status = String()
-    for word in ["PASS", "FAIL", "SKIP"]:
+    for word in ["pass", "fail", "skip"]:
         if cursor.word(word):
             status = word
             break
@@ -386,16 +386,16 @@ def result_errors(output: String) -> List[String]:
         var result = parse_result(line)
         if result:
             var status = result.value().status
-            if status == "PASS":
+            if status == "pass":
                 passed_records += 1
-            elif status == "FAIL":
+            elif status == "fail":
                 failed_records += 1
             else:
                 skipped_records += 1
             result_lines.append(number)
         number += 1
     if failed_records > 0:
-        errors.append("one or more test results report FAIL")
+        errors.append("one or more test results report fail")
     if len(headers) != 1 or len(summaries) != 1:
         errors.append("expected one complete TestSuite header and summary")
         return errors^
@@ -467,7 +467,8 @@ def fixed(value: Float64) -> String:
     var hundredths = Int(value * 100.0 + 0.5)
     var fraction = String(hundredths % 100)
     if hundredths % 100 < 10:
-        fraction = "0" + fraction
+        var padded = "0" + fraction
+        fraction = padded^
     return String(hundredths // 100) + "." + fraction
 
 
@@ -628,7 +629,6 @@ def main() raises:
     except error:
         print("run_suite:", error, file=stderr)
         exit(2)
-        return
     var outcome = run(options)
     print(outcome[1], end="")
     exit(outcome[0])

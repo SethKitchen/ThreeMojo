@@ -5,7 +5,7 @@
 
 """An override material paints every sphere but one.
 
-    mojo run -I . examples/override.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/override.mojo [path.png]
 
 The page is Renderer hooks and material flags. The scene's override is a
 normal material, so two spheres show which way they face. The middle

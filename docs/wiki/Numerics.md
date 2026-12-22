@@ -95,7 +95,7 @@ A `Matrix3x3` holds a 3 by 3 matrix in the first 9 of 16 SIMD lanes, row by row.
 
 ## Use accurate elementary functions
 
-The Float64 `exp` of Mojo 1.2 is off by up to about 3e-11 near -70, and so is a fractional power, which takes it. `log2` is off by about 1e-9. `log` and `expm1` are exact to the last place, so `elementary` builds on them:
+The Float64 `log2` of Mojo 1.3 is off by about 1e-9, and `exp2` is off by up to 46 units in the last place. In Mojo 1.2, `exp` was off by up to about 3e-11 near -70, and so was a fractional power. Mojo 1.3 corrected `exp`. `elementary` keeps one result on each toolchain, so it builds on `log` and `expm1`, which are accurate to the last place:
 
 - `precise_exp(x)` reduces x by ln 2 in two parts, after Cody and Waite, and takes `expm1` of the rest. It gives 0 below -708 and infinity above 709.
 - `precise_power(x, p)` gives `x^p` for an x of 0 or more. At x = 0 it gives 0, 1 or infinity by the sign of p.
@@ -140,21 +140,21 @@ var axes = spread.principal()
 
 ## Sort by a key
 
-`ascending_order(keys)` gives the indexes of the keys from the least, and `descending_order(keys)` gives them from the largest. `sorted_values(values)` gives a sorted copy. `order_by[before](count)` sorts the indexes from 0 by a comparison of indexes, for keys that are not numbers.
+`ascending_order(keys)` gives the indexes of the keys from the least, and `descending_order(keys)` gives them from the largest. `sorted_values(values)` gives a sorted copy. `order_by(count, before)` sorts the indexes from 0 by a comparison of indexes, for keys that are not numbers.
 
 Each sort is the stable merge sort of `math.sort_utils`, so equal keys keep their order. The survival curves, the rank tests, the slice stacks and the faces of a mesh take their order from them.
 
 ## Search along one variable
 
-`bisect[below](low, high, steps)` finds where a test changes between two ends. The test must hold below the change and fail above it. Each step halves the bracket, so 60 steps reach the last place of a bracket of order 1.
+`bisect(low, high, steps, below)` finds where a test changes between two ends. The test must hold below the change and fail above it. Each step halves the bracket, so 60 steps reach the last place of a bracket of order 1.
 
-`golden_minimum[cost](low, high, steps)` finds the least of a cost with one minimum between two ends. Each step keeps 0.618 of the bracket and evaluates the cost once. To find the largest value, negate the cost.
+`golden_minimum(low, high, steps, cost)` finds the least of a cost with one minimum between two ends. Each step keeps 0.618 of the bracket and evaluates the cost once. To find the largest value, negate the cost.
 
 ```mojo
-def below(x: Float64) capturing -> Bool:
+def below(x: Float64) {} -> Bool:
     return x * x < 2.0
 
-var root = bisect[below](0.0, 2.0, 60)
+var root = bisect(0.0, 2.0, 60, below)
 ```
 
 Both give the middle of the last bracket. The test and the cost run in order, so a fit can start each call from the last fit. The equilibrium temperatures of chemistry, the isoelectric point, the Weibull shape, and the T1, IVIM and negative binomial fits use them.

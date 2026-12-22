@@ -16,7 +16,7 @@ from math.finite import require_finite
 from std.math import sqrt
 
 # The most entries a fill walks, and the largest matrix order. A longer
-# fill does not finish: `range` of `Int.MAX` never ends.
+# fill does not finish: `range` of `Int.max` never ends.
 comptime MAX_VECTOR_ENTRIES = 16777216
 
 

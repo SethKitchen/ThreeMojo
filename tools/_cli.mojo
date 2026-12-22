@@ -128,7 +128,7 @@ def parse_command_line(
             unknown.append(word)
             continue
         var value = Optional[String]()
-        var equals = word.find("=")
+        var equals = word.find("=").or_else(-1)
         var key = word
         if equals >= 0:
             key = String(word[byte=:equals])
@@ -231,7 +231,7 @@ def absolute_path(path: String) raises -> String:
         if name == "" or name == ".":
             continue
         if name == "..":
-            var slash = resolved.rfind("/")
+            var slash = resolved.rfind("/").or_else(-1)
             var parent = String(resolved[byte = : max(slash, 1)])
             resolved = parent
             continue

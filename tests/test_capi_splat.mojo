@@ -19,7 +19,7 @@ from core.gaussian_splat_utils import (
     write_color_bytes,
     write_covariance,
 )
-from std.memory import Layout
+from std.memory import Layout, OpaquePointer, alloc
 from std.pathlib import Path
 from std.testing import (
     TestSuite,
@@ -105,7 +105,7 @@ comptime TOMATOES = 445409
 def _plain() raises -> Handle:
     """Make an app with no scan, as a browser's first frame has."""
     var app = SplatApp(WIDTH, HEIGHT)
-    var slot = alloc(Layout[SplatApp](count=1)).unsafe_leak()
+    var slot = alloc(Layout[SplatApp](length=1)).unsafe_leak()
     slot.unsafe_write(app^)
     return Handle(unsafe_from_address=Int(slot))
 
@@ -187,7 +187,7 @@ def _info(app: Handle, which: SplatInfo) -> Int:
 
 def _hash(app: Handle) -> UInt64:
     """Draw the app, and return the 64-bit FNV-1a hash of the frame."""
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var hash = UInt64(14695981039346656037)
     for index in range(FRAME_BYTES):
         var byte = UInt64(bytes.unsafe_offset(index).unsafe_load())
@@ -247,7 +247,7 @@ def test_an_app_has_its_size_and_a_background_before_a_scan() raises:
     var app = _plain()
     assert_equal(tm_width(app), Int32(WIDTH))
     assert_equal(tm_height(app), Int32(HEIGHT))
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     for pixel in range(WIDTH * HEIGHT):
         assert_equal(bytes.unsafe_offset(pixel * 4).unsafe_load(), BACKGROUND.r)
         assert_equal(
@@ -650,7 +650,7 @@ def test_the_same_steps_draw_the_same_picture() raises:
 def test_the_splats_show_in_the_frame_and_the_turn_moves_them() raises:
     var app = _plain()
     _state(app)[].load_geometry(_line())
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var red = 0
     for pixel in range(WIDTH * HEIGHT):
         if bytes.unsafe_offset(pixel * 4).unsafe_load() > UInt8(60):
@@ -932,7 +932,7 @@ def test_null_handles_and_buffers_are_ignored() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(POINTER_DOWN), Int32(1), Int32(1), Int32(0))
     tm_step(empty, Int32(16000))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
     assert_equal(tm_resize(empty, Int32(32), Int32(32)), Int32(1))

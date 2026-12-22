@@ -48,7 +48,7 @@ def cube_depth_texture(
     require_positive(
         size, "A cube depth texture needs a face of one texel at least"
     )
-    if size > (Int.MAX // FACE_COUNT) // size:
+    if size > (Int.max // FACE_COUNT) // size:
         raise Error("A cube depth texture is larger than this port builds")
     var face_length = size * size
     if len(depths) != FACE_COUNT * face_length:

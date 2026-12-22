@@ -165,7 +165,7 @@ def test_a_changed_clipping_plane_count_is_refused() raises:
     material.clip_plane_count = MAX_CLIPPING_PLANES + 1
     with assert_raises(contains="larger than this port"):
         _ = material.clipping_planes()
-    material.clip_plane_count = Int.MAX
+    material.clip_plane_count = Int.max
     with assert_raises(contains="larger than this port"):
         _ = material.clipping_planes()
     material.clip_plane_count = 1
@@ -243,10 +243,10 @@ def test_a_materials_planes_need_local_clipping() raises:
     assert_true(_lit(renderer.render(scene, assets, _camera()), 2, 2))
     renderer.local_clipping_enabled = True
     # The union: kept only where x > 0 and y > 0, the upper right.
-    var union = renderer.render(scene, assets, _camera())
-    assert_true(_lit(union, 13, 2))
-    assert_false(_lit(union, 2, 2))
-    assert_false(_lit(union, 13, 13))
+    var combined = renderer.render(scene, assets, _camera())
+    assert_true(_lit(combined, 13, 2))
+    assert_false(_lit(combined, 2, 2))
+    assert_false(_lit(combined, 13, 13))
 
 
 def test_clip_intersection_keeps_what_is_in_front_of_any_plane() raises:

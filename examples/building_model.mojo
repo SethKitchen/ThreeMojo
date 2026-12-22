@@ -5,7 +5,7 @@
 
 """A small two-storey building model, cut away above its ground floor.
 
-    mojo run -I . examples/building_model.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/building_model.mojo [path.png]
 
 The page is Building model. `assemble` builds the model from two storey
 plans. A window, a door, a column and a beam are added. The render view

@@ -632,11 +632,11 @@ def _fixture_rows(
     var rows = List[Tuple[List[UInt32], String]]()
     var at = 0
     while True:
-        var start = text.find(marker + "(", at)
+        var start = text.find(marker + "(", at).or_else(-1)
         if start < 0:
             break
-        var open = text.find("[", start)
-        var close = text.find("]", open)
+        var open = text.find("[", start).or_else(-1)
+        var close = text.find("]", open).or_else(-1)
         var between = String(
             text[byte = start + marker.byte_length() + 1 : open]
         ).strip()
@@ -649,7 +649,7 @@ def _fixture_rows(
             if digits:
                 words.append(UInt32(Int(String(digits))))
         var after = String(text[byte = close + 1 :])
-        var end = after.find(")")
+        var end = after.find(")").or_else(-1)
         var expectation = String(String(after[byte=:end]).strip())
         if expectation.startswith(","):
             expectation = String(String(expectation[byte=1:]).strip())
@@ -660,9 +660,13 @@ def _fixture_rows(
                 ).strip()
             )
         if expectation.startswith("Float64("):
-            end = after.find(")", after.find("Float64(") + 8)
+            end = after.find(
+                ")", after.find("Float64(").or_else(-1) + 8
+            ).or_else(-1)
             expectation = String(
-                String(after[byte = after.find("Float64(") + 8 : end]).strip()
+                String(
+                    after[byte = after.find("Float64(").or_else(-1) + 8 : end]
+                ).strip()
             )
         rows.append((words^, expectation))
         at = close + 1

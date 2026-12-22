@@ -197,7 +197,7 @@ def test_reused_clipping_matches_reference_vertices_bit_for_bit() raises:
         Plane(Vector3(0, 1, 0), 1),
         Plane(Vector3(0, -1, 0), 1),
     ]
-    var union: List[Plane] = [
+    var combined: List[Plane] = [
         Plane(Vector3(1, 0, 0), 0),
         Plane(Vector3(0, 1, 0), 0),
         Plane(Vector3(1, 1, 0), -0.25),
@@ -208,7 +208,7 @@ def test_reused_clipping_matches_reference_vertices_bit_for_bit() raises:
         if mode % 2 == 1:
             sides = box.copy()
         if mode >= 2:
-            any_of = union.copy()
+            any_of = combined.copy()
         for i in range(len(values)):
             for j in range(len(values)):
                 for k in range(len(values)):

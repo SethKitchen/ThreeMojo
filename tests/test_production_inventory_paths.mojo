@@ -56,7 +56,7 @@ def _excluded(relative: String) -> Bool:
     var rest = relative
     var first = True
     while rest != "":
-        var cut = rest.find("/")
+        var cut = rest.find("/").or_else(-1)
         var part = rest
         if cut >= 0:
             part = String(rest[byte=:cut])

@@ -53,15 +53,15 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="focal length"):
         check_display(bad)
     bad = DisplaySettings()
-    bad.bokeh_scale = Float32.MAX * 2
+    bad.bokeh_scale = Float32.max * 2
     with assert_raises(contains="finite"):
         check_display(bad)
     bad = DisplaySettings()
-    bad.focus_distance = Length(Float32.MAX * 2, METER)
+    bad.focus_distance = Length(Float32.max * 2, METER)
     with assert_raises(contains="finite"):
         check_display(bad)
     bad = DisplaySettings()
-    bad.focal_length = Length(Float32.MAX * 2, METER)
+    bad.focal_length = Length(Float32.max * 2, METER)
     with assert_raises(contains="finite"):
         check_display(bad)
     with assert_raises(contains="focal length"):

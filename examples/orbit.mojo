@@ -5,7 +5,7 @@
 
 """A sphere whose place is a quaternion turning a Vector3.
 
-    mojo run -I . examples/orbit.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/orbit.mojo [path.png]
 
 The orbit is not a parented node. Each frame rotates an offset vector and
 writes the result as a position. That is Vector3 and Quaternion doing the

@@ -1111,7 +1111,7 @@ def _data_uri_bytes(
     uri: String, limit: Int = MAX_GLTF_BUFFER_BYTES
 ) raises -> List[UInt8]:
     """Return the bytes of a `data:` URI, which must be base64."""
-    var comma = uri.find(",")
+    var comma = uri.find(",").or_else(-1)
     require_non_negative(comma, "glTF: a data URI without a comma")
     var header = _slice(uri, 0, comma)
     if not header.endswith(";base64"):
@@ -1173,7 +1173,7 @@ def _uri_bytes(
     larger than `limit` is refused before it is read."""
     if uri.startswith("data:"):
         return _data_uri_bytes(uri, limit)
-    if uri.find(":") >= 0:
+    if ":" in uri:
         raise Error("glTF: only a data URI or a relative path is read: " + uri)
     var decoded = _percent_decoded(uri)
     var resolved = confined_path(directory, decoded, "glTF")

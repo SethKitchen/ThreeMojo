@@ -5,7 +5,7 @@
 
 """Six fighters, one for each fighting style, fight the air in a row.
 
-    mojo run -I . examples/fighting_styles.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/fighting_styles.mojo [path.png]
 
 The page is Village combat. From the left: hand to hand, the sword, the
 axe, the mace, magic and archery. Each fighter presses its style's

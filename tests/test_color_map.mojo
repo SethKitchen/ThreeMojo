@@ -284,7 +284,7 @@ def test_a_changed_color_table_step_count_is_refused() raises:
         _ = lut.get_color(0.5)
     with assert_raises(contains="larger than this port"):
         _ = lut.canvas_pixels()
-    lut.n = Int.MAX
+    lut.n = Int.max
     with assert_raises(contains="larger than this port"):
         _ = lut.canvas_pixels()
     lut.n = 1000
@@ -454,7 +454,7 @@ def test_refusals() raises:
     with assert_raises(contains="larger than this port"):
         _ = Lut(RAINBOW, 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = Lut(RAINBOW, Int.MAX)
+        _ = Lut(RAINBOW, Int.max)
     var lut = Lut(RAINBOW, 8)
     with assert_raises(contains="finite"):
         lut.set_min(nan[DType.float64]())

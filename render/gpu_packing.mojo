@@ -729,7 +729,7 @@ def flatten_into(
         for index in range(count):
             _write_corner(dest, index * FLOATS_PER_VERTEX, corners[index])
         return
-    var source = corners.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    var source = corners.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
     var group = TaskGroup()
     for band in range(bands):
         group.create_task(
@@ -772,10 +772,8 @@ def join_corners(frame: Frame, workers: Int = 0) -> List[RasterVertex]:
     for band in range(bands):
         group.create_task(
             _join_band(
-                frame.corners.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin](),
-                frame.surfaces.unsafe_ptr().unsafe_origin_cast[
-                    ImmutAnyOrigin
-                ](),
+                frame.corners.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
+                frame.surfaces.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin](),
                 whole.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 band * count // bands,
                 (band + 1) * count // bands,
@@ -789,8 +787,8 @@ def join_corners(frame: Frame, workers: Int = 0) -> List[RasterVertex]:
 
 
 __async def _join_band(
-    corners: Pointer[Corner, ImmutAnyOrigin],
-    surfaces: Pointer[Surface, ImmutAnyOrigin],
+    corners: Pointer[Corner, ImmAnyOrigin],
+    surfaces: Pointer[Surface, ImmAnyOrigin],
     whole: MutPointer[RasterVertex, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -810,7 +808,7 @@ comptime _FLATTEN_GRAIN = 4096
 
 
 __async def _flatten_band(
-    corners: Pointer[RasterVertex, ImmutAnyOrigin],
+    corners: Pointer[RasterVertex, ImmAnyOrigin],
     dest: MutPointer[Float32, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -1680,15 +1678,15 @@ def _tile_span(
     var across = ceildiv(width, TILE)
     var down = ceildiv(height, TILE)
     var at = triangle * 4
-    var low_x = Int.MAX
-    var high_x = Int.MIN
-    var low_y = Int.MAX
-    var high_y = Int.MIN
+    var low_x = Int.max
+    var high_x = Int.min
+    var low_y = Int.max
+    var high_y = Int.min
     var all_finite = True
-    var min_fx = Float32.MAX
-    var max_fx = -Float32.MAX
-    var min_fy = Float32.MAX
-    var max_fy = -Float32.MAX
+    var min_fx = Float32.max
+    var max_fx = -Float32.max
+    var min_fy = Float32.max
+    var max_fy = -Float32.max
     for corner in range(3):
         ref v = corners[triangle * 3 + corner]
         if isfinite(v.x) and isfinite(v.y):

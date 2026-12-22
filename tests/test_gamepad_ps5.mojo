@@ -1703,7 +1703,7 @@ def _report(line: String) -> List[UInt8]:
     """
     from tests._gamepad_hid_script import hex_bytes
 
-    var start = line.find(" ") + 1
+    var start = line.find(" ").or_else(-1) + 1
     return hex_bytes(String(line[byte=start:]))
 
 

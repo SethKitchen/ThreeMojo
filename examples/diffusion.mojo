@@ -6,7 +6,7 @@
 """A synthetic diffusion MRI of the head phantom, with an ADC map and a
 computed image at a higher b-value.
 
-    mojo run -I . examples/diffusion.mojo [out/diffusion.png]
+    mojo run --num-threads 1 -I . examples/diffusion.mojo [out/diffusion.png]
 
 The page is Medical imaging. One axial slice of the head phantom is on 128
 voxels of 1.56 mm. Each tissue has a signal S0 and an ADC: the brain 0.75,

@@ -48,7 +48,12 @@ and `js_float32_text` now check that their text reads back, and
 `js_linear_to_srgb` moved into the file. The 256 accepted sRGB words did not
 change. A third
 [source successor record](fixtures/srgb-source-successor-round-trip.json)
-chains from the 1.2 source to the current source.
+chains from the 1.2 source to the source that checks its text.
+
+The Mojo 1.3.0 port removed the read-back check from
+`loaders/js_number.mojo`, because the text of 1.3 always reads back. The 256 accepted sRGB words did not change. A fourth
+[source successor record](fixtures/srgb-source-successor-mojo-1-3.json)
+chains to the current source.
 
 The manifest binds the reviewed current source. It still rejects any
 other whole-file change, even when the table is unchanged. The fixture tests

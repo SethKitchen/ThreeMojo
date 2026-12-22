@@ -9,7 +9,7 @@ from core.extent import positive_extent
 from render.framebuffer import Framebuffer
 
 # `XCreateSimpleWindow` takes a `c_int` for each side.
-comptime NATIVE_WINDOW_MAX = Int(Int32.MAX)
+comptime NATIVE_WINDOW_MAX = Int(Int32.max)
 
 
 def require_window_size(width: Int, height: Int) raises:
@@ -47,7 +47,7 @@ def require_native_window_size(width: Int, height: Int) raises:
     require_window_size(width, height)
     if width > NATIVE_WINDOW_MAX or height > NATIVE_WINDOW_MAX:
         raise Error("A window's size does not fit in a native integer")
-    if width > (Int.MAX // 4) // height:
+    if width > (Int.max // 4) // height:
         raise Error("A window is larger than this port stores")
 
 

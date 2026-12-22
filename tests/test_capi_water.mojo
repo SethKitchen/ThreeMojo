@@ -14,7 +14,7 @@ from extensions.water.upload import FRAME_FLOATS
 from extensions.water.resolution import SpectrumResolution
 from extensions.water.view import FRAME
 from std.math import inf
-from std.memory import Layout
+from std.memory import Layout, OpaquePointer, alloc
 from std.pathlib import Path
 from std.testing import (
     TestSuite,
@@ -100,7 +100,7 @@ def _make() raises -> Handle:
 def _plain() raises -> Handle:
     """Make an app whose photograph could not be read, as in a browser."""
     var app = WaterApp(WIDTH, HEIGHT, NO_FILE)
-    var slot = alloc(Layout[WaterApp](count=1)).unsafe_leak()
+    var slot = alloc(Layout[WaterApp](length=1)).unsafe_leak()
     slot.unsafe_write(app^)
     return Handle(unsafe_from_address=Int(slot))
 
@@ -122,7 +122,7 @@ def _state(app: Handle) -> Pointer[WaterApp, MutUntrackedOrigin]:
 
 def _hash(app: Handle) -> UInt64:
     """Draw the app, and return the 64-bit FNV-1a hash of the frame."""
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var hash = UInt64(14695981039346656037)
     for index in range(FRAME_BYTES):
         var byte = UInt64(bytes.unsafe_offset(index).unsafe_load())
@@ -167,7 +167,7 @@ def test_an_app_has_its_size_and_an_opaque_picture() raises:
     var app = _make()
     assert_equal(tm_width(app), Int32(WIDTH))
     assert_equal(tm_height(app), Int32(HEIGHT))
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var brightest = 0
     var darkest = 255
     for pixel in range(WIDTH * HEIGHT):
@@ -223,7 +223,7 @@ def test_one_long_step_runs_the_steps_it_holds() raises:
 
 def test_a_very_long_step_counts_only_a_tenth_of_a_second() raises:
     var app = _make()
-    tm_step(app, Int32.MAX)
+    tm_step(app, Int32.max)
     assert_equal(
         _state(app)[].water.steps, LONGEST_MICROSECONDS // STEP_MICROSECONDS
     )
@@ -658,7 +658,7 @@ def test_null_handles_and_buffers_are_ignored() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(POINTER_DOWN), Int32(1), Int32(1), Int32(0))
     tm_step(empty, Int32(STEP_MICROSECONDS))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
     assert_equal(tm_asset(empty, no_bytes, Int32(4)), Int32(1))

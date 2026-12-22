@@ -5,7 +5,7 @@
 
 """Wijnendale Castle in a landscape of mountains, woods and lakes.
 
-    mojo run -I . examples/wijnendale_landscape.mojo [path.png] [WIDTH] [HEIGHT] [EYE_X EYE_Y EYE_Z TARGET_X TARGET_Y TARGET_Z]
+    mojo run --num-threads 1 -I . examples/wijnendale_landscape.mojo [path.png] [WIDTH] [HEIGHT] [EYE_X EYE_Y EYE_Z TARGET_X TARGET_Y TARGET_Z]
 
 The page is Landscape. The castle, the water and the ground are one scene:
 

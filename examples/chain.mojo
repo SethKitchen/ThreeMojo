@@ -5,7 +5,7 @@
 
 """A chain of parented cubes waving, each an earlier index in the array.
 
-    mojo run -I . examples/chain.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/chain.mojo [path.png]
 
 The scene graph is a flat array. A parent is always an earlier node. This
 file is five children in a row, so turning the first carries the rest.

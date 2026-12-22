@@ -1149,7 +1149,7 @@ The tests check these results:
 - Written files check signed and 32-bit values, one frame without offsets, frames that go down, offsets that are z, and sagittal frames. A malformed file is refused for each check of the reader.
 - A DVH plot of 101 by 101 pixels puts each gray line, its frame and each curve at the right pixels. A grid past the top dose draws no line of dose.
 - On doses of 1 to 5 Gy, D20 is 5 Gy, D21 is 4 Gy and V3 is three voxels. The gEUD is the mean at a = 1, the root mean square at 2 and the harmonic mean at -1. A voxel of no dose makes the gEUD 0 at a = -10.
-- The gEUD refines each power by one Newton step on `log`. The Float64 `exp` of Mojo 1.2 is off by up to 1.2e-11 near x = -30, and by 2.8e-13 near 0. A fractional power is off as much, and `log` is exact to the last digit. Without the step, the gEUD of the tumor at a = -10 was off by 1.4e-12.
+- The gEUD refines each power by one Newton step on `log`. The Float64 `exp` of Mojo 1.2 was off by up to 1.2e-11 near x = -30, and by 2.8e-13 near 0. A fractional power was off as much, and `log` was exact to the last digit. On Mojo 1.2 without the step, the gEUD of the tumor at a = -10 was off by 1.4e-12. Mojo 1.3 corrected `exp`, and the step stays.
 - dicompyler-core 0.5.6 gives the tumor of the fixtures the same volume, mean, V20 and V40. Its D values are in bins of 1 cGy. Each is the low end of its step of the curve, rounded up to a bin. This module gives the high end of the step. dicompyler-core gave no volume to the ring, which has one plane. That check is not part of the test suite.
 - A 12-bit signed value masks and extends its sign: `0xF800` reads as -2048.
 - A volume cut into slices, written, read and stacked gives the same values and spacing.

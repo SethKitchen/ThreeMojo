@@ -487,7 +487,7 @@ def test_a_removed_node_is_not_drawn_hit_lit_or_exported() raises:
     assert_true(renderer.render(scene, assets, camera).get_pixel(4, 4).r > 0)
     assert_equal(len(ray.intersect_mesh(scene, assets, 0)), 1)
     assert_true(scene.light_shown(scene.lights[0]))
-    assert_true(export_obj(scene, assets).find("v ") >= 0)
+    assert_true("v " in export_obj(scene, assets))
     scene.remove(node)
     scene.remove(lamp)
     scene.update()
@@ -495,12 +495,14 @@ def test_a_removed_node_is_not_drawn_hit_lit_or_exported() raises:
     assert_equal(image.get_pixel(4, 4).r, renderer.background.r)
     assert_equal(len(ray.intersect_mesh(scene, assets, 0)), 0)
     assert_false(scene.light_shown(scene.lights[0]))
-    assert_equal(export_obj(scene, assets).find("v "), -1)
+    assert_equal(export_obj(scene, assets).find("v ").or_else(-1), -1)
     var json = object_to_json(scene, assets)
-    assert_equal(json.find('"type":"Mesh"'), -1)
-    assert_equal(json.find("DirectionalLight"), -1)
+    assert_equal(json.find('"type":"Mesh"').or_else(-1), -1)
+    assert_equal(json.find("DirectionalLight").or_else(-1), -1)
     var gltf = export_gltf(scene, assets)
-    assert_equal(String(unsafe_from_utf8=gltf.document).find('"mesh"'), -1)
+    assert_equal(
+        String(unsafe_from_utf8=gltf.document).find('"mesh"').or_else(-1), -1
+    )
 
 
 def test_a_removed_node_is_not_animated() raises:
@@ -862,9 +864,9 @@ def test_a_group_and_user_data_round_trip_through_scene_json() raises:
     scene.node(holder).user_data.set_json("spawn", '{"x": 1, "tags": ["a"]}')
     scene.node(holder).user_data.set_boolean("solid", True)
     var json = object_to_json(scene, Assets())
-    assert_true(json.find('"type":"Group"') >= 0)
+    assert_true('"type":"Group"' in json)
     assert_true(
-        json.find('"userData":{"spawn":{"x":1,"tags":["a"]},"solid":true}') >= 0
+        '"userData":{"spawn":{"x":1,"tags":["a"]},"solid":true}' in json
     )
     var back = Scene()
     var assets = Assets()
@@ -893,8 +895,13 @@ def test_user_data_is_written_as_gltf_extras() raises:
     _ = scene.add(Object3D())
     scene.node(node).user_data.set_number("hp", 3)
     var text = String(unsafe_from_utf8=export_gltf(scene, Assets()).document)
-    assert_true(text.find('"extras":{"hp":3}') >= 0)
-    assert_equal(text.find('"extras"', text.find('"extras"') + 1), -1)
+    assert_true('"extras":{"hp":3}' in text)
+    assert_equal(
+        text.find('"extras"', text.find('"extras"').or_else(-1) + 1).or_else(
+            -1
+        ),
+        -1,
+    )
 
 
 def main() raises:

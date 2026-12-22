@@ -99,7 +99,7 @@ def test_each_role_knows_its_name_and_style() raises:
         _ = PartyMind(PartyRole(4))
     var nothing = still_intent()
     assert_true(nothing.attack == FREE)
-    assert_false(nothing.guard)
+    assert_false(nothing.guarding)
 
 
 def test_each_role_has_its_spot() raises:
@@ -197,20 +197,20 @@ def test_a_tank_guards_a_blow_its_guard_stops() raises:
     sight.danger = Zone(CONE, Vector3(0, 0, 0), Vector3(0, 0, 1), 6, 120)
     sight.warning = 0.9
     sight.blockable = True
-    var guard = mind.think(sight, 0.1)
-    assert_true(guard.guard)
-    assert_equal(guard.way.length(), 0)
+    var choice = mind.think(sight, 0.1)
+    assert_true(choice.guarding)
+    assert_equal(choice.way.length(), 0)
     # A blow no guard stops sends it out too.
     sight.blockable = False
     var out = mind.think(sight, 0.1)
-    assert_false(out.guard)
+    assert_false(out.guarding)
     assert_true(out.way.length() > 0)
     # Out of a zone it could guard, it fights on.
     var clear = _sight(Vector3(0, 0, -8))
     clear.danger = sight.danger
     clear.blockable = True
     clear.targeted = True
-    assert_false(mind.think(clear, 0.1).guard)
+    assert_false(mind.think(clear, 0.1).guarding)
 
 
 def test_the_party_gathers_on_a_marked_member() raises:

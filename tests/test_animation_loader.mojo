@@ -280,7 +280,7 @@ def test_the_path_is_threes_samples() raises:
     with assert_raises(contains="larger than this port"):
         _ = animation_path(clip, NodeId(1), 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = animation_path(clip, NodeId(1), Int.MAX)
+        _ = animation_path(clip, NodeId(1), Int.max)
     with assert_raises(contains="no position track"):
         _ = animation_path(clip, NodeId(3))
     with assert_raises(contains="no position track"):

@@ -1338,7 +1338,7 @@ def _material_by_name(name: String) -> BuildingMaterial:
         aluminum(),
     ]
     for i in range(len(words)):  # pragma: no branch
-        if lower.find(words[i]) >= 0:
+        if words[i] in lower:
             return library[which[i]].copy()
     return library[0].copy()
 

@@ -292,7 +292,7 @@ def _check_boundaries(
             # always read the original stored coordinates.
             swap(edges[at].low_x, edges[at].low_y)
             swap(edges[at].high_x, edges[at].high_y)
-    stable_sort[_edge_before](edges)
+    stable_sort(edges, _edge_before)
     var active = List[List[Int]]()
     # One active list per contour, including the outline: at least two.
     for _ in range(len(holes) + 1):  # pragma: no branch

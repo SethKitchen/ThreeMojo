@@ -65,8 +65,8 @@ The game recipe's revision is `v2`, since the skin, the hair and the neck seam c
 `skin_weights` binds a skin to the bones. It measures distance over the skin, not through the air. So a part is turned only by the bones it joins through the skin.
 
 Positions must be finite. Welding multiplies each coordinate by `1e5` in
-Float32 and truncates toward zero. The product must be at least `Int.MIN`
-and less than `-Int.MIN` (from `-2^63` inclusive to `2^63` exclusive).
+Float32 and truncates toward zero. The product must be at least `Int.min`
+and less than `-Int.min` (from `-2^63` inclusive to `2^63` exclusive).
 `skin_weights` raises an error before it changes any skin attribute if a
 position is outside this domain. Hash products wrap modulo `2^64`; hash
 collisions do not join distinct grid positions. Ordinary anatomical
@@ -143,7 +143,7 @@ A shell thinner than two cells of its mesh breaks into patches, because the mesh
 `examples/game_humanoid.mojo` bakes `out/humanoid.glb` once, then loads it and plays idle, walk, run, jump and wave, each fading into the next. It writes `out/game_humanoid.png` and prints the frame rate.
 
 ```bash
-.venv/bin/mojo run -I . examples/game_humanoid.mojo
+.venv/bin/mojo run --num-threads 1 -I . examples/game_humanoid.mojo
 ```
 
 ## Audio-aligned facial animation

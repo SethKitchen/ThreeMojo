@@ -158,8 +158,8 @@ def _point_segment_refined(
     """Use exact local products when certified; otherwise expand coordinates."""
     if not _local_differences_are_exact(a, b, p, ab, ap):
         return _point_segment_exact(a, b, p)
-    comptime guard = 1.7763568394002505e-15
-    if dot_a <= guard * scale_a:
+    comptime margin = 1.7763568394002505e-15
+    if dot_a <= margin * scale_a:
         if _sum_products[3](ap, ab) <= 0:
             return _SegmentMeasure(0, True, False)
     if end_dot >= -end_guard:
@@ -200,18 +200,18 @@ def _point_segment_ordered(
     var scale_a = abs(products[0]) + abs(products[1]) + abs(products[2])
     # The projection error is below 16u*scale_a, u=2^-53. A zero
     # absolute-product sum certifies an exact zero: no term underflows.
-    comptime guard = 1.7763568394002505e-15
-    if scale_a == 0 or dot_a < -guard * scale_a:
+    comptime margin = 1.7763568394002505e-15
+    if scale_a == 0 or dot_a < -margin * scale_a:
         return _SegmentMeasure(0, True, False)
     # (p-a).(b-a) - |b-a|^2 equals (p-b).(b-a) exactly. Its rounded
     # form has error below 32u*(scale_a+len2), including subtraction.
     # Ambiguous endpoint differences still use the original polynomials;
     # neither this sign nor an interior foot is inferred from rounded t.
     var end_dot = dot_a - len2
-    var end_guard = 2 * guard * (scale_a + len2)
+    var end_guard = 2 * margin * (scale_a + len2)
     if end_dot > end_guard:
         return _SegmentMeasure(0, True, True)
-    if dot_a > guard * scale_a and end_dot < -end_guard:
+    if dot_a > margin * scale_a and end_dot < -end_guard:
         var cross = Array[Float64, 3](fill=0)
         var scale = Array[Float64, 3](fill=0)
         var axis = 0

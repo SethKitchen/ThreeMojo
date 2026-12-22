@@ -187,7 +187,7 @@ struct PebbleBed(Movable, PebbleTexels):
         require_pebble_height(height)
         # Three floats a texel. A side of 2^31 wraps that product, so an
         # empty buffer looks complete.
-        if width > (Int.MAX // 3) // height:
+        if width > (Int.max // 3) // height:
             raise Error("A pebble image is larger than this port builds")
         require_pebble_length(len(pixels), width * height * 3)
         self.width = width

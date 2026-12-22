@@ -110,7 +110,7 @@ def _blow(
     damage: Float32,
     stamina: Float32,
     crush: Float32 = 0,
-    guard: Float32 = 1,
+    guard_share: Float32 = 1,
 ) -> Blow:
     """Return a blow that pushes and throws nothing."""
     return Blow(
@@ -119,7 +119,7 @@ def _blow(
         Velocity(0.0, METER_PER_SECOND),
         Velocity(0.0, METER_PER_SECOND),
         crush=crush,
-        guard_damage=guard,
+        guard_damage=guard_share,
     )
 
 

@@ -244,7 +244,7 @@ def _join(base: String, name: String) -> String:
 
 def _parent(path: String) -> String:
     """Return a path's folder, as `Path.parent` does."""
-    var cut = path.rfind("/")
+    var cut = path.rfind("/").or_else(-1)
     if cut < 0:
         return "."
     if cut == 0:
@@ -386,7 +386,7 @@ def _contains(tree: JsonTree, node: Int, key: String) raises -> Bool:
     if kind == OBJECT:
         return tree.get(node, key) != NOTHING
     if kind == STRING:
-        return tree.text(node).find(key) >= 0
+        return key in tree.text(node)
     if kind == ARRAY:
         for index in range(tree.length(node)):
             var item = tree.at(node, index)
@@ -902,7 +902,7 @@ def _with_overrides(
     """Return environment entries with overrides set, as `{**a, **b}`."""
     var result = entries.copy()
     for override in overrides:
-        var name = String(override[byte = : override.find("=") + 1])
+        var name = String(override[byte = : override.find("=").or_else(-1) + 1])
         var replaced = False
         for index in range(len(result)):
             if result[index].startswith(name):
@@ -925,7 +925,7 @@ def _executable(path: String) -> Bool:
 
 def _lookup(program: String, search: Optional[String]) -> Optional[String]:
     """Find a program as `shutil.which` does on a `PATH` value."""
-    if program.find("/") >= 0:
+    if "/" in program:
         if exists(program) and _executable(program) and not isdir(program):
             return program
         return None
@@ -973,7 +973,7 @@ def _resolve(
         Error: `FileNotFoundError` or `PermissionError`, as `subprocess`
             raises them.
     """
-    if program.find("/") >= 0:
+    if "/" in program:
         var path = program
         if not path.startswith("/") and directory.byte_length() > 0:
             path = _join(directory, program)
@@ -1695,7 +1695,7 @@ def which_node() -> String:
     var found = which("node")
     if found:
         var path = found.value()
-        if path.find("nvm4w") < 0 and not path.endswith(".exe"):
+        if "nvm4w" not in path and not path.endswith(".exe"):
             return _normalize(path)
     return String()
 
@@ -1713,7 +1713,7 @@ def which_npm() -> String:
     var found = which("npm")
     if found:
         var path = found.value()
-        if path.find("nvm4w") < 0 and not path.endswith(".cmd"):
+        if "nvm4w" not in path and not path.endswith(".cmd"):
             return _normalize(path)
     return String()
 
@@ -1986,7 +1986,7 @@ def cpu_name[M: Machine](mut machine: M) raises -> String:
         var text = _read_text("/proc/cpuinfo")
         for line in split_lines(text):
             if ascii_lower(line).startswith("model name"):
-                var cut = line.find(":")
+                var cut = line.find(":").or_else(-1)
                 if cut < 0:
                     raise Error("IndexError: list index out of range")
                 return py_strip(String(line[byte = cut + 1 :]))
@@ -2015,10 +2015,10 @@ def os_name() -> String:
         if isfile(plist):
             try:
                 var text = String(from_utf8_lossy=Path(plist).read_bytes())
-                var key = text.find("<key>ProductVersion</key>")
+                var key = text.find("<key>ProductVersion</key>").or_else(-1)
                 if key >= 0:
-                    var open = text.find("<string>", key)
-                    var close = text.find("</string>", open)
+                    var open = text.find("<string>", key).or_else(-1)
+                    var close = text.find("</string>", open).or_else(-1)
                     if open >= 0 and close > open:
                         version = String(text[byte = open + 8 : close])
             except:
@@ -2230,7 +2230,7 @@ def bench_compile[
             remove(binary)
     return machine.measure(
         tree,
-        [mojo, "build", "-I", ".", "-o", binary, src],
+        [mojo, "build", "--num-threads", "1", "-I", ".", "-o", binary, src],
         state.root,
         List[String](),
     )
@@ -2577,7 +2577,7 @@ def refused_reason(output: String) -> String:
     """
     for line in split_lines(output):
         var stripped = py_strip(line)
-        if stripped.byte_length() > 0 and stripped.find("Crashpad") < 0:
+        if stripped.byte_length() > 0 and "Crashpad" not in stripped:
             return _first_chars(stripped, 120)
     return "refused"
 
@@ -3444,10 +3444,10 @@ def replace_span(text: String, name: String, body: String) raises -> String:
     var at = 0
     var found = False
     while True:
-        var open = text.find(start, at)
+        var open = text.find(start, at).or_else(-1)
         if open < 0:
             break
-        var close = text.find(end, open + start.byte_length())
+        var close = text.find(end, open + start.byte_length()).or_else(-1)
         if close < 0:
             break
         found = True
@@ -4079,7 +4079,9 @@ def wrap_chunks(chunks: List[String], width: Int) -> List[String]:
             var chunk = stack[len(stack) - 1]
             var end = room
             if chunk.byte_length() > room:
-                var hyphen = String(chunk[byte = : max(room, 0)]).rfind("-")
+                var hyphen = (
+                    String(chunk[byte = : max(room, 0)]).rfind("-").or_else(-1)
+                )
                 if hyphen > 0:
                     var other = False
                     for byte in String(chunk[byte=:hyphen]).as_bytes():
@@ -4335,7 +4337,7 @@ def _classify(argument: String) raises -> _Option:
         return _Option(1, exact, argument, -1, String())
     if _chars(argument) == 1:
         return _positional()
-    var equals = argument.find("=")
+    var equals = argument.find("=").or_else(-1)
     if equals >= 0:
         var head = String(argument[byte=:equals])
         var action = _known(head)
@@ -4382,7 +4384,7 @@ def _classify(argument: String) raises -> _Option:
         return matches[0].copy()
     if _negative_number(argument):
         return _positional()
-    if argument.find(" ") >= 0:
+    if " " in argument:
         return _positional()
     return _Option(2, -1, argument, -1, String())
 
@@ -4968,9 +4970,9 @@ def python_error(text: String) -> String:
     Returns:
         The text with Python's exception name in front.
     """
-    if text.find("Error: ") >= 0 or text.startswith("Benchmarks.md"):
+    if "Error: " in text or text.startswith("Benchmarks.md"):
         return text
-    if text.find("object has no attribute") >= 0:
+    if "object has no attribute" in text:
         return "AttributeError: " + text
     if text == "'str' object is not subscriptable":
         return "TypeError: string indices must be integers, not 'str'"

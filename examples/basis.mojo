@@ -5,7 +5,7 @@
 
 """Three KTX2 images, decoded and shown on panels.
 
-    mojo run -I . examples/basis.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/basis.mojo [path.png]
 
 The page is Textures. The left panel is UASTC stored with Zstandard.
 The middle panel is ETC1S. The right panel is a UASTC gradient. Each

@@ -64,16 +64,16 @@ def loop_and_elif(mut order: String):
             order += "2"
 
 
-def invoke[callback: def(Bool) capturing[_] -> Bool]() -> Bool:
+def invoke[T: def(Bool) -> Bool](callback: T) -> Bool:
     return callback(True)
 
 
 def nested(mut order: String) -> Bool:
-    def inner(value: Bool) capturing -> Bool:
+    def inner(value: Bool) {} -> Bool:
         if value and False:
             return True
         return False
-    if mark(True, order, "n") and invoke[inner]():
+    if mark(True, order, "n") and invoke(inner):
         return True
     return False
 

@@ -3064,7 +3064,9 @@ struct Renderer(Movable):
         var splats = List[ProjectedSplat]()
         var view = camera.view_matrix_in(scene)
         for index in range(len(scene.gaussian_splats)):
-            ref object = scene.gaussian_splats[index][]
+            # Share the splat, so its borrow is apart from the scene's.
+            var shared = scene.gaussian_splats[index].copy()
+            ref object = shared[]
             var prepared = prepare_gaussian_splat(
                 scene,
                 object,
@@ -4736,14 +4738,14 @@ struct Renderer(Movable):
                 _backdrop_band(
                     Pointer(to=rays)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=image)
                     .unsafe_mut_cast[True]()
                     .unsafe_origin_cast[MutAnyOrigin](),
-                    Pointer(to=assets).unsafe_origin_cast[ImmutAnyOrigin](),
+                    Pointer(to=assets).unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=bytes)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     errors.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     band,
                     band * self.height // bands,

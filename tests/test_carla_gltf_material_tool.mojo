@@ -86,7 +86,7 @@ def test_the_tool_prints_a_plan() raises:
     var doc = PyJson.parse(result.output)
     assert_equal(doc.text(doc.at(doc.at(doc.root, "extras"), "carla")), "lamps")
     assert_true(doc.find(doc.root, "alphaMode") == MISSING)
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     _ = run_program(["rm", "-rf", directory], 10)
 
 

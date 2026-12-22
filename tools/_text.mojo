@@ -5,8 +5,9 @@
 
 """Text helpers with the rules of the Python tools they replace.
 
-`String.splitlines` in Mojo 1.1 also splits at a tab, so a tool that reads
-source lines must use `split_lines`. `String.lower` also changes letters
+`String.splitlines` in Mojo 1.1 and 1.2 also split at a tab. `split_lines`
+splits the same way on each toolchain, so a tool that reads source lines must
+use it. `String.lower` also changes letters
 that are not ASCII, so a tool that changes only `A` to `Z` must use
 `ascii_lower`.
 """

@@ -204,8 +204,8 @@ Each piece of data stops at its range. The calcite data ends at 1200 K, and the 
 Print them with `tools/process_report.mojo`:
 
 ```sh
-.venv/bin/mojo run -I . tools/process_report.mojo            # every process
-.venv/bin/mojo run -I . tools/process_report.mojo titanium   # titanium, diamond, lime, hpht or mpcvd
+.venv/bin/mojo run --num-threads 1 -I . tools/process_report.mojo            # every process
+.venv/bin/mojo run --num-threads 1 -I . tools/process_report.mojo titanium   # titanium, diamond, lime, hpht or mpcvd
 ```
 
 The diamond step shows a metastable product. Graphite to diamond does not proceed at 30 Torr: its change is +5.7 kJ/mol at 850 degC. Methane at 1 % in hydrogen can still deposit diamond, at -14.5 kJ/mol. Atomic hydrogen from the filament etches graphite faster than diamond, so the diamond survives. That last requirement is kinetic, so the step states it as an action. For diamond crystals grown in a press or on seeds, and their cost, see [Diamond growth](Diamond-growth).

@@ -36,7 +36,7 @@ def main() raises:
     print(grid, grid.points())
 ```
 
-Run it with `.venv/bin/mojo run -I . warp_tutorial.mojo`. It prints `[1, 41, 41, 41] 68921`.
+Run it with `.venv/bin/mojo run --num-threads 1 -I . warp_tutorial.mojo`. It prints `[1, 41, 41, 41] 68921`.
 
 ## 3. Build the bubble
 

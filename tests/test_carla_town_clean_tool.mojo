@@ -96,7 +96,7 @@ def test_the_command_refuses_one_package() raises:
     assert_equal(
         result.errors, "unclean text in town.gltf: 'path /ENGINE/Basic'\n"
     )
-    assert_true(result.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in result.errors)
     var missing = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_clean"],
         30,

@@ -426,8 +426,8 @@ def _first_hit(
 
 
 __async def _render_rows(
-    volume: Pointer[ImageVolume, ImmutAnyOrigin],
-    table: Pointer[List[Rgba], ImmutAnyOrigin],
+    volume: Pointer[ImageVolume, ImmAnyOrigin],
+    table: Pointer[List[Rgba], ImmAnyOrigin],
     scene: _Scene,
     pixels: MutPointer[UInt8, MutAnyOrigin],
     first: Int,
@@ -478,8 +478,8 @@ def _cast(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _render_rows(
-                Pointer(to=volume).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=table).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=volume).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=table).unsafe_origin_cast[ImmAnyOrigin](),
                 scene,
                 pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 task * height // tasks,

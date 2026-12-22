@@ -483,7 +483,7 @@ struct NavPolygon(Copyable, Movable):
             one whose smallest barycentric weight is largest.
         """
         var best_z = self.vertices[0].z
-        var best_score = -Float64.MAX
+        var best_score = -Float64.max
         # A polygon has one fan triangle at least.
         for i in range(1, len(self.vertices) - 1):  # pragma: no branch
             var a = self.vertices[0]
@@ -514,7 +514,7 @@ struct NavPolygon(Copyable, Movable):
         if self.contains(point):
             return Vector3(point.x, point.y, self._height_at_si(point))
         var best = self.vertices[0]
-        var best_d = Float64.MAX
+        var best_d = Float64.max
         var n = len(self.vertices)
         # A polygon has three corners at least.
         for i in range(n):  # pragma: no branch
@@ -826,7 +826,7 @@ struct NavMesh(Movable):
                 missing key.
         """
         var best = Optional[Tuple[NavPolygonId, Vector3]](None)
-        var best_d = Float64.MAX
+        var best_d = Float64.max
         var flat = Vector3(half_extents.x, half_extents.y, 0)
         for p in self._near(center - flat, center + flat):
             if not filter.passes(self.polygons[p].flags):
@@ -1269,8 +1269,8 @@ def _cuts(map: Map, road: Int) -> List[Float64]:
     for cw in map.roads[road].info.crosswalks:
         # With no corner, the two cuts fall off the road and are dropped.
         var h = cw.heading
-        var lo = Float64.MAX
-        var hi = -Float64.MAX
+        var lo = Float64.max
+        var hi = -Float64.max
         # The parser gives every crosswalk its outline.
         for p in cw.points:  # pragma: no branch
             var u = p.u - 1.0 if p.u < 0.0 else p.u + 1.0

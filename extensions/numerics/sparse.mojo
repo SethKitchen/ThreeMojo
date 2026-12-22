@@ -54,7 +54,7 @@ struct SparseBuilder(Movable):
             Error: If the size is negative or above 16777216.
         """
         require_non_negative(size, "A matrix size must be zero or more")
-        # `build` walks `range(size)`. `range` of `Int.MAX` never ends,
+        # `build` walks `range(size)`. `range` of `Int.max` never ends,
         # and `size + 1` wraps the row-count buffer.
         if size > MAX_VECTOR_ENTRIES:
             raise Error("A matrix is larger than this port stores")
@@ -176,7 +176,7 @@ struct CsrMatrix(Copyable, Movable):
 
         Raises:
             Error: If the order is above 16777216. `is_symmetric` walks
-                every row, and that walk does not finish at `Int.MAX`.
+                every row, and that walk does not finish at `Int.max`.
         """
         if size > MAX_VECTOR_ENTRIES:
             raise Error("A matrix is larger than this port stores")

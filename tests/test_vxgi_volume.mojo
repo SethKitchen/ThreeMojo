@@ -339,8 +339,8 @@ def test_a_record_holds_what_three_js_writes() raises:
 
 def test_a_grid_index_or_an_axis_that_does_not_fit_is_refused() raises:
     # A coordinate at no place lies past the high side of the grid.
-    assert_equal(_grid_index(nan[DType.float32]()), Int.MAX)
-    assert_equal(_grid_index(Float32(-1e30)), Int.MIN)
+    assert_equal(_grid_index(nan[DType.float32]()), Int.max)
+    assert_equal(_grid_index(Float32(-1e30)), Int.min)
     assert_equal(_grid_index(2.5), 2)
     # An axis is its size, a voxel each side, up to the coarsest step.
     assert_equal(_padded(6, 1, 4), 8)
@@ -365,7 +365,7 @@ def test_a_volume_refuses_settings_it_cannot_use() raises:
     with assert_raises(contains="larger than this port"):
         volume.validate()
     volume = VXGIVolume()
-    volume.bounces = Int.MAX
+    volume.bounces = Int.max
     with assert_raises(contains="larger than this port"):
         volume.validate()
     with assert_raises(contains="larger than this port"):

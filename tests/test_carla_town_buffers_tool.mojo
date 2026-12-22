@@ -99,7 +99,7 @@ def test_a_second_copy_is_shifted_and_a_float_is_rounded() raises:
         '"uvs":[[[0,0]],[[0,0]]],'
         '"triangles":[[[0,0,0]],[[0,0,0]]]}]}'
     )
-    assert_true(printed.find("building_1_-2_lod0") >= 0)
+    assert_true("building_1_-2_lod0" in printed)
     var data = Path(root + "/shift.bin").read_bytes()
     assert_equal(Int(data[76]), 1)
     assert_equal(Int(data[77]), 0)
@@ -123,8 +123,8 @@ def test_kinds_sort_and_an_empty_group_is_refused() raises:
         '"positions":[[[1,0,0]]],"normals":[[[0,1,0]]],"uvs":[[[1,0]]],'
         '"triangles":[[[0,0,0]]]}]}'
     )
-    var building = printed.find("building_0_0_lod0")
-    var vegetation = printed.find("vegetation_0_0_lod0")
+    var building = printed.find("building_0_0_lod0").or_else(-1)
+    var vegetation = printed.find("vegetation_0_0_lod0").or_else(-1)
     assert_true(building >= 0 and vegetation > building)
     with assert_raises(contains="empty vector"):
         _ = buffer_text(
@@ -152,7 +152,7 @@ def test_the_command_prints_the_tables_and_refuses_bad_use() raises:
     var failed = _cli(root + "/missing.json")
     assert_equal(failed.status, 1)
     assert_true(failed.errors.startswith("carla_town_buffers:"))
-    assert_true(failed.errors.find("Crashpad") < 0)
+    assert_true("Crashpad" not in failed.errors)
     _remove(root)
 
 

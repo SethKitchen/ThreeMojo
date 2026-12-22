@@ -434,7 +434,7 @@ def require_computation_size(size_x: Int, size_y: Int) raises:
         raise Error("A computation's images need a size")
     # Four floats a texel. A side of 2^31 wraps that product to zero,
     # so an empty image looks like the right size.
-    if size_x > (Int.MAX // 4) // size_y:
+    if size_x > (Int.max // 4) // size_y:
         raise Error("A computation's images are larger than this port builds")
 
 
@@ -556,12 +556,13 @@ struct GPUComputationRenderer(Movable):
             ref variable = self.variables[at]
             var shader = variable.fragment_shader
             for d in range(len(variable.dependencies)):
-                shader = (
+                var declared = (
                     "\nuniform sampler2D "
                     + self.variables[variable.dependencies[d]].name
                     + ";\n"
                     + shader
                 )
+                shader = declared^
             var program = compile_shader_material(
                 SCREEN_VERTEX_SHADER, resolution + shader
             )

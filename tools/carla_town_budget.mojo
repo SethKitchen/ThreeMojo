@@ -153,22 +153,22 @@ def object_fields(full_name: String) raises -> List[String]:
     Raises:
         Error: If `full_name` has no class and path.
     """
-    var space = full_name.find(" ")
+    var space = full_name.find(" ").or_else(-1)
     if space < 0:
         raise Error("object path has no class")
     var cls = String(full_name[byte=0:space])
     var path = String(full_name[byte = space + 1 :])
-    var dot = path.rfind(".")
+    var dot = path.rfind(".").or_else(-1)
     var package = String("")
     var name = String(path)
     if dot >= 0:
         package = String(path[byte=0:dot])
         name = String(path[byte = dot + 1 :])
-    var colon = name.rfind(":")
+    var colon = name.rfind(":").or_else(-1)
     if colon >= 0:
         var after_colon = String(name[byte = colon + 1 :])
         name = after_colon
-    var nested = name.rfind(".")
+    var nested = name.rfind(".").or_else(-1)
     if nested >= 0:
         var after_dot = String(name[byte = nested + 1 :])
         name = after_dot
@@ -223,7 +223,7 @@ def _int(text: String) raises -> Int:
         var digit = Int(raw[index]) - 48
         if digit < 0 or digit > 9:
             raise Error("triangle count is not decimal")
-        if value > (Int.MAX - digit) // 10:
+        if value > (Int.max - digit) // 10:
             raise Error("triangle count is too large")
         value = value * 10 + digit
     if negative:

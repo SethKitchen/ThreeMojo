@@ -102,7 +102,7 @@ def _harness() raises -> Outfit:
 
 def _swap(text: String, old: String, new: String) raises -> String:
     """Return `text` with each `old` replaced; one must be there."""
-    var at = text.find(old)
+    var at = text.find(old).or_else(-1)
     if at < 0:
         raise Error("The text has no " + old)
     return text.replace(old, new)
@@ -110,10 +110,10 @@ def _swap(text: String, old: String, new: String) raises -> String:
 
 def _drop(text: String, key: String) raises -> String:
     """Return `text` without one `,"key":value` field."""
-    var start = text.find(',"' + key + '":')
+    var start = text.find(',"' + key + '":').or_else(-1)
     if start < 0:
         raise Error("The text has no " + key)
-    var end = text.find(",", start + 1)
+    var end = text.find(",", start + 1).or_else(-1)
     return String(text[byte=:start]) + String(text[byte=end:])
 
 
@@ -221,9 +221,9 @@ def test_an_outfit_saved_before_forms_is_fitted() raises:
     var outfit = Outfit()
     outfit.add(surcoat())
     var text = outfit_json(outfit)
-    assert_true(text.find('"form":"skirted"') >= 0)
+    assert_true('"form":"skirted"' in text)
     var old = _drop(_drop(text, "form"), "flare")
-    assert_true(old.find("flare") < 0)
+    assert_true("flare" not in old)
     var again = outfit_from_json(old)
     assert_equal(again.garments[0].form, FITTED)
     assert_equal(again.garments[0].flare, 0)
@@ -233,8 +233,8 @@ def test_an_outfit_keeps_its_metals_and_its_headwear() raises:
     var outfit = Outfit()
     outfit.add(forged(hauberk(), BRONZE))
     var text = outfit_json(outfit)
-    assert_true(text.find('"metal":"bronze"') >= 0)
-    assert_true(text.find('"headwear":"none"') >= 0)
+    assert_true('"metal":"bronze"' in text)
+    assert_true('"headwear":"none"' in text)
     var again = outfit_from_json(text)
     assert_equal(again.garments[0].metal, BRONZE)
     assert_equal(again.garments[0].headwear, NO_HEADWEAR)
@@ -297,9 +297,9 @@ def test_an_outfit_keeps_its_cuts_and_its_sleeves() raises:
     outfit.add(chemise())
     outfit.add(frock_coat())
     var text = outfit_json(outfit)
-    assert_true(text.find('"neckline":"scoop"') >= 0)
-    assert_true(text.find('"opening":"open below"') >= 0)
-    assert_true(text.find('"sleeve":"bishop"') >= 0)
+    assert_true('"neckline":"scoop"' in text)
+    assert_true('"opening":"open below"' in text)
+    assert_true('"sleeve":"bishop"' in text)
     var again = outfit_from_json(text)
     assert_equal(again.garments[0].neckline, SCOOP_NECK)
     assert_equal(again.garments[0].sleeve, BISHOP_SLEEVE)
@@ -323,8 +323,8 @@ def test_an_outfit_keeps_its_designs() raises:
     coat.design = BROCADE
     outfit.add(coat^)
     var text = outfit_json(outfit)
-    assert_true(text.find('"design":"plain"') >= 0)
-    assert_true(text.find('"design":"brocade"') >= 0)
+    assert_true('"design":"plain"' in text)
+    assert_true('"design":"brocade"' in text)
     var again = outfit_from_json(text)
     assert_equal(again.garments[0].design, PLAIN)
     assert_equal(again.garments[1].design, BROCADE)
@@ -338,8 +338,8 @@ def test_an_outfit_keeps_its_ruffles() raises:
     outfit.add(chemise())
     outfit.add(frock_coat())
     var text = outfit_json(outfit)
-    assert_true(text.find('"ruffles":"cuffs+collar"') >= 0)
-    assert_true(text.find('"ruffles":"none"') >= 0)
+    assert_true('"ruffles":"cuffs+collar"' in text)
+    assert_true('"ruffles":"none"' in text)
     var again = outfit_from_json(text)
     assert_equal(again.garments[0].ruffles, CUFF_RUFFLES | COLLAR_RUFFLE)
     assert_equal(again.garments[1].ruffles, NO_RUFFLES)

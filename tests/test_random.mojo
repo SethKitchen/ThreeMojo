@@ -103,7 +103,7 @@ def test_equal_bounds_keep_value_and_advance_once() raises:
 
 
 def test_an_integer_range_past_the_word_stays_inside_it() raises:
-    """A width of `Int.MAX + 1` used to wrap to the minimum integer."""
+    """A width of `Int.max + 1` used to wrap to the minimum integer."""
     var seeds = List[Int]()
     seeds.append(0)
     seeds.append(1)
@@ -112,17 +112,17 @@ def test_an_integer_range_past_the_word_stays_inside_it() raises:
     seeds.append(-1)
     for seed in seeds:
         var wide = SeededRandom(seed)
-        var drawn = wide.int_in(0, Int.MAX)
+        var drawn = wide.int_in(0, Int.max)
         assert_true(drawn >= 0)
         var full = SeededRandom(seed)
-        var both = full.int_in(Int.MIN, Int.MAX)
-        assert_true(both <= Int.MAX)
+        var both = full.int_in(Int.min, Int.max)
+        assert_true(both <= Int.max)
         var upper = SeededRandom(seed)
-        var top = upper.int_in(-1, Int.MAX)
+        var top = upper.int_in(-1, Int.max)
         assert_true(top >= -1)
-        assert_true(top <= Int.MAX)
+        assert_true(top <= Int.max)
         var swapped = SeededRandom(seed)
-        assert_equal(swapped.int_in(Int.MAX, Int.MIN), Int.MAX)
+        assert_equal(swapped.int_in(Int.max, Int.min), Int.max)
         var control = SeededRandom(seed)
         _ = control.next()
         assert_equal(wide.state, control.state)

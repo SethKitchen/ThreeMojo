@@ -4,8 +4,8 @@ Any Mixamo animation can play on the [game humanoid](Game-humanoid). One script 
 
 ```bash
 export MIXAMO_TOKEN=...   # see "Get the token"
-.venv/bin/mojo run -I . tools/mixamo.mojo download
-.venv/bin/mojo run -I . tools/mixamo.mojo bake
+.venv/bin/mojo run --num-threads 1 -I . tools/mixamo.mojo download
+.venv/bin/mojo run --num-threads 1 -I . tools/mixamo.mojo bake
 ```
 
 The first command saves every animation in `.cache/mixamo/animations`. The second writes `out/humanoid_mixamo.glb`. Git ignores both places.
@@ -42,7 +42,7 @@ Mixamo exports every animation for one character. The script uses your account's
 ## Download every animation
 
 ```bash
-.venv/bin/mojo run -I . tools/mixamo.mojo download
+.venv/bin/mojo run --num-threads 1 -I . tools/mixamo.mojo download
 ```
 
 The script reads the whole list. For each animation it asks Mixamo for an export without a skin, waits until the export is ready, and saves the FBX file. The script skips a bundle, because an export needs one animation.
@@ -71,7 +71,7 @@ A busy server answers 429. The script waits and asks again. An animation that fa
 ## Check a file
 
 ```bash
-.venv/bin/mojo run -I . tools/mixamo.mojo inspect .cache/mixamo/animations/Walking.fbx
+.venv/bin/mojo run --num-threads 1 -I . tools/mixamo.mojo inspect .cache/mixamo/animations/Walking.fbx
 ```
 
 `inspect` says how many bones the file has. It says how many of the 23 bones that the retarget reads are there. It lists each animation with its length and its number of tracks. The exit status is 1 when a file holds no animation.
@@ -79,7 +79,7 @@ A busy server answers 429. The script waits and asks again. An animation that fa
 ## Put the animations on the humanoid
 
 ```bash
-.venv/bin/mojo run -I . tools/mixamo.mojo bake
+.venv/bin/mojo run --num-threads 1 -I . tools/mixamo.mojo bake
 ```
 
 `bake` builds the game humanoid as `examples/game_humanoid.mojo` does. It retargets every FBX file of the folder. It then writes one sealed `.glb` file. A file that cannot be read is skipped and listed. The other files are still baked.

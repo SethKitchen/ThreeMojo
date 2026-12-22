@@ -33,7 +33,7 @@ def repository_root(start: String) raises -> String:
     while True:
         if exists(directory + "/tools/fixtures/carla_lane_constants.json"):
             return directory
-        var slash = directory.rfind("/")
+        var slash = directory.rfind("/").or_else(-1)
         if slash <= 0:
             raise Error("cannot find the lane-oracle constants")
         var parent = String(directory[byte=:slash])

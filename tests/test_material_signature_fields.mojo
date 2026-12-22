@@ -24,11 +24,11 @@ def _slice(text: String, begin: String, end: String) raises -> String:
     Raises:
         Error: If a marker is absent.
     """
-    var start = text.find(begin)
+    var start = text.find(begin).or_else(-1)
     if start < 0:
         raise Error("missing " + begin)
     var rest = String(text[byte = start + begin.byte_length() :])
-    var stop = rest.find(end)
+    var stop = rest.find(end).or_else(-1)
     if stop < 0:
         raise Error("missing " + end)
     return String(rest[byte=:stop])
@@ -125,7 +125,7 @@ def test_every_material_field_is_in_the_batch_signature() raises:
         "env_map_rotation.order.first",
         "color.a",
     ]:
-        assert_true(signature.find("material." + component) >= 0, component)
+        assert_true("material." + component in signature, component)
 
 
 def main() raises:

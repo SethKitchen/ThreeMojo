@@ -587,7 +587,7 @@ from std.sys import has_accelerator, num_logical_cores
 # space on every device pointer leaves nothing to infer.
 comptime DevicePointer[
     T: AnyType, origin: Origin[mut=True] = MutAnyOrigin
-] = MutPointer[T, origin, address_space=AddressSpace.GLOBAL]
+] = MutPointer[T, origin, address_space=AddressSpace.global]
 """A mutable pointer into device memory, in the global address space."""
 
 
@@ -606,7 +606,7 @@ def _device[
         buffer.unsafe_ptr()
         .unsafe_mut_cast[True]()
         .unsafe_origin_cast[MutAnyOrigin]()
-        .unsafe_address_space_cast[AddressSpace.GLOBAL]()
+        .unsafe_address_space_cast[AddressSpace.global]()
     )
 
 
@@ -8405,7 +8405,7 @@ def rasterize_kernel(
     var shown = mapped.encode()
     if not data:
         shown = output_from(
-            fog.unsafe_address_space_cast[AddressSpace.GENERIC](), FOG_OUTPUT
+            fog.unsafe_address_space_cast[AddressSpace.generic](), FOG_OUTPUT
         ).encode(mapped)
     var word = pack(shown)
     if solid:
@@ -8569,7 +8569,7 @@ struct GpuRenderer(Movable):
     # `TRANSMISSION_HEADER`. Zero until a draw passes one, and grown to fit.
     var transmission_room: Int
     # Declared last so that it is released last. See `__deinit__`.
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then release the context.
@@ -10170,7 +10170,7 @@ def resolve_kernel(
     var wide = Int(width) * grid
     var mode = DepthMode(Int(depth_mode))
     var samples = _DeviceSamples(
-        source.unsafe_address_space_cast[AddressSpace.GLOBAL](),
+        source.unsafe_address_space_cast[AddressSpace.global](),
         wide * Int(height) * grid,
         mode == REVERSED_DEPTH,
     )
@@ -11037,7 +11037,7 @@ struct GpuComposer(Movable):
     # a texture, a table or a trail. Grown on demand.
     var extra: DeviceBuffer[DType.float32]
     # Declared last so that it is released last.
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then the context, for the
@@ -12108,7 +12108,7 @@ struct GpuComputation(Movable):
     var code: DeviceBuffer[DType.float32]
     var images: DeviceBuffer[DType.float32]
     var wraps: DeviceBuffer[DType.int32]
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then the context."""
@@ -12326,7 +12326,7 @@ struct GpuSplats(Movable):
     var splats: DeviceBuffer[DType.float32]
     var pixel_capacity: Int
     var splat_capacity: Int
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then the context."""
@@ -12594,7 +12594,7 @@ struct GpuCompute(ComputeRunner, Movable):
     var live: DeviceBuffer[DType.float32]
     var regions: DeviceBuffer[DType.int32]
     var kept: DeviceBuffer[DType.float32]
-    var context: DeviceContext
+    var context: DeviceContext[]
 
     def __deinit__(deinit self):
         """Drain the queue, release the buffers, then the context."""

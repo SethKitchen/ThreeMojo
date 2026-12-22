@@ -64,7 +64,7 @@ from std.math import ceildiv
 from std.sys import has_accelerator
 from units.si import SECOND, Angle, Duration, Length
 
-comptime _GLOBAL = AddressSpace.GLOBAL
+comptime _GLOBAL = AddressSpace.global
 comptime _Untracked = UntrackedOrigin[mut=False]
 comptime _Floats = MutPointer[Float32, MutAnyOrigin, address_space=_GLOBAL]
 comptime _Table = MutPointer[Int64, MutAnyOrigin, address_space=_GLOBAL]
@@ -97,7 +97,7 @@ def _device[
 
 def _upload[
     dtype: DType
-](context: DeviceContext, values: List[Scalar[dtype]]) raises -> DeviceBuffer[
+](context: DeviceContext[], values: List[Scalar[dtype]]) raises -> DeviceBuffer[
     dtype
 ]:
     var buffer = context.enqueue_create_buffer[dtype](len(values))
@@ -370,7 +370,7 @@ struct GpuWater(Movable):
     # launch or read back would, to check the cleanup on that path.
     var _fail_after_uploads: Bool
     # Declared last, and released last in `__deinit__`.
-    var context: DeviceContext
+    var context: DeviceContext[]
     """The device the frames run on."""
 
     def __init__(
@@ -813,7 +813,7 @@ struct _Flight(Movable):
 
 
 def _upload_bed(
-    context: DeviceContext,
+    context: DeviceContext[],
     packed: Tuple[List[Float32], List[Int64]],
     fail_after_first: Bool,
 ) raises -> Tuple[DeviceBuffer[DType.float32], DeviceBuffer[DType.int64]]:
@@ -831,7 +831,7 @@ def _upload_bed(
         raise error^
 
 
-def _drain(context: DeviceContext):
+def _drain(context: DeviceContext[]):
     # Wait for queued copies after a failure. A queue that cannot be waited
     # on has failed already, and the original error is the one to report.
     try:

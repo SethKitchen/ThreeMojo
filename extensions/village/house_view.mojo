@@ -1877,10 +1877,10 @@ def _stair_view(mut sheets: _Sheets, stair: Stair, onward: Bool):
     # Upstairs, a balustrade along the well's open side and across its
     # foot: a rail on posts, standing on the floor's edge.
     var upper = base + top
-    var guard = upper + RAIL_HEIGHT
+    var rail_top = upper + RAIL_HEIGHT
     var edge = hole.z1 + 0.04
     sheets.wood.box(
-        Vector3(hole.x0 + run / 2, guard - 0.03, edge),
+        Vector3(hole.x0 + run / 2, rail_top - 0.03, edge),
         Vector3(run / 2 + 0.04, 0, 0),
         Vector3(0, 0.03, 0),
         Vector3(0, 0, 0.04),
@@ -1888,7 +1888,7 @@ def _stair_view(mut sheets: _Sheets, stair: Stair, onward: Bool):
     )
     if not onward:
         sheets.wood.box(
-            Vector3(hole.x0 - 0.04, guard - 0.03, middle_z),
+            Vector3(hole.x0 - 0.04, rail_top - 0.03, middle_z),
             Vector3(0.04, 0, 0),
             Vector3(0, 0.03, 0),
             Vector3(0, 0, half_z),

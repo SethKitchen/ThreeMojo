@@ -337,7 +337,7 @@ def test_a_glyph_checks_its_outline() raises:
     var move = OutlineStep(MOVE_TO, [Float32(0), 0])
     var line = OutlineStep(LINE_TO, [Float32(1), 0])
     with assert_raises(contains="advance is not finite"):
-        _ = Glyph(Float32.MAX * 2, List[OutlineStep]())
+        _ = Glyph(Float32.max * 2, List[OutlineStep]())
     with assert_raises(contains="draws before it moves"):
         _ = Glyph(1, [line.copy()])
     with assert_raises(contains="moves and draws nothing"):
@@ -425,7 +425,7 @@ def test_a_text_size_must_be_positive() raises:
     with assert_raises(contains="must be positive"):
         _ = font.generate_shapes("A", Length(-1, METER))
     with assert_raises(contains="must be positive"):
-        _ = font.generate_shapes("A", Length(Float32.MAX * 2, METER))
+        _ = font.generate_shapes("A", Length(Float32.max * 2, METER))
 
 
 def fallback_font(glyphs: String) raises -> Font:

@@ -217,7 +217,7 @@ struct TransformAxis(Equatable, ImplicitlyCopyable, Writable):
         Raises:
             Error: If the handle is invalid.
         """
-        return self.name().find(letter) != -1
+        return letter in self.name()
 
 
 comptime NO_HANDLE = TransformAxis(0)
@@ -765,7 +765,7 @@ struct TransformControls(Copyable, Movable):
             Vector3(0, 0, 1),
         ]
         for at in range(3):  # pragma: no branch
-            if name.find(letters[at]) >= 0:
+            if letters[at] in name:
                 _long_line(
                     segments, start, turn.rotate(units[at]), reach, white
                 )

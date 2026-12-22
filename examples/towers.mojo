@@ -5,7 +5,7 @@
 
 """A seeded tower with a set-back crown turns under a lamp.
 
-    mojo run -I . examples/towers.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/towers.mojo [path.png]
 
 The page is Procedural towers. `generate_tower` writes a whole building
 model from the skyscraper's seed: storeys, rooms, doors, windows, a frame

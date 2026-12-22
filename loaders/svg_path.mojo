@@ -229,7 +229,7 @@ struct SvgCurve(Copyable, Movable):
         if self.kind == LINE:
             return 1
         if self.kind == ELLIPSE:
-            # Twice `divisions` wraps past `Int.MAX // 2`, and the sample
+            # Twice `divisions` wraps past `Int.max // 2`, and the sample
             # loop then does not finish.
             if divisions > MAX_CURVE_DIVISIONS // 2:
                 raise Error(

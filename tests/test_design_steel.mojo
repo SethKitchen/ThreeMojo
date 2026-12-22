@@ -229,7 +229,7 @@ def test_concrete_bearing_limits() raises:
     with assert_raises(contains="at least the plate area"):
         _ = concrete_bearing(fc, a1, Area64(4, SQUARE_INCH))
     with assert_raises(contains="positive"):
-        require_positive(Float64.MAX * 2, "must be positive")
+        require_positive(Float64.max * 2, "must be positive")
 
 
 def main() raises:

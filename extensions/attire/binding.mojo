@@ -89,8 +89,8 @@ struct SkinIndex(Movable):
                 not degenerate.
         """
         ref placed = skin.attribute_view(String(POSITION))
-        self.corners = List[Int]()
-        self.triangles = List[Triangle]()
+        var corners = List[Int]()
+        var triangles = List[Triangle]()
         self.cells = Dict[Int, List[Int]]()
         var low = Vector3(1e30, 1e30, 1e30)
         var high = Vector3(-1e30, -1e30, -1e30)
@@ -106,13 +106,15 @@ struct SkinIndex(Movable):
             if shape.is_degenerate():
                 continue
             for c in range(3):  # pragma: no branch
-                self.corners.append(ids[c])
-            self.triangles.append(shape)
+                corners.append(ids[c])
+            triangles.append(shape)
             for p in [shape.a, shape.b, shape.c]:  # pragma: no branch
                 low = Vector3(min(low.x, p.x), min(low.y, p.y), min(low.z, p.z))
                 high = Vector3(
                     max(high.x, p.x), max(high.y, p.y), max(high.z, p.z)
                 )
+        self.corners = corners^
+        self.triangles = triangles^
         if len(self.triangles) == 0:
             raise Error("A skin to bind to needs a triangle")
         self.low = low

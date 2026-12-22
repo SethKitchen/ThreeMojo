@@ -7,7 +7,7 @@
 
 This is a load-size proxy, not a CARLA source asset: 34,992 indexed
 triangles, six materials, and one 1024-square RGBA texture with mipmaps.
-Run: `mojo run -I . bench/carla_model_cache_fixture.mojo /tmp/carla-cache-bench`
+Run: `mojo run --num-threads 1 -I . bench/carla_model_cache_fixture.mojo /tmp/carla-cache-bench`
 
 The texture's zlib stream comes from the system zlib at level 6, so every
 file is the same, byte for byte, as the Python generator's that this tool

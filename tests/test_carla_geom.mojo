@@ -326,7 +326,7 @@ def test_rotate_point_and_range() raises:
     with assert_raises(contains="larger than this port"):
         _ = generate_range(0, 16777216)
     with assert_raises(contains="larger than this port"):
-        _ = generate_range(Int.MIN, 0)
+        _ = generate_range(Int.min, 0)
 
 
 def test_make_unit_vector() raises:

@@ -5,7 +5,7 @@
 
 """A cube posed by an AnimationMixer, not by rotate_y in the loop.
 
-    mojo run -I . examples/keyframes.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/keyframes.mojo [path.png]
 
 A clip holds a position track and a rotation track. The mixer writes the
 pose each frame from the clock's delta.

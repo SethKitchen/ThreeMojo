@@ -206,8 +206,8 @@ def test_mappings_without_the_root_extension_are_ignored() raises:
     var original = _file()
     var start = original.find(
         '"extensions":{"KHR_materials_variants":{"variants"'
-    )
-    var end = original.find("]}},", start)
+    ).or_else(-1)
+    var end = original.find("]}},", start).or_else(-1)
     var text = String(original[byte=0:start]) + String(
         original[byte = end + 4 :]
     )

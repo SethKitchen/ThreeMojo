@@ -206,7 +206,7 @@ def _derivatives(components: List[Jet]) -> _Derivatives:
 __async def _exact_chunk[
     M: AnalyticMetric
 ](
-    metric: Pointer[M, ImmutAnyOrigin],
+    metric: Pointer[M, ImmAnyOrigin],
     grid: SpacetimeGrid,
     center: SpacetimeCenter,
     first_out: MutPointer[Float64, MutAnyOrigin],
@@ -270,7 +270,7 @@ def _exact_solve[
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _exact_chunk(
-                Pointer(to=metric).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=metric).unsafe_origin_cast[ImmAnyOrigin](),
                 grid,
                 center,
                 first_out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

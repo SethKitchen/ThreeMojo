@@ -135,7 +135,7 @@ def test_vector_checks_refuse_bad_input() raises:
     with assert_raises(contains="larger than this port"):
         _ = zeros(16777217)
     with assert_raises(contains="larger than this port"):
-        _ = zeros(Int.MAX)
+        _ = zeros(Int.max)
     var a: List[Float64] = [1, 2]
     var c: List[Float64] = [1]
     with assert_raises(contains="same length"):
@@ -456,12 +456,12 @@ def test_sparse_refuses_and_detects_asymmetry() raises:
     with assert_raises(contains="larger than this port"):
         _ = SparseBuilder(16777217)
     with assert_raises(contains="larger than this port"):
-        _ = SparseBuilder(Int.MAX)
+        _ = SparseBuilder(Int.max)
     var rows = List[Int]()
     var columns = List[Int]()
     var values = List[Float64]()
     with assert_raises(contains="larger than this port"):
-        _ = CsrMatrix(Int.MAX, rows^, columns^, values^)
+        _ = CsrMatrix(Int.max, rows^, columns^, values^)
     var b = SparseBuilder(2)
     with assert_raises(contains="out of range"):
         b.add(-1, 0, 1)

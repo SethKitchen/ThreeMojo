@@ -429,8 +429,8 @@ def ruffle_mesh(
     for v in range(placed.count()):  # pragma: no branch
         shown.add(_point(placed.vector3(v)))
     ref whole_placed = whole.attribute_view(String(POSITION))
-    var low = Float32.MAX
-    var high = -Float32.MAX
+    var low = Float32.max
+    var high = -Float32.max
     for v in range(whole_placed.count()):  # pragma: no branch
         low = min(low, whole_placed.vector3(v).y)
         high = max(high, whole_placed.vector3(v).y)

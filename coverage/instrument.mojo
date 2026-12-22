@@ -233,7 +233,7 @@ def _binds_range(line: String) -> Bool:
     """
     var text = String(line.strip())
     var bytes = text.as_bytes()
-    var at = text.find("range")
+    var at = text.find("range").or_else(-1)
     while at >= 0:
         var end = at + 5
         var whole = (at == 0 or not _is_name_byte(bytes[at - 1])) and (
@@ -261,7 +261,7 @@ def _binds_range(line: String) -> Bool:
                 and not right.startswith("==")
             ):
                 return True
-        at = text.find("range", at + 1)
+        at = text.find("range", at + 1).or_else(-1)
     return False
 
 
@@ -295,7 +295,7 @@ def _is_literal_nonempty_loop(header: String, builtin_range: Bool) -> Bool:
     if colon < 0:
         return False
     var text = String(_substring(header, 0, colon).strip())
-    var at = text.find(" in ")
+    var at = text.find(" in ").or_else(-1)
     if not text.startswith(LOOP_KEYWORD) or at < 0:
         return False
     var iterable = String(text[byte = at + 4 :].strip())
@@ -518,7 +518,7 @@ def _as_right(wrapped: String, native: String, stem: String) -> String:
     evaluate the operator.
     """
     var text = wrapped.copy()
-    var at = text.find(stem + "leaf(")
+    var at = text.find(stem + "leaf(").or_else(-1)
     return (
         String(text[byte=:at])
         + stem

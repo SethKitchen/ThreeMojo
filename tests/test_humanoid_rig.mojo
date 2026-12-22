@@ -815,7 +815,7 @@ def test_weld_quantization_accepts_exact_integer_domain_neighbors() raises:
     var positive = bitcast[DType.float32](UInt32(0x56A7C5AB))
     var negative = bitcast[DType.float32](UInt32(0xD6A7C5AC))
     assert_equal(_quantized_coordinate(positive), 9223370937343148032)
-    assert_equal(_quantized_coordinate(negative), Int.MIN)
+    assert_equal(_quantized_coordinate(negative), Int.min)
     assert_equal(_quantized_coordinate(-positive), -9223370937343148032)
     assert_equal(_quantized_coordinate(0), 0)
     assert_equal(_quantized_coordinate(-0.0), 0)
@@ -833,8 +833,8 @@ def test_weld_quantization_accepts_exact_integer_domain_neighbors() raises:
 def test_weld_hash_has_explicit_modular_arithmetic() raises:
     # Exact integer products, masked to 64 bits, give these constants.
     # Products overflow signed Int even for otherwise supported positions.
-    assert_equal(_weld_key(Int.MAX, Int.MIN, -1), UInt64(0xF4242))
-    assert_equal(_weld_key(Int.MIN, 0, 0), UInt64(0x8000000000000000))
+    assert_equal(_weld_key(Int.max, Int.min, -1), UInt64(0xF4242))
+    assert_equal(_weld_key(Int.min, 0, 0), UInt64(0x8000000000000000))
     assert_equal(_weld_key(1 << 62, 1 << 61, 17), UInt64(0x2000000000000011))
     assert_equal(_weld_key(-1, -1, -1), UInt64(0xFFFFFFFFFFFFFF93))
 

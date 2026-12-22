@@ -20,6 +20,7 @@ not list directories.
 """
 
 from std.ffi import c_int, external_call
+from std.memory import OpaquePointer
 from std.os import stat
 from std.os.path import realpath
 from std.pathlib import Path
@@ -32,7 +33,7 @@ comptime _LIMIT = 65536
 
 
 def _pointer(address: Int) -> OpaquePointer[MutAnyOrigin]:
-    """Return an address as a C pointer. Zero is `NULL`."""
+    """Return an address that is not zero as a C pointer."""
     return OpaquePointer[MutAnyOrigin](unsafe_from_address=address)
 
 
@@ -224,7 +225,11 @@ def _accept(fd: Int) raises -> Int:
     """
     while True:
         var client = Int(
-            external_call["accept", c_int](c_int(fd), _pointer(0), _pointer(0))
+            external_call["accept", c_int](
+                c_int(fd),
+                Optional[OpaquePointer[MutAnyOrigin]](),
+                Optional[OpaquePointer[MutAnyOrigin]](),
+            )
         )
         if client >= 0:
             _guard_client(client)
@@ -452,9 +457,9 @@ def _normalize(path: String) -> String:
 
 def _extension(path: String) -> String:
     """Return the lower-case extension, including the dot."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     var name = path if slash < 0 else String(path[byte = slash + 1 :])
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     if dot <= 0:
         return String()
     return String(name[byte=dot:]).lower()
@@ -536,8 +541,8 @@ def http_response(root: String, request: List[UInt8]) raises -> List[UInt8]:
         )
     var raw = String(words[1])
     var suffix = String()
-    var query = raw.find("?")
-    var fragment = raw.find("#")
+    var query = raw.find("?").or_else(-1)
+    var fragment = raw.find("#").or_else(-1)
     var cut = -1
     if query >= 0 and (fragment < 0 or query < fragment):
         cut = query

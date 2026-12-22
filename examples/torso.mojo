@@ -5,7 +5,7 @@
 
 """A whole body, with skin and without it, in a lit studio.
 
-    mojo run -I . examples/torso.mojo [path.png] [quality]
+    mojo run --num-threads 1 -I . examples/torso.mojo [path.png] [quality]
 
 The page is Torso. A six-foot male stands twice on a floor. The left
 copy shows the bones, the joint tissues and the muscles of the torso

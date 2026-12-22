@@ -102,7 +102,7 @@ def a_view(distances: List[Float32]) raises -> DepthView:
 def test_the_settings_are_checked() raises:
     check_filters(FilterSettings())
     var bad = FilterSettings()
-    bad.exposure = Float32.MAX * 2
+    bad.exposure = Float32.max * 2
     with assert_raises(contains="finite"):
         check_filters(bad)
     bad = FilterSettings()
@@ -138,11 +138,11 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         _ = radial_blur_pass(count=16777217)
     with assert_raises(contains="larger than this port"):
-        _ = radial_blur_pass(count=Int.MAX)
+        _ = radial_blur_pass(count=Int.max)
     var frame = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET)
     frame.colors[0] = FloatColor(0.25, 0.5, 0.75, 1)
     var heavy = FilterSettings()
-    heavy.count = Int.MAX
+    heavy.count = Int.max
     radial_blur_light(frame, heavy)
     assert_almost_equal(frame.colors[0].g, Float32(0.5), atol=1e-5)
     assert_true(bilateral_blur_pass().kind == BILATERAL_BLUR)

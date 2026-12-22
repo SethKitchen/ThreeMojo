@@ -51,7 +51,7 @@ from extensions.attire.springs import push_out
 from math.vector3 import Vector3
 from units.si import SECOND, Duration
 
-comptime _GLOBAL = AddressSpace.GLOBAL
+comptime _GLOBAL = AddressSpace.global
 comptime _Floats = MutPointer[Float32, MutAnyOrigin, address_space=_GLOBAL]
 comptime _Ints = MutPointer[Int32, MutAnyOrigin, address_space=_GLOBAL]
 
@@ -274,7 +274,7 @@ def _flat(points: List[Vector3]) -> List[Float32]:
 
 def _upload[
     dtype: DType
-](context: DeviceContext, values: List[Scalar[dtype]]) raises -> DeviceBuffer[
+](context: DeviceContext[], values: List[Scalar[dtype]]) raises -> DeviceBuffer[
     dtype
 ]:
     """Copy a list to a new device buffer and wait for the copy, so the list
@@ -288,7 +288,7 @@ def _upload[
 
 
 def _refill(
-    context: DeviceContext,
+    context: DeviceContext[],
     buffer: DeviceBuffer[DType.float32],
     values: List[Float32],
 ) raises:
@@ -299,7 +299,7 @@ def _refill(
     _ = len(values)
 
 
-def _drain(context: DeviceContext):
+def _drain(context: DeviceContext[]):
     # Wait for queued work after a failure. A queue that cannot be waited
     # on has failed already, and the original error is the one to report.
     try:
@@ -311,7 +311,7 @@ def _drain(context: DeviceContext):
 struct GpuCloth(Movable):
     """A cloth's constraints on a GPU, ready to step its `ClothSolver`."""
 
-    var context: DeviceContext
+    var context: DeviceContext[]
     """The device the cloth steps on."""
     var count: Int
     """The particles of the cloth it was made from."""
@@ -345,12 +345,13 @@ struct GpuCloth(Movable):
         var context = DeviceContext()
         self.count = cloth.count()
         self.constraints = len(cloth.rests)
-        self.runs = [0]
+        var runs: List[Int] = [0]
         var order = List[Int32]()
         for color in cloth.colors:
             for c in color:
                 order.append(Int32(c))
-            self.runs.append(len(order))
+            runs.append(len(order))
+        self.runs = runs^
         var pairs = List[Int32](capacity=len(cloth.pairs))
         for p in cloth.pairs:
             pairs.append(Int32(p))

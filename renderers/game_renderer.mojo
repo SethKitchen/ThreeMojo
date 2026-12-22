@@ -2080,29 +2080,29 @@ struct GameRenderer(Movable):
                 _light_batch(
                     Pointer(to=self._shapes)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=draws)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=frame)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     dest,
                     Pointer(to=carriers)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=carrier_of)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=mapped)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=map_of)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=pieces)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     first,
                     past,
                 )
@@ -2167,13 +2167,13 @@ struct GameRenderer(Movable):
                 _setup_task(
                     Pointer(to=self._shapes[draws[di].shape].value())
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=draws[di])
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=frame)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     vertices,
                     Pointer(to=self._batches[j]).unsafe_origin_cast[
                         MutAnyOrigin
@@ -2249,11 +2249,11 @@ struct GameRenderer(Movable):
                     bins.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     Pointer(to=self._batches)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._jobs,
                     self._bounds.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     row,
                     tiles_x,
                 )
@@ -2281,13 +2281,13 @@ struct GameRenderer(Movable):
                 _raster_task(
                     Pointer(to=bins[tile])
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._planes.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._bounds.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     depth,
                     ids,
                     tile,
@@ -2335,7 +2335,7 @@ struct GameRenderer(Movable):
                 _sky_task(
                     Pointer(to=cube)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     d00,
                     across,
@@ -2373,25 +2373,25 @@ struct GameRenderer(Movable):
                 _resolve_task(
                     self._ids.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._depth.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._planes.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._corners.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     self._vertices.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     sky.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     Pointer(to=self._encode)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     depth.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                     tile,
@@ -2403,16 +2403,16 @@ struct GameRenderer(Movable):
                     self.exposure,
                     Pointer(to=self._still_map)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     shadowing,
                     Pointer(to=self._moving_map)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     moving,
                     self.shadow_bias,
                     Pointer(to=self._pixel)
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     frame.fog,
                     frame.fog_color,
                 )
@@ -2424,7 +2424,7 @@ struct GameRenderer(Movable):
 
 @always_inline
 def _blend(
-    vertices: Pointer[Float32, ImmutAnyOrigin],
+    vertices: Pointer[Float32, ImmAnyOrigin],
     va: SIMD[DType.int64, GAME_LANES],
     vb: SIMD[DType.int64, GAME_LANES],
     vc: SIMD[DType.int64, GAME_LANES],
@@ -2447,7 +2447,7 @@ def _blend(
 def _pick[
     dtype: DType
 ](
-    values: Pointer[Scalar[dtype], ImmutAnyOrigin],
+    values: Pointer[Scalar[dtype], ImmAnyOrigin],
     at: SIMD[DType.int64, GAME_LANES],
     slot: Int,
     one: Bool,
@@ -2461,7 +2461,7 @@ def _pick[
 
 @always_inline
 def _mix4(
-    grid: Pointer[Float32, ImmutAnyOrigin],
+    grid: Pointer[Float32, ImmAnyOrigin],
     s00: SIMD[DType.int64, GAME_LANES],
     s10: SIMD[DType.int64, GAME_LANES],
     s01: SIMD[DType.int64, GAME_LANES],
@@ -2483,8 +2483,8 @@ def _mix4(
 @always_inline
 def _encode_bytes(
     value: F,
-    buckets: Pointer[UInt8, ImmutAnyOrigin],
-    thresholds: Pointer[Float32, ImmutAnyOrigin],
+    buckets: Pointer[UInt8, ImmAnyOrigin],
+    thresholds: Pointer[Float32, ImmAnyOrigin],
 ) -> I:
     """Return `SrgbBytes.byte` of each lane: the byte at the value's
     bucket, and one more if the value reaches that byte's threshold."""
@@ -2520,7 +2520,7 @@ def _sun_shadows(map: _SunMap, wx: F, wy: F, wz: F, bias: Float32) -> F:
     var x0 = on.select(x0f, F(0)).cast[DType.int32]()
     var y0 = on.select(y0f, F(0)).cast[DType.int32]()
     var reach = cz - bias * map.per_meter
-    var texels = map.depth.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    var texels = map.depth.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
     var last = Int32(map.size - 1)
     var side = Int32(map.stride)
     var x1 = x0 + 1
@@ -2536,7 +2536,7 @@ def _sun_shadows(map: _SunMap, wx: F, wy: F, wz: F, bias: Float32) -> F:
 
 @always_inline
 def _texel_lit(
-    texels: Pointer[Float32, ImmutAnyOrigin],
+    texels: Pointer[Float32, ImmAnyOrigin],
     x: I,
     y: I,
     last: Int32,
@@ -2617,27 +2617,27 @@ struct _Batch(Copyable, Movable):
 
 def _carrier_pointer(
     carriers: List[List[Float32]], index: Int
-) -> Pointer[Float32, ImmutAnyOrigin]:
+) -> Pointer[Float32, ImmAnyOrigin]:
     """Return the first carrier of a skinned draw, or of the placeholder
     list that `carriers` starts with."""
     return (
         carriers[max(index, -1) + 1]
         .unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
 
 
 def _map_pointer(
     mapped: List[List[Float32]], index: Int
-) -> Pointer[Float32, ImmutAnyOrigin]:
+) -> Pointer[Float32, ImmAnyOrigin]:
     """Return the map colors of a draw, or of the placeholder list that
     `mapped` starts with."""
     return (
         mapped[max(index, -1) + 1]
         .unsafe_ptr()
         .unsafe_mut_cast[False]()
-        .unsafe_origin_cast[ImmutAnyOrigin]()
+        .unsafe_origin_cast[ImmAnyOrigin]()
     )
 
 
@@ -2669,15 +2669,15 @@ def _row(m: Matrix4, r: Int) -> SIMD[DType.float32, 4]:
 
 
 __async def _light_batch(
-    shapes: Pointer[List[Optional[_Shape]], ImmutAnyOrigin],
-    draws: Pointer[List[_Draw], ImmutAnyOrigin],
-    frame: Pointer[_Frame, ImmutAnyOrigin],
+    shapes: Pointer[List[Optional[_Shape]], ImmAnyOrigin],
+    draws: Pointer[List[_Draw], ImmAnyOrigin],
+    frame: Pointer[_Frame, ImmAnyOrigin],
     dest: MutPointer[Float32, MutAnyOrigin],
-    carriers: Pointer[List[List[Float32]], ImmutAnyOrigin],
-    carrier_of: Pointer[List[Int], ImmutAnyOrigin],
-    mapped: Pointer[List[List[Float32]], ImmutAnyOrigin],
-    map_of: Pointer[List[Int], ImmutAnyOrigin],
-    pieces: Pointer[List[Tuple[Int, Int, Int]], ImmutAnyOrigin],
+    carriers: Pointer[List[List[Float32]], ImmAnyOrigin],
+    carrier_of: Pointer[List[Int], ImmAnyOrigin],
+    mapped: Pointer[List[List[Float32]], ImmAnyOrigin],
+    map_of: Pointer[List[Int], ImmAnyOrigin],
+    pieces: Pointer[List[Tuple[Int, Int, Int]], ImmAnyOrigin],
     first: Int,
     past: Int,
 ):
@@ -2689,10 +2689,10 @@ __async def _light_batch(
         _light_range(
             Pointer(to=shapes[][d.shape].value())
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             Pointer(to=d)
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             frame,
             dest,
             _carrier_pointer(carriers[], carrier_of[][di]),
@@ -2705,13 +2705,13 @@ __async def _light_batch(
 
 
 def _light_range(
-    shape_ptr: Pointer[_Shape, ImmutAnyOrigin],
-    draw_ptr: Pointer[_Draw, ImmutAnyOrigin],
-    frame_ptr: Pointer[_Frame, ImmutAnyOrigin],
+    shape_ptr: Pointer[_Shape, ImmAnyOrigin],
+    draw_ptr: Pointer[_Draw, ImmAnyOrigin],
+    frame_ptr: Pointer[_Frame, ImmAnyOrigin],
     dest: MutPointer[Float32, MutAnyOrigin],
-    carriers: Pointer[Float32, ImmutAnyOrigin],
+    carriers: Pointer[Float32, ImmAnyOrigin],
     skinned: Bool,
-    mapped: Pointer[Float32, ImmutAnyOrigin],
+    mapped: Pointer[Float32, ImmAnyOrigin],
     has_map: Bool,
     begin: Int,
     end: Int,
@@ -3130,9 +3130,9 @@ def _corner(
 
 
 __async def _setup_task(
-    shape_ptr: Pointer[_Shape, ImmutAnyOrigin],
-    draw_ptr: Pointer[_Draw, ImmutAnyOrigin],
-    frame_ptr: Pointer[_Frame, ImmutAnyOrigin],
+    shape_ptr: Pointer[_Shape, ImmAnyOrigin],
+    draw_ptr: Pointer[_Draw, ImmAnyOrigin],
+    frame_ptr: Pointer[_Frame, ImmAnyOrigin],
     vertices: MutPointer[Float32, MutAnyOrigin],
     batch: MutPointer[_Batch, MutAnyOrigin],
     planes: MutPointer[Float32, MutAnyOrigin],
@@ -3372,9 +3372,9 @@ def _emit(
 
 __async def _bin_task(
     bins: MutPointer[List[Int32], MutAnyOrigin],
-    batches: Pointer[List[_Batch], ImmutAnyOrigin],
+    batches: Pointer[List[_Batch], ImmAnyOrigin],
     jobs: Int,
-    bounds: Pointer[Int32, ImmutAnyOrigin],
+    bounds: Pointer[Int32, ImmAnyOrigin],
     row: Int,
     tiles_x: Int,
 ):
@@ -3395,9 +3395,9 @@ __async def _bin_task(
 
 
 __async def _raster_task(
-    bin_ptr: Pointer[List[Int32], ImmutAnyOrigin],
-    planes: Pointer[Float32, ImmutAnyOrigin],
-    bounds: Pointer[Int32, ImmutAnyOrigin],
+    bin_ptr: Pointer[List[Int32], ImmAnyOrigin],
+    planes: Pointer[Float32, ImmAnyOrigin],
+    bounds: Pointer[Int32, ImmAnyOrigin],
     depth: MutPointer[Float32, MutAnyOrigin],
     ids: MutPointer[Int32, MutAnyOrigin],
     tile: Int,
@@ -3493,13 +3493,13 @@ def _pixel_texel(
     var slot = floor(code / LEVEL_CODE)
     var wanted = (code - slot * LEVEL_CODE + 0.5).cast[DType.int32]()
     var slots = slot.cast[DType.int64]()
-    var firsts = maps.firsts.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
-    var counts = maps.levels.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
-    var wraps_s = maps.wraps_s.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
-    var wraps_t = maps.wraps_t.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
-    var widths = maps.widths.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
-    var heights = maps.heights.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
-    var starts = maps.starts.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    var firsts = maps.firsts.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
+    var counts = maps.levels.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
+    var wraps_s = maps.wraps_s.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
+    var wraps_t = maps.wraps_t.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
+    var widths = maps.widths.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
+    var heights = maps.heights.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
+    var starts = maps.starts.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
     var level = min(wanted, _pick(counts, slots, 0, one) - 1)
     var entry = (_pick(firsts, slots, 0, one) + level).cast[DType.int64]()
     var w = _pick(widths, entry, 0, one)
@@ -3527,7 +3527,7 @@ def _pixel_texel(
     var i10 = (start + (row0 + xs1) * 3).cast[DType.int64]()
     var i01 = (start + (row1 + xs) * 3).cast[DType.int64]()
     var i11 = (start + (row1 + xs1) * 3).cast[DType.int64]()
-    var texels = maps.texels.unsafe_ptr().unsafe_origin_cast[ImmutAnyOrigin]()
+    var texels = maps.texels.unsafe_ptr().unsafe_origin_cast[ImmAnyOrigin]()
     return (
         _bilinear(texels, i00, i10, i01, i11, 0, fx, fy),
         _bilinear(texels, i00, i10, i01, i11, 1, fx, fy),
@@ -3537,7 +3537,7 @@ def _pixel_texel(
 
 @always_inline
 def _bilinear(
-    texels: Pointer[Float32, ImmutAnyOrigin],
+    texels: Pointer[Float32, ImmAnyOrigin],
     i00: SIMD[DType.int64, GAME_LANES],
     i10: SIMD[DType.int64, GAME_LANES],
     i01: SIMD[DType.int64, GAME_LANES],
@@ -3573,7 +3573,7 @@ def _wrap_texel(x: F, size: F, mode: I) -> I:
 
 
 __async def _sky_task(
-    cube: Pointer[CubeTexture, ImmutAnyOrigin],
+    cube: Pointer[CubeTexture, ImmAnyOrigin],
     samples: MutPointer[Float32, MutAnyOrigin],
     d00: Vector3,
     across: Vector3,
@@ -3601,13 +3601,13 @@ __async def _sky_task(
 
 
 __async def _resolve_task(
-    ids: Pointer[Int32, ImmutAnyOrigin],
-    depth: Pointer[Float32, ImmutAnyOrigin],
-    planes: Pointer[Float32, ImmutAnyOrigin],
-    corners: Pointer[Int32, ImmutAnyOrigin],
-    vertices: Pointer[Float32, ImmutAnyOrigin],
-    sky: Pointer[Float32, ImmutAnyOrigin],
-    encode: Pointer[SrgbBytes, ImmutAnyOrigin],
+    ids: Pointer[Int32, ImmAnyOrigin],
+    depth: Pointer[Float32, ImmAnyOrigin],
+    planes: Pointer[Float32, ImmAnyOrigin],
+    corners: Pointer[Int32, ImmAnyOrigin],
+    vertices: Pointer[Float32, ImmAnyOrigin],
+    sky: Pointer[Float32, ImmAnyOrigin],
+    encode: Pointer[SrgbBytes, ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
     out_depth: MutPointer[Float32, MutAnyOrigin],
     tile: Int,
@@ -3617,12 +3617,12 @@ __async def _resolve_task(
     stride: Int,
     step: Int,
     exposure: Float32,
-    still: Pointer[_SunMap, ImmutAnyOrigin],
+    still: Pointer[_SunMap, ImmAnyOrigin],
     use_still: Bool,
-    moving: Pointer[_SunMap, ImmutAnyOrigin],
+    moving: Pointer[_SunMap, ImmAnyOrigin],
     use_moving: Bool,
     bias: Float32,
-    maps: Pointer[_PixelMaps, ImmutAnyOrigin],
+    maps: Pointer[_PixelMaps, ImmAnyOrigin],
     fog: Bool,
     fog_color: SIMD[DType.float32, 4],
 ):

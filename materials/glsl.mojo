@@ -2646,7 +2646,7 @@ struct _Compiler(Movable):
         var parts = List[NodeRef]()
         for lane in range(type.width()):  # pragma: no branch
             var letter = _letter("xyzw", lane)
-            var found = components.find(letter)
+            var found = components.find(letter).or_else(-1)
             if found < 0:
                 parts.append(self.graph.swizzle(held, letter))
             elif given.is_scalar():
@@ -3462,7 +3462,7 @@ struct _Compiler(Movable):
         var set = -1
         for index in range(letters.byte_length()):  # pragma: no branch
             var letter = _letter(letters, index)
-            var place = String("xyzwrgbastpq").find(letter)
+            var place = String("xyzwrgbastpq").find(letter).or_else(-1)
             if place < 0 or place % 4 >= value.type.width():
                 raise self.error(
                     "a " + value.type.name() + " has no component " + letter
@@ -3482,7 +3482,9 @@ struct _Compiler(Movable):
         for index in range(picked.byte_length()):  # pragma: no branch
             var letter = _letter(picked, index)
             if value.components != "":
-                letter = _letter(value.components, String("xyzw").find(letter))
+                letter = _letter(
+                    value.components, String("xyzw").find(letter).or_else(-1)
+                )
             if letter in through:
                 return result^
             through += letter

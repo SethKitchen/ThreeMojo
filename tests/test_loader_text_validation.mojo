@@ -67,11 +67,16 @@ def bytes_of(text: String) -> List[UInt8]:
 
 
 def utf8_error(bytes: List[UInt8]) raises -> String:
-    """Get the pinned standard decoder's error for this malformed input."""
+    """Get the pinned standard decoder's error for this malformed input.
+
+    The error ends with a byte index. A container moves the bytes, so the
+    index is left out."""
     try:
         _ = String(from_utf8=Span(bytes))
     except error:
-        return String(error)
+        var text = String(error)
+        var at = text.rfind(" ").or_else(0)
+        return String(text[byte=:at])
     raise Error("the negative fixture is valid UTF-8")
 
 

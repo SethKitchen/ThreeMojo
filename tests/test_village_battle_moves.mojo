@@ -88,7 +88,7 @@ def test_stances_pulses_specials_and_heavy_attacks() raises:
     assert_true(arena.battle.fighter.move == HEAVY)
     arena.run(0.45)
     var pulse = no_input()
-    pulse.guard = True
+    pulse.guarding = True
     assert_almost_equal(arena.battle.pulsed, -1, atol=1e-6)
     arena.press(pulse)
     assert_true(holds_text(popup_texts(arena.battle), "RECOVERED"))

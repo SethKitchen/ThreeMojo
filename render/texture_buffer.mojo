@@ -158,7 +158,7 @@ struct TextureBuffer[T: ImplicitlyCopyable & Deinitable & Equatable & Writable](
         Returns:
             A read-only pointer tied to this buffer's lifetime.
         """
-        return self.values().unsafe_ptr()
+        return self.values().unsafe_ptr().unsafe_origin_cast[origin_of(self)]()
 
     def copy(self) -> List[Self.T]:
         """Return an independent List of the channels and mip levels.

@@ -171,7 +171,7 @@ def _after_keyword(line: String, prefix: String) -> String:
 
 def _is_gpu_module(path: String) -> Bool:
     """Return whether `path` is a MAX GPU module."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     var name = path if slash < 0 else String(path[byte = slash + 1 :])
     return (
         name == "gpu.mojo"
@@ -319,7 +319,7 @@ def _single_int_is_valid_structs(text: String) -> List[String]:
             has_is_valid = True
         elif line.startswith("    var "):
             field_count += 1
-            var colon = line.find(":")
+            var colon = line.find(":").or_else(-1)
             if colon >= 0:
                 var ty = String(String(line[byte = colon + 1 :]).strip())
                 if (
@@ -382,7 +382,7 @@ def check_repository(root: String) raises -> List[String]:
         if not _is_gpu_module(rel):
             for sname in _single_int_is_valid_structs(text):
                 var snake = _snake_case(sname)
-                if cf_corpus.find(sname) < 0 and cf_corpus.find(snake) < 0:
+                if sname not in cf_corpus and snake not in cf_corpus:
                     errors.append(
                         rel
                         + ": boundary type '"
@@ -390,13 +390,13 @@ def check_repository(root: String) raises -> List[String]:
                         + "' has no tests/compile_fail/ fixture"
                     )
 
-        var slash = rel.find("/")
+        var slash = rel.find("/").or_else(-1)
         var top = rel if slash < 0 else String(rel[byte=:slash])
         for imp in imported_names(text):
             if not imp.startswith("extensions."):
                 continue
             var rest = String(imp[byte=11:])
-            var dot = rest.find(".")
+            var dot = rest.find(".").or_else(-1)
             var target_dom = rest if dot < 0 else String(rest[byte=:dot])
             if top != "extensions":
                 if rel not in allowed_window:
@@ -407,7 +407,7 @@ def check_repository(root: String) raises -> List[String]:
                     )
             else:
                 var after_ext = String(rel[byte=11:])
-                var sub_slash = after_ext.find("/")
+                var sub_slash = after_ext.find("/").or_else(-1)
                 if sub_slash > 0:
                     var src_dom = String(after_ext[byte=:sub_slash])
                     if src_dom != target_dom:

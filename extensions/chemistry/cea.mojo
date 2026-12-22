@@ -86,7 +86,7 @@ def _record(
     var phase = GAS
     if Int(fortran_number(_field(head, 50, 52), number)) != 0:
         phase = SOLID
-        if name.find("(L)") >= 0:
+        if "(L)" in name:
             phase = LIQUID
     var bounds = List[Float64]()
     var coefficients = List[Float64]()

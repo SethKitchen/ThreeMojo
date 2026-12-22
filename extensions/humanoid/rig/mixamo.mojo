@@ -199,7 +199,7 @@ def mixamo_key(name: String) -> String:
         if (letter >= 97 and letter <= 122) or (letter >= 48 and letter <= 57):
             kept.append(letter)
     var key = String(unsafe_from_utf8=kept)
-    var prefix = key.find("mixamorig")
+    var prefix = key.find("mixamorig").or_else(-1)
     if prefix < 0:
         return key^
     var start = prefix + 9
@@ -605,9 +605,9 @@ def retarget_mixamo(
 def _clip_name(path: String, stack: String, count: Int) -> String:
     """Return a clip's name: the file's, and the stack's when the file
     holds more than one."""
-    var from_slash = path.rfind("/") + 1
+    var from_slash = path.rfind("/").or_else(-1) + 1
     var file = String(path[byte=from_slash:])
-    var dot = file.rfind(".")
+    var dot = file.rfind(".").or_else(-1)
     var name = file.copy()
     if dot > 0:
         name = String(file[byte=:dot])

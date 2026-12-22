@@ -324,11 +324,11 @@ def _channel_tracks(
     var id = String(parts[0])
     var sid = String(parts[1])
     var indices = List[Int]()
-    var array = sid.find("(") >= 0
-    if sid.find(".") >= 0:
+    var array = "(" in sid
+    if "." in sid:
         # A member of the step: three.js reads the whole matrix.
         array = False
-        var member = String(sid[byte = 0 : sid.find(".")])
+        var member = String(sid[byte = 0 : sid.find(".").or_else(-1)])
         sid = member
     elif array:
         var pieces = List[String]()

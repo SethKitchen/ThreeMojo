@@ -5,7 +5,7 @@
 
 """Wijnendale Castle from the air, in autumn.
 
-    mojo run -I . examples/wijnendale.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/wijnendale.mojo [path.png]
 
 The page is Castle. `wijnendale_plan` is the plan of the castle at Torhout,
 built from the Flemish survey and the airborne laser scan, and `castle_meshes`

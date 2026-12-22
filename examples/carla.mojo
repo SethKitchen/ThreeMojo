@@ -5,7 +5,7 @@
 
 """One CARLA sensor rig on an OpenDRIVE road.
 
-    mojo run -I . examples/carla.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/carla.mojo [path.png]
 
 The road is a line, a spiral and an arc, with two lanes each way, built
 with CARLA's `MapBuilder`. A `World` stands on it, with cars in its lanes

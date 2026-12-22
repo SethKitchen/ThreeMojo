@@ -5,7 +5,7 @@
 
 """A lesion followed across two scans: aligned, measured and graded.
 
-    mojo run -I . examples/longitudinal.mojo [out/longitudinal.png]
+    mojo run --num-threads 1 -I . examples/longitudinal.mojo [out/longitudinal.png]
 
 The page is Medical imaging. Two synthetic CT scans of the head phantom
 are 90 days apart. A lesion of 9 mm radius at the first scan grows to

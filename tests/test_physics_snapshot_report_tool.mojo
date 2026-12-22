@@ -16,7 +16,9 @@ comptime EVIDENCE = "docs/validation/owned-physics-snapshots-633"
 
 def _without_source_hash(text: String) -> String:
     """Drop the final analysis_source_sha256 member."""
-    return String(text[byte = : text.find('  "analysis_source_sha256"')])
+    return String(
+        text[byte = : text.find('  "analysis_source_sha256"').or_else(-1)]
+    )
 
 
 def test_the_committed_report_is_reproduced() raises:
@@ -40,7 +42,9 @@ def test_a_missing_sample_is_refused() raises:
     var path = mkdtemp() + "/native.csv"
     # Drop the last row.
     var body = String(text.rstrip("\n"))
-    Path(path).write_text(String(body[byte = : body.rfind("\n") + 1]))
+    Path(path).write_text(
+        String(body[byte = : body.rfind("\n").or_else(-1) + 1])
+    )
     with assert_raises(contains="Wrong sample set"):
         _ = report(path, EVIDENCE + "-allocations.csv", "", "")
 

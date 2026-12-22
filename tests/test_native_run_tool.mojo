@@ -145,9 +145,9 @@ def test_a_plain_run_keeps_the_mojo_command() raises:
         )
         assert_equal(ran.status, 4)
         var text = Path(log).read_text()
-        assert_equal(text.find("run\n"), 0)
-        assert_true(text.find("\nkept\n") >= 0)
-        assert_equal(text.find("-Xlinker"), -1)
+        assert_equal(text.find("run\n").or_else(-1), 0)
+        assert_true("\nkept\n" in text)
+        assert_equal(text.find("-Xlinker").or_else(-1), -1)
     finally:
         _cleanup(root)
 
@@ -174,9 +174,9 @@ def test_a_fixture_run_builds_then_runs_in_this_group() raises:
         )
         assert_equal(ran.status, 0)
         var text = Path(log).read_text()
-        assert_equal(text.find("build\n"), 0)
-        assert_true(text.find("\n-I\n" + root + "/include\n") >= 0)
-        assert_true(text.find("\n-Xlinker\n") >= 0)
+        assert_equal(text.find("build\n").or_else(-1), 0)
+        assert_true("\n-I\n" + root + "/include\n" in text)
+        assert_true("\n-Xlinker\n" in text)
         var executable = _next(text, "-o")
         assert_false(Path(executable).exists())
         assert_equal(Path(mark).read_text(), "two words\n")
@@ -243,8 +243,7 @@ def test_a_fixture_run_without_its_source_fails() raises:
         )
         assert_equal(ran.status, 1)
         assert_true(
-            ran.errors.find("native fixture run is missing its Mojo source")
-            >= 0
+            "native fixture run is missing its Mojo source" in ran.errors
         )
     finally:
         _cleanup(root)
@@ -267,8 +266,8 @@ def test_a_fixture_build_still_links_the_object() raises:
         )
         assert_equal(ran.status, 0)
         var text = Path(log).read_text()
-        assert_equal(text.find("build\n"), 0)
-        assert_true(text.find("\n-Xlinker\n") >= 0)
+        assert_equal(text.find("build\n").or_else(-1), 0)
+        assert_true("\n-Xlinker\n" in text)
         assert_true(Path(program).is_file())
     finally:
         _cleanup(root)

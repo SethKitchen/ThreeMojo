@@ -543,7 +543,7 @@ def _checked_mul(left: Int, right: Int) raises -> Int:
     Raises:
         Error: If the product does not fit in an integer.
     """
-    if right != 0 and left > Int.MAX // right:
+    if right != 0 and left > Int.max // right:
         raise Error("TIFF: the image is larger than this port decodes")
     return left * right
 
@@ -703,7 +703,7 @@ def _to_byte(value: Float64) -> UInt8:
     Returns:
         The byte.
     """
-    if not isfinite(value) or not (abs(value) < Float64(Int.MAX)):
+    if not isfinite(value) or not (abs(value) < Float64(Int.max)):
         return 0
     var t = Int(trunc(value))
     return UInt8(t & 255)

@@ -287,7 +287,7 @@ def _leading_spaces(line: String) -> Int:
 
 def _raw_si(signature: String) -> Bool:
     """Return whether a signature has a parameter of type `_RawSI`."""
-    var at = signature.find(": _RawSI")
+    var at = signature.find(": _RawSI").or_else(-1)
     while at >= 0:
         var bytes = signature.as_bytes()
         var end = at + 8
@@ -295,7 +295,7 @@ def _raw_si(signature: String) -> Bool:
         var boundary = end >= len(bytes) or not _is_word(bytes[end])
         if word_before and boundary:
             return True
-        at = signature.find(": _RawSI", at + 1)
+        at = signature.find(": _RawSI", at + 1).or_else(-1)
     return False
 
 
@@ -373,7 +373,7 @@ def declarations(root: String) raises -> List[Row]:
                 continue
             var indent = _leading_spaces(line)
             var defined = (
-                line.find("def ", indent) == indent
+                line.find("def ", indent).or_else(-1) == indent
                 and _word_end(line, indent + 4) > indent + 4
             )
             if defined and indent <= 4:
@@ -397,7 +397,7 @@ def declarations(root: String) raises -> List[Row]:
                 ):
                     i += 1
                     continue
-                var begin = signature.find("(")
+                var begin = signature.find("(").or_else(-1)
                 var position = begin + 1
                 var depth = 1
                 var bytes = signature.as_bytes()
@@ -426,7 +426,7 @@ def declarations(root: String) raises -> List[Row]:
                         var parameter = String()
                         var raw = String()
                         if _parameter(part, parameter, raw):
-                            var cut = raw.find(" = ")
+                            var cut = raw.find(" = ").or_else(-1)
                             if cut >= 0:
                                 var head = String(raw[byte=:cut])
                                 raw = head^
@@ -441,7 +441,7 @@ def declarations(root: String) raises -> List[Row]:
                                 )
                             )
                 var tail = String(signature[byte=position:])
-                var arrow = tail.find("->")
+                var arrow = tail.find("->").or_else(-1)
                 if arrow >= 0:
                     var body = _strip_end(tail)
                     if (
@@ -530,7 +530,7 @@ def _names_a_type(type: String, names: Set[String]) -> Bool:
             var word = String(type[byte=index:end])
             if word == "Float32" or word == "Float64" or word in names:
                 return True
-            if word == "DType" and type.find(".", end) == end:
+            if word == "DType" and type.find(".", end).or_else(-1) == end:
                 var next = _word_end(type, end + 1)
                 var member = String(type[byte = end + 1 : next])
                 if member == "float32" or member == "float64":
@@ -559,7 +559,9 @@ def selected(root: String) raises -> List[Row]:
     var symbols = materialize[INTEGER_SYMBOLS]()
     var result = List[Row]()
     for row in declarations(root):
-        var file = String(row.file[byte = row.file.rfind("/") + 1 :])
+        var file = String(
+            row.file[byte = row.file.rfind("/").or_else(-1) + 1 :]
+        )
         var integer = (
             row.type == "Int"
             or row.type == "Int32"
@@ -620,7 +622,7 @@ def _python_key(key: String) -> String:
     var parts = List[String]()
     for part in key.split("\t"):
         var text = String(part)
-        var quote = "'" if text.find("'") < 0 or text.find('"') >= 0 else '"'
+        var quote = "'" if "'" not in text or '"' in text else '"'
         parts.append(quote + text.replace("\\", "\\\\") + quote)
     return "(" + ", ".join(parts) + ")"
 

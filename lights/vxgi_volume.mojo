@@ -103,7 +103,7 @@ comptime SHADOW_STEPS = 256
 # The steps of any other cone, three.js's `maxSteps` default.
 comptime CONE_STEPS = 128
 # The most bounces a volume caches. Each bounce walks every voxel, and
-# `range` of `Int.MAX` never ends.
+# `range` of `Int.max` never ends.
 comptime MAX_VXGI_BOUNCES = 16777216
 
 # How far a cone starts from its voxel, in voxels, three.js's `1.5`.
@@ -271,13 +271,13 @@ def _grid_index(value: Float32) -> Int:
         value: A sub-voxel coordinate.
 
     Returns:
-        The index, or `Int.MAX` / `Int.MIN` when the coordinate lies past
+        The index, or `Int.max` / `Int.min` when the coordinate lies past
         the grid.
     """
-    if not (isfinite(value) and value < Float32(Int.MAX)):
-        return Int.MAX
-    if value <= -Float32(Int.MAX):
-        return Int.MIN
+    if not (isfinite(value) and value < Float32(Int.max)):
+        return Int.max
+    if value <= -Float32(Int.max):
+        return Int.min
     return Int(floor(value))
 
 
@@ -1190,7 +1190,7 @@ struct VXGIVolume(Movable):
         var gz = _padded(sz, voxel, multiple)
         # The chain is under twice the base grid, and each voxel stores
         # four floats. Eight times the base count has to fit.
-        if gx > (Int.MAX // 8 // gy) // gz:
+        if gx > (Int.max // 8 // gy) // gz:
             raise Error("A VXGI volume is larger than this port builds")
         levels = min(levels, Int(floor(log2(Float64(max(gx, gy))))) + 1)
         var low = Vector3(
@@ -1523,11 +1523,11 @@ def _padded(size: Float64, voxel: Float64, multiple: Int) raises -> Int:
         Error: If the count does not fit in an integer.
     """
     var cells = ceil(size / voxel) + 2
-    if not (isfinite(cells) and cells < Float64(Int.MAX)):
+    if not (isfinite(cells) and cells < Float64(Int.max)):
         raise Error("A VXGI volume is larger than this port builds")
     # A finite count of cells gives a finite count of groups.
     var groups = ceil(cells / Float64(multiple))
-    if not (groups < Float64(Int.MAX // multiple)):
+    if not (groups < Float64(Int.max // multiple)):
         raise Error("A VXGI volume is larger than this port builds")
     return Int(groups) * multiple
 

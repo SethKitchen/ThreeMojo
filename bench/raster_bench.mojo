@@ -5,7 +5,7 @@
 
 """CPU against GPU rasterization, across image sizes.
 
-    mojo run -I . bench/raster_bench.mojo
+    mojo run --num-threads 1 -I . bench/raster_bench.mojo
 
 Both paths are timed doing the same whole job — produce a finished framebuffer
 of the given size — because that is what a caller actually needs. For the CPU

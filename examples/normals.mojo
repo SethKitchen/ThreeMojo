@@ -5,7 +5,7 @@
 
 """A sphere wearing MeshNormalMaterial, circled by the camera.
 
-    mojo run -I . examples/normals.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/normals.mojo [path.png]
 
 The colors are the view-space normal, written as bytes no curve touches.
 Turning the camera turns the colors. That is why a normal is not a color

@@ -227,7 +227,7 @@ struct Intent(ImplicitlyCopyable):
     var attack: CombatMove
     # Whether to guard; and the way to sidestep, of length one, or of no
     # length for none.
-    var guard: Bool
+    var guarding: Bool
     var dodge: Vector3
     # Whether it takes the attack token, or gives it back.
     var claim: Bool
@@ -490,7 +490,7 @@ struct Brain(Copyable, Movable):
                 self.state = CIRCLING
                 self.timer = 1 + 1.5 * self.roll(2)
         else:
-            out.guard = self.timer > 0
+            out.guarding = self.timer > 0
             if self.timer <= 0:
                 self.state = CIRCLING
                 self.timer = 0.6
@@ -525,7 +525,7 @@ struct Brain(Copyable, Movable):
                 return
             self.state = GUARDING
             self.timer = GUARD_TIME
-            out.guard = True
+            out.guarding = True
             return
         if self.throws:
             if self.timer <= 0 and sight.free:

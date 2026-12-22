@@ -278,7 +278,7 @@ def cases() raises -> List[Hull]:
             (0.0, 0.0, s),
         ]
         var q: Point = (3 * s, 4 * s, 0.0)
-        var infinity = Float64.MAX * 2
+        var infinity = Float64.max * 2
         var boundary: List[Tuple[Point, Float64]] = [
             (q, nextafter(s, 0.0)),
             (q, s),

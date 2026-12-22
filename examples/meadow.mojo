@@ -6,7 +6,7 @@
 """Summer grassland at head height: tall grass, a lone tree, scattered
 trees and bushes, a band of cliffs, and mountains.
 
-    mojo run -I . examples/meadow.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/meadow.mojo [path.png]
 
 The page is Vegetation. The camera stands in the grass and looks out over
 the grassland. The field holds ten million blades in clusters. Only

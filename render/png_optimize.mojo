@@ -192,7 +192,7 @@ def _scanline_bytes(
     var channels = _channels_for(color_type)
     var sample_bits = width * channels * bit_depth
     var stride = (sample_bits + 7) // 8 + 1
-    if height > Int.MAX // stride:
+    if height > Int.max // stride:
         raise Error("A PNG larger than this decoder will build")
     return height * stride
 
@@ -231,7 +231,7 @@ def _image_bytes(
         if columns <= 0 or lines <= 0:
             continue
         var part = _scanline_bytes(columns, lines, bit_depth, color_type)
-        if total > Int.MAX - part:
+        if total > Int.max - part:
             raise Error("A PNG larger than this decoder will build")
         total += part
     return total

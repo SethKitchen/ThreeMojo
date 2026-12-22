@@ -40,11 +40,11 @@ def test_integer_immediate_and_opcode_independently_change_validity() raises:
     ]:
         for immediate in range(1, 5):
             _integer_instruction(kind, 0, 0, 0, immediate, written)
-        for immediate in [Int.MIN, -1, 0, 5, Int.MAX]:
+        for immediate in [Int.min, -1, 0, 5, Int.max]:
             with assert_raises(contains="invalid immediate"):
                 _integer_instruction(kind, 0, 0, 0, immediate, written)
     _integer_instruction(nodes.NODE_UINT_ADD, 0, 1, 0, 0, written)
-    for immediate in [Int.MIN, -1, 1, 2, 3, 4, 5, Int.MAX]:
+    for immediate in [Int.min, -1, 1, 2, 3, 4, 5, Int.max]:
         with assert_raises(contains="invalid immediate"):
             _integer_instruction(
                 nodes.NODE_UINT_ADD, 0, 1, 0, immediate, written

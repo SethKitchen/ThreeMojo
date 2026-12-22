@@ -587,13 +587,13 @@ struct Weather(Movable):
                 _cover_rows(
                     image.depth.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     image.pixels.unsafe_ptr().unsafe_origin_cast[
                         MutAnyOrigin
                     ](),
                     cover.unsafe_ptr()
                     .unsafe_mut_cast[False]()
-                    .unsafe_origin_cast[ImmutAnyOrigin](),
+                    .unsafe_origin_cast[ImmAnyOrigin](),
                     w,
                     columns,
                     rows,
@@ -697,9 +697,9 @@ def _under(
 
 
 __async def _cover_rows(
-    depth: Pointer[Float32, ImmutAnyOrigin],
+    depth: Pointer[Float32, ImmAnyOrigin],
     pixels: MutPointer[UInt8, MutAnyOrigin],
-    cover: Pointer[Float32, ImmutAnyOrigin],
+    cover: Pointer[Float32, ImmAnyOrigin],
     w: Int,
     columns: Int,
     rows: Int,

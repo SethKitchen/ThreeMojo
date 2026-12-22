@@ -32,11 +32,11 @@ def test_copies_merge_when_they_share_a_tile() raises:
     )
     var grouped = group_text(request)
     var placed = _rigid(3200.0, 0.0, 0.0)
-    assert_true(grouped.find(_array_of(placed, "points")) >= 0)
-    assert_true(grouped.find("[31.5,-0.5,-0.5]") >= 0)
-    assert_true(grouped.find('"cell":[1,0]') >= 0)
-    assert_true(grouped.find('"cell":[0,0]') >= 0)
-    assert_true(grouped.find('"uvs":[[[0.25,0.5]],[[0.25,0.5]]]') >= 0)
+    assert_true(_array_of(placed, "points") in grouped)
+    assert_true("[31.5,-0.5,-0.5]" in grouped)
+    assert_true('"cell":[1,0]' in grouped)
+    assert_true('"cell":[0,0]' in grouped)
+    assert_true('"uvs":[[[0.25,0.5]],[[0.25,0.5]]]' in grouped)
     assert_equal(grouped.count('"cell":'), 2)
     var apart = group_text(
         '{"tile":32,"parts":['
@@ -73,11 +73,11 @@ def test_a_spline_copy_uses_the_bent_mesh() raises:
         '"triangles":[[0,1,2]]}'
     )
     var grouped = group_text(request)
-    assert_true(grouped.find(_array_of(direct, "points")) >= 0)
-    assert_true(grouped.find(_array_of(direct, "normals")) >= 0)
-    assert_true(grouped.find(_array_of(direct, "triangles")) >= 0)
-    assert_true(grouped.find('"cell":[0,0]') >= 0)
-    assert_true(grouped.find('"uvs":[[[0,0],[1,0],[1,1]]]') >= 0)
+    assert_true(_array_of(direct, "points") in grouped)
+    assert_true(_array_of(direct, "normals") in grouped)
+    assert_true(_array_of(direct, "triangles") in grouped)
+    assert_true('"cell":[0,0]' in grouped)
+    assert_true('"uvs":[[[0,0],[1,0],[1,1]]]' in grouped)
     with assert_raises(contains="singular matrix"):
         _ = group_text(
             '{"tile":1,"parts":[{"lod":0,"kind":"road","material":0,'
@@ -143,7 +143,7 @@ def _rigid(x: Float64, y: Float64, z: Float64) raises -> String:
 def _array_of(text: String, key: String) raises -> String:
     """Return the JSON array stored at `key`."""
     var marker = String('"') + key + '":'
-    var start = text.find(marker)
+    var start = text.find(marker).or_else(-1)
     var raw = text.as_bytes()
     var at = start + len(marker.as_bytes())
     while at < len(raw) and raw[at] == 32:

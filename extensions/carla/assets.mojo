@@ -652,7 +652,7 @@ def wildcard_key(type_id: String) -> String:
         The id's first part and `.*`, such as `vehicle.*`; the id and
         `.*` when it has no dot.
     """
-    var dot = type_id.find(".")
+    var dot = type_id.find(".").or_else(-1)
     if dot < 0:
         return type_id + ".*"
     return String(type_id[byte=:dot]) + ".*"

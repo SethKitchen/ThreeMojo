@@ -56,7 +56,7 @@ struct DenseMatrix(Copyable, Movable):
         """
         if rows < 0 or cols < 0:
             raise Error("A matrix dimension must be zero or more")
-        # A side is a loop bound. `range` of `Int.MAX` never ends. A
+        # A side is a loop bound. `range` of `Int.max` never ends. A
         # product that wraps is a short buffer with huge dimensions.
         if rows > MAX_VECTOR_ENTRIES or cols > MAX_VECTOR_ENTRIES:
             raise Error("A matrix is larger than this port stores")

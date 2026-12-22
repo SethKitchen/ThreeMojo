@@ -271,12 +271,12 @@ def _rounded_side(value: Float64) raises -> Int:
             integer.
     """
     var scaled = floor(value + 0.5)
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the side. A float below `-2^63` is not one either.
     if (
         not isfinite(scaled)
-        or scaled < -Float64(Int.MAX)
-        or scaled >= Float64(Int.MAX)
+        or scaled < -Float64(Int.max)
+        or scaled >= Float64(Int.max)
     ):
         raise Error("A scaled size does not fit in an integer")
     return max(Int(scaled), 1)
@@ -317,7 +317,7 @@ def require_scaled_extent(width: Int, height: Int) raises:
     Raises:
         Error: If the pixel count does not fit.
     """
-    if width > Int.MAX // height:
+    if width > Int.max // height:
         raise Error("A scaled frame is larger than this port builds")
 
 
@@ -557,17 +557,18 @@ def hash_blur_pixel(
 
 
 def replace_light[
-    pixel: def(LightView, Int, Int) capturing[_] -> FloatColor
-](mut frame: RenderTarget):
+    F: def(LightView, Int, Int) -> FloatColor, //
+](mut frame: RenderTarget, pixel: F):
     """Replace every pixel from a copy of the frame.
 
     The width and the height are positive, so both loops run.
 
     Parameters:
-        pixel: The color of one pixel, read from the copy.
+        F: The type of the pixel function.
 
     Args:
         frame: The frame, replaced. Each pixel's data flag is cleared.
+        pixel: The color of one pixel, read from the copy.
     """
     var before = frame.colors.copy()
     var view = LightView(before, frame.width, frame.height)
@@ -588,10 +589,10 @@ def box_blur_light(mut frame: RenderTarget, settings: DisplaySettings):
         settings: The box blur's settings.
     """
 
-    def pixel(view: LightView, x: Int, y: Int) capturing -> FloatColor:
+    def pixel(view: LightView, x: Int, y: Int) {imm} -> FloatColor:
         return box_blur_pixel(view, x, y, settings)
 
-    replace_light[pixel](frame)
+    replace_light(frame, pixel)
 
 
 def hash_blur_light(mut frame: RenderTarget, settings: DisplaySettings):
@@ -603,10 +604,10 @@ def hash_blur_light(mut frame: RenderTarget, settings: DisplaySettings):
         settings: The hash blur's settings.
     """
 
-    def pixel(view: LightView, x: Int, y: Int) capturing -> FloatColor:
+    def pixel(view: LightView, x: Int, y: Int) {imm} -> FloatColor:
         return hash_blur_pixel(view, x, y, settings)
 
-    replace_light[pixel](frame)
+    replace_light(frame, pixel)
 
 
 # --- motionBlur --------------------------------------------------------------
@@ -988,10 +989,10 @@ def chromatic_aberration_light(
         settings: The strength, the center and the scale.
     """
 
-    def pixel(view: LightView, x: Int, y: Int) capturing -> FloatColor:
+    def pixel(view: LightView, x: Int, y: Int) {imm} -> FloatColor:
         return chromatic_aberration_pixel(view, x, y, settings)
 
-    replace_light[pixel](frame)
+    replace_light(frame, pixel)
 
 
 # --- AnamorphicNode ----------------------------------------------------------

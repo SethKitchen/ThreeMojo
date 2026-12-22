@@ -517,8 +517,12 @@ def test_nested_loops_close_innermost_first() raises:
     )
     var result = instrument(source, String("m"))
     assert_equal(result.branches, [2, 3])
-    var inner = result.text.find('_ = _cov_branch("m:3", _cov_loop_3 > 0)')
-    var outer = result.text.find('_ = _cov_branch("m:2", _cov_loop_2 > 0)')
+    var inner = result.text.find(
+        '_ = _cov_branch("m:3", _cov_loop_3 > 0)'
+    ).or_else(-1)
+    var outer = result.text.find(
+        '_ = _cov_branch("m:2", _cov_loop_2 > 0)'
+    ).or_else(-1)
     assert_true(inner < outer)
 
 
@@ -555,7 +559,10 @@ def test_blank_and_comment_lines_do_not_close_a_loop_early() raises:
     )
     var result = instrument(source, String("m"))
     # The closer must come after h(y), not before it.
-    assert_true(result.text.find("h(y)") < result.text.find("_cov_loop_2 > 0)"))
+    assert_true(
+        result.text.find("h(y)").or_else(-1)
+        < result.text.find("_cov_loop_2 > 0)").or_else(-1)
+    )
 
 
 def test_loop_entry_uses_actual_body_width_after_comments() raises:
@@ -1206,8 +1213,8 @@ def test_multiline_constant_does_not_hide_code_or_attract_imports() raises:
         result.text.startswith('comptime TEXT = """quoted\ndef fake():')
     )
     assert_true(
-        result.text.find("from coverage.runtime")
-        > result.text.find("# ) ( and or")
+        result.text.find("from coverage.runtime").or_else(-1)
+        > result.text.find("# ) ( and or").or_else(-1)
     )
 
 

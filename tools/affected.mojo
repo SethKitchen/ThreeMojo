@@ -150,7 +150,6 @@ def main() raises:
     except error:
         print("affected:", error, file=stderr)
         exit(2)
-        return
     var result = select(".", options)
     for reason in result[1]:
         print("affected: ALL because " + reason, file=stderr)

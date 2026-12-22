@@ -5,7 +5,7 @@
 
 """An Alcubierre bubble crossing the frame, as an animation.
 
-    mojo run -I . examples/warp_bubble.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/warp_bubble.mojo [path.png]
 
 The page is Warp drives. The bubble moves along x at half the speed of
 light, in the frame of the stars. Each frame cuts the plane z = 0. The

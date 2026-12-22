@@ -117,7 +117,7 @@ def _tenth(value: Float64) -> String:
 def _stem(path: String) -> String:
     """Return the file name of `path` without a trailing `.out`."""
     var base = path
-    var slash = base.rfind("/")
+    var slash = base.rfind("/").or_else(-1)
     if slash >= 0:
         var tail = String(base[byte = slash + 1 :])
         base = tail
@@ -162,7 +162,7 @@ def _strip(text: String) -> String:
 
 def _rpartition(text: String, mark: String) -> Tuple[String, String, String]:
     """Split `text` on the last `mark`, as `str.rpartition` does."""
-    var at = text.rfind(mark)
+    var at = text.rfind(mark).or_else(-1)
     if at < 0:
         return (String(""), String(""), text)
     var head = String(text[byte=:at])
@@ -237,7 +237,7 @@ struct Reducer:
             or record.startswith(_EVAL)
             or (
                 record.startswith(_BRANCH)
-                and record.find(":") >= _BRANCH.byte_length()
+                and record.find(":").or_else(-1) >= _BRANCH.byte_length()
             )
         )
         if not useful:
@@ -291,7 +291,7 @@ struct Reducer:
                 or module[2] == "0"
             ):
                 raise Error("Malformed evaluation decision ID")
-            if head[2].find("?") >= 0:
+            if "?" in head[2]:
                 raise Error("Inconsistent repeated truth conversion")
             if head[1] == "" or head[2].byte_length() < 2:
                 raise Error("Malformed evaluation vector")
@@ -318,7 +318,7 @@ struct Reducer:
         if parts[1] == "":
             self._write(line)
             return
-        if parts[0].find(".") >= 0:
+        if "." in parts[0]:
             raise Error("Legacy compound coverage is ambiguous")
         var module = _rpartition(parts[0], ":")
         if (
@@ -443,9 +443,9 @@ def _file_stem(path: String) -> String:
     Returns:
         The last component without its last suffix.
     """
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     var name = path if slash < 0 else String(path[byte = slash + 1 :])
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     if dot <= 0:
         return name
     return String(name[byte=:dot])
@@ -464,10 +464,10 @@ def _phases_path(out_path: String) raises -> String:
     Raises:
         Error: If the working directory cannot be read.
     """
-    var slash = out_path.rfind("/")
+    var slash = out_path.rfind("/").or_else(-1)
     var name = out_path if slash < 0 else String(out_path[byte = slash + 1 :])
     var head = "" if slash < 0 else String(out_path[byte = : slash + 1])
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     var base = name
     if dot > 0:
         base = String(name[byte=:dot])
@@ -494,7 +494,7 @@ def _unlink_name(path: String) raises:
         remove_file(path)
     except error:
         var text = String(error)
-        if text.find("No such file") < 0:
+        if "No such file" not in text:
             raise error
 
 
@@ -508,7 +508,7 @@ def _exception_name(error: Error) -> String:
         That name, or `OSError` when the text has none.
     """
     var text = String(error)
-    var colon = text.find(":")
+    var colon = text.find(":").or_else(-1)
     if colon > 0:
         return String(text[byte=:colon])
     return "OSError"
@@ -691,7 +691,7 @@ def _phase_header(command: List[String], out_path: String) -> PhaseWatch:
         _unlink_name(path)
         if not _compiled(command):
             return PhaseWatch()
-        var slash = path.rfind("/")
+        var slash = path.rfind("/").or_else(-1)
         var directory = "." if slash < 0 else String(path[byte=:slash])
         if directory.byte_length() == 0:
             directory = "/"
@@ -882,8 +882,15 @@ def _start(
         close_fd(report_pipe[0])
         _ = external_call["pthread_sigmask", c_int](
             mask_how_set(),
-            OpaquePointer[MutAnyOrigin](unsafe_from_address=mask.address()),
-            OpaquePointer[MutAnyOrigin](unsafe_from_address=replaced.address()),
+            # `Optional`, as in every other call: some pass `NULL` here.
+            Optional(
+                OpaquePointer[MutAnyOrigin](unsafe_from_address=mask.address())
+            ),
+            Optional(
+                OpaquePointer[MutAnyOrigin](
+                    unsafe_from_address=replaced.address()
+                )
+            ),
         )
         report[0] = Int32(plan.run())
         _ = external_call["write", Int](
@@ -1265,7 +1272,7 @@ def _read_lines(
             var piece = String(from_utf8_lossy=Span(raw))
             pending += piece
             while True:
-                var at = pending.find("\n")
+                var at = pending.find("\n").or_else(-1)
                 if at < 0:
                     break
                 var end = at + 1

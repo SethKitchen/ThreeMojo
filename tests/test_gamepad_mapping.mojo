@@ -606,7 +606,7 @@ def test_devices_get_a_mapping_or_the_default() raises:
         "Xbox 360 Wireless Receiver (XBOX)", receiver, None
     )
     assert_equal(db.mappings[at].name, "X360 Wireless Controller")
-    assert_true(db.mappings[at].mapping.find("dpleft:b11") >= 0)
+    assert_true("dpleft:b11" in db.mappings[at].mapping)
     assert_equal(
         db.mapping_for_device("Xbox 360 Wireless Receiver", receiver, None), at
     )

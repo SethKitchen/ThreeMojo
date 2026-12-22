@@ -24,12 +24,12 @@ for WebAssembly today. `window.capi_scene` has the same functions on the
 full renderer, and it builds for the host only. Never import both modules
 into one program: they export the same names.
 
-Mojo 1.2 has no WebAssembly backend. `examples/capi/build.sh` retargets
+Mojo 1.3 has no WebAssembly backend. `examples/capi/build.sh` retargets
 the LLVM IR of this module to wasm32. See the wiki page `C-ABI-and-hosts`.
 """
 
 from render.fillrule import SUBPIXEL, bias, edge_at, sample, snap
-from std.memory import Layout
+from std.memory import Layout, OpaquePointer, alloc
 from window.capi_abi import (
     ABI_VERSION,
     KEY_DOWN,
@@ -237,7 +237,7 @@ def _draw(mut app: App):
 
 
 def _app(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) -> Pointer[App, MutUntrackedOrigin]:
     """View a host's handle as the app it points at.
 
@@ -247,7 +247,7 @@ def _app(
     Returns:
         A pointer to the app.
     """
-    return handle.unsafe_bitcast[App]()
+    return handle.value().unsafe_bitcast[App]()
 
 
 @export("tm_abi_version")
@@ -270,7 +270,7 @@ def tm_init() abi("C") -> None:
 @export("tm_create")
 def tm_create(
     width: Int32, height: Int32
-) abi("C") -> OptionalPointer[App, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[App, MutUntrackedOrigin]]:
     """Make an app with a frame of a size.
 
     Args:
@@ -284,20 +284,22 @@ def tm_create(
     var h = Int(height)
     if w < 1 or h < 1 or w > MAX_SIDE or h > MAX_SIDE:
         return None
-    var pixels = alloc(Layout[UInt8](count=w * h * 4)).unsafe_leak()
-    var slot = alloc(Layout[App](count=1)).unsafe_leak()
+    var pixels = alloc(Layout[UInt8](length=w * h * 4)).unsafe_leak()
+    var slot = alloc(Layout[App](length=1)).unsafe_leak()
     slot.unsafe_write(App(w, h, pixels))
     return slot
 
 
 @export("tm_destroy")
-def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
+def tm_destroy(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> None:
     """Free an app and its frame. The handle must not be used again.
 
     Args:
         handle: A handle from `tm_create`.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     app[].pixels.unsafe_free()
@@ -306,7 +308,7 @@ def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
 
 @export("tm_event")
 def tm_event(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     kind: Int32,
     x: Int32,
     y: Int32,
@@ -325,7 +327,7 @@ def tm_event(
         y: The pointer's row, in pixels. It is kept inside the frame.
         detail: The key code of a key event.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     var event = Int(kind)
@@ -339,7 +341,7 @@ def tm_event(
 
 @export("tm_step")
 def tm_step(
-    handle: OpaquePointer[MutUntrackedOrigin], microseconds: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], microseconds: Int32
 ) abi("C") -> None:
     """Move an app on by a time delta.
 
@@ -350,7 +352,7 @@ def tm_step(
         handle: A handle from `tm_create`.
         microseconds: The time since the last step, in microseconds.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     if app[].paused or microseconds < 0:
@@ -360,8 +362,8 @@ def tm_step(
 
 @export("tm_frame")
 def tm_frame(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
     """Draw an app's state and return the frame.
 
     Args:
@@ -372,7 +374,7 @@ def tm_frame(
         `tm_width * tm_height * 4` bytes. It stays valid until the next
         call on this app.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[UInt8]()
     var app = _app(handle)
     _draw(app[])
@@ -380,7 +382,9 @@ def tm_frame(
 
 
 @export("tm_width")
-def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_width(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame width.
 
     Args:
@@ -389,13 +393,15 @@ def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The width, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].width)
 
 
 @export("tm_height")
-def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_height(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame height.
 
     Args:
@@ -404,6 +410,6 @@ def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The height, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].height)

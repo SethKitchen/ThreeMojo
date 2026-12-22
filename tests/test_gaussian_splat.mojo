@@ -166,9 +166,9 @@ def test_a_packed_band_is_zero_coefficients() raises:
     with assert_raises(contains="cannot be negative"):
         _ = packed_band(-1, 1)
     with assert_raises(contains="larger than this port"):
-        _ = packed_band(Int.MAX // 12 + 1, 1)
+        _ = packed_band(Int.max // 12 + 1, 1)
     with assert_raises(contains="larger than this port"):
-        _ = packed_band(Int.MAX // 24 + 1, 3)
+        _ = packed_band(Int.max // 24 + 1, 3)
     var words = band_words([1, 2, 3, 4, 128, 128, 128, 128])
     assert_equal(words[0], 0x04030201)
     assert_equal(words[1], 0x80808080)
@@ -829,13 +829,13 @@ def test_splats_blend_into_a_target_behind_what_is_nearer() raises:
     assert_equal(target.color_at(4, 0).r, 0)
     assert_equal(target.color_at(0, 4).r, 0)
     # The bounds themselves, so a center past an integer is not scanned.
-    assert_equal(_splat_low(Float32(1e20), 0), Int.MAX)
+    assert_equal(_splat_low(Float32(1e20), 0), Int.max)
     assert_equal(_splat_high(Float32(1e20), 7), 7)
     assert_equal(_splat_low(Float32(-1e20), 0), 0)
-    assert_equal(_splat_high(Float32(-1e20), 7), Int.MIN)
+    assert_equal(_splat_high(Float32(-1e20), 7), Int.min)
     assert_equal(_splat_low(2, 0), 1)
     assert_equal(_splat_high(6, 7), 7)
-    assert_equal(_splat_low(nan[DType.float32](), 0), Int.MAX)
+    assert_equal(_splat_low(nan[DType.float32](), 0), Int.max)
     assert_equal(_splat_high(nan[DType.float32](), 7), 7)
     target.depth_mode = DepthMode(7)
     with assert_raises(contains="valid depth mode"):

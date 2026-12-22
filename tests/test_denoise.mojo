@@ -71,15 +71,15 @@ def test_the_settings_are_checked() raises:
     for index in range(3):
         bad = DenoiseSettings()
         if index == 0:
-            bad.luma_phi = Float32.MAX * 2
+            bad.luma_phi = Float32.max * 2
         elif index == 1:
-            bad.depth_phi = Float32.MAX * 2
+            bad.depth_phi = Float32.max * 2
         else:
-            bad.normal_phi = Float32.MAX * 2
+            bad.normal_phi = Float32.max * 2
         with assert_raises(contains="phis"):
             check_denoise(bad)
     bad = DenoiseSettings()
-    bad.radius = Float32.MAX * 2
+    bad.radius = Float32.max * 2
     with assert_raises(contains="radius"):
         check_denoise(bad)
     with assert_raises(contains="phis"):

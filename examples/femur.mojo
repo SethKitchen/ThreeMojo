@@ -5,7 +5,7 @@
 
 """A gallery of femurs at different proportions, turning under a lamp.
 
-    mojo run -I . examples/femur.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/femur.mojo [path.png]
 
 The page is Femur. Four adults stand in a row: a five-foot female, a
 five-foot-six female, a six-foot male and a six-foot-six male. Length and

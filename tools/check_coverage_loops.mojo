@@ -452,7 +452,7 @@ def check_baseline(
             "statement indentation must match" if name
             == "two_space" else "unexpected"
         )
-        require(diagnostic_text.find(diagnostic) >= 0, diagnostic_text)
+        require(diagnostic in diagnostic_text, diagnostic_text)
         if output:
             var folder = output.value()
             write_text(folder + "/baseline-" + name + "-native.mojo", source)
@@ -537,14 +537,12 @@ def check(
                 "# ) and else:",
                 'end"""',
             ]
-            require(text.find(ending.join(literal)) >= 0)
-            require(text.find('"""x' + ending + 'y"""') >= 0)
+            require(ending.join(literal) in text)
+            require('"""x' + ending + 'y"""' in text)
             require(
-                text.find(
-                    "#\tA comment left of both suites must not establish"
-                    " indentation."
-                )
-                >= 0
+                "#\tA comment left of both suites must not establish"
+                " indentation."
+                in text
             )
             if output:
                 var folder = output.value()

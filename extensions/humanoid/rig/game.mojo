@@ -510,7 +510,7 @@ def _still_face(face: BufferGeometry) raises -> BufferGeometry:
 
 __async def _budget_task(
     meshes: Pointer[List[BufferGeometry], MutAnyOrigin],
-    budgets: Pointer[List[Int], ImmutAnyOrigin],
+    budgets: Pointer[List[Int], ImmAnyOrigin],
     failures: Pointer[List[String], MutAnyOrigin],
     index: Int,
 ):
@@ -524,7 +524,7 @@ __async def _budget_task(
 
 __async def _head_task(
     dims: Pointer[HeadMuscleDimensions, MutAnyOrigin],
-    spec: Pointer[HumanoidSpec, ImmutAnyOrigin],
+    spec: Pointer[HumanoidSpec, ImmAnyOrigin],
     parts: Pointer[List[BufferGeometry], MutAnyOrigin],
     failure: Pointer[String, MutAnyOrigin],
     shell_detail: Int,
@@ -600,7 +600,7 @@ def budget_all(
         group.create_task(
             _budget_task(
                 Pointer(to=meshes).unsafe_origin_cast[MutAnyOrigin](),
-                Pointer(to=budgets).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=budgets).unsafe_origin_cast[ImmAnyOrigin](),
                 Pointer(to=failures).unsafe_origin_cast[MutAnyOrigin](),
                 k,
             )
@@ -808,7 +808,7 @@ def add_game_humanoid(
     meshing.create_task(
         _head_task(
             Pointer(to=dims).unsafe_origin_cast[MutAnyOrigin](),
-            Pointer(to=spec).unsafe_origin_cast[ImmutAnyOrigin](),
+            Pointer(to=spec).unsafe_origin_cast[ImmAnyOrigin](),
             Pointer(to=head_parts).unsafe_origin_cast[MutAnyOrigin](),
             Pointer(to=head_failure).unsafe_origin_cast[MutAnyOrigin](),
             # The shell's inner face lies under the scalp: a game never

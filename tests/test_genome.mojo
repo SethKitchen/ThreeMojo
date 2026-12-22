@@ -62,7 +62,7 @@ def test_expressions_are_bounded() raises:
     assert_true(Expression(-1).is_valid())
     assert_false(Expression(1.01).is_valid())
     assert_false(Expression(-1.5).is_valid())
-    assert_false(Expression(Float32.MAX * 2).is_valid())
+    assert_false(Expression(Float32.max * 2).is_valid())
 
 
 def test_template_genome() raises:

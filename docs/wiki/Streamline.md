@@ -146,7 +146,7 @@ It is not DLSS. It reads the color only, so it adds no detail that the render la
 
 `examples/streamline.mojo` shows the fallback. It renders a scene at the Balanced render size. It puts three images side by side. The first is the render, stretched with the nearest texel. The second is the same render through `SpatialUpscaler`. The third is the scene rendered at the output size.
 
-A row of magnified crops sits below. Run it with `mojo run -I . examples/streamline.mojo out/streamline.png`. The gallery list names it, but no image of it is tracked.
+A row of magnified crops sits below. Run it with `mojo run --num-threads 1 -I . examples/streamline.mojo out/streamline.png`. The gallery list names it, but no image of it is tracked.
 
 ## The native host
 

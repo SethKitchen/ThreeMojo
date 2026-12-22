@@ -5,7 +5,7 @@
 
 """Bright spheres bloom over a dark knot as the camera turns.
 
-    mojo run -I . examples/bloom.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/bloom.mojo [path.png]
 
 The page is Post-processing. An `EffectComposer` draws the scene, lets
 the light above a threshold bleed, darkens the corners, and applies the

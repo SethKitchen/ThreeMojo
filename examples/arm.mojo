@@ -5,7 +5,7 @@
 
 """An arm and its hand, with skin and without it, in a lit studio.
 
-    mojo run -I . examples/arm.mojo [path.png] [quality]
+    mojo run --num-threads 1 -I . examples/arm.mojo [path.png] [quality]
 
 The page is Arm. A six-foot male right arm and hand hang twice, each
 turning about its own length. The left copy shows the bones, the joint

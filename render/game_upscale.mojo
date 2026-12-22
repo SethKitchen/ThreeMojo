@@ -69,11 +69,11 @@ def _places(source: Int, target: Int) -> Tuple[List[Int], List[Float32]]:
 
 
 __async def _across_task(
-    pixels: Pointer[UInt8, ImmutAnyOrigin],
+    pixels: Pointer[UInt8, ImmAnyOrigin],
     width: Int,
     target_width: Int,
-    columns: Pointer[Int, ImmutAnyOrigin],
-    shares: Pointer[Float32, ImmutAnyOrigin],
+    columns: Pointer[Int, ImmAnyOrigin],
+    shares: Pointer[Float32, ImmAnyOrigin],
     rows: MutPointer[Float32, MutAnyOrigin],
     first: Int,
     past: Int,
@@ -97,10 +97,10 @@ __async def _across_task(
 
 @always_inline
 def _blend_row(
-    rows: Pointer[Float32, ImmutAnyOrigin],
+    rows: Pointer[Float32, ImmAnyOrigin],
     channels: Int,
-    lines: Pointer[Int, ImmutAnyOrigin],
-    shares: Pointer[Float32, ImmutAnyOrigin],
+    lines: Pointer[Int, ImmAnyOrigin],
+    shares: Pointer[Float32, ImmAnyOrigin],
     y: Int,
     dest: MutPointer[UInt8, MutAnyOrigin],
 ):
@@ -141,7 +141,7 @@ def _blend_row(
 
 @always_inline
 def _copy_bytes(
-    source: Pointer[UInt8, ImmutAnyOrigin],
+    source: Pointer[UInt8, ImmAnyOrigin],
     dest: MutPointer[UInt8, MutAnyOrigin],
     count: Int,
 ):
@@ -156,11 +156,11 @@ def _copy_bytes(
 
 
 __async def _down_task(
-    rows: Pointer[Float32, ImmutAnyOrigin],
+    rows: Pointer[Float32, ImmAnyOrigin],
     target_width: Int,
     target_height: Int,
-    lines: Pointer[Int, ImmutAnyOrigin],
-    shares: Pointer[Float32, ImmutAnyOrigin],
+    lines: Pointer[Int, ImmAnyOrigin],
+    shares: Pointer[Float32, ImmAnyOrigin],
     peak: Float32,
     target: MutPointer[UInt8, MutAnyOrigin],
     first: Int,
@@ -198,9 +198,7 @@ __async def _down_task(
             y,
             held.unsafe_offset((y - low) * channels),
         )
-    var read = held.unsafe_mut_cast[False]().unsafe_origin_cast[
-        ImmutAnyOrigin
-    ]()
+    var read = held.unsafe_mut_cast[False]().unsafe_origin_cast[ImmAnyOrigin]()
     var edge = target_height - 1
     for y in range(first, past):  # pragma: no branch
         var row = read.unsafe_offset((y - low) * channels)
@@ -294,17 +292,17 @@ def upscale_into(
             _across_task(
                 frame.pixels.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 frame.width,
                 width,
                 across[0]
                 .unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 across[1]
                 .unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 rows.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 t * frame.height // tasks,
                 (t + 1) * frame.height // tasks,
@@ -319,17 +317,17 @@ def upscale_into(
             _down_task(
                 rows.unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 width,
                 height,
                 down[0]
                 .unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 down[1]
                 .unsafe_ptr()
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 MOST_WEIGHT * sharpness,
                 target.pixels.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 y,

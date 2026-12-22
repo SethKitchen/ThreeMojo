@@ -422,7 +422,7 @@ def test_the_motion_blur_settings_and_the_frame_are_checked() raises:
     with assert_raises(contains="at least two samples"):
         check_display(bad)
     bad = DisplaySettings()
-    bad.motion_amount = Float32.MAX * 2
+    bad.motion_amount = Float32.max * 2
     with assert_raises(contains="finite"):
         check_display(bad)
     with assert_raises(contains="at least two samples"):
@@ -430,10 +430,10 @@ def test_the_motion_blur_settings_and_the_frame_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         _ = motion_blur_pass(1, 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = motion_blur_pass(1, Int.MAX)
+        _ = motion_blur_pass(1, Int.max)
     var held = a_bright_column()
     var huge = DisplaySettings()
-    huge.motion_samples = Int.MAX
+    huge.motion_samples = Int.max
     motion_blur_light(held, huge)
     assert_almost_equal(held.colors[4 * SIZE + 8].r, 3, atol=1e-5)
     held = a_bright_column()

@@ -63,7 +63,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="depth thresholds"):
         check_traa(bad)
     bad = TraaSettings()
-    bad.edge_depth_diff = Float32.MAX * 2
+    bad.edge_depth_diff = Float32.max * 2
     with assert_raises(contains="depth thresholds"):
         check_traa(bad)
     bad = TraaSettings()
@@ -71,7 +71,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="depth thresholds"):
         check_traa(bad)
     bad = TraaSettings()
-    bad.depth_threshold = Float32.MAX * 2
+    bad.depth_threshold = Float32.max * 2
     with assert_raises(contains="depth thresholds"):
         check_traa(bad)
     bad = TraaSettings()
@@ -79,7 +79,7 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="velocity length"):
         check_traa(bad)
     bad = TraaSettings()
-    bad.max_velocity_length = Float32.MAX * 2
+    bad.max_velocity_length = Float32.max * 2
     with assert_raises(contains="velocity length"):
         check_traa(bad)
     with assert_raises(contains="velocity length"):

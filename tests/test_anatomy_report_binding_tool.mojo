@@ -498,8 +498,8 @@ def check_pinned_example(path: String) raises:
 def test_example_is_pinned_to_its_recorded_source_not_current_head() raises:
     check_pinned_example(EXAMPLE)
     var text = Path("docs/validation/anatomy-pairs-596.md").read_text()
-    assert_true(text.find(SOURCE_COMMIT) >= 0)
-    assert_true(text.find("not a report of the current checkout") >= 0)
+    assert_true(SOURCE_COMMIT in text)
+    assert_true("not a report of the current checkout" in text)
 
 
 def test_changed_example_bytes_are_rejected() raises:

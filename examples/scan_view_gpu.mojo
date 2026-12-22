@@ -6,7 +6,7 @@
 """A scanned building drawn on a GPU, in meters, with its frame rate
 measured.
 
-    mojo run -I . examples/scan_view_gpu.mojo PATH.png SCAN [UP] [FRAMES] [DISTANCE] [WIDTH] [HEIGHT] [PIXELS]
+    mojo run --num-threads 1 -I . examples/scan_view_gpu.mojo PATH.png SCAN [UP] [FRAMES] [DISTANCE] [WIDTH] [HEIGHT] [PIXELS]
 
 This is `scan_view.mojo` with the draw on the device: the scan goes to the
 GPU once, in `GpuSplatScene`, and each frame sends only the splats that the

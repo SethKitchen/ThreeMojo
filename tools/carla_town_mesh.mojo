@@ -306,7 +306,7 @@ def _at(tree: JsonTree, node: Int, index: Int) raises -> Int:
 
 def _directory(path: String) -> String:
     """Return the directory that holds `path`."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash < 0:
         return String("")
     return String(path[byte=:slash])

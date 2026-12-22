@@ -261,10 +261,10 @@ def plan_floor(
     if not is_convex(footprint):
         raise Error("A footprint must be convex")
     var frame = _frame(footprint)
-    var u_low = Float64.MAX
-    var u_high = -Float64.MAX
-    var v_low = Float64.MAX
-    var v_high = -Float64.MAX
+    var u_low = Float64.max
+    var u_high = -Float64.max
+    var v_low = Float64.max
+    var v_high = -Float64.max
     for i in range(len(footprint)):  # pragma: no branch
         var p = frame.to_local(footprint[i])
         u_low = min(u_low, p.x)
@@ -316,7 +316,7 @@ def plan_floor(
         ref band = bands[b]
         var positions = List[Float64]()
         var uses = List[SpaceUse]()
-        positions.append(-Float64.MAX)
+        positions.append(-Float64.max)
         if b == 0:
             for c in _cuts(u_low, core_start, random, min_room, max_room):
                 positions.append(c)
@@ -341,7 +341,7 @@ def plan_floor(
             ):
                 positions.append(c)
                 uses.append(_room_use(program, len(uses), random))
-        positions.append(Float64.MAX)
+        positions.append(Float64.max)
         uses.append(_room_use(program, len(uses), random))
         for k in range(len(uses)):  # pragma: no branch
             var shape = _piece(band, frame, positions[k], positions[k + 1])

@@ -443,8 +443,8 @@ def generate(library: String, output: String) raises -> String:
     var prefix = folder + "/" if folder else String()
     Path(prefix + "raw_astc_invalid.txt").write_text("\n".join(invalid) + "\n")
     var stem = output
-    var name_start = output.rfind("/") + 1
-    var dot = output.rfind(".")
+    var name_start = output.rfind("/").or_else(-1) + 1
+    var dot = output.rfind(".").or_else(-1)
     if dot > name_start:
         stem = String(output[byte=:dot])
     Path(stem + ".json").write_text(report.text() + "\n")

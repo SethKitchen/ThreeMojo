@@ -6,7 +6,7 @@
 """The calibration and the decision curve of an overfitted risk model, and
 of the same model recalibrated.
 
-    mojo run -I . examples/risk_model.mojo [out/risk-model.png]
+    mojo run --num-threads 1 -I . examples/risk_model.mojo [out/risk-model.png]
 
 The page is Diagnostic tests. A synthetic cohort of 2000 patients has a
 true risk of `1 / (1 + exp(-(-1.2 + 1.1 x + 0.8 z)))`, with x a normal

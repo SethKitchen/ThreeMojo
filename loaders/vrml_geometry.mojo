@@ -555,7 +555,7 @@ def _require_grid_count(x_dimension: Int, z_dimension: Int) raises:
     Raises:
         Error: If `3 * x_dimension * z_dimension` does not fit.
     """
-    if z_dimension > 0 and x_dimension > (Int.MAX // 3) // z_dimension:
+    if z_dimension > 0 and x_dimension > (Int.max // 3) // z_dimension:
         raise Error("VRML: an elevation grid is larger than this port builds")
 
 

@@ -5,7 +5,7 @@
 
 """A Phong highlight that follows the camera around a red sphere.
 
-    mojo run -I . examples/phong.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/phong.mojo [path.png]
 
 The highlight is tinted by the specular color, not by the base color. A
 red plastic ball has a white spot on it. The camera rides a pivot, so the

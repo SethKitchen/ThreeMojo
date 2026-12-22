@@ -166,7 +166,7 @@ def test_a_ray_of_no_steps_gathers_nothing() raises:
         at_surface(),
         Vector3(0, 0, 2),
         0.5,
-        Int.MAX,
+        Int.max,
         0,
     )
     assert_equal(huge.x, 0)
@@ -289,7 +289,7 @@ def test_a_volume_refuses_what_it_cannot_use() raises:
     with assert_raises(contains="larger than this port"):
         _ = volume_node_material(steps=4097)
     with assert_raises(contains="larger than this port"):
-        _ = volume_node_material(steps=Int.MAX)
+        _ = volume_node_material(steps=Int.max)
     assert_equal(volume_node_material(steps=4096).steps, 4096)
     var lambert = Material(Color(200, 200, 200), kind=LAMBERT)
     with assert_raises(contains="Only a VOLUME material marches a ray"):

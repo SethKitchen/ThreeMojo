@@ -148,11 +148,11 @@ struct _Plan(Movable):
         var d = -xy / xx
         var f = 1.0 - precise_exp(my + d * mx) / s[0]
 
-        def cost(log_star: Float64) capturing -> Float64:
+        def cost(log_star: Float64) {imm} -> Float64:
             return self._cost(s, d, f, log_star)
 
-        var log_star = golden_minimum[cost](
-            _LEAST_LOG_STAR, _MOST_LOG_STAR, _SEARCH_STEPS
+        var log_star = golden_minimum(
+            _LEAST_LOG_STAR, _MOST_LOG_STAR, _SEARCH_STEPS, cost
         )
         return IvimFit(
             Diffusivity64(d, SQUARE_MILLIMETER_PER_SECOND),

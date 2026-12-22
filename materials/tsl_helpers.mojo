@@ -127,11 +127,11 @@ def raymarch_count(steps: Int) -> Int:
 
     Returns:
         `ceil(sqrt(3) * steps) + 1`. A product that does not fit in an
-        integer is `Int.MAX`.
+        integer is `Int.max`.
     """
     var wide = ceil(Float64(1.7320508075688772) * Float64(steps))
-    if not (wide < Float64(Int.MAX)):
-        return Int.MAX
+    if not (wide < Float64(Int.max)):
+        return Int.max
     return Int(wide) + 1
 
 

@@ -93,7 +93,7 @@ def three_letter(code: String) raises -> String:
         "TRP",
         "TYR",
     ]
-    var at = codes.find(code)
+    var at = codes.find(code).or_else(-1)
     if code.byte_length() != 1 or at < 0:
         raise Error("'" + code + "' is not a standard amino acid code")
     return names[at]

@@ -323,8 +323,10 @@ def _normal_inputs(strength: Float32) raises -> String:
     for id in range(world.assets.materials.count()):
         world.assets.materials.materials[id].normal_scale = Vector2(strength, 7)
     var text = usdz_files(world.scene, world.assets).text("model.usda")
-    var start = text.find("float4 inputs:scale", text.find("Texture_7_normal"))
-    var end = text.find("token inputs:sourceColorSpace", start)
+    var start = text.find(
+        "float4 inputs:scale", text.find("Texture_7_normal").or_else(-1)
+    ).or_else(-1)
+    var end = text.find("token inputs:sourceColorSpace", start).or_else(-1)
     return String(text[byte=start:end])
 
 
@@ -412,7 +414,7 @@ def test_a_texture_file_is_named_by_its_flip() raises:
     files = usdz_files(world.scene, world.assets, world.cameras)
     var unflipped = "textures/Texture_" + String(id) + "_false.png"
     assert_equal(files.names[len(files.names) - 1], unflipped)
-    assert_true(files.text("model.usda").find("@" + unflipped + "@") >= 0)
+    assert_true("@" + unflipped + "@" in files.text("model.usda"))
 
 
 def test_a_node_of_several_things() raises:

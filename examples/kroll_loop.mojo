@@ -5,7 +5,7 @@
 
 """The Kroll route as a loop, with the flows the solver settles on.
 
-    mojo run -I . examples/kroll_loop.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/kroll_loop.mojo [path.png]
 
 The page is Process chemistry. The chlorinator turns rutile, coke and
 chlorine into TiCl4. Magnesium reduces the TiCl4 to titanium sponge and
@@ -61,7 +61,8 @@ def _flow(sheet: Flowsheet, stream: String, part: String) raises -> String:
     var hundredths = Int(round(moles * 100))
     var tenths = String(hundredths % 100)
     if hundredths % 100 < 10:
-        tenths = "0" + tenths
+        var padded = "0" + tenths
+        tenths = padded^
     return String(part, " ", hundredths // 100, ".", tenths)
 
 

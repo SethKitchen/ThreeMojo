@@ -124,8 +124,8 @@ def test_a_compiled_profile_keeps_the_source_name() raises:
         )
         assert_equal(ran.status, 0)
         var text = Path(root + "/log").read_text()
-        assert_equal(text.find("build\n"), 0)
-        assert_true(text.find("\n--num-threads\n1\n") >= 0)
+        assert_equal(text.find("build\n").or_else(-1), 0)
+        assert_true("\n--num-threads\n1\n" in text)
         assert_equal(Path(mark).read_text(), suite + "\ntwo words\n")
     finally:
         _cleanup(root)
@@ -144,8 +144,8 @@ def test_an_existing_thread_count_stays() raises:
         )
         assert_equal(ran.status, 0)
         var text = Path(root + "/log").read_text()
-        assert_true(text.find("\n--num-threads\n4\n") >= 0)
-        assert_equal(text.find("\n--num-threads\n1\n"), -1)
+        assert_true("\n--num-threads\n4\n" in text)
+        assert_equal(text.find("\n--num-threads\n1\n").or_else(-1), -1)
     finally:
         _cleanup(root)
 
@@ -163,8 +163,8 @@ def test_a_raw_plain_suite_keeps_the_run_command() raises:
         )
         assert_equal(ran.status, 4)
         var text = Path(root + "/log").read_text()
-        assert_equal(text.find("run\n"), 0)
-        assert_true(text.find("\nkept\n") >= 0)
+        assert_equal(text.find("run\n").or_else(-1), 0)
+        assert_true("\nkept\n" in text)
     finally:
         _cleanup(root)
 
@@ -182,9 +182,9 @@ def test_exact_hits_need_a_capture_pipe() raises:
         )
         assert_equal(ran.status, 1)
         comptime if CompilationTarget.is_linux():
-            assert_true(ran.errors.find("supervised capture pipe") >= 0)
+            assert_true("supervised capture pipe" in ran.errors)
         else:
-            assert_true(ran.errors.find("supports Linux only") >= 0)
+            assert_true("supports Linux only" in ran.errors)
     finally:
         _cleanup(root)
 
@@ -200,7 +200,7 @@ def test_an_unknown_profile_fails() raises:
             root + "/mark",
         )
         assert_equal(ran.status, 1)
-        assert_true(ran.errors.find("unknown profile other") >= 0)
+        assert_true("unknown profile other" in ran.errors)
     finally:
         _cleanup(root)
 
@@ -212,7 +212,7 @@ def test_usage_exits_2() raises:
         merge_errors=False,
     )
     assert_equal(ran.status, 2)
-    assert_true(ran.errors.find("usage: coverage_hit_aot ") >= 0)
+    assert_true("usage: coverage_hit_aot " in ran.errors)
 
 
 def main() raises:

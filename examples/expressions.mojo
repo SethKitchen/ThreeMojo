@@ -5,7 +5,7 @@
 
 """One face in eight expressions.
 
-    mojo run -I . examples/expressions.mojo [path.png] [quality]
+    mojo run --num-threads 1 -I . examples/expressions.mojo [path.png] [quality]
 
 The page is Head. The same woman shows each named expression in turn,
 left to right and top to bottom: neutral, smile, frown, sadness,

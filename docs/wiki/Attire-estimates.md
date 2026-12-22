@@ -3,7 +3,7 @@
 These functions estimate what an outfit weighs, where it weighs, what it costs to walk in, what it covers and what it stops. They are template estimates for a game. Each constant has an `Evidence` grade and a source. The humanoid's engineering use stays refused. See [Humanoid fidelity](Humanoid-fidelity).
 
 ```bash
-.venv/bin/mojo run -I . tools/attire_report.mojo --outfit knight
+.venv/bin/mojo run --num-threads 1 -I . tools/attire_report.mojo --outfit knight
 ```
 
 This is not a three.js port. The code is in `extensions/attire/estimate.mojo`.

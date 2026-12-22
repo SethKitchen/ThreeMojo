@@ -889,7 +889,7 @@ struct SrgbBytes(Movable):
     def __init__(out self):
         """Find the 255 thresholds, each by halving the floats around where
         the inverse puts it, then each bucket's byte."""
-        self.thresholds = List[Float32](capacity=255)
+        var thresholds = List[Float32](capacity=255)
         var top = Int(bitcast[DType.uint32](Float32(1)))
         for byte in range(1, 256):  # pragma: no branch
             # A byte starts where the encoding reaches the middle of the
@@ -910,7 +910,8 @@ struct SrgbBytes(Movable):
                     high = middle
                 else:
                     low = middle
-            self.thresholds.append(bitcast[DType.float32](UInt32(high)))
+            thresholds.append(bitcast[DType.float32](UInt32(high)))
+        self.thresholds = thresholds^
         self.buckets = List[UInt8](capacity=Self.BUCKETS)
         var reached = 0
         for bucket in range(Self.BUCKETS):  # pragma: no branch
@@ -967,7 +968,7 @@ def require_framebuffer_size(width: Int, height: Int) raises:
     )
     # Four bytes a pixel is the larger product. A wrapped count would
     # allocate the wrong buffer.
-    if width > (Int.MAX // 4) // height:
+    if width > (Int.max // 4) // height:
         raise Error("A framebuffer is larger than this port stores")
 
 

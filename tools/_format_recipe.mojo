@@ -82,7 +82,7 @@ def _matching(directory: String, part: String) raises -> List[String]:
     if not Path(directory).exists():
         return out^
     for name in listdir(directory):
-        if name.find(part) >= 0:
+        if part in name:
             out.append(name)
     return out^
 
@@ -178,7 +178,7 @@ def run_recipe(
                 skip = True
         if skip:
             continue
-        var slash = name.rfind("/")
+        var slash = name.rfind("/").or_else(-1)
         var directory = root + "/" + String(name[byte=:slash])
         var known = False
         for other in directories:
@@ -278,7 +278,7 @@ def run_recipe(
     var selected = List[String]()
     for call in calls:
         for name in call:
-            var at = name.find("/src/")
+            var at = name.find("/src/").or_else(-1)
             assert_true(at >= 0, name)
             selected.append("src/" + String(name[byte = at + 5 :]))
     for name in unique:
@@ -291,7 +291,9 @@ def run_recipe(
     assert_equal(Path(root + "/unselected.mojo").read_text(), "unselected\n")
     assert_equal(len(listdir(scratch)), 0)
     assert_equal(len(_matching(root + "/cache", "inputs-")), 0)
-    assert_equal((result.output + result.errors).find("Crashpad"), -1)
+    assert_equal(
+        (result.output + result.errors).find("Crashpad").or_else(-1), -1
+    )
     var stamped = Path(root + "/cache/fmt-fixture").exists()
     _ = run_program(["rm", "-rf", root], 30)
     return Outcome(result^, selected^, calls^, stamped)

@@ -5,7 +5,7 @@
 
 """A needle heats perfused tissue for six minutes, and the dose kills a zone.
 
-    mojo run -I . examples/ablation.mojo [out/ablation.png]
+    mojo run --num-threads 1 -I . examples/ablation.mojo [out/ablation.png]
 
 The page is Tetrahedral FEM. As in the bioheat example, a block of tissue
 40 mm on a side is cut in half through a needle that enters from the top

@@ -47,9 +47,9 @@ def test_a_red_pixel_becomes_unit_color() raises:
         + '"baseColorFactor":[1,1,1,1]}},"textures":[{"source":0}],'
         + '"images":[{"uri":"red.png"}]}'
     )
-    assert_true(doc.find('"width":1') >= 0)
-    assert_true(doc.find('"height":1') >= 0)
-    assert_true(doc.find('"rgba":[1.0,0.0,0.0,') >= 0)
+    assert_true('"width":1' in doc)
+    assert_true('"height":1' in doc)
+    assert_true('"rgba":[1.0,0.0,0.0,' in doc)
     _ = run_program(["rm", "-rf", root], 10)
 
 

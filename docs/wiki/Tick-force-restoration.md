@@ -55,7 +55,7 @@ Nine samples rotate the three strategy orders.
 
 Measurements ran on October 3, 2026, in a Linux x86-64 container.
 The host reports an AMD EPYC 9V74 processor, with nine available logical CPUs.
-Mojo is pinned to `1.2.0 (2016d0cd)`; builds use `--Werror`.
+Mojo is pinned to `1.3.0 (421b1046)`; builds use `--Werror`.
 All Mojo processes set `MODULAR_TELEMETRY_ENABLED=false`.
 
 No other project compiler or benchmark ran during the timing window.
@@ -166,7 +166,7 @@ Build the benchmark with the pinned toolchain from the repository root:
 
 ```sh
 export MODULAR_TELEMETRY_ENABLED=false
-.venv/bin/mojo build --Werror -I . bench/carla_force_restore_bench.mojo -o /tmp/force-bench
+.venv/bin/mojo build --Werror --num-threads 1 -I . bench/carla_force_restore_bench.mojo -o /tmp/force-bench
 ```
 
 Run nine repetitions for each body count, dynamic share and substep count above.

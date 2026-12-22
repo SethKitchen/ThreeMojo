@@ -1280,7 +1280,9 @@ def _bed(
             cy += pts[e + 1]
             count += 1
         polys.append(pts^)
-    var union = star_union(polys, cx / Float64(count), cy / Float64(count), 20)
+    var outline = star_union(
+        polys, cx / Float64(count), cy / Float64(count), 20
+    )
     var o0 = o + n * (low + T / 2.0)
     for s in [1.0, -1.0]:  # pragma: no branch
         _ = m.fin(
@@ -1289,7 +1291,7 @@ def _bed(
             o0 if s > 0.0 else mirror(o0),
             a if s > 0.0 else mirror(a),
             tv if s > 0.0 else mirror(tv),
-            union,
+            outline,
             T,
             round=0.006,
             k=0.008,

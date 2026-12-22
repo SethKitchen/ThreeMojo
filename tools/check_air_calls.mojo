@@ -1176,7 +1176,7 @@ def _metal_kernel(group: String) -> Bool:
     """Return whether an attribute group holds `"metal.kernel"="true"`."""
     var start = 0
     while True:
-        var found = group.find('"metal.kernel"', start)
+        var found = group.find('"metal.kernel"', start).or_else(-1)
         if found < 0:
             return False
         var equals = _skip_space(group, found + 14)
@@ -2450,7 +2450,7 @@ def check(
         count = len(records)
         for record in records:
             var name = record[0]
-            var colon = name.find(":")
+            var colon = name.find(":").or_else(-1)
             var kernel: Kernel = (_cut(name, 0, colon), _from(name, colon + 1))
             var bad: List[Mismatch]
             try:

@@ -85,8 +85,8 @@ def test_a_half_too_large_is_infinity() raises:
     assert_equal(half_bits(-1.0e6), 0xFC00)
     assert_equal(half_bits(1.0e300), 0x7C00)
     assert_equal(half_bits(-0.0), 0x8000)
-    assert_equal(half_bits(Float64.MAX), 0x7C00)
-    assert_equal(half_bits(-Float64.MAX), 0xFC00)
+    assert_equal(half_bits(Float64.max), 0x7C00)
+    assert_equal(half_bits(-Float64.max), 0xFC00)
 
 
 def test_a_half_of_a_special_value() raises:

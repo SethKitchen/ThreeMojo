@@ -261,7 +261,7 @@ def test_nonfinite_segment_deviation_disables_only_its_skip() raises:
     for query in queries:
         expected.append(_query(map, query))
     for i in range(len(map._segments)):
-        map._segments[i].deviation = Float64.MAX * 2
+        map._segments[i].deviation = Float64.max * 2
     assert_false(isfinite(map._segments[0].deviation))
     for i in range(len(queries)):
         var actual = _query(map, queries[i])

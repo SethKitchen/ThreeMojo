@@ -194,14 +194,14 @@ def _scene(mut assets: Assets) raises -> Scene:
     return scene^
 
 
-def _ints(address: Int64) -> Pointer[Int32, ImmutAnyOrigin]:
+def _ints(address: Int64) -> Pointer[Int32, ImmAnyOrigin]:
     """Return the integers at an address."""
-    return Pointer[Int32, ImmutAnyOrigin](unsafe_from_address=Int(address))
+    return Pointer[Int32, ImmAnyOrigin](unsafe_from_address=Int(address))
 
 
-def _floats(address: Int64) -> Pointer[Float32, ImmutAnyOrigin]:
+def _floats(address: Int64) -> Pointer[Float32, ImmAnyOrigin]:
     """Return the floats at an address."""
-    return Pointer[Float32, ImmutAnyOrigin](unsafe_from_address=Int(address))
+    return Pointer[Float32, ImmAnyOrigin](unsafe_from_address=Int(address))
 
 
 def _frame_of(
@@ -439,7 +439,7 @@ def test_a_frame_that_is_not_prepared_describes_nothing() raises:
 
 def _numbered(header: String, name: String, value: Int) -> Bool:
     """Return whether the header gives a name the number."""
-    var at = header.find(name + " = ")
+    var at = header.find(name + " = ").or_else(-1)
     if at < 0:
         return False
     var bytes = header.as_bytes()
@@ -571,7 +571,7 @@ def test_the_numbers_are_the_headers() raises:
             _numbered(header, "TM_VILLAGE_POINTER_" + entry[0], entry[1]),
             "TM_VILLAGE_POINTER_" + entry[0],
         )
-    assert_true(header.find("#define TM_VILLAGE_LEVEL_CODE 32") > 0)
+    assert_true(header.find("#define TM_VILLAGE_LEVEL_CODE 32").or_else(-1) > 0)
     assert_equal(LEVEL_CODE, Float32(32))
     assert_equal(VERTEX_FLOATS, 16)
 

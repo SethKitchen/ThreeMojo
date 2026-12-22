@@ -51,7 +51,7 @@ def rig() raises -> String:
 
 def swap(text: String, old: String, new: String) raises -> String:
     """Return the text with one piece replaced, which must be there."""
-    if text.find(old) < 0:
+    if old not in text:
         raise Error("the fixture has no " + old)
     return text.replace(old, new)
 

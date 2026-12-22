@@ -5,7 +5,7 @@
 
 """A brush raises a knob on a sphere, and the sphere turns.
 
-    mojo run -I . examples/clay.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/clay.mojo [path.png]
 
 The page is Sculptor. `SCULPT_INFLATE` stamps the front of a sphere
 before the frames start. Detail stays at zero, so the triangles do not

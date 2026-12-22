@@ -4922,10 +4922,10 @@ struct _BackdropRays(ImplicitlyCopyable):
 
 
 __async def _backdrop_band(
-    rays: Pointer[_BackdropRays, ImmutAnyOrigin],
+    rays: Pointer[_BackdropRays, ImmAnyOrigin],
     image: MutPointer[Framebuffer, MutAnyOrigin],
-    assets: Pointer[Assets, ImmutAnyOrigin],
-    bytes: Pointer[SrgbBytes, ImmutAnyOrigin],
+    assets: Pointer[Assets, ImmAnyOrigin],
+    bytes: Pointer[SrgbBytes, ImmAnyOrigin],
     errors: MutPointer[String, MutAnyOrigin],
     band: Int,
     first: Int,
@@ -5511,8 +5511,8 @@ __async def _emit_pieces(
     past_piece: Int,
     corners: MutPointer[_Slim, MutAnyOrigin],
     ends: MutPointer[Int, MutAnyOrigin],
-    lights: Pointer[Lighting, ImmutAnyOrigin],
-    assets: Pointer[Assets, ImmutAnyOrigin],
+    lights: Pointer[Lighting, ImmAnyOrigin],
+    assets: Pointer[Assets, ImmAnyOrigin],
 ):
     """Emit a run of pieces into one task's own list.
 
@@ -5701,8 +5701,8 @@ def _emit_jobs(
                 .unsafe_offset(index)
                 .unsafe_origin_cast[MutAnyOrigin](),
                 ends.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
-                Pointer(to=lights).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=assets).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=lights).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=assets).unsafe_origin_cast[ImmAnyOrigin](),
             )
         )
     group.wait()

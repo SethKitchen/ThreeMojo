@@ -5,7 +5,7 @@
 
 """A gallery of fibulas at different proportions, turning under a lamp.
 
-    mojo run -I . examples/fibula.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/fibula.mojo [path.png]
 
 The page is Fibula. Four adults stand in a row: a five-foot female, a
 five-foot-six female, a six-foot male and a six-foot-six male. Length

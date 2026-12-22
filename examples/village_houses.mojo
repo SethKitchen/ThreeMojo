@@ -7,7 +7,7 @@
 a framed house and the brick house from the trail, and a player in the
 brick house's hall, by its fireplace and its stair.
 
-    mojo run -I . examples/village_houses.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/village_houses.mojo [path.png]
 
 The page is Village houses. The program builds the village game at the
 `high` quality, in a window of 640 by 360 pixels. It stands the player at

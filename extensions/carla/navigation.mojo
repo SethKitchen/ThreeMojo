@@ -214,7 +214,7 @@ def _closest_on_box(corners: List[Vector3], p: Vector3) -> Tuple[Vector3, Bool]:
     # the point is inside.
     var inside = True
     var best = corners[0]
-    var best_d = Float32.MAX
+    var best_d = Float32.max
     # A box has four sides.
     for i in range(4):  # pragma: no branch
         var a = corners[i]
@@ -1291,7 +1291,7 @@ struct WalkerManager(Movable):
             The light, or None if there is none within the distance.
         """
         var best = Optional[WalkerTrafficLight](None)
-        var best_d = Float32.MAX
+        var best_d = Float32.max
         for light in self.traffic_lights:
             var d = position.distance_to_squared(light.location)
             if d < best_d:

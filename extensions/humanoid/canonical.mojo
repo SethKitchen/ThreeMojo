@@ -1144,8 +1144,8 @@ struct _CellGrid(ImplicitlyCopyable):
 
 
 def _sample_blocks(
-    envelope: Pointer[CanonicalEnvelope, ImmutAnyOrigin],
-    skeleton: Pointer[CanonicalSkeleton, ImmutAnyOrigin],
+    envelope: Pointer[CanonicalEnvelope, ImmAnyOrigin],
+    skeleton: Pointer[CanonicalSkeleton, ImmAnyOrigin],
     kept: MutPointer[Int, MutAnyOrigin],
     grid: _CellGrid,
     skin: MutPointer[Float32, MutAnyOrigin],
@@ -1187,8 +1187,8 @@ def _sample_blocks(
 
 
 __async def _sample_task(
-    envelope: Pointer[CanonicalEnvelope, ImmutAnyOrigin],
-    skeleton: Pointer[CanonicalSkeleton, ImmutAnyOrigin],
+    envelope: Pointer[CanonicalEnvelope, ImmAnyOrigin],
+    skeleton: Pointer[CanonicalSkeleton, ImmAnyOrigin],
     kept: MutPointer[Int, MutAnyOrigin],
     grid: _CellGrid,
     skin: MutPointer[Float32, MutAnyOrigin],
@@ -1232,8 +1232,8 @@ def _sample_cells(
     for task in range(tasks):  # pragma: no branch
         group.create_task(
             _sample_task(
-                Pointer(to=envelope).unsafe_origin_cast[ImmutAnyOrigin](),
-                Pointer(to=skeleton).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=envelope).unsafe_origin_cast[ImmAnyOrigin](),
+                Pointer(to=skeleton).unsafe_origin_cast[ImmAnyOrigin](),
                 kept.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 grid,
                 skin.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

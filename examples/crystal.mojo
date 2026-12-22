@@ -5,7 +5,7 @@
 
 """Diamond and graphite, read from CIF text, turning side by side.
 
-    mojo run -I . examples/crystal.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/crystal.mojo [path.png]
 
 The page is Process chemistry. Both crystals are pure carbon. `read_cif`
 expands each from its symmetry operations: diamond from the face-centered

@@ -5,7 +5,7 @@
 
 """A hand and its fingers, with skin and without it, in a lit studio.
 
-    mojo run -I . examples/hand.mojo [path.png] [quality]
+    mojo run --num-threads 1 -I . examples/hand.mojo [path.png] [quality]
 
 The page is Hand. A six-foot male right hand hangs twice, each turning
 about its own length. The left copy shows the bones, the joint tissues,

@@ -37,7 +37,7 @@ A host that is not a Mojo program must call `tm_init` once, before any other
 function.
 """
 
-from std.memory import Layout, unsafe_memcpy
+from std.memory import Layout, OpaquePointer, alloc, unsafe_memcpy
 from std.runtime import initialize_runtime
 from window.capi_abi import (
     ABI_VERSION,
@@ -53,7 +53,7 @@ comptime MAX_ASSET = 134217728
 
 
 def _app(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) -> Pointer[SplatApp, MutUntrackedOrigin]:
     """View a host's handle as the app it points at.
 
@@ -63,7 +63,7 @@ def _app(
     Returns:
         A pointer to the app.
     """
-    return handle.unsafe_bitcast[SplatApp]()
+    return handle.value().unsafe_bitcast[SplatApp]()
 
 
 @export("tm_abi_version")
@@ -89,7 +89,7 @@ def tm_init() abi("C") -> None:
 @export("tm_create")
 def tm_create(
     width: Int32, height: Int32
-) abi("C") -> OptionalPointer[SplatApp, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[SplatApp, MutUntrackedOrigin]]:
     """Make an app with a frame of a size, and read the scan if it can.
 
     Args:
@@ -106,7 +106,7 @@ def tm_create(
     try:
         var app = SplatApp(w, h)
         _ = app.load_path(SCAN)
-        var slot = alloc(Layout[SplatApp](count=1)).unsafe_leak()
+        var slot = alloc(Layout[SplatApp](length=1)).unsafe_leak()
         slot.unsafe_write(app^)
         return slot
     except:
@@ -116,7 +116,7 @@ def tm_create(
 @export("tm_alloc")
 def tm_alloc(
     size: Int32,
-) abi("C") -> OptionalPointer[UInt8, MutUntrackedOrigin]:
+) abi("C") -> Optional[MutPointer[UInt8, MutUntrackedOrigin]]:
     """Make room for bytes that the host will hand to the app.
 
     Args:
@@ -128,25 +128,27 @@ def tm_alloc(
     """
     if size <= 0 or Int(size) > MAX_ASSET:
         return None
-    return alloc(Layout[UInt8](count=Int(size))).unsafe_leak()
+    return alloc(Layout[UInt8](length=Int(size))).unsafe_leak()
 
 
 @export("tm_free")
-def tm_free(room: Pointer[UInt8, MutUntrackedOrigin]) abi("C") -> None:
+def tm_free(
+    room: Optional[Pointer[UInt8, MutUntrackedOrigin]]
+) abi("C") -> None:
     """Give back room from `tm_alloc`.
 
     Args:
         room: An address that `tm_alloc` returned.
     """
-    if Int(room) == 0:
+    if not room:
         return
-    room.unsafe_free()
+    room.value().unsafe_free()
 
 
 @export("tm_asset")
 def tm_asset(
-    handle: OpaquePointer[MutUntrackedOrigin],
-    bytes: Pointer[UInt8, MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+    bytes: Optional[Pointer[UInt8, MutUntrackedOrigin]],
     length: Int32,
 ) abi("C") -> Int32:
     """Give an app its scan.
@@ -163,14 +165,14 @@ def tm_asset(
         not positive, or the bytes are not a scan that the app can read. The
         scan is not changed then.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 1
-    if Int(bytes) == 0:
+    if not bytes:
         return 1
     if length <= 0:
         return 1
     var file = List[UInt8](length=Int(length), fill=0)
-    unsafe_memcpy(dest=file.unsafe_ptr(), src=bytes, count=Int(length))
+    unsafe_memcpy(dest=file.unsafe_ptr(), src=bytes.value(), count=Int(length))
     try:
         _app(handle)[].load(file)
     except:
@@ -180,7 +182,9 @@ def tm_asset(
 
 @export("tm_resize")
 def tm_resize(
-    handle: OpaquePointer[MutUntrackedOrigin], width: Int32, height: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+    width: Int32,
+    height: Int32,
 ) abi("C") -> Int32:
     """Change the size of an app's frame. The scan and the view stay.
 
@@ -193,7 +197,7 @@ def tm_resize(
         0 if the frame has the new size. 1 if a side is out of range, and the
         frame is not changed.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 1
     var w = Int(width)
     var h = Int(height)
@@ -207,13 +211,15 @@ def tm_resize(
 
 
 @export("tm_destroy")
-def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
+def tm_destroy(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> None:
     """Free an app. The handle must not be used again.
 
     Args:
         handle: A handle from `tm_create`.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     var app = _app(handle)
     _ = app.unsafe_take_pointee()
@@ -222,7 +228,7 @@ def tm_destroy(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> None:
 
 @export("tm_event")
 def tm_event(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
     kind: Int32,
     x: Int32,
     y: Int32,
@@ -245,14 +251,14 @@ def tm_event(
             as `controls.input.PointerButton` numbers it, or -1, or the
             notches of a wheel event, positive toward the user.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     _app(handle)[].handle(Int(kind), Int(x), Int(y), Int(detail))
 
 
 @export("tm_step")
 def tm_step(
-    handle: OpaquePointer[MutUntrackedOrigin], microseconds: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], microseconds: Int32
 ) abi("C") -> None:
     """Move an app on by a time delta.
 
@@ -264,15 +270,15 @@ def tm_step(
         handle: A handle from `tm_create`.
         microseconds: The time since the last step, in microseconds.
     """
-    if Int(handle) == 0:
+    if not handle:
         return
     _app(handle)[].advance(Int(microseconds))
 
 
 @export("tm_frame")
 def tm_frame(
-    handle: OpaquePointer[MutUntrackedOrigin],
-) abi("C") -> Pointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Optional[Pointer[UInt8, MutUntrackedOrigin]]:
     """Draw an app's scan on the CPU and return the frame.
 
     A scan that cannot be drawn leaves the last frame that could be. The
@@ -286,7 +292,7 @@ def tm_frame(
         `tm_width * tm_height * 4` bytes. It stays valid until the next
         call on this app.
     """
-    if Int(handle) == 0:
+    if not handle:
         return null_pointer[UInt8]()
     var app = _app(handle)
     try:
@@ -299,7 +305,9 @@ def tm_frame(
 
 
 @export("tm_width")
-def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_width(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame width.
 
     Args:
@@ -308,13 +316,15 @@ def tm_width(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The width, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].width)
 
 
 @export("tm_height")
-def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
+def tm_height(
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
+) abi("C") -> Int32:
     """Return an app's frame height.
 
     Args:
@@ -323,14 +333,14 @@ def tm_height(handle: OpaquePointer[MutUntrackedOrigin]) abi("C") -> Int32:
     Returns:
         The height, in pixels.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     return Int32(_app(handle)[].height)
 
 
 @export("tm_splat_prepare")
 def tm_splat_prepare(
-    handle: OpaquePointer[MutUntrackedOrigin],
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]],
 ) abi("C") -> Int32:
     """Sort the splats and write the view that a host's GPU draws from.
 
@@ -346,7 +356,7 @@ def tm_splat_prepare(
         view cannot be prepared, and the parts are those of the last frame
         that could be.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 1
     try:
         if _app(handle)[].prepare() == 0:
@@ -358,8 +368,8 @@ def tm_splat_prepare(
 
 @export("tm_splat_part")
 def tm_splat_part(
-    handle: OpaquePointer[MutUntrackedOrigin], which: Int32
-) abi("C") -> OptionalPointer[UInt8, MutUntrackedOrigin]:
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], which: Int32
+) abi("C") -> Optional[MutPointer[UInt8, MutUntrackedOrigin]]:
     """Return where one array of the scan is in memory.
 
     Take a new view of the module's memory after every call to the module,
@@ -374,7 +384,7 @@ def tm_splat_part(
         loaded, for a band that the scan lacks, for the order before
         `tm_splat_prepare`, and for a part number that does not exist.
     """
-    if Int(handle) == 0:
+    if not handle:
         return None
     var part = SplatPart(Int(which))
     if not part.is_valid():
@@ -387,7 +397,7 @@ def tm_splat_part(
 
 @export("tm_splat_words")
 def tm_splat_words(
-    handle: OpaquePointer[MutUntrackedOrigin], which: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], which: Int32
 ) abi("C") -> Int32:
     """Return the size of one array of the scan.
 
@@ -398,7 +408,7 @@ def tm_splat_words(
     Returns:
         The size in 32-bit words. It is 0 where `tm_splat_part` is NULL.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var part = SplatPart(Int(which))
     if not part.is_valid():
@@ -408,7 +418,7 @@ def tm_splat_words(
 
 @export("tm_splat_info")
 def tm_splat_info(
-    handle: OpaquePointer[MutUntrackedOrigin], which: Int32
+    handle: Optional[OpaquePointer[MutUntrackedOrigin]], which: Int32
 ) abi("C") -> Int32:
     """Return one number about the scan.
 
@@ -419,7 +429,7 @@ def tm_splat_info(
     Returns:
         The number. It is 0 for another `which`.
     """
-    if Int(handle) == 0:
+    if not handle:
         return 0
     var info = SplatInfo(Int(which))
     if not info.is_valid():

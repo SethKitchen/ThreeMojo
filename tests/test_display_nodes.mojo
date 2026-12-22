@@ -100,9 +100,9 @@ def test_the_gaussian_weights_are_three_js_s() raises:
     # A `Float32` product of 16777217 is 16777216. JavaScript keeps it.
     assert_equal(scaled_size(16777217, 1), 16777217)
     with assert_raises(contains="does not fit"):
-        _ = scaled_size(Int.MAX, 1)
+        _ = scaled_size(Int.max, 1)
     with assert_raises(contains="does not fit"):
-        _ = scaled_size(Int.MIN, 1.5)
+        _ = scaled_size(Int.min, 1.5)
     with assert_raises(contains="does not fit"):
         _ = scaled_size(1, nan[DType.float32]())
     # A kernel past 2^24 is not a stable weight index, and the walk does
@@ -236,7 +236,7 @@ def test_the_display_settings_and_builders_are_checked() raises:
     with assert_raises(contains="ghost"):
         check_display(bad)
     bad = DisplaySettings()
-    bad.strength = Float32.MAX * 2
+    bad.strength = Float32.max * 2
     with assert_raises(contains="finite"):
         check_display(bad)
     assert_true(gaussian_blur_pass().kind == GAUSSIAN_BLUR)
@@ -250,10 +250,10 @@ def test_the_display_settings_and_builders_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         _ = box_blur_pass(2048, 1)
     with assert_raises(contains="larger than this port"):
-        _ = box_blur_pass(Int.MAX, 1)
+        _ = box_blur_pass(Int.max, 1)
     var boxed = even(FloatColor(0.25, 0.5, 0.75, 1))
     var broad = DisplaySettings()
-    broad.size = Int.MAX
+    broad.size = Int.max
     box_blur_light(boxed, broad)
     assert_almost_equal(boxed.colors[20].g, Float32(0.5), atol=1e-5)
     # A size below zero also keeps the pixel.
@@ -265,14 +265,14 @@ def test_the_display_settings_and_builders_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         _ = hash_blur_pass(repeats=16777217)
     with assert_raises(contains="larger than this port"):
-        _ = hash_blur_pass(repeats=Int.MAX)
+        _ = hash_blur_pass(repeats=Int.max)
     with assert_raises(contains="larger than this port"):
-        _ = anamorphic_pass(0.9, 3, Int.MAX)
+        _ = anamorphic_pass(0.9, 3, Int.max)
     with assert_raises(contains="larger than this port"):
         _ = lensflare_pass(ghost_samples=16777217)
     var kept = even(FloatColor(0.25, 0.5, 0.75, 1))
     var heavy = DisplaySettings()
-    heavy.repeats = Int.MAX
+    heavy.repeats = Int.max
     hash_blur_light(kept, heavy)
     assert_almost_equal(kept.colors[20].b, Float32(0.75), atol=1e-5)
     var streak = RenderTarget(2, 2, Color(0, 0, 0))
@@ -281,7 +281,7 @@ def test_the_display_settings_and_builders_are_checked() raises:
     with assert_raises(contains="larger than this port"):
         anamorphic_light(streak, wide)
     wide.samples = 32
-    wide.ghost_samples = Int.MAX
+    wide.ghost_samples = Int.max
     wide.down_sample_ratio = 1
     with assert_raises(contains="larger than this port"):
         lensflare_light(streak, wide)

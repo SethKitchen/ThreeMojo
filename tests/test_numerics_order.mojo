@@ -40,12 +40,12 @@ def test_order_by_a_comparison() raises:
     # Pairs sorted by the first, then the second.
     var keys: List[Tuple[Int, Int]] = [(2, 1), (1, 5), (2, 0), (1, 5)]
 
-    def before(a: Int, b: Int) capturing -> Bool:
+    def before(a: Int, b: Int) {imm} -> Bool:
         if keys[a][0] != keys[b][0]:
             return keys[a][0] < keys[b][0]
         return keys[a][1] < keys[b][1]
 
-    _same(order_by[before](len(keys)), [1, 3, 2, 0])
+    _same(order_by(len(keys), before), [1, 3, 2, 0])
 
 
 def test_no_values() raises:

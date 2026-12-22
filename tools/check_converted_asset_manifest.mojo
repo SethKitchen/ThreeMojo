@@ -724,7 +724,8 @@ def validate(data: JsonDocument, root: String) raises:
             for i in range(60):
                 var label = String(i)
                 while label.byte_length() < 3:
-                    label = "0" + label
+                    var padded = "0" + label
+                    label = padded^
                 if ("FaceXModel/identity" + label + ".obj") not in inputs:
                     valid = False
             for path in inputs:
@@ -742,7 +743,9 @@ def validate(data: JsonDocument, root: String) raises:
                     or _is_identity(path)
                 ):
                     continue
-                var file = String(path[byte = path.rfind("/") + 1 :])
+                var file = String(
+                    path[byte = path.rfind("/").or_else(-1) + 1 :]
+                )
                 if file.startswith("identity") or file.startswith("generic"):
                     expressions = False
             _require(expressions, "Invalid ICT expression set")
@@ -861,7 +864,8 @@ def _is_identity(path: String) -> Bool:
     for i in range(60):
         var label = String(i)
         while label.byte_length() < 3:
-            label = "0" + label
+            var padded = "0" + label
+            label = padded^
         if path == "FaceXModel/identity" + label + ".obj":
             return True
     return False
@@ -970,7 +974,7 @@ def resolve(path: String) raises -> String:
         if part.byte_length() == 0 or part == ".":
             continue
         if part == "..":
-            var slash = resolved.rfind("/")
+            var slash = resolved.rfind("/").or_else(-1)
             var parent = String(resolved[byte = : max(slash, 0)])
             resolved = parent
             continue
@@ -1020,7 +1024,7 @@ def remove_tree(path: String) raises:
 
 def _parent(path: String) -> String:
     """Return the directory part of a path."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash <= 0:
         return "/" if slash == 0 else "."
     return String(path[byte=:slash])
@@ -1055,7 +1059,7 @@ def _create_exclusive(path: String, content: List[UInt8]) raises:
         + "/.partial-"
         + String(external_call["getpid", c_int]())
         + "-"
-        + path[byte = path.rfind("/") + 1 :]
+        + path[byte = path.rfind("/").or_else(-1) + 1 :]
     )
     Path(temporary).write_bytes(Span(content))
     var source = temporary
@@ -1117,7 +1121,7 @@ def materialize_sources(
                 var repository = _text(
                     data, _member(data, source, "repository")
                 )
-                var marker = repository.find("github.com/")
+                var marker = repository.find("github.com/").or_else(-1)
                 if marker < 0:
                     raise Error("list index out of range")
                 var url = (
@@ -1197,7 +1201,7 @@ def regenerate_production(
         )
         var path = _text(data, _member(data, entry, "path"))
         var target = join(
-            destination, String(path[byte = path.rfind("/") + 1 :])
+            destination, String(path[byte = path.rfind("/").or_else(-1) + 1 :])
         )
         var parameters = _member(data, entry, "parameters")
         if source_id == "ict":

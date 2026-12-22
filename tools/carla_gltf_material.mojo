@@ -342,7 +342,7 @@ def _read_mat(text: String) -> List[String]:
     var lines = _lines(text)
     for index in range(len(lines)):
         var line = String(lines[index].strip(" \t\r"))
-        var at = line.find("=")
+        var at = line.find("=").or_else(-1)
         if at < 0:
             continue
         var key = String(line[byte=0:at])
@@ -361,7 +361,7 @@ def _field(entries: List[String], key: String) -> String:
     """Return one mat value, or empty when the key is absent."""
     for index in range(len(entries)):
         var row = entries[index]
-        var at = row.find("\n")
+        var at = row.find("\n").or_else(-1)
         if String(row[byte=0:at]) == key:
             return String(row[byte = at + 1 :])
     return ""
@@ -413,14 +413,14 @@ def _read_props(
         if not line.startswith("Parent = "):
             continue
         var rest = String(line[byte=9:])
-        var quote = rest.find("'")
+        var quote = rest.find("'").or_else(-1)
         if quote < 0:
             continue
         var word = String(rest[byte=0:quote])
         if word.byte_length() == 0 or not _word(word):
             continue
         var tail = String(rest[byte = quote + 1 :])
-        var end = tail.find("'")
+        var end = tail.find("'").or_else(-1)
         if end < 0:
             continue
         parent = String(tail[byte=0:end])
@@ -430,11 +430,11 @@ def _read_props(
     var at = 0
     var raw = text
     while at < raw.byte_length():
-        var found = raw.find("Name=", at)
+        var found = raw.find("Name=", at).or_else(-1)
         if found < 0:
             break
         var name_at = found + 5
-        var brace = raw.find(" }", name_at)
+        var brace = raw.find(" }", name_at).or_else(-1)
         if brace < 0:
             break
         var name = String(raw[byte=name_at:brace])
@@ -465,7 +465,7 @@ def _read_props(
 def _vector(rows: List[String], key: String) -> String:
     """Return `R G B A` for a named vector, or empty."""
     for index in range(len(rows)):
-        var at = rows[index].find("\n")
+        var at = rows[index].find("\n").or_else(-1)
         if String(rows[index][byte=0:at]) == key:
             return String(rows[index][byte = at + 1 :])
     return ""
@@ -609,7 +609,7 @@ def _step(mut doc: PyJson, text: String) raises -> Int:
         doc.set(step, "stem", doc.new_str(String(text[byte=4:])))
     else:
         var body = String(text[byte=7:])
-        var at = body.find("\n")
+        var at = body.find("\n").or_else(-1)
         doc.set(step, "kind", doc.new_str("masked"))
         doc.set(step, "color", doc.new_str(String(body[byte=0:at])))
         doc.set(step, "mask", doc.new_str(String(body[byte = at + 1 :])))

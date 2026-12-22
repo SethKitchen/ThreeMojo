@@ -8,7 +8,7 @@ The picture comes from `examples/wijnendale_landscape.mojo`. The render takes ab
 
 ```bash
 sh tools/tool.sh .venv/bin/mojo building_scans fetch seem-church --pin
-.venv/bin/mojo run -I . examples/wijnendale_landscape.mojo out/wijnendale-landscape.png
+.venv/bin/mojo run --num-threads 1 -I . examples/wijnendale_landscape.mojo out/wijnendale-landscape.png
 ```
 
 If the scan is not fetched, the example draws the landscape without the church. A note on the standard error says how to fetch it.

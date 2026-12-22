@@ -25,8 +25,8 @@ def test_a_small_tree_writes_a_png_and_two_quads() raises:
         + '"uvs":[[0,0],[1,0],[0,1]],"triangles":[[0,1,2]],'
         + '"factor":[1,0,0,1],"cut":0.5,"masked":false}]}'
     )
-    assert_true(doc.find('"triangles":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]') >= 0)
-    assert_true(doc.find('"normals":') >= 0)
+    assert_true('"triangles":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]' in doc)
+    assert_true('"normals":' in doc)
     var png = Path(path).read_bytes()
     assert_true(len(png) > 8)
     assert_equal(Int(png[0]), 137)
@@ -58,9 +58,7 @@ def test_the_command_draws_the_tree() raises:
     )
     if ran.status != 0:
         raise Error(ran.output + ran.errors)
-    assert_true(
-        ran.output.find('"triangles":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]') >= 0
-    )
+    assert_true('"triangles":[[0,1,2],[0,2,3],[4,5,6],[4,6,7]]' in ran.output)
     assert_true(Path(image).exists())
     var usage = run_program(
         ["sh", "tools/tool.sh", tool_mojo(), "carla_town_tree"],

@@ -1476,11 +1476,11 @@ struct _Loader(Movable):
     def url_bytes(self, text: String) raises -> List[UInt8]:
         """Return the file bytes a URL names: a `data:` URL or a file."""
         if text.startswith("data:"):
-            var comma = text.find(",")
+            var comma = text.find(",").or_else(-1)
             if not String(text[byte = 0 : max(comma, 0)]).endswith(";base64"):
                 raise Error("Object JSON: only a base64 data URL is read")
             return decode_base64(String(text[byte = comma + 1 :]))
-        if text.find(":") >= 0:
+        if ":" in text:
             raise Error("Object JSON: an image URL with a scheme: " + text)
         return Path(
             confined_path(self.directory, text, "Object JSON")

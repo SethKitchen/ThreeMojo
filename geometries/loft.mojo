@@ -184,8 +184,8 @@ def _cap(
         contour.reverse()
         points.reverse()
     var flat = List[Float64]()
-    var low = Vector2(Float32.MAX, Float32.MAX)
-    var high = Vector2(-Float32.MAX, -Float32.MAX)
+    var low = Vector2(Float32.max, Float32.max)
+    var high = Vector2(-Float32.max, -Float32.max)
     for column in range(columns):  # pragma: no branch
         flat.append(Float64(contour[column].x))
         flat.append(Float64(contour[column].y))

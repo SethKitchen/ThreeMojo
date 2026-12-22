@@ -66,7 +66,7 @@ comptime GOLDEN = (1 + sqrt(Float64(5))) / 2
 comptime _Point = SIMD[DType.float64, 4]
 
 # Each face becomes `(detail + 1)` squared triangles, and the row loop is
-# one longer than that. A detail of `Int.MAX` wraps that count and the
+# one longer than that. A detail of `Int.max` wraps that count and the
 # solid comes back with no vertices. A detail just below it never leaves
 # the row loop. This is the finest solid this port builds.
 comptime MAX_POLYHEDRON_DETAIL = 256

@@ -80,8 +80,10 @@ def test_failed_compile_cannot_reuse_an_old_output() raises:
     tree.write(_library(), "old library")
     var result = _build(tree, 'echo "compile failed" >&2\nexit 7\n')
     assert_true(result.status != 0)
-    assert_true((result.output + result.errors).find("compile failed") >= 0)
-    assert_equal((result.output + result.errors).find("built into"), -1)
+    assert_true("compile failed" in (result.output + result.errors))
+    assert_equal(
+        (result.output + result.errors).find("built into").or_else(-1), -1
+    )
     tree.close()
 
 
@@ -89,7 +91,9 @@ def test_failed_compile_cannot_accept_a_partial_output() raises:
     var tree = _project()
     var result = _build(tree, 'printf partial > "$7"\nexit 7\n')
     assert_true(result.status != 0)
-    assert_equal((result.output + result.errors).find("built into"), -1)
+    assert_equal(
+        (result.output + result.errors).find("built into").or_else(-1), -1
+    )
     tree.close()
 
 
@@ -104,8 +108,8 @@ def test_success_keeps_output_and_filters_the_crashpad_banner() raises:
     assert_equal(result.status, 0, result.output + result.errors)
     assert_equal(tree.read(_library()), "library")
     var text = result.output + result.errors
-    assert_equal(text.find("Crashpad"), -1)
-    assert_true(text.find("compiler diagnostic") >= 0)
+    assert_equal(text.find("Crashpad").or_else(-1), -1)
+    assert_true("compiler diagnostic" in text)
     tree.close()
 
 
@@ -124,7 +128,7 @@ def test_success_without_an_output_is_refused() raises:
     var tree = _project()
     var result = _build(tree, "exit 0\n")
     assert_true(result.status != 0)
-    assert_true((result.output + result.errors).find("mojo did not write") >= 0)
+    assert_true("mojo did not write" in (result.output + result.errors))
     tree.close()
 
 

@@ -512,7 +512,7 @@ struct ConstantVelocityAgent(Movable):
         vehicle: ActorId,
         target_speed: Velocity = from_kmh(20),
         options: BasicAgentOptions = BasicAgentOptions(),
-        restart_time: Duration = Duration(Float32.MAX, SECOND),
+        restart_time: Duration = Duration(Float32.max, SECOND),
         use_basic_behavior: Bool = False,
         seed: Int = 0,
     ) raises:

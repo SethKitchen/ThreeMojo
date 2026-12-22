@@ -5,7 +5,7 @@
 
 """A tube swept along one cubic Bezier curve.
 
-    mojo run -I . examples/curves.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/curves.mojo [path.png]
 
 The curve is sampled, lifted into space, and given thickness. The page is
 Curves. This file draws that one path, not a set of kinds.

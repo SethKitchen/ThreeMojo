@@ -21,7 +21,7 @@ the checks reject an overlap, a sphere in the floor and an energy gain.
 It also times a step that exhausts the impact limit and rolls back, and
 reports the rollback storage that a step keeps.
 
-Run it with `mojo run -I . bench/physics_ccd_pairs_bench.mojo`.
+Run it with `mojo run --num-threads 1 -I . bench/physics_ccd_pairs_bench.mojo`.
 """
 
 from extensions.physics.body import DYNAMIC, STATIC, RigidBody

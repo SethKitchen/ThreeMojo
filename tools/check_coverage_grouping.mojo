@@ -671,11 +671,11 @@ def _probes(text: String) -> List[Tuple[Int, Bool]]:
     var found = List[Tuple[Int, Bool]]()
     var rest = text
     while rest.byte_length() > 0:
-        var end = rest.find(";")
+        var end = rest.find(";").or_else(-1)
         if end < 0:
             break
         var piece = String(rest[byte=:end])
-        var colon = piece.find(":")
+        var colon = piece.find(":").or_else(-1)
         var slot = _number(String(piece[byte=:colon]))
         var flag = String(piece[byte = colon + 1 :]) == "1"
         found.append((slot, flag))
@@ -843,7 +843,7 @@ def _rows(stdout: String) -> List[String]:
 
 def _before_suite(stdout: String) -> String:
     """Return the program output before the test runner banner."""
-    var at = stdout.find("\nRunning ")
+    var at = stdout.find("\nRunning ").or_else(-1)
     var head = stdout if at < 0 else String(stdout[byte=:at])
     var copy = head
     while copy.startswith("\n") or copy.startswith(" "):
@@ -898,7 +898,7 @@ def _question_vectors(raw: String) -> Int:
         var last = -1
         var index = 0
         while True:
-            var at = rest.find(":")
+            var at = rest.find(":").or_else(-1)
             if at < 0:
                 break
             last = index + at
@@ -908,7 +908,7 @@ def _question_vectors(raw: String) -> Int:
         if last < 0:
             continue
         var vector = String(row[byte = last + 1 :])
-        if vector.find("?") >= 0:
+        if "?" in vector:
             marked += 1
     return marked
 
@@ -936,12 +936,8 @@ def _require_changing_questions(
     var capture = work + "/" + label + "-raw-changing.txt"
     Path(capture).write_text(raw)
     var result = run_program([report, manifest, capture], 5, merge_errors=False)
-    if (
-        result.status == 0
-        or (result.output + result.errors).find(
-            "Inconsistent repeated truth conversion"
-        )
-        < 0
+    if result.status == 0 or "Inconsistent repeated truth conversion" not in (
+        result.output + result.errors
     ):
         raise Error(label + "\n" + result.output + result.errors)
 
@@ -1259,8 +1255,8 @@ def check_semantics(mojo: String) raises:
             raise Error("negative report was accepted")
         var negative_text = negative_report.output + negative_report.errors
         if (
-            negative_text.find("condition 1:") < 0
-            or negative_text.find("condition 2:") < 0
+            "condition 1:" not in negative_text
+            or "condition 2:" not in negative_text
         ):
             raise Error(negative_text)
         Path(work + "/branch-manifest.txt").write_text(
@@ -1274,7 +1270,7 @@ def check_semantics(mojo: String) raises:
             ],
             10,
         )
-        if branch_report.output.find("100%") < 0:
+        if "100%" not in branch_report.output:
             raise Error(branch_report.output)
         print(
             "PASS: "
@@ -1342,14 +1338,14 @@ def _without_quotes(body: String) -> String:
     var out = String()
     var rest = body
     while True:
-        var at = rest.find('"""')
+        var at = rest.find('"""').or_else(-1)
         if at < 0:
             out += rest
             return out
         var head = String(rest[byte=:at])
         out += head
         var after = String(rest[byte = at + 3 :])
-        var end = after.find('"""')
+        var end = after.find('"""').or_else(-1)
         if end < 0:
             return out
         var next = String(after[byte = end + 3 :])
@@ -1410,7 +1406,7 @@ def _helper_body(text: String, name: String) raises -> String:
     var stripped = String()
     for line in body.splitlines():
         var row = String(line)
-        var mark = row.find("#")
+        var mark = row.find("#").or_else(-1)
         if mark >= 0:
             var cut = String(row[byte=:mark])
             row = cut
@@ -1426,7 +1422,7 @@ def _count(text: String, needle: String) -> Int:
     var rest = text
     var width = needle.byte_length()
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             return count
         count += 1
@@ -1492,7 +1488,7 @@ def check_compile_time_names(mojo: String) raises:
         "_optional_lifecycle",
     ]:
         var body = _helper_body(source, name)
-        if body.find(".startswith(") >= 0 or body.find(".find(") >= 0:
+        if ".startswith(" in body or ".find(" in body:
             raise Error(name + " evaluates a string search at compile time")
     var work = mkdtemp(prefix="threemojo-names-")
     try:
@@ -1668,7 +1664,7 @@ def main():
     print("FIXED", FIXED)
     var all = names()
     for name in all:
-        print("BRACKET", _bracket(name), name.find("[") + 1)
+        print("BRACKET", _bracket(name), name.find("[").or_else(-1) + 1)
         for prefix in all:
             print("STARTS", _starts(name, prefix), name.startswith(prefix))
     kind[Bool]("Bool")
@@ -1736,7 +1732,7 @@ def check_repeated_truth(mojo: String) raises:
         var refused = False
         for line in stderr_text.splitlines():
             var row = String(line)
-            if row.startswith("COVEVAL2:") and row.find("?") >= 0:
+            if row.startswith("COVEVAL2:") and "?" in row:
                 refused = True
         if not refused:
             raise Error("the reducer accepted an inconsistent vector")
@@ -1769,10 +1765,8 @@ def check_repeated_truth(mojo: String) raises:
         )
         if (
             report.status == 0
-            or (report.output + report.errors).find(
-                "Inconsistent repeated truth conversion"
-            )
-            < 0
+            or "Inconsistent repeated truth conversion"
+            not in (report.output + report.errors)
         ):
             raise Error(report.output + report.errors)
         print("PASS: repeated truth stays borrowed and the ? vector is refused")
@@ -1884,8 +1878,8 @@ def _obligation_width(expression: String) -> Int:
     var width = 1
     var rest = expression
     while True:
-        var at = rest.find(" and ")
-        var other = rest.find(" or ")
+        var at = rest.find(" and ").or_else(-1)
+        var other = rest.find(" or ").or_else(-1)
         var next = at
         if next < 0 or (other >= 0 and other < next):
             next = other
@@ -2035,16 +2029,16 @@ struct Identity(ImplicitlyCopyable, Boolable):
 
 
 def main():
-    comptime assert Identity.__copy_ctor_is_trivial
-    comptime assert Identity.__move_ctor_is_trivial
-    comptime assert Identity.__del__is_trivial
+    comptime assert Identity.__unsafe_is_trivially_copyable
+    comptime assert Identity.__unsafe_is_trivially_movable
+    comptime assert Identity.__unsafe_is_trivially_deinitable
     var kept = Identity(7, 0)
     kept.expected = Int(Pointer(to=kept.payload))
     print("DIRECT", kept.__bool__())
 """
-    if expression.find("flag") >= 0:
+    if "flag" in expression:
         text += "    var flag = False\n"
-    if expression.find("choose_kept") >= 0:
+    if "choose_kept" in expression:
         text += "    var choose_kept = True\n"
     text += "    if " + expression + ":\n"
     text += '        print("BRANCH T")\n'
@@ -2504,10 +2498,17 @@ struct Moving(Movable, Boolable):
 
 """
     text += "\ndef main():\n"
-    text += "    comptime assert " + move + kind + ".__move_ctor_is_trivial\n"
-    text += "    comptime assert " + kind + ".__del__is_trivial\n"
+    text += (
+        "    comptime assert "
+        + move
+        + kind
+        + ".__unsafe_is_trivially_movable\n"
+    )
+    text += (
+        "    comptime assert " + kind + ".__unsafe_is_trivially_deinitable\n"
+    )
     text += '    print("DIRECT", ' + kind + "(7).__bool__())\n"
-    if expression.find("flag") >= 0:
+    if "flag" in expression:
         text += "    var flag = False\n"
     text += "    if " + expression + ":\n"
     text += '        print("BRANCH T")\n'
@@ -2722,7 +2723,7 @@ def _literal_loop(header: String) -> Bool:
     The fixtures write such a loop as `in [...]:` or `in range(N):` with a
     positive literal `N`. The instrumenter gives it no decision.
     """
-    var at = header.find(" in ")
+    var at = header.find(" in ").or_else(-1)
     if at < 0 or not header.endswith(":"):
         return False
     var iterable = String(header[byte = at + 4 : header.byte_length() - 1])
@@ -2831,7 +2832,7 @@ def _decision_manifest(
             if header == compound:
                 width = 3
                 saw = True
-            elif header.find(" and ") >= 0 or header.find(" or ") >= 0:
+            elif " and " in header or " or " in header:
                 raise Error("unexpected compound " + header)
             _append_decision(rows, name, number, width)
         number += 1
@@ -2993,18 +2994,13 @@ def check_generic_pair(mojo: String) raises:
         if rejected.status == 0:
             raise Error("generic pair was accepted")
         var errors = rejected.errors
-        if (
-            errors.find("Coverage cannot yet preserve this compound condition")
-            < 0
-        ):
+        if "Coverage cannot yet preserve this compound condition" not in errors:
             raise Error(errors)
-        if errors.find("custom mixed-type operator whose Bool result") < 0:
+        if "custom mixed-type operator whose Bool result" not in errors:
             raise Error(errors)
         if (
-            errors.find(
-                "def generic_pair[A: Made, B: Made](state: Cell) -> Bool:"
-            )
-            < 0
+            "def generic_pair[A: Made, B: Made](state: Cell) -> Bool:"
+            not in errors
         ):
             raise Error(errors)
         print(
@@ -3213,7 +3209,7 @@ def _trace_for_line(raw: String, name: String, line: Int) -> String:
         if String(parts[1]) != name:
             continue
         var field = String(parts[2])
-        var dot = field.find(".")
+        var dot = field.find(".").or_else(-1)
         var number = field
         if dot >= 0:
             number = String(field[byte=:dot])
@@ -3939,7 +3935,7 @@ def _truth_execute(
         )
         _truth_drop(log, item)
     except error:
-        if String(error).find("truth-fail") < 0:
+        if "truth-fail" not in String(error):
             raise error
         failed = True
     if failed:
@@ -4323,7 +4319,7 @@ def _require_accepted_manifest(
             if number in widths:
                 width = widths[number]
                 seen += 1
-            elif header.find(" and ") >= 0 or header.find(" or ") >= 0:
+            elif " and " in header or " or " in header:
                 raise Error("unexpected compound " + header)
             _append_decision(wanted, name, number, width)
         number += 1
@@ -4506,7 +4502,7 @@ def _require_collision_names(instrumented: String, source: String) raises:
     var aliases = List[String]()
     for part in rest.split(", "):
         var piece = String(part)
-        var mark = piece.find(" as ")
+        var mark = piece.find(" as ").or_else(-1)
         if mark < 0:
             raise Error(header)
         aliases.append(String(piece[byte = mark + 4 :]))
@@ -4534,10 +4530,10 @@ def _require_collision_names(instrumented: String, source: String) raises:
     if len(frames) == 0:
         raise Error(header)
     for name in aliases:
-        if source.find(name) >= 0:
+        if name in source:
             raise Error(name + " collides\n" + header)
     for name in frames:
-        if source.find(name) >= 0:
+        if name in source:
             raise Error(name + " collides\n" + header)
     var required = List[String]()
     required.append("_cov_eval_leaf")
@@ -4551,7 +4547,7 @@ def _require_collision_names(instrumented: String, source: String) raises:
     for name in required:
         var as_var = "var " + name + " = "
         var as_def = "def " + name + "("
-        if source.find(as_var) < 0 and source.find(as_def) < 0:
+        if as_var not in source and as_def not in source:
             raise Error("missing collision name " + name)
 
 
@@ -4792,11 +4788,11 @@ def _strip_ends(text: String) -> String:
 
 
 def _function_body(source: String, signature: String) raises -> String:
-    var at = source.find(signature)
+    var at = source.find(signature).or_else(-1)
     if at < 0:
         raise Error("missing " + signature)
     var rest = String(source[byte = at + signature.byte_length() :])
-    var end = rest.find("\n\ndef ")
+    var end = rest.find("\n\ndef ").or_else(-1)
     if end < 0:
         raise Error("unterminated " + signature)
     var body = String(rest[byte=:end])
@@ -4813,7 +4809,7 @@ def _require_compound_manifest(
         var header = String(String(line).strip())
         if _is_decision(header):
             var this_width = 1
-            if header.find(" and ") >= 0 or header.find(" or ") >= 0:
+            if " and " in header or " or " in header:
                 this_width = width
                 compounds += 1
             _append_decision(wanted, name, number, this_width)
@@ -4896,13 +4892,11 @@ def check_custom_truth_refusals(mojo: String) raises:
                 raise Error(name + " was accepted")
             var errors = rejected.errors
             if (
-                errors.find(
-                    "Coverage cannot yet preserve this compound condition"
-                )
-                < 0
+                "Coverage cannot yet preserve this compound condition"
+                not in errors
             ):
                 raise Error(name + "\n" + errors)
-            if errors.find("custom mixed-type operator whose Bool result") < 0:
+            if "custom mixed-type operator whose Bool result" not in errors:
                 raise Error(name + "\n" + errors)
             count += 1
         if count != 30:
@@ -4993,7 +4987,7 @@ def _run_control(binary: String) raises -> String:
     ):
         raise Error(ran.output)
     var text = _control_text(ran.output)
-    if _count_prefix(text, "CONTROL ") != 32 or text.find("CONCURRENT") < 0:
+    if _count_prefix(text, "CONTROL ") != 32 or "CONCURRENT" not in text:
         raise Error(text)
     return text
 
@@ -5113,17 +5107,15 @@ def check_custom_truth_controls(mojo: String) raises:
                 raise Error(name + " was accepted")
             var errors = rejected.errors
             if (
-                errors.find(
-                    "Coverage cannot yet preserve this compound condition"
-                )
-                < 0
+                "Coverage cannot yet preserve this compound condition"
+                not in errors
             ):
                 raise Error(name + "\n" + errors)
-            if errors.find("custom mixed-type operator whose Bool result") < 0:
+            if "custom mixed-type operator whose Bool result" not in errors:
                 raise Error(name + "\n" + errors)
             if (
                 index == 1
-                and errors.find("def generic_pair[A: Made, B: Made]") < 0
+                and "def generic_pair[A: Made, B: Made]" not in errors
             ):
                 raise Error(errors)
             index += 1
@@ -5160,12 +5152,12 @@ def check_custom_truth_controls(mojo: String) raises:
 
 
 def _refusal_fields(line: String) raises -> Tuple[String, String, String]:
-    var first = line.find("|")
+    var first = line.find("|").or_else(-1)
     if first < 0:
         raise Error("refusal index " + line)
     var name = String(line[byte=:first])
     var rest = String(line[byte = first + 1 :])
-    var second = rest.find("|")
+    var second = rest.find("|").or_else(-1)
     if second < 0:
         raise Error("refusal index " + line)
     var kind = String(rest[byte=:second])
@@ -5241,11 +5233,11 @@ def check_custom_refusals(mojo: String) raises:
                 ).read_text()
                 if ran.output != expected:
                     raise Error(name + "\n" + ran.output + "\n" + expected)
-            if kind == "no-bool-r" and ran.output.find("BOOL R") >= 0:
+            if kind == "no-bool-r" and "BOOL R" in ran.output:
                 raise Error(name + "\n" + ran.output)
-            if kind == "gated-flag" and ran.output.find("MERGE G") < 0:
+            if kind == "gated-flag" and "MERGE G" not in ran.output:
                 raise Error(name + "\n" + ran.output)
-            if kind == "gated-plain" and ran.output.find("MERGE G") >= 0:
+            if kind == "gated-plain" and "MERGE G" in ran.output:
                 raise Error(name + "\n" + ran.output)
             _ = _must([build, rewritten, name + ".mojo"], 60, native)
             _require_compound_manifest(rewritten, name, source, 2)
@@ -5269,13 +5261,11 @@ def check_custom_refusals(mojo: String) raises:
                 raise Error(name + " was accepted")
             var errors = rejected.errors
             if (
-                errors.find(
-                    "Coverage cannot yet preserve this compound condition"
-                )
-                < 0
+                "Coverage cannot yet preserve this compound condition"
+                not in errors
             ):
                 raise Error(name + "\n" + errors)
-            if errors.find(message) < 0:
+            if message not in errors:
                 raise Error(name + "\n" + errors)
             count += 1
         if count != 20:
@@ -5289,7 +5279,7 @@ def check_custom_refusals(mojo: String) raises:
 
 
 def _lifecycle_parts(line: String) raises -> Tuple[String, String]:
-    var cut = line.find("|")
+    var cut = line.find("|").or_else(-1)
     if cut < 0:
         raise Error("lifecycle index " + line)
     var kind = String(line[byte=:cut])
@@ -5301,7 +5291,7 @@ def _count_needle(text: String, needle: String) -> Int:
     var count = 0
     var rest = text
     while True:
-        var at = rest.find(needle)
+        var at = rest.find(needle).or_else(-1)
         if at < 0:
             return count
         count += 1
@@ -5327,7 +5317,7 @@ def _lifecycle_decisions(expected: String) -> List[String]:
         if len(parts) < 3:
             continue
         var field = String(parts[2])
-        var dot = field.find(".")
+        var dot = field.find(".").or_else(-1)
         var number = field
         if dot >= 0:
             var cut = String(field[byte=:dot])
@@ -5356,7 +5346,7 @@ def _lifecycle_coverage(
         if String(parts[1]) != module_name:
             continue
         var field = String(parts[2])
-        var dot = field.find(".")
+        var dot = field.find(".").or_else(-1)
         var number = field
         if dot >= 0:
             var cut = String(field[byte=:dot])
@@ -5469,18 +5459,14 @@ def check_optional_lifecycles(mojo: String) raises:
                     raise Error(name + " was accepted")
                 var errors = rejected.errors
                 if (
-                    errors.find(
-                        "Coverage cannot yet preserve this compound condition"
-                    )
-                    < 0
+                    "Coverage cannot yet preserve this compound condition"
+                    not in errors
                 ):
                     raise Error(name + "\n" + errors)
                 if (
-                    errors.find(
-                        "an Optional result with observable copy, move, or"
-                        " destructor effects"
-                    )
-                    < 0
+                    "an Optional result with observable copy, move, or"
+                    " destructor effects"
+                    not in errors
                 ):
                     raise Error(name + "\n" + errors)
                 refusals += 1

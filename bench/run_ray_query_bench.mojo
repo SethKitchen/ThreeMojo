@@ -5,7 +5,7 @@
 
 """Build and compare complete ray workloads in balanced serial paired order.
 
-    mojo run -I . bench/run_ray_query_bench.mojo --baseline B --candidate C --output OUT --cpu N [--mojo MOJO] [--pairs 8] [--samples 5] [--repeats 4000]
+    mojo run --num-threads 1 -I . bench/run_ray_query_bench.mojo --baseline B --candidate C --output OUT --cpu N [--mojo MOJO] [--pairs 8] [--samples 5] [--repeats 4000]
 
 Supply two source roots. This tool uses identical benchmark drivers from the
 candidate root for both builds. It never edits either input tree. Output
@@ -731,7 +731,9 @@ def run(options: Options) raises -> String:
         var seen = Set[String]()
         for line in split_lines(Path("/proc/cpuinfo").read_text()):
             if line.startswith("model name"):
-                var model = String(line[byte = line.find(":") + 1 :].strip())
+                var model = String(
+                    line[byte = line.find(":").or_else(-1) + 1 :].strip()
+                )
                 if model not in seen:
                     seen.add(model)
                     models.append(model)

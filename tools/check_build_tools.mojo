@@ -36,7 +36,7 @@ def _set(value: String) -> Set[String]:
 def _line_value(text: String, name: String) raises -> String:
     """Return the value after `name=` on its line."""
     var needle = "\n" + name + "="
-    var at = text.find(needle)
+    var at = text.find(needle).or_else(-1)
     if at < 0 and text.startswith(name + "="):
         at = 0
         needle = name + "="
@@ -46,7 +46,7 @@ def _line_value(text: String, name: String) raises -> String:
     else:
         raise Error("missing " + name)
     var rest = String(text[byte = at + needle.byte_length() :])
-    var stop = rest.find("\n")
+    var stop = rest.find("\n").or_else(-1)
     if stop < 0:
         return rest
     return String(rest[byte=:stop])

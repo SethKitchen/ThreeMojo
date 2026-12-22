@@ -5,7 +5,7 @@
 
 """A cube walking through the near plane, sliced rather than culled.
 
-    mojo run -I . examples/clipping.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/clipping.mojo [path.png]
 
 The cube stays in the frustum. The near plane cuts it. That is clipping:
 the rasterizer draws the part that is still in front.

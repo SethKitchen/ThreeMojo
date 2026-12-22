@@ -106,10 +106,10 @@ def _check_stable(count: Int, reversed: Bool) raises:
         items.append(index)
         keys.append((index * 97) % 13)
 
-    def before(a: Int, b: Int) capturing -> Bool:
+    def before(a: Int, b: Int) {imm} -> Bool:
         return keys[a] > keys[b] if reversed else keys[a] < keys[b]
 
-    stable_sort[before](items)
+    stable_sort(items, before)
     var seen = List[Bool](length=count, fill=False)
     for index in range(count):
         assert_true(not seen[items[index]])
@@ -134,11 +134,11 @@ def test_a_large_reverse_sort_has_a_logarithmic_comparison_bound() raises:
         items.append(index)
     var comparisons = 0
 
-    def before(a: Int, b: Int) capturing -> Bool:
+    def before(a: Int, b: Int) {mut} -> Bool:
         comparisons += 1
         return a < b
 
-    stable_sort[before](items)
+    stable_sort(items, before)
     assert_true(comparisons <= 8192 * 13)
     for index in range(8192):
         assert_equal(items[index], index + 1)
@@ -153,14 +153,14 @@ def test_equal_items_and_an_already_sorted_list_keep_their_order() raises:
         def tied(a: Int, b: Int) -> Bool:
             return False
 
-        stable_sort[tied](items)
+        stable_sort(items, tied)
         for index in range(count):
             assert_equal(items[index], index)
 
         def ascending(a: Int, b: Int) -> Bool:
             return a < b
 
-        stable_sort[ascending](items)
+        stable_sort(items, ascending)
         for index in range(count):
             assert_equal(items[index], index)
 

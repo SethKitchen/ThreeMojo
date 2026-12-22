@@ -26,6 +26,6 @@ def poll_milliseconds(timeout: Duration) raises -> c_int:
     # Widen before conversion so an exact second stays 1000 ms.
     var milliseconds = Float64(timeout.to(SECOND)) * 1000
     require_non_negative(milliseconds, "A timeout must not be negative")
-    if not isfinite(milliseconds) or milliseconds > Float64(Int32.MAX):
+    if not isfinite(milliseconds) or milliseconds > Float64(Int32.max):
         raise Error("A timeout must be finite and fit native poll milliseconds")
     return c_int(milliseconds)

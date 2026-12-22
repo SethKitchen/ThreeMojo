@@ -138,7 +138,7 @@ def generate_cases() raises -> List[OracleCase]:
     var rng = PythonRandom(538)
     var cases = List[OracleCase]()
     var zero: Point = (0.0, 0.0, 0.0)
-    var infinity = Float64.MAX * 2
+    var infinity = Float64.max * 2
     for power in [-1074, -1022, -500, -1, 0, 53, 500, 1022]:
         var s = ldexp(1.0, power)
         var a = zero
@@ -148,7 +148,7 @@ def generate_cases() raises -> List[OracleCase]:
         var q: Point = (0.0, 0.0, -s)
         for t in [0.0, s, nextafter(s, 0.0)]:
             cases.append(OracleCase([a, b, c, p, a, c, b, q], t))
-    var largest = Float64.MAX_FINITE
+    var largest = Float64.max_finite
     var tiny = ldexp(1.0, -1074)
     cases.append(
         OracleCase(

@@ -618,7 +618,7 @@ def localize_pair[
     var low = component_max(alo, blo)
     var high = component_min(ahi, bhi)
     var grid = SampleGrid(low, high, step)
-    var witness = Float32.MAX
+    var witness = Float32.max
     var point = low
     var hit_low = high
     var hit_high = low

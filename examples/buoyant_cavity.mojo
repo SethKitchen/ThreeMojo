@@ -5,7 +5,7 @@
 
 """Air in a square cavity with a hot wall and a cold wall.
 
-    mojo run -I . examples/buoyant_cavity.mojo [out/buoyant-cavity.png]
+    mojo run --num-threads 1 -I . examples/buoyant_cavity.mojo [out/buoyant-cavity.png]
 
 The page is Finite-volume flow. The left wall is hot and the right wall
 is cold. The floor and the ceiling are insulated. The Prandtl number is

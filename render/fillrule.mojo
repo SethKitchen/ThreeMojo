@@ -55,10 +55,10 @@ def snap(value: Float32) -> Int:
     it, the edge function's product does not fit in an integer, and `Int`
     of a float past 2^63 is not that coordinate.
     """
-    var guard = Float32(_GUARD_PIXELS)
-    if not (value < guard):
+    var limit = Float32(_GUARD_PIXELS)
+    if not (value < limit):
         return _GUARD_SNAP
-    if value <= -guard:
+    if value <= -limit:
         return -_GUARD_SNAP
     return Int(floor(value * Float32(SUBPIXEL) + 0.5))
 
@@ -130,15 +130,15 @@ def pixel_index(value: Float32, round_up: Bool) -> Int:
         round_up: True to round toward positive infinity.
 
     Returns:
-        The index, or `Int.MAX` or `Int.MIN` when `value` does not fit.
+        The index, or `Int.max` or `Int.min` when `value` does not fit.
     """
-    # `Float32(Int.MAX)` is 2^63, as `Float64(Int.MAX)` is, and the floor
+    # `Float32(Int.max)` is 2^63, as `Float64(Int.max)` is, and the floor
     # of a `Float32` is a `Float32`: the same test and index without
     # `Float64`, which a Metal kernel cannot run.
-    if not isfinite(value) or value >= Float32(Int.MAX):
-        return Int.MAX
-    if value <= -Float32(Int.MAX):
-        return Int.MIN
+    if not isfinite(value) or value >= Float32(Int.max):
+        return Int.max
+    if value <= -Float32(Int.max):
+        return Int.min
     if round_up:
         return Int(ceil(value))
     return Int(floor(value))
@@ -153,9 +153,9 @@ def shifted_pixel_index(value: Float32, round_up: Bool, shift: Int) -> Int:
         shift: Pixels to add. A sentinel is left where it is.
 
     Returns:
-        The shifted index, held at `Int.MAX` or `Int.MIN`.
+        The shifted index, held at `Int.max` or `Int.min`.
     """
     var index = pixel_index(value, round_up)
-    if index == Int.MAX or index == Int.MIN:
+    if index == Int.max or index == Int.min:
         return index
     return index + shift

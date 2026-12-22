@@ -272,11 +272,11 @@ def sword_in_scabbard(blade: Length) raises -> List[BufferGeometry]:
         ],
         12,
     )
-    var guard = box(Length(0.2, m), Length(0.018, m), Length(0.028, m))
-    var places = guard.clone_attribute("position")
+    var crossguard = box(Length(0.2, m), Length(0.018, m), Length(0.028, m))
+    var places = crossguard.clone_attribute("position")
     for v in range(places.count()):  # pragma: no branch
         places.set_component(v, 1, places.component(v, 1) + 0.02)
-    guard.set_attribute("position", places^)
+    crossguard.set_attribute("position", places^)
     var pommel = lathe(
         [
             Vector2(0.0, 0.13),
@@ -296,7 +296,7 @@ def sword_in_scabbard(blade: Length) raises -> List[BufferGeometry]:
     )
     var parts: List[BufferGeometry] = [
         merge(leather, grip),
-        merge(merge(guard, pommel), chape),
+        merge(merge(crossguard, pommel), chape),
     ]
     for k in range(2):  # pragma: no branch
         var count = parts[k].vertex_count()

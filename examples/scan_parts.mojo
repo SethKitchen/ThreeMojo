@@ -6,7 +6,7 @@
 """A scanned site cut into parts: weighed, stood in a physics world, used
 again, and drawn with levels of detail on every core.
 
-    mojo run -I . examples/scan_parts.mojo [path.png] [SCAN]
+    mojo run --num-threads 1 -I . examples/scan_parts.mojo [path.png] [SCAN]
 
 SCAN is the id of a cached scan in `assets/building_scans/manifest.json`,
 or the path of a scan file of any format that `extensions.scan.files`

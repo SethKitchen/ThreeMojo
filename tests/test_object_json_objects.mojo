@@ -550,11 +550,11 @@ def test_the_newer_material_fields_round_trip() raises:
     var holder = Scene()
     plain_mesh(plain, holder, Material(WHITE, kind=PHYSICAL))
     var text = object_to_json(holder, plain)
-    assert_equal(text.find("attenuationDistance"), -1)
+    assert_equal(text.find("attenuationDistance").or_else(-1), -1)
     # And a scale with no map to scale is left out.
-    assert_equal(text.find("clearcoatNormalScale"), -1)
-    assert_equal(text.find("clearcoatNormalMap"), -1)
-    assert_true(text.find('"iridescenceThicknessRange":[') >= 0)
+    assert_equal(text.find("clearcoatNormalScale").or_else(-1), -1)
+    assert_equal(text.find("clearcoatNormalMap").or_else(-1), -1)
+    assert_true('"iridescenceThicknessRange":[' in text)
     var again = _read(text)
     assert_equal(
         again[1].materials.get(MaterialId(0)).attenuation_distance.to(METER),
@@ -598,12 +598,12 @@ def test_depth_stencil_and_packing_use_three_js_numbers() raises:
         Material(WHITE, kind=DEPTH, depth_packing=RGBA_DEPTH_PACKING),
     )
     var text = object_to_json(scene, assets)
-    assert_true(text.find('"depthFunc":6') >= 0)
-    assert_true(text.find('"stencilFunc":514') >= 0)
-    assert_true(text.find('"stencilFail":7681') >= 0)
-    assert_true(text.find('"stencilZFail":5386') >= 0)
-    assert_true(text.find('"stencilZPass":0') >= 0)
-    assert_true(text.find('"depthPacking":3201') >= 0)
+    assert_true('"depthFunc":6' in text)
+    assert_true('"stencilFunc":514' in text)
+    assert_true('"stencilFail":7681' in text)
+    assert_true('"stencilZFail":5386' in text)
+    assert_true('"stencilZPass":0' in text)
+    assert_true('"depthPacking":3201' in text)
     var read = _read(text)
     var again = read[1].materials.get(MaterialId(0))
     assert_equal(again.depth_func, GREATER_DEPTH)
@@ -641,15 +641,15 @@ def test_the_material_flags_are_written_and_read() raises:
     plain_mesh(assets, scene, flagged)
     plain_mesh(assets, scene, Material(WHITE, kind=BASIC))
     var text = object_to_json(scene, assets)
-    assert_true(text.find('"dithering":true') >= 0)
-    assert_true(text.find('"alphaHash":true') >= 0)
-    assert_true(text.find('"alphaToCoverage":true') >= 0)
-    assert_true(text.find('"premultipliedAlpha":true') >= 0)
-    assert_true(text.find('"toneMapped":false') >= 0)
-    assert_true(text.find('"visible":false') >= 0)
-    assert_true(text.find('"shadowSide":2') >= 0)
-    assert_true(text.find('"blendColor":16744448') >= 0)
-    assert_true(text.find('"blendAlpha":0.25') >= 0)
+    assert_true('"dithering":true' in text)
+    assert_true('"alphaHash":true' in text)
+    assert_true('"alphaToCoverage":true' in text)
+    assert_true('"premultipliedAlpha":true' in text)
+    assert_true('"toneMapped":false' in text)
+    assert_true('"visible":false' in text)
+    assert_true('"shadowSide":2' in text)
+    assert_true('"blendColor":16744448' in text)
+    assert_true('"blendAlpha":0.25' in text)
     var read = _read(text)
     var again = read[1].materials.get(MaterialId(0))
     assert_true(again.dithering)
@@ -810,13 +810,13 @@ def test_line_points_and_sprite_classes() raises:
     )
     var text = object_to_json(scene, assets)
     for name in ["Line", "LineLoop", "LineSegments", "Points", "Sprite"]:
-        assert_true(text.find('"type":"' + name + '"') >= 0)
-    assert_true(text.find('"linewidth":2') >= 0)
-    assert_true(text.find('"transparent":false') >= 0)
+        assert_true('"type":"' + name + '"' in text)
+    assert_true('"linewidth":2' in text)
+    assert_true('"transparent":false' in text)
     # One material a line and a mesh share is two entries.
-    assert_true(text.find("LineBasicMaterial") >= 0)
-    assert_true(text.find("MeshBasicMaterial") >= 0)
-    assert_equal(text.find('"center"'), -1)
+    assert_true("LineBasicMaterial" in text)
+    assert_true("MeshBasicMaterial" in text)
+    assert_equal(text.find('"center"').or_else(-1), -1)
     var read = _read(text)
     ref again = read[0]
     assert_equal(read[1].materials.count(), 4)
@@ -859,10 +859,10 @@ def test_an_lod_round_trips_its_levels() raises:
     scene.add_lod(Lod(scene.add(Object3D())))
     scene.update()
     var text = object_to_json(scene, assets)
-    assert_true(text.find('"levels":[]') >= 0)
-    assert_true(text.find('"type":"LOD"') >= 0)
-    assert_true(text.find('"hysteresis":0.5') >= 0)
-    assert_true(text.find('"autoUpdate":false') >= 0)
+    assert_true('"levels":[]' in text)
+    assert_true('"type":"LOD"' in text)
+    assert_true('"hysteresis":0.5' in text)
+    assert_true('"autoUpdate":false' in text)
     var read = _read(text)
     ref again = read[0]
     assert_equal(len(again.lods), 3)
@@ -952,7 +952,7 @@ def test_a_batch_texture_side_matches_three_js_and_fits() raises:
     with assert_raises(contains="does not fit"):
         _ = _matrix_texture_side(9007199254740993)
     with assert_raises(contains="does not fit"):
-        _ = _instance_texture_side(Int.MAX)
+        _ = _instance_texture_side(Int.max)
 
 
 def test_a_batch_round_trips_as_three_js_writes_it() raises:
@@ -971,7 +971,7 @@ def test_a_batch_round_trips_as_three_js_writes_it() raises:
         '"type":"Uint32Array"',
         '"maxInstanceCount":3',
     ]:
-        assert_true(text.find(key) >= 0)
+        assert_true(key in text)
     var read = _read(text)
     ref batch = read[0].batched_meshes[0]
     ref original = scene.batched_meshes[0]
@@ -1018,9 +1018,9 @@ def test_a_batch_without_an_index_or_a_tint_or_instances() raises:
     scene.add_batched_mesh(batch^)
     scene.add_batched_mesh(BatchedMesh(material, scene.add(Object3D())))
     var text = object_to_json(scene, assets)
-    assert_equal(text.find("colorsTexture"), -1)
-    assert_true(text.find('"indexStart":-1') >= 0)
-    assert_true(text.find('"availableInstanceIds":[2]') >= 0)
+    assert_equal(text.find("colorsTexture").or_else(-1), -1)
+    assert_true('"indexStart":-1' in text)
+    assert_true('"availableInstanceIds":[2]' in text)
     var read = _read(text)
     ref again = read[0].batched_meshes[0]
     assert_equal(again.count(), 2)
@@ -1271,9 +1271,9 @@ def test_a_skinned_mesh_round_trips_its_skeleton() raises:
     # A bone that carries a mesh is written as that mesh.
     scene.add_mesh(Mesh(assets.geometries.add(_cube(1)), material, other))
     var text = object_to_json(scene, assets)
-    assert_true(text.find('"type":"Bone"') >= 0)
-    assert_true(text.find('"skeletons"') >= 0)
-    assert_true(text.find('"bindMode":"detached"') >= 0)
+    assert_true('"type":"Bone"' in text)
+    assert_true('"skeletons"' in text)
+    assert_true('"bindMode":"detached"' in text)
     var read = _read(text)
     var second_bone = read[2].node(object_uuid(2, 2))
     ref mesh = read[0].skinned_meshes[0]

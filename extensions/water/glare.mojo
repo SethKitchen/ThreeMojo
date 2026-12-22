@@ -594,7 +594,7 @@ def apply_glare(
             _spread_task(
                 Pointer(to=grid)
                 .unsafe_mut_cast[False]()
-                .unsafe_origin_cast[ImmutAnyOrigin](),
+                .unsafe_origin_cast[ImmAnyOrigin](),
                 out.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 width,
                 height,
@@ -612,7 +612,7 @@ def apply_glare(
 
 
 __async def _spread_task(
-    grid: Pointer[List[Float32], ImmutAnyOrigin],
+    grid: Pointer[List[Float32], ImmAnyOrigin],
     result: MutPointer[Float32, MutAnyOrigin],
     width: Int,
     height: Int,

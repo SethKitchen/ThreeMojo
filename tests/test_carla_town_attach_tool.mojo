@@ -43,10 +43,10 @@ def test_a_picture_uses_the_next_image_and_texture() raises:
         ),
     )
     assert_true(
-        attach_text(
+        '"roughnessFactor":0.85'
+        in attach_text(
             '{"mode":"picture","kind":"baked","name":"block","uri":"textures/block.jpg","images":1,"textures":1,"materials":4}'
-        ).find('"roughnessFactor":0.85')
-        >= 0
+        )
     )
 
 

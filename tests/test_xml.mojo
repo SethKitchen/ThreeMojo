@@ -418,7 +418,8 @@ def test_xml_ascii_name_boundaries() raises:
             assert_equal(parse_xml("<" + name + "/>").name(0), name)
         else:
             refused("<" + name + "/>")
-        name = "a" + name
+        var padded = "a" + name
+        name = padded^
         if continuation:
             assert_equal(parse_xml("<" + name + "/>").name(0), name)
         else:

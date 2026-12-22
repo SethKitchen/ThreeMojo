@@ -136,7 +136,7 @@ When a suite fails only under instrumentation, run it against the instrumented c
 
 ```bash
 cd coverage/build
-../../.venv/bin/mojo run -I . tests/test_renderer.mojo
+../../.venv/bin/mojo run --num-threads 1 -I . tests/test_renderer.mojo
 ```
 
 See [Coverage tool](Coverage-tool) for how the instrumentation works.

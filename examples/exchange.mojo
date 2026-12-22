@@ -5,7 +5,7 @@
 
 """A tower read back from the IFC file it was written to.
 
-    mojo run -I . examples/exchange.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/exchange.mojo [path.png]
 
 The page is IFC exchange. `write_ifc` writes the tower as an IFC4 file
 and `read_ifc` reads it back. The render view draws the model that came

@@ -161,7 +161,7 @@ def folder_candidates(content: String, text: String) raises -> String:
         if doc.kind(item) != PY_STR:
             raise Error("name is not text")
         var game = doc.text(item)
-        if game.find("/Pedestrian/") >= 0:
+        if "/Pedestrian/" in game:
             continue
         var package = package_path(content, game)
         if package.byte_length() == 0:
@@ -259,7 +259,7 @@ def _quote(text: String) -> String:
 def _excluded(name: String) -> Bool:
     """Return whether a file name is a skeleton or a physics asset."""
     var low = ascii_lower(name)
-    return low.find("skeleton") >= 0 or low.find("physics") >= 0
+    return "skeleton" in low or "physics" in low
 
 
 def _relpath(path: String, start: String) raises -> String:

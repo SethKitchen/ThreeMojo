@@ -1197,7 +1197,7 @@ def _prompt(mut frame: Framebuffer, prompt: String, top: Int, scale: Int):
     """Draw what the use button does, in the bottom middle, on a dark pill:
     the key, before the first two spaces, on a key's chip, and what it
     does after them."""
-    var at = prompt.find("  ")
+    var at = prompt.find("  ").or_else(-1)
     var key = String(prompt[byte=:at]) if at > 0 else String()
     var rest = String(prompt[byte = at + 2 :]) if at > 0 else prompt
     var cap = 9 * scale

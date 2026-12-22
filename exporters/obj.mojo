@@ -67,7 +67,7 @@ def _is_readable_name(name: String) -> Bool:
         if folded != "":
             folded += " "
         folded += word
-    return name.find("#") < 0 and folded == name
+    return "#" not in name and folded == name
 
 
 def _write_triples(

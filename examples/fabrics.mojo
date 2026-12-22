@@ -6,7 +6,7 @@
 """Five people whose cloth shows its character: frills, fur, folds and
 leather.
 
-    mojo run -I . examples/fabrics.mojo [path.png] [turn]
+    mojo run --num-threads 1 -I . examples/fabrics.mojo [path.png] [turn]
 
 The page is Garments, "Ruffles" and "Fur". Left to right: a barbarian in
 a fur kilt, fur boots and a fur mantle; a goodwife in a frilled chemise,

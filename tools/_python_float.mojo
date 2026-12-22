@@ -5,9 +5,10 @@
 
 """Read and write doubles exactly as Python's `float()` and `repr()` do.
 
-Mojo 1.1 does neither exactly. `Float64("9.197485623048047e+17")` gives the
-double below the nearest one, and `String(48654528712316664.0)` writes
-`4.865452871231666e+16`, which reads back as a different double. A tool that
+Mojo 1.1 did neither exactly. `Float64("9.197485623048047e+17")` gave the
+double below the nearest one, and `String(48654528712316664.0)` wrote
+`4.865452871231666e+16`, which reads back as a different double. Mojo 1.3
+rounds both correctly, but Python's form of the text differs. A tool that
 must reproduce a Python tool's text uses these functions instead. They work
 with exact integers and fractions, so they are correct for every double.
 """
@@ -42,9 +43,9 @@ def parse_float(text: String) raises -> Float64:
         or lower.startswith("+") else lower
     )
     if body == "inf" or body == "infinity":
-        return -(Float64.MAX * 2) if negative else Float64.MAX * 2
+        return -(Float64.max * 2) if negative else Float64.max * 2
     if body == "nan":
-        return (Float64.MAX * 2) - (Float64.MAX * 2)
+        return (Float64.max * 2) - (Float64.max * 2)
     var digits = BigInt(0)
     var ten = BigInt(10)
     var exponent = 0
@@ -105,7 +106,7 @@ def _nearest(value: Fraction) raises -> Float64:
         return value.to_float()
     except:
         return (
-            -(Float64.MAX * 2) if value.numerator.negative else Float64.MAX * 2
+            -(Float64.max * 2) if value.numerator.negative else Float64.max * 2
         )
 
 
@@ -231,7 +232,8 @@ def python_repr(value: Float64) raises -> String:
         var exponent = point - 1
         var magnitude = String(abs(exponent))
         if magnitude.byte_length() < 2:
-            magnitude = "0" + magnitude
+            var padded = "0" + magnitude
+            magnitude = padded^
         return (
             sign + mantissa + "e" + ("-" if exponent < 0 else "+") + magnitude
         )

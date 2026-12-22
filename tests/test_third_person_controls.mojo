@@ -125,7 +125,7 @@ def test_the_eye_stands_behind_and_above_the_focus() raises:
     view.place(camera, Length(5.0, METER))
     assert_almost_equal(camera.position.y, 5.3, atol=1e-4)
     with assert_raises(contains="floor"):
-        view.place(camera, Length(Float32.MAX * 2, METER))
+        view.place(camera, Length(Float32.max * 2, METER))
 
 
 def test_a_camera_comes_in_before_a_wall_and_stays_under_a_ceiling() raises:
@@ -150,7 +150,7 @@ def test_a_camera_comes_in_before_a_wall_and_stays_under_a_ceiling() raises:
     view.place_within(camera, Length(2.9, METER), Length(2.5, METER), 0.5)
     assert_almost_equal(camera.position.y, 3.2, atol=1e-4)
     with assert_raises(contains="floor"):
-        view.place_within(camera, Length(Float32.MAX * 2, METER), sky, 1)
+        view.place_within(camera, Length(Float32.max * 2, METER), sky, 1)
     var nan = Float32(0) / Float32(0)
     with assert_raises(contains="ceiling"):
         view.place_within(camera, Length(0.0, METER), Length(nan, METER), 1)
@@ -195,11 +195,11 @@ def test_a_camera_that_cannot_follow_is_refused() raises:
     with assert_raises(contains="clearance"):
         view.check()
     view = ThirdPersonControls()
-    view.yaw = Angle(Float32.MAX * 2, RADIAN)
+    view.yaw = Angle(Float32.max * 2, RADIAN)
     with assert_raises(contains="yaw"):
         view.check()
     view = ThirdPersonControls()
-    view.pitch = Angle(Float32.MAX * 2, RADIAN)
+    view.pitch = Angle(Float32.max * 2, RADIAN)
     with assert_raises(contains="pitch"):
         view.check()
 

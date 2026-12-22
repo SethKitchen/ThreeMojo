@@ -5,7 +5,7 @@
 
 """A close view of one connected knee, turning under a lamp.
 
-    mojo run -I . examples/knee.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/knee.mojo [path.png]
 
 The page is Knee. A six-foot male right knee shows articular cartilage,
 both menisci and both collateral ligaments on the assembled bones.

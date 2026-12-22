@@ -884,16 +884,16 @@ def test_a_backdrop_band_carries_its_error_back() raises:
         _backdrop_band(
             Pointer(to=rays)
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             Pointer(to=image)
             .unsafe_mut_cast[True]()
             .unsafe_origin_cast[MutAnyOrigin](),
             Pointer(to=assets)
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             Pointer(to=bytes)
             .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[ImmutAnyOrigin](),
+            .unsafe_origin_cast[ImmAnyOrigin](),
             errors.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
             1,
             0,

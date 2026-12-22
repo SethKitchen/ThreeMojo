@@ -698,9 +698,9 @@ def _channel_text(value: Float32) raises -> String:
         Error: If the digit count is refused. This call passes zero.
     """
     var rounded = js_round(Float64(linear_to_srgb(value)) * 255)
-    # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is not
+    # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is not
     # the number. From 2^53 the value is already a whole number.
-    if not isfinite(rounded) or abs(rounded) >= Float64(Int.MAX):
+    if not isfinite(rounded) or abs(rounded) >= Float64(Int.max):
         return js_to_fixed(rounded, 0)
     return String(Int(rounded))
 

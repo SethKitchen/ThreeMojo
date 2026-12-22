@@ -5,7 +5,7 @@
 
 """A metal ball under a sky that was written as JSON and read back.
 
-    mojo run -I . examples/skyjson.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/skyjson.mojo [path.png]
 
 The page is Scene JSON. Six solid faces become a cube texture. The
 writer stores that cube as the scene's environment, and the reader

@@ -197,11 +197,11 @@ def test_a_wrapped_index_length_is_refused() raises:
     with assert_raises(contains="negative length"):
         _ = _index_length(2, 1)
     with assert_raises(contains="negative length"):
-        _ = _index_length(0, Int.MAX // 3 + 1)
+        _ = _index_length(0, Int.max // 3 + 1)
     with assert_raises(contains="longer"):
         _ = _index_length(6148914691236518912, 0)
     with assert_raises(contains="longer"):
-        _ = _index_length(0, Int.MIN)
+        _ = _index_length(0, Int.min)
 
 
 def test_what_three_js_throws_on_in_binary_is_refused() raises:

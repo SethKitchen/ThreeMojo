@@ -920,7 +920,7 @@ def _whole_fit(value: Float64, what: String) raises -> Int:
     Raises:
         Error: If it is not a whole number, or does not fit.
     """
-    if not (value >= 0) or not (value < Float64(Int.MAX)):
+    if not (value >= 0) or not (value < Float64(Int.max)):
         raise Error("LWO: " + what + " does not fit")
     var whole = Int(value)
     if Float64(whole) != value:
@@ -1395,7 +1395,7 @@ def lwo_resource_path(url: String) -> String:
     Returns:
         The folder textures are read from.
     """
-    var at = url.find("Objects")
+    var at = url.find("Objects").or_else(-1)
     if at < 0:
         return "./"
     return String(url[byte=0:at])

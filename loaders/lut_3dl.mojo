@@ -153,12 +153,12 @@ def lut_3dl_byte(value: Float64) -> UInt8:
     Returns:
         The byte.
     """
-    # `Float64(Int.MAX)` is 2^63. A float at or past it does not fit in
+    # `Float64(Int.max)` is 2^63. A float at or past it does not fit in
     # `Int`, and every such finite value is a multiple of 2048.
     if (
         not isfinite(value)
-        or value < -Float64(Int.MAX)
-        or value >= Float64(Int.MAX)
+        or value < -Float64(Int.max)
+        or value >= Float64(Int.max)
     ):
         return 0
     var whole = Int(value)
@@ -171,7 +171,7 @@ def _checked_grid_cells(size: Int) raises -> Int:
     var cells = size * size * size
     # The parser first stores four Float64 values per cell. Validate the
     # byte count too, before List converts its element count to bytes.
-    if cells > Int.MAX // 4 // 8:
+    if cells > Int.max // 4 // 8:
         raise Error("3DL: temporary grid storage cannot fit in Int")
     return cells
 

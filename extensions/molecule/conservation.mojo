@@ -108,8 +108,8 @@ def _codes(rows: List[String]) raises -> List[List[Int]]:
         var codes = List[Int]()
         for code in row.codepoint_slices():  # pragma: no branch
             var text = String(code)
-            var at = order.find(text)
-            if at < 0 and gaps.find(text) < 0:
+            var at = order.find(text).or_else(-1)
+            if at < 0 and text not in gaps:
                 raise Error(
                     "An alignment holds the twenty one-letter codes and gaps"
                 )

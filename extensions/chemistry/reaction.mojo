@@ -264,12 +264,12 @@ struct Reaction(Copyable, Movable, Writable):
         if (g_lo < 0) == (g_hi < 0):
             raise Error("The change has one sign over the search range")
 
-        def below(kelvin: Float64) raises capturing -> Bool:
+        def below(kelvin: Float64) raises {imm} -> Bool:
             var g = self.delta_g(Temperature64(kelvin), pressure).value
             return (g < 0) == (g_lo < 0)
 
         return Temperature64(
-            bisect[below](low.kelvin, high.kelvin, _BISECTIONS)
+            bisect(low.kelvin, high.kelvin, _BISECTIONS, below)
         )
 
     def equilibrium_pressure(
@@ -300,12 +300,12 @@ struct Reaction(Copyable, Movable, Writable):
         if (g_lo < 0) == (g_hi < 0):
             raise Error("The change has one sign over the search range")
 
-        def below(log_pressure: Float64) raises capturing -> Bool:
+        def below(log_pressure: Float64) raises {imm} -> Bool:
             var g = self.delta_g(temperature, Pressure64(exp(log_pressure)))
             return (g.value < 0) == (g_lo < 0)
 
         return Pressure64(
-            exp(bisect[below](log(low.value), log(high.value), _BISECTIONS))
+            exp(bisect(log(low.value), log(high.value), _BISECTIONS, below))
         )
 
     def delta_g_uncertainty(

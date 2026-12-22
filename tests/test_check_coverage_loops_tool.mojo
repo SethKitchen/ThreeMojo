@@ -79,12 +79,12 @@ def test_fixture_labels_and_line_endings() raises:
     assert_equal(made[1].labels["main_flow"], 62)
     var carriage = fixture(2, 2, "\r", True)
     assert_true(carriage[0].endswith('print("RESULT loops")\r'))
-    assert_true(carriage[0].find('"literal\\tvalue\\rfor fake') >= 0)
-    assert_true(carriage[0].find("- 2\r") >= 0)
+    assert_true('"literal\\tvalue\\rfor fake' in carriage[0])
+    assert_true("- 2\r" in carriage[0])
     var open_end = fixture(2, 2, "\n", False)
     assert_true(open_end[0].endswith('print("RESULT loops")'))
     var windows = fixture(2, 2, "\r\n", True)
-    assert_true(windows[0].find("- 3\r\n") >= 0)
+    assert_true("- 3\r\n" in windows[0])
 
 
 def _raw() -> List[String]:
@@ -158,7 +158,7 @@ def test_help_and_usage_errors_match_argparse() raises:
         ["-h"], PROGRAM, USAGE, HELP, List[String](), valued
     )
     assert_equal(help.status, -1)
-    assert_true(help.message.find("Optional frozen build_cli") >= 0)
+    assert_true("Optional frozen build_cli" in help.message)
     var bad = parse_command_line(
         ["--base"], PROGRAM, USAGE, HELP, List[String](), valued
     )

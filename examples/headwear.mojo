@@ -5,7 +5,7 @@
 
 """Eight heads, each in a hat or a helmet shaped round it.
 
-    mojo run -I . examples/headwear.mojo [path.png] [turn]
+    mojo run --num-threads 1 -I . examples/headwear.mojo [path.png] [turn]
 
 The page is Garments, "Hats and helmets". Left to right: a great helm
 of blued steel gilt at its edges, a half helm of bronze, a horned helm

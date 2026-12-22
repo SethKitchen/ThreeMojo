@@ -5,7 +5,7 @@
 
 """A cube turned by a Clock delta times an angular speed.
 
-    mojo run -I . examples/clock.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/clock.mojo [path.png]
 
 The clock is fed synthetic nanoseconds so the loop is deterministic. The
 turn is `Angle` from a `Duration` in seconds. A bare number does not

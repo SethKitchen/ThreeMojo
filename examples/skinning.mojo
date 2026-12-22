@@ -5,7 +5,7 @@
 
 """A cylinder bent by two bones, one at each end.
 
-    mojo run -I . examples/skinning.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/skinning.mojo [path.png]
 
 Vertices near the top follow the turning bone. Vertices near the bottom
 stay with the root. That is skinning: the mesh is not parented, the bones

@@ -5,7 +5,7 @@
 
 """Two metaballs join into one surface.
 
-    mojo run -I . examples/blobs.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/blobs.mojo [path.png]
 
 The page is Scene objects. `MarchingCubes` fills a cube of cells from
 two balls, then builds the surface where the field crosses isolation.

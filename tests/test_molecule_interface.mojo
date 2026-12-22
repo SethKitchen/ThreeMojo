@@ -29,7 +29,8 @@ def _fixed(value: Float64) -> String:
         fraction += "0"
     text = String(parts[0]) + "." + String(fraction[byte=0:3])
     while text.byte_length() < 8:
-        text = " " + text
+        var padded = " " + text
+        text = padded^
     return text
 
 
@@ -45,13 +46,15 @@ def _atom(
     """Return one ATOM record of a carbon in the plane z = 0."""
     var number = String(serial)
     while number.byte_length() < 5:
-        number = " " + number
+        var padded = " " + number
+        number = padded^
     var field = String(name)
     while field.byte_length() < 3:
         field += " "
     var seq_text = String(seq)
     while seq_text.byte_length() < 4:
-        seq_text = " " + seq_text
+        var padded = " " + seq_text
+        seq_text = padded^
     return (
         "ATOM  "
         + number

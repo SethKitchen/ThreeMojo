@@ -5,7 +5,7 @@
 
 """Validate and summarize the complete owned-snapshot benchmark CSV files.
 
-    mojo run -I . bench/physics_snapshot_report.mojo NATIVE ALLOCATIONS OUTPUT [--small-recheck CSV] [--source-manifest JSON]
+    mojo run --num-threads 1 -I . bench/physics_snapshot_report.mojo NATIVE ALLOCATIONS OUTPUT [--small-recheck CSV] [--source-manifest JSON]
 
 Run it from the repository root. The report is the one that the Python
 report generator wrote, number for number. Only `analysis_source_sha256`
@@ -189,12 +189,12 @@ def _row_key(row: Row) raises -> String:
 
 def _phase_of(case_key: String) -> String:
     """Return a case key's phase."""
-    return String(case_key[byte = case_key.rfind(" ") + 1 :])
+    return String(case_key[byte = case_key.rfind(" ").or_else(-1) + 1 :])
 
 
 def _prefix_of(case_key: String) -> String:
     """Return a case key without its phase."""
-    return String(case_key[byte = : case_key.rfind(" ")])
+    return String(case_key[byte = : case_key.rfind(" ").or_else(-1)])
 
 
 def load(path: String, repeats: Int) raises -> Dict[String, List[Row]]:

@@ -5,7 +5,7 @@
 
 """A cube's shadow swings across a floor as the lamp orbits.
 
-    mojo run -I . examples/shadows.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/shadows.mojo [path.png]
 
 The page is Lights. The lamp casts, the cube casts and receives, and
 the floor only receives. The map is a soft percentage-closer filter, so

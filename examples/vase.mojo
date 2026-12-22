@@ -5,7 +5,7 @@
 
 """A lofted vase turns under a lamp.
 
-    mojo run -I . examples/vase.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/vase.mojo [path.png]
 
 The page is Lofts and clipping groups. `loft` skins a surface through
 rings whose radius swells and narrows. Both ends are capped. The vase

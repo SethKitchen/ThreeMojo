@@ -43,8 +43,8 @@ With the order fixed, the suite got forty-one tests further and hung again, afte
 ## Reproduce it
 
 ```bash
-timeout 45 .venv/bin/mojo run -I . docs/max-gpu-teardown-issue/repro.mojo buffers_first   # exit 0
-timeout 45 .venv/bin/mojo run -I . docs/max-gpu-teardown-issue/repro.mojo context_first   # exit 124 on 26.5.0, 0 on 26.6.0
+timeout 45 .venv/bin/mojo run --num-threads 1 -I . docs/max-gpu-teardown-issue/repro.mojo buffers_first   # exit 0
+timeout 45 .venv/bin/mojo run --num-threads 1 -I . docs/max-gpu-teardown-issue/repro.mojo context_first   # exit 124 on 26.5.0, 0 on 26.6.0
 ```
 
 `docs/` is outside every Makefile glob. The reproducer is never built by `make check`.

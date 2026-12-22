@@ -6,7 +6,7 @@
 """One of CARLA's own towns in four weathers, seen by an RGB camera behind
 a car.
 
-    mojo run -I . examples/carla_towns.mojo [path.png] [Town10HD]
+    mojo run --num-threads 1 -I . examples/carla_towns.mojo [path.png] [Town10HD]
 
 The page is CARLA rendering. The town is CARLA's own: its package and its
 OpenDRIVE map, from the cache that `tools/carla_assets.mojo fetch`

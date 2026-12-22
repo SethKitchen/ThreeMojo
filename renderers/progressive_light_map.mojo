@@ -142,7 +142,7 @@ struct ProgressiveLightMap(Movable):
         )
         # Four floats a texel. A resolution past 2^31 wraps that product,
         # so the map looks empty.
-        if resolution > (Int.MAX // 4) // resolution:
+        if resolution > (Int.max // 4) // resolution:
             raise Error("A light map is larger than this port builds")
         self.resolution = resolution
         self.maps = List[TextureId]()

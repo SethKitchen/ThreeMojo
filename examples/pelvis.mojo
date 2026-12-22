@@ -5,7 +5,7 @@
 
 """A pelvis on two legs, with skin and without it, in a lit studio.
 
-    mojo run -I . examples/pelvis.mojo [path.png] [quality]
+    mojo run --num-threads 1 -I . examples/pelvis.mojo [path.png] [quality]
 
 The page is Pelvis. A six-foot male lower body stands twice on a floor.
 The left copy shows the pelvis's bones, ligaments and muscles, and the

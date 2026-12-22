@@ -5,7 +5,7 @@
 
 """A heated needle in perfused tissue, by Pennes' bioheat equation.
 
-    mojo run -I . examples/bioheat.mojo [out/bioheat.png]
+    mojo run --num-threads 1 -I . examples/bioheat.mojo [out/bioheat.png]
 
 The page is Tetrahedral FEM. A block of tissue 40 mm on a side is cut in
 half through a needle, which enters from the top and stops at the

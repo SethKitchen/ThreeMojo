@@ -31,7 +31,7 @@ comptime FAR_AWAY = Float32(1.0)
 __async def _bake_task[
     F: DistanceField
 ](
-    field: Pointer[F, ImmutAnyOrigin],
+    field: Pointer[F, ImmAnyOrigin],
     low: Vector3,
     cell: Vector3,
     cells: Int,
@@ -91,7 +91,7 @@ struct HairCollider(Copyable, DistanceField, Movable):
         for task in range(tasks):  # pragma: no branch
             bakers.create_task(
                 _bake_task(
-                    Pointer(to=field).unsafe_origin_cast[ImmutAnyOrigin](),
+                    Pointer(to=field).unsafe_origin_cast[ImmAnyOrigin](),
                     low,
                     self.cell,
                     n,

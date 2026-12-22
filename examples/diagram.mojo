@@ -5,7 +5,7 @@
 
 """An icosahedron and a box, drawn flat as SVG and shown as pixels.
 
-    mojo run -I . examples/diagram.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/diagram.mojo [path.png]
 
 The page is SVG renderer. `SVGRenderer` writes one path a face, lit flat.
 This program fills those paths into a frame so the figure can be a PNG.
@@ -267,7 +267,7 @@ def _rasterize(drawn: SvgImage) raises -> Framebuffer:
     var half_x = Float64(drawn.width) * 0.5
     var half_y = Float64(drawn.height) * 0.5
     for path in drawn.paths:
-        if path.style.find("fill:none") >= 0:
+        if "fill:none" in path.style:
             continue
         var shape = parse_path_data(path.d)
         var color = _rgb(path.style)

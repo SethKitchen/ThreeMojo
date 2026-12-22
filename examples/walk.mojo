@@ -5,7 +5,7 @@
 
 """A wolf walks one stride, seen from the side.
 
-    mojo run -I . examples/walk.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/walk.mojo [path.png]
 
 The page is Animals. Each frame turns the wolf's bones to one phase of
 the walk and meshes its sculpt again, so the elbows, the knees and the

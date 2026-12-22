@@ -187,7 +187,7 @@ struct StorageBuffer(Copyable, Movable):
         """
         var width = _width(type)
         require_positive(count, "A storage buffer needs one element or more")
-        if count > Int.MAX // width:
+        if count > Int.max // width:
             raise Error("A storage buffer is larger than this port stores")
         self.type = type
         self.count = count
@@ -339,7 +339,7 @@ struct StorageBufferStore(Movable):
                 fit in Int.
         """
         require_positive_extent(width, height, "A storage texture needs a size")
-        if width > Int.MAX // height:
+        if width > Int.max // height:
             raise Error("A storage texture is larger than this port stores")
         var texels = self.instanced_array(width * height, NODE_VEC4)
         return StorageTexture(texels, width, height)
@@ -486,13 +486,13 @@ def require_compute_dispatch(
         )
     # Rounding up wraps when the count sits in the last workgroup-sized
     # span of the integer range, and the run then never finishes.
-    if count > Int.MAX - (workgroup_size - 1):
+    if count > Int.max - (workgroup_size - 1):
         raise Error("A compute run is larger than this port runs")
     if results < 0:
         raise Error("A compute run is larger than this port runs")
     if results > 0:
         var stride = results * 4
-        if stride <= 0 or count > Int.MAX // stride:
+        if stride <= 0 or count > Int.max // stride:
             raise Error("A compute run is larger than this port runs")
 
 
@@ -2207,7 +2207,7 @@ def pack_storage(
         var groups = node.workgroups()
         # The copy is one a workgroup. The product wraps to a negative
         # length, and that list is built.
-        if elements > Int.MAX // width or elements * width > Int.MAX // groups:
+        if elements > Int.max // width or elements * width > Int.max // groups:
             raise Error("A workgroup array is larger than this port stores")
         regions.append(Int32(len(memory)))
         regions.append(Int32(elements))

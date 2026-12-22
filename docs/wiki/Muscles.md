@@ -179,5 +179,5 @@ A bare integer is a compile error. Both is the default.
 `examples/muscles.mojo` draws three six foot male right legs. The row is bones, untoned muscle and toned muscle. It writes `out/muscles.png`. Run it with:
 
 ```bash
-.venv/bin/mojo run -I . examples/muscles.mojo out/muscles.png
+.venv/bin/mojo run --num-threads 1 -I . examples/muscles.mojo out/muscles.png
 ```

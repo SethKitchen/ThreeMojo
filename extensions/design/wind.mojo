@@ -83,7 +83,7 @@ def elevation_factor(ground_elevation: Length64) raises -> Float64:
         Error: If the elevation is not finite.
     """
     var ze = ground_elevation.to(FOOT64)
-    if not (ze > -Float64.MAX and ze < Float64.MAX):
+    if not (ze > -Float64.max and ze < Float64.max):
         raise Error("A ground elevation must be finite")
     return exp(-0.0000362 * ze)
 

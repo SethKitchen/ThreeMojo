@@ -52,7 +52,8 @@ def _digits(value: Int, width: Int) -> String:
     """Return `value` padded with zeros on the left."""
     var out = String(value)
     while out.byte_length() < width:
-        out = "0" + out
+        var padded = "0" + out
+        out = padded^
     return out^
 
 
@@ -126,9 +127,9 @@ def _json_array(items: List[String]) -> String:
 
 def _stem(path: String) -> String:
     """Return `Path(path).stem`."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     var name = path if slash < 0 else String(path[byte = slash + 1 :])
-    var dot = name.rfind(".")
+    var dot = name.rfind(".").or_else(-1)
     if dot > 0:
         return String(name[byte=:dot])
     return name^
@@ -154,7 +155,7 @@ def _exception_word(name: String) -> Bool:
 
 def _exception_name(text: String) -> String:
     """Return the Python class name for an error raised by a profile."""
-    var colon = text.find(": ")
+    var colon = text.find(": ").or_else(-1)
     if colon > 0:
         var name = String(text[byte=:colon])
         if _exception_word(name):
@@ -166,11 +167,11 @@ def _exception_name(text: String) -> String:
     ):
         return "ValueError"
     if (
-        text.find("native test build failed") >= 0
-        or text.find("compiler --version failed") >= 0
+        "native test build failed" in text
+        or "compiler --version failed" in text
     ):
         return "CalledProcessError"
-    if text.find("No such file") >= 0:
+    if "No such file" in text:
         return "FileNotFoundError"
     return "Error"
 

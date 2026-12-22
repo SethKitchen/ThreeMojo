@@ -68,7 +68,7 @@ def test_all_float32_exponent_strata_and_adjacent_float64_words() raises:
                     _same(value, lower)
                     if promoted > 0:
                         _same(bitcast[DType.float64](promoted - 1), lower)
-                    if promoted < UInt64.MAX:
+                    if promoted < UInt64.max:
                         _same(bitcast[DType.float64](promoted + 1), lower)
 
 

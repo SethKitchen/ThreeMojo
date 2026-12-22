@@ -57,7 +57,7 @@ The tests compare each result with a closed form that the solver does not use:
 ```sh
 uv pip install --python .venv/bin/python cantera
 PYTHONPATH=$(ls -d .venv/lib/python3*/site-packages) \
-    .venv/bin/mojo run -I . tools/check_chemistry_cantera.mojo
+    .venv/bin/mojo run --num-threads 1 -I . tools/check_chemistry_cantera.mojo
 ```
 
 Cantera reads NASA files at a reference pressure of one atmosphere, but the NASA data is at one bar. The tool rebuilds each Cantera species at one bar first.

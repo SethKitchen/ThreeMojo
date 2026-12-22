@@ -50,7 +50,7 @@ from units.si import (
     SECOND,
 )
 
-# The most substeps one tick walks. `range` of `Int.MAX` never ends, and
+# The most substeps one tick walks. `range` of `Int.max` never ends, and
 # a larger count is not an exact `Float32` divisor of the step.
 comptime MAX_PHYSICS_SUBSTEPS = 16777216
 

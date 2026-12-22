@@ -793,11 +793,12 @@ struct ScannedHead(Copyable, Movable):
             if ear_weight(scan_to_template(rest[nodes[i]])) > 0.5:
                 self.ears.include_sphere(coarse[i], 0)
         # The holes' corners are corners of the coarse copy too.
+        var base = self.floor
         for index in range(model.holes()):  # pragma: no branch
             var loop = List[Int]()
             for v in model.hole(index):  # pragma: no branch
                 loop.append(local[v])
-            cap_hole(coarse, triangles, loop, self.floor)
+            cap_hole(coarse, triangles, loop, base)
         self.mesh = MeshField(coarse^, triangles^)
         self.low = Vector3(self.mesh.box_low.x, self.floor, self.mesh.box_low.z)
         self.high = self.mesh.box_high

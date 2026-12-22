@@ -67,12 +67,12 @@ def _synthetic_composite_font() -> List[UInt8]:
 def test_public_ttf_composite_rounding_keeps_original_outline() raises:
     var bytes = _synthetic_composite_font()
     var text = ttf_json(bytes)
-    assert_true(text.find('"o":"m 1 0 l 1 0 z "') >= 0)
-    assert_true(text.find('"ha":833') >= 0)
-    assert_true(text.find('"ascender":1111') >= 0)
+    assert_true('"o":"m 1 0 l 1 0 z "' in text)
+    assert_true('"ha":833' in text)
+    assert_true('"ascender":1111' in text)
     # Reversing the one-point contour must preserve the rounded coordinate.
     var reversed = ttf_json(bytes, True)
-    assert_true(reversed.find('"o":"m 1 0 l 1 0 "') >= 0)
+    assert_true('"o":"m 1 0 l 1 0 "' in reversed)
 
 
 def test_ttf_rounding_keeps_half_neighbors_and_finite_controls() raises:

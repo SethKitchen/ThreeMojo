@@ -258,7 +258,7 @@ def test_a_crowd_is_mixed_and_repeatable() raises:
     assert_true(differ > 5)
     # Any integer is a seed.
     mixed_outfit(-12345).check()
-    mixed_outfit(Int.MAX).check()
+    mixed_outfit(Int.max).check()
 
 
 def test_each_archetype_dresses_either_sex() raises:

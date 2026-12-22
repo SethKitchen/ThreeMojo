@@ -5,7 +5,7 @@
 
 """Eight people in the tailor's tops and bottoms, cut and shaped.
 
-    mojo run -I . examples/tailoring.mojo [path.png] [turn]
+    mojo run --num-threads 1 -I . examples/tailoring.mojo [path.png] [turn]
 
 The page is Garments, "The tailor". Left to right: a goodwife in a
 chemise, a laced bodice, a skirt and an apron; a peasant in a laced

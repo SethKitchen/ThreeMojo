@@ -5,7 +5,7 @@
 
 """Colored splats turn in a loose cloud.
 
-    mojo run -I . examples/cloud.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/cloud.mojo [path.png]
 
 The page is Gaussian splats. The splats are built in code, not read
 from a file. The scene is drawn first, then `draw_gaussian_splat` blends

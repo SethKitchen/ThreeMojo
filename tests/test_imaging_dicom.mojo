@@ -495,7 +495,7 @@ def test_ds_text() raises:
     with assert_raises(contains="below 1e8"):
         _ = ds_text(1.0e8)
     with assert_raises(contains="below 1e8"):
-        _ = ds_text(Float64.MAX * 10)
+        _ = ds_text(Float64.max * 10)
 
 
 def test_encode_refusals() raises:

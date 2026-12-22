@@ -543,7 +543,7 @@ A function that a GPU kernel calls must not call `std.math.atan` or `atan2`. The
 
 `ceil_power_of_two` and `floor_power_of_two` require a positive integer.
 The ceiling raises an error if its result cannot fit in `Int`.
-The floor accepts every positive `Int`, including `Int.MAX`.
+The floor accepts every positive `Int`, including `Int.max`.
 
 `SeededRandom(seed)` is three.js's Mulberry32 generator. `next()` returns a number from zero up to one. `float_in(low, high)`, `float_spread(spread)` and `int_in(low, high)` are three.js's `randFloat`, `randFloatSpread` and `randInt`. The same seed gives the same numbers as three.js's `seededRandom`, on every platform. The core generator and Clearwater share one 32-bit step in `math/random.mojo`.
 
@@ -588,7 +588,7 @@ uses rational floor division and rounds directly to the target format. The
 saved controls cover every finite exponent field, both signs, subnormals,
 exact multiples, representable neighbors, and seeded random pairs.
 `tests/test_reference_remainders_tool.mojo` checks the controls. Run
-`mojo run -I . tools/reference_remainders.mojo --write` only for an
+`mojo run --num-threads 1 -I . tools/reference_remainders.mojo --write` only for an
 intentional fixture change. The native suite compares bits, without a
 tolerance.
 
@@ -599,10 +599,13 @@ CPU evidence does not verify GPU runtime behavior.
 #### Differences from three.js
 
 The upstream baseline is three.js 0.180.0, `src/math/MathUtils.js`. Its
-Euclidean formula is `((n % m) + m) % m`. In Mojo 1.1.0 and 1.2.0, Float32 bits
-`0x71800000` are exactly `2^100`. Both native Float32 and widened Float64 `%`
-return zero for a divisor of `1.5`. Exact rational arithmetic gives one.
-The shared primitive returns one.
+Euclidean formula is `((n % m) + m) % m`. Float32 bits `0x71800000` are exactly
+`2^100`. For a divisor of `1.5`, exact rational arithmetic gives one, and the
+shared primitive returns one.
+
+The native `%` does not return one. In Mojo 1.1.0 and 1.2.0,
+both native Float32 and widened Float64 `%` return zero. In Mojo 1.3.0, they
+return about `-3.8e22` and `7.0e13`.
 
 This is a reproduced API counterexample;
 it does not identify the compiler's internal cause.
@@ -637,7 +640,7 @@ The generator rounds references directly to Float32 with ties-to-even.
 It checks that 140-digit and 200-digit calculations give the same fixtures.
 It does not import the shared sine or its reduction constants.
 
-Run `mojo run -I . tools/reference_sine_phases.mojo --check` to check the saved fixtures.
+Run `mojo run --num-threads 1 -I . tools/reference_sine_phases.mojo --check` to check the saved fixtures.
 Use `--write` to replace the generated block after an intentional fixture change.
 
 The CPU test checks the nearest quadrant, the reduced remainder, and the sine.
@@ -664,21 +667,27 @@ the test ran on a physical device. Use the device test result for that claim.
 ## Accuracy of `std.math` across Mojo releases
 
 Mojo 1.2 changed the last bits of many `std.math` functions on `Float64`.
+Mojo 1.3 corrected `exp`, `cosh` and `pow`.
 Code that compares bits must be checked again when the toolchain changes.
 
 The comparison used 20,000 pseudo-random arguments on x86-64 Linux with `--target-cpu=x86-64-v3`.
 The reference was Python 3.12 `math`, which uses glibc.
 The error is the distance in units in the last place (ulp) between the Mojo result and the reference.
 
-| Function | Mojo 1.1.0 | Mojo 1.2.0 |
-|---|---|---|
-| `log`, `log1p`, `erf` | Up to 21 million, 7 billion and 196 million ulp | At most 1 ulp |
-| `pow` | Up to 12 million ulp | Up to 29 thousand ulp |
-| `tan`, `atan`, `atan2`, `hypot` | Exact | At most 1 ulp |
-| `asinh`, `acosh`, `log10` | Exact | At most 2 ulp |
-| `cbrt`, `erfc` | Exact | At most 3 ulp |
-| `sin`, `cos`, `sqrt` | Exact | Exact |
-| `exp`, `exp2`, `cosh`, `log2` | Up to 36 thousand, 25 thousand, 8 thousand and 27 million ulp | The same bits as 1.1.0 |
+| Function | Mojo 1.1.0 | Mojo 1.2.0 | Mojo 1.3.0 |
+|---|---|---|---|
+| `log`, `log1p`, `erf` | Up to 21 million, 7 billion and 196 million ulp | At most 1 ulp | At most 1 ulp |
+| `pow` | Up to 12 million ulp | Up to 29 thousand ulp | Up to 33 ulp |
+| `tan`, `atan`, `atan2`, `hypot` | Exact | At most 1 ulp | At most 1 ulp |
+| `asinh`, `acosh`, `log10` | Exact | At most 2 ulp | At most 2 ulp |
+| `cbrt`, `erfc` | Exact | At most 3 ulp | At most 3 ulp |
+| `sin`, `cos`, `sqrt` | Exact | Exact | Exact |
+| `exp`, `cosh` | Up to 36 thousand and 8 thousand ulp | The same bits as 1.1.0 | At most 1 ulp |
+| `exp2` | Up to 25 thousand ulp | The same bits as 1.1.0 | Up to 46 ulp |
+| `log2` | Up to 27 million ulp | The same bits as 1.1.0 | Up to 27 million ulp |
+
+The 1.3.0 column comes from a later run with a different sample of 20,000 arguments.
+The arguments were from -70 to 70 for `exp`, `exp2` and `cosh`, and from 1e-6 to 1e6 for the logarithms and the base of `pow`.
 
 In the table, "Exact" means that all 20,000 results equal the reference.
 Do not read the table as a bound for every argument.

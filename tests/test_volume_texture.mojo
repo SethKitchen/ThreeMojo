@@ -460,7 +460,7 @@ def test_volume_extents_refuse_overflow_before_allocation() raises:
     var shapes: List[List[Int]] = [
         [big, big, 1],
         [cube, cube, cube],
-        [Int.MAX // 4 + 1, 1, 1],
+        [Int.max // 4 + 1, 1, 1],
     ]
     for shape in shapes:
         for channels in range(1, 5):
@@ -488,7 +488,7 @@ def test_volume_extents_refuse_overflow_before_allocation() raises:
     # The last representable RGBA count reaches the storage check, without
     # trying to allocate its missing payload.
     with assert_raises(contains="length does not match"):
-        _ = VolumeImage.of_bytes(Int.MAX // 4, 1, 1, List[UInt8]())
+        _ = VolumeImage.of_bytes(Int.max // 4, 1, 1, List[UInt8]())
 
 
 def main() raises:

@@ -65,7 +65,7 @@ def test_curve_division_refusal_precedes_table_validation() raises:
             _ = curve_sample_count(count)
             _ = curve.lengths(curve.arc_divisions())
     with assert_raises(contains="A curve sample count cannot fit in Int"):
-        _ = curve.spaced_points(Int.MAX)
+        _ = curve.spaced_points(Int.max)
     with assert_raises(contains="A curve needs a kind that exists"):
         _ = curve.spaced_points(1)
 

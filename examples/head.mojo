@@ -5,7 +5,7 @@
 
 """A neck and a head, with skin and without it, in a lit studio.
 
-    mojo run -I . examples/head.mojo [path.png] [quality]
+    mojo run --num-threads 1 -I . examples/head.mojo [path.png] [quality]
 
 The page is Head. A six-foot male neck and head stand twice, each
 turning about its own axis. The left copy shows the cervical vertebrae,

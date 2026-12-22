@@ -133,9 +133,9 @@ def test_a_cut_out_keeps_the_color_and_the_mask() raises:
     var clear_uri = _uri(clear)
     assert_true(opaque_uri != clear_uri)
     var kept = image_file(root + "/mask-out/" + opaque_uri)
-    assert_true(kept.find('"pixels":[255,0,0,255') >= 0)
+    assert_true('"pixels":[255,0,0,255' in kept)
     var gone = image_file(root + "/clear-out/" + clear_uri)
-    assert_true(gone.find('"pixels":[255,0,0,0') >= 0)
+    assert_true('"pixels":[255,0,0,0' in gone)
     var again = store_text(
         '{"op":"masked","out_dir":"'
         + root

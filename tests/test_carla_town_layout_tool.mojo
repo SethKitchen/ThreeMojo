@@ -58,7 +58,7 @@ def test_a_missing_runtime_is_refused() raises:
     arguments.append("Town01")
     var ran = _cli(arguments^)
     assert_equal(ran.status, 1)
-    assert_true(ran.errors.find("UE4SS is not in ") >= 0)
+    assert_true("UE4SS is not in " in ran.errors)
     _remove(root)
 
 

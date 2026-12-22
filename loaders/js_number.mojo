@@ -16,7 +16,7 @@ gives `NaN`, so do these.
 **Where this differs.** White space is ASCII white space here;
 JavaScript also skips the Unicode spaces. A `0x`, `0o` or `0b`
 integer past 2 to the 53 is summed a digit at a time, so it can round
-differently. Mojo 1.2 reads any number of decimal digits and rounds to
+differently. Mojo 1.3 reads any number of decimal digits and rounds to
 the nearest `Float64`, as JavaScript does.
 """
 
@@ -398,35 +398,6 @@ def _special(value: Float64) -> String:
     return "Infinity" if value > 0 else "-Infinity"
 
 
-def _reads_back(number: _Decimal, value: Float64, float32: Bool) raises -> Bool:
-    """Return whether digits read back to `value`, or to its `Float32`
-    when `float32` is set."""
-    var back = Float64(_format(number, False))
-    if float32:
-        return Float32(back) == Float32(value)
-    return back == value
-
-
-def _round_trip(value: Float64, float32: Bool) raises -> _Decimal:
-    """Return the fewest digits that read back to a finite magnitude.
-
-    Mojo's text of a float has the fewest digits for nearly every value.
-    For the few where it does not read back, the exact value is rounded
-    to one digit more at a time until it does: the shortest such digits
-    are the nearest, as JavaScript's are.
-    """
-    var number = _shortest(String(Float32(value)) if float32 else String(value))
-    if _reads_back(number, value, float32):
-        return number^
-    var exact = _exact(value)
-    var keep = 1
-    var rounded = _round(exact, keep)
-    while not _reads_back(rounded, value, float32):
-        keep += 1
-        rounded = _round(exact, keep)
-    return rounded^
-
-
 def js_number_text(value: Float64) raises -> String:
     """Return JavaScript's `String(value)` for a number.
 
@@ -443,7 +414,7 @@ def js_number_text(value: Float64) raises -> String:
     """
     if not isfinite(value):
         return _special(value)
-    return _format(_round_trip(abs(value), False), value < 0)
+    return _format(_shortest(String(abs(value))), value < 0)
 
 
 def js_float32_text(value: Float32) raises -> String:
@@ -463,7 +434,7 @@ def js_float32_text(value: Float32) raises -> String:
     """
     if not isfinite(value):
         return _special(Float64(value))
-    return _format(_round_trip(Float64(abs(value)), True), value < 0)
+    return _format(_shortest(String(abs(value))), value < 0)
 
 
 def js_to_precision(value: Float64, precision: Int) raises -> String:
@@ -531,7 +502,8 @@ def js_to_fixed(value: Float64, fraction: Int) raises -> String:
     var length = rounded.point + fraction
     var digits = _text(rounded.digits, 0, length) if length > 0 else String()
     if digits.byte_length() < fraction + 1:
-        digits = "0" * (fraction + 1 - digits.byte_length()) + digits
+        var padded = "0" * (fraction + 1 - digits.byte_length()) + digits
+        digits = padded^
     if fraction == 0:
         return sign + digits
     var cut = digits.byte_length() - fraction

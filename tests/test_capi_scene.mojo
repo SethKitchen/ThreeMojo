@@ -15,6 +15,7 @@ from core.geometry_store import GeometryId
 from core.object3d import NodeId
 from materials.material import MaterialId
 from objects.mesh import Mesh
+from std.memory import OpaquePointer
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
 from window.capi_abi import (
     ABI_VERSION,
@@ -64,7 +65,7 @@ def _state(app: Handle) -> Pointer[SceneApp, MutUntrackedOrigin]:
 
 def _hash(app: Handle) -> UInt64:
     """Draw the app, and return the 64-bit FNV-1a hash of the frame."""
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     var hash = UInt64(14695981039346656037)
     for index in range(FRAME_BYTES):
         var byte = UInt64(bytes.unsafe_offset(index).unsafe_load())
@@ -112,7 +113,7 @@ def test_an_app_has_its_size_and_a_frame_with_cubes() raises:
     var app = _make()
     assert_equal(tm_width(app), Int32(WIDTH))
     assert_equal(tm_height(app), Int32(HEIGHT))
-    var bytes = tm_frame(app)
+    var bytes = tm_frame(app).value()
     # The background is dark and the cubes are not: some pixel is bright.
     var brightest = 0
     for pixel in range(WIDTH * HEIGHT):
@@ -243,7 +244,7 @@ def test_null_handles_are_ignored() raises:
     tm_destroy(empty)
     tm_event(empty, Int32(WHEEL), Int32(1), Int32(1), Int32(1))
     tm_step(empty, Int32(16000))
-    assert_equal(Int(tm_frame(empty)), 0)
+    assert_false(Bool(tm_frame(empty)))
     assert_equal(tm_width(empty), Int32(0))
     assert_equal(tm_height(empty), Int32(0))
 

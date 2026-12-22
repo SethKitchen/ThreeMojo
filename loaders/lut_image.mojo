@@ -65,10 +65,10 @@ def parse_lut_image(data: List[UInt8], size: Int) raises -> LutImage:
             cubed texels.
     """
     require_positive(size, "LUT image: a size below one")
-    if size > Int.MAX // size:
+    if size > Int.max // size:
         raise Error("LUT image: the table size cannot fit in Int")
     var square = size * size
-    if square > (Int.MAX // size) // 4:
+    if square > (Int.max // size) // 4:
         raise Error("LUT image: the table size cannot fit in Int")
     var texels = square * size
     if len(data) != texels * 4:
@@ -101,7 +101,7 @@ def lut_image_from(image: DecodedImage) raises -> LutImage:
     var width = image.width
     var height = image.height
     require_positive_extent(width, height, "LUT image: a size below one")
-    if width > (Int.MAX // height) // 4:
+    if width > (Int.max // height) // 4:
         raise Error("LUT image: the image size cannot fit in Int")
     require_texel_count(
         len(image.pixels),

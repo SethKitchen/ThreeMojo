@@ -161,9 +161,9 @@ def test_floats_are_written_as_python_writes_them() raises:
         1.2345678901234568e16,
     ]:
         writer.number(value)
-    writer.number(Float64.MAX * 2)
-    writer.number(-Float64.MAX * 2)
-    writer.number((Float64.MAX * 2) - (Float64.MAX * 2))
+    writer.number(Float64.max * 2)
+    writer.number(-Float64.max * 2)
+    writer.number((Float64.max * 2) - (Float64.max * 2))
     writer.end()
     # json.dumps([0.1, 1.0, -0.0, 5.551115123125783e-17, 1e16,
     # 1.2345678901234568e16, inf, -inf, nan], indent=2)

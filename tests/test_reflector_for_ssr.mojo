@@ -163,7 +163,7 @@ def test_optional_fading_can_be_disabled() raises:
         fresnel=False,
         resolution=Vector2(SIZE, SIZE),
     )
-    mirror.max_distance = meters(Float32.MAX * 2)
+    mirror.max_distance = meters(Float32.max * 2)
     var renderer = Renderer(SIZE, SIZE)
     var camera = high_camera()
     with assert_raises(contains="distance and opacity are finite"):

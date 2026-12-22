@@ -5,7 +5,7 @@
 
 """The Utah teapot turns under a lamp.
 
-    mojo run -I . examples/utah.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/utah.mojo [path.png]
 
 The page is Geometry addons. `teapot` builds the thirty-two bicubic
 patches of the classic model. The body, the lid, the handle and the

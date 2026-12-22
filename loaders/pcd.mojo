@@ -462,7 +462,7 @@ def _product(left: Int, right: Int, message: String) raises -> Int:
     Raises:
         Error: If `message` applies, because the product does not fit.
     """
-    if right != 0 and left > Int.MAX // right:
+    if right != 0 and left > Int.max // right:
         raise Error(message)
     return left * right
 
@@ -534,7 +534,7 @@ def parse_pcd_header(bytes: List[UInt8]) raises -> PcdHeader:
         var text = String(
             from_utf8_lossy=Span(copy_byte_range(bytes, line_start, at))
         )
-        var hash = text.find("#")
+        var hash = text.find("#").or_else(-1)
         if hash >= 0:
             var head = String(text[byte=:hash])
             text = head^
@@ -542,7 +542,7 @@ def parse_pcd_header(bytes: List[UInt8]) raises -> PcdHeader:
         if len(fields) > 0:
             var keyword = fields[0].upper()
             if keyword.startswith("DATA"):
-                data_line = line_start + text.find(fields[0])
+                data_line = line_start + text.find(fields[0]).or_else(-1)
                 break
             var value = String(" ").join(List[String](fields[1:]))
             if keyword == "VERSION":
@@ -604,7 +604,7 @@ def parse_pcd_header(bytes: List[UInt8]) raises -> PcdHeader:
                 header.counts[index],
                 "PCD: a field does not fit",
             )
-        if add > Int.MAX - sum:
+        if add > Int.max - sum:
             raise Error("PCD: a row does not fit")
         sum += add
     header.row_size = sum
@@ -785,9 +785,9 @@ struct _Reader:
         var value = self.number(field, point)
         if self.header.types[field] == PCD_FLOAT:
             return Int(bitcast[DType.int32](Float32(value)))
-        # `Float64(Int.MAX)` is 2^63. `Int` of a float at or past it is
+        # `Float64(Int.max)` is 2^63. `Int` of a float at or past it is
         # not the number. A uint32 text color is below that.
-        if not (value > -Float64(Int.MAX) and value < Float64(Int.MAX)):
+        if not (value > -Float64(Int.max) and value < Float64(Int.max)):
             raise Error(
                 "PCD point "
                 + String(point)
@@ -901,7 +901,7 @@ def parse_pcd(bytes: List[UInt8]) raises -> PcdModel:
             )
         if label >= 0:
             var value = reader.number(label, point)
-            var fits = value > -Float64(Int.MAX) and value < Float64(Int.MAX)
+            var fits = value > -Float64(Int.max) and value < Float64(Int.max)
             if value != floor(value) or not fits:
                 raise Error(
                     "PCD point "

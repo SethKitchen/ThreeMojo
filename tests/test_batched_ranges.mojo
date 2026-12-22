@@ -47,10 +47,10 @@ def test_vertex_reservation_checks_before_addition() raises:
     var batch = BatchedMesh(MaterialId(0), NodeId(0))
     _ = batch.add_geometry(GeometryId(0), geometry)
     with assert_raises(contains="does not fit"):
-        _ = batch.add_geometry(GeometryId(1), geometry, Int.MAX)
+        _ = batch.add_geometry(GeometryId(1), geometry, Int.max)
     assert_equal(batch.next_vertex_start, 3)
     assert_equal(len(batch.geometries), 1)
-    _ = batch.add_geometry(GeometryId(1), geometry, Int.MAX - 3)
+    _ = batch.add_geometry(GeometryId(1), geometry, Int.max - 3)
     assert_equal(batch.unused_vertex_count(), 0)
     with assert_raises(contains="does not fit"):
         _ = batch.add_geometry(GeometryId(2), geometry)
@@ -61,11 +61,11 @@ def test_index_reservation_checks_before_addition() raises:
     var batch = BatchedMesh(MaterialId(0), NodeId(0))
     _ = batch.add_geometry(GeometryId(0), geometry)
     with assert_raises(contains="does not fit"):
-        _ = batch.add_geometry(GeometryId(1), geometry, 3, Int.MAX)
+        _ = batch.add_geometry(GeometryId(1), geometry, 3, Int.max)
     assert_equal(batch.next_index_start, 3)
     assert_equal(batch.next_vertex_start, 3)
     assert_equal(len(batch.geometries), 1)
-    _ = batch.add_geometry(GeometryId(1), geometry, 3, Int.MAX - 3)
+    _ = batch.add_geometry(GeometryId(1), geometry, 3, Int.max - 3)
     assert_equal(batch.unused_index_count(), 0)
     with assert_raises(contains="does not fit"):
         _ = batch.add_geometry(GeometryId(2), geometry)
@@ -89,16 +89,16 @@ def test_empty_batch_resize_refuses_negative_limits() raises:
 def test_large_valid_range_resizes_without_wrapping() raises:
     var geometry = triangle(True)
     var batch = BatchedMesh(MaterialId(0), NodeId(0))
-    _ = batch.add_geometry(GeometryId(0), geometry, Int.MAX, Int.MAX)
-    batch.set_geometry_size(Int.MAX, Int.MAX)
+    _ = batch.add_geometry(GeometryId(0), geometry, Int.max, Int.max)
+    batch.set_geometry_size(Int.max, Int.max)
     with assert_raises(contains="vertices it uses"):
-        batch.set_geometry_size(Int.MAX - 1, Int.MAX)
+        batch.set_geometry_size(Int.max - 1, Int.max)
     with assert_raises(contains="indices it uses"):
-        batch.set_geometry_size(Int.MAX, Int.MAX - 1)
+        batch.set_geometry_size(Int.max, Int.max - 1)
     batch.delete_geometry(GeometryId(0))
     batch.optimize()
-    assert_equal(batch.unused_vertex_count(), Int.MAX)
-    assert_equal(batch.unused_index_count(), Int.MAX)
+    assert_equal(batch.unused_vertex_count(), Int.max)
+    assert_equal(batch.unused_index_count(), Int.max)
 
 
 def main() raises:

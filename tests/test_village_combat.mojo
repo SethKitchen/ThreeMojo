@@ -919,10 +919,10 @@ def test_a_pierce_goes_through_a_guard_and_a_heavy_blow_counters_it() raises:
     assert_true(thrust.unblockable)
     assert_false(thrust.breaks_pierce)
     # Not even a fresh guard stops it.
-    var guard = _fighter()
-    guard.hold_guard(True)
-    assert_true(guard.receive(thrust, True).outcome == HIT)
-    assert_almost_equal(guard.health, 380, atol=1e-3)
+    var defender = _fighter()
+    defender.hold_guard(True)
+    assert_true(defender.receive(thrust, True).outcome == HIT)
+    assert_almost_equal(defender.health, 380, atol=1e-3)
     # A light blow in its wind-up does not stop it.
     var b = _fighter()
     _ = b.request(PIERCE)

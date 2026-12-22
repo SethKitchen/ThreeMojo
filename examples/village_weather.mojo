@@ -6,7 +6,7 @@
 """The village in five weathers, as the game draws them: clear, overcast,
 rain, fog and snow, and a clear dawn with its mist.
 
-    mojo run -I . examples/village_weather.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/village_weather.mojo [path.png]
 
 The page is Village weather. The program builds the village game at the
 `high` quality, in a window of 640 by 360 pixels. It stands the player on

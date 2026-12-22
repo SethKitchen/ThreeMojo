@@ -5,7 +5,7 @@
 
 """A daylight sky around a sphere, with the sun crossing overhead.
 
-    mojo run -I . examples/daylight.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/daylight.mojo [path.png]
 
 The page is Scene objects. `Sky` is Preetham's model on a box seen from
 inside. The sun position is a uniform. The sphere sits in the light so

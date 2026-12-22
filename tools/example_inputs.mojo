@@ -48,8 +48,8 @@ comptime OPTIMIZER = "tools/optimize_png.mojo"
 
 def _stem(path: String) -> String:
     """Return a file name without its directory and its last suffix."""
-    var name = String(path[byte = path.rfind("/") + 1 :])
-    var dot = name.rfind(".")
+    var name = String(path[byte = path.rfind("/").or_else(-1) + 1 :])
+    var dot = name.rfind(".").or_else(-1)
     if dot > 0:
         return String(name[byte=:dot])
     return name
@@ -219,7 +219,7 @@ def gallery_entries(table: String, mut errors: List[String]) -> List[String]:
                 len(fields) >= 2
                 and _is_name(String(fields[0]), True)
                 and _is_name(String(fields[1]), False)
-                and (len(fields) < 3 or String(fields[2]).find(")") < 0)
+                and (len(fields) < 3 or ")" not in String(fields[2]))
             )
             if valid:
                 examples.append(String(fields[1]))
@@ -230,10 +230,10 @@ def gallery_entries(table: String, mut errors: List[String]) -> List[String]:
 
 def _recipe(makefile: String, target: String) -> String:
     """Return a rule from its target line to the next blank line."""
-    var start = makefile.find(target)
+    var start = makefile.find(target).or_else(-1)
     if start < 0:
         return String()
-    var end = makefile.find("\n\n", start)
+    var end = makefile.find("\n\n", start).or_else(-1)
     if end < 0:
         end = makefile.byte_length()
     return String(makefile[byte=start:end])
@@ -262,40 +262,43 @@ def repository_errors(root: String) raises -> List[String]:
             )
         tabled.add(example)
     for path in mojo_files(root):
-        if not path.startswith("examples/") or path.find("/", 9) >= 0:
+        if (
+            not path.startswith("examples/")
+            or path.find("/", 9).or_else(-1) >= 0
+        ):
             continue
         var name = _stem(path)
         # The viewer is an interactive terminal program, with no image.
         if name == "viewer" or name in tabled:
             continue
-        if makefile.find("$(EXAMPLE_INPUTS_" + name + ")") < 0:
+        if "$(EXAMPLE_INPUTS_" + name + ")" not in makefile:
             errors.append(path + ": no gallery line or recipe")
-    var start = makefile.find("define GALLERY_RULE")
-    var end = makefile.find("# Deliberately leaves", start)
+    var start = makefile.find("define GALLERY_RULE").or_else(-1)
+    var end = makefile.find("# Deliberately leaves", start).or_else(-1)
     if start < 0 or end < 0:
         errors.append("Makefile: no gallery section")
         return errors^
     var gallery = String(makefile[byte=start:end])
-    if (gallery + table).find("$(LIB_SOURCES)") >= 0:
+    if "$(LIB_SOURCES)" in (gallery + table):
         errors.append("an image depends on every library source")
     for name in ["carla", "carla_town", "carla_towns"]:
         var recipe = _recipe(gallery, "$(OUT_DIR)/" + name + ".png:")
         if (
-            recipe.find("credits --all --output $(@:.png=.credits.md)") < 0
-            or recipe.find("assets/carla/ATTRIBUTION.md") < 0
+            "credits --all --output $(@:.png=.credits.md)" not in recipe
+            or "assets/carla/ATTRIBUTION.md" not in recipe
         ):
             errors.append(
                 "Makefile: " + name + ".png does not write its credits"
             )
     if gallery.count("call run,") != gallery.count("tools/optimize_png.mojo $"):
         errors.append("Makefile: a gallery image is not compressed")
-    if makefile.find("include examples/gallery.mk") < 0:
+    if "include examples/gallery.mk" not in makefile:
         errors.append("Makefile: examples/gallery.mk is not included")
     var face = _recipe(makefile, "$(OUT_DIR)/audio-character.glb:")
     if (
-        face.find("$(EXAMPLE_INPUTS_audio_game_humanoid)") < 0
-        or face.find("examples/audio_game_humanoid.mojo $@") < 0
-        or face.find("optimize_png") >= 0
+        "$(EXAMPLE_INPUTS_audio_game_humanoid)" not in face
+        or "examples/audio_game_humanoid.mojo $@" not in face
+        or "optimize_png" in face
     ):
         errors.append("Makefile: the audio game face recipe is wrong")
     return errors^
@@ -324,7 +327,6 @@ def main() raises:
         for error in errors:
             print("example_inputs:", error, file=stderr)
         exit(1 if len(errors) > 0 else 0)
-        return
     if not output:
         print("example_inputs: --output is required", file=stderr)
         exit(2)

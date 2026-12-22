@@ -5,7 +5,7 @@
 
 """A knot written to a glTF file, read back, and turned under a lamp.
 
-    mojo run -I . examples/reloaded.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/reloaded.mojo [path.png]
 
 The page is Exporters. `write_gltf` writes the mesh and its material.
 `read_gltf` builds them again. The lamp is added after the read, because

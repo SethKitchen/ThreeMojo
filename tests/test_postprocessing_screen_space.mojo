@@ -329,7 +329,7 @@ def test_ssao_settings_no_pass_could_run_are_refused() raises:
     bad.kernel_size = 16777217
     with assert_raises(contains="larger than this port"):
         check_ssao(bad)
-    bad.kernel_size = Int.MAX
+    bad.kernel_size = Int.max
     with assert_raises(contains="larger than this port"):
         check_ssao(bad)
     bad.kernel_size = 16777216
@@ -385,7 +385,7 @@ def test_sao_settings_no_pass_could_run_are_refused() raises:
     bad.blur_radius = 16777217
     with assert_raises(contains="larger than this port"):
         check_sao(bad)
-    bad.blur_radius = Int.MAX
+    bad.blur_radius = Int.max
     with assert_raises(contains="larger than this port"):
         check_sao(bad)
     bad.blur_radius = 16777216
@@ -653,7 +653,7 @@ def test_the_ssao_kernel_crowds_toward_the_surface_above_it() raises:
     with assert_raises(contains="larger than this port"):
         _ = ssao_kernel(16777217, 1)
     with assert_raises(contains="larger than this port"):
-        _ = ssao_kernel(Int.MAX, 1)
+        _ = ssao_kernel(Int.max, 1)
     var noise = ssao_noise(3)
     assert_equal(len(noise), 16)
     for value in noise:
@@ -823,7 +823,7 @@ def test_blur_weights_are_three_js_gaussian() raises:
     with assert_raises(contains="larger than this port"):
         _ = blur_weights(16777217, 1)
     with assert_raises(contains="larger than this port"):
-        _ = blur_weights(Int.MAX, 1)
+        _ = blur_weights(Int.max, 1)
 
 
 def test_the_depth_limited_blur_stops_at_a_step() raises:
@@ -1034,8 +1034,8 @@ def test_a_wide_frame_keeps_its_diagonal() raises:
     # `4000000000` squared does not fit in an integer. The diagonal is the
     # width itself.
     assert_equal(_ssr_max_step(4000000000, 1), Float32(4000000000))
-    # Two sides of `Int.MAX` have a diagonal past 2^63.
-    assert_true(_ssr_max_step(Int.MAX, Int.MAX) > Float32(1e19))
+    # Two sides of `Int.max` have a diagonal past 2^63.
+    assert_true(_ssr_max_step(Int.max, Int.max) > Float32(1e19))
 
 
 def test_ssr_reflects_only_the_selected_and_bounces_off_the_last_frame() raises:

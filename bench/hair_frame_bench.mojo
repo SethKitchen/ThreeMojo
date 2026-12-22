@@ -5,7 +5,7 @@
 
 """Measure a 1920 x 1080 strand-hair frame by stage (#729).
 
-    mojo run -I . bench/hair_frame_bench.mojo [frames [gpu width height]]
+    mojo run --num-threads 1 -I . bench/hair_frame_bench.mojo [frames [gpu width height]]
 
 It grows the default groom of a six-foot male, 1500 guides with six
 followers each, under a head sphere. It frames the head at 1920 x 1080 and

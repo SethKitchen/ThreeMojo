@@ -5,7 +5,7 @@
 
 """Two forest outlaws with their longbows and quivers.
 
-    mojo run -I . examples/outlaws.mojo [path.png] [turn]
+    mojo run --num-threads 1 -I . examples/outlaws.mojo [path.png] [turn]
 
 The page is Outfits and armor, "The forest outlaw". A man in a hood and
 a hood cape, and a woman in a feathered cap and a hood cape, each in a

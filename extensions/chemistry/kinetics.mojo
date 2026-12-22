@@ -338,7 +338,7 @@ struct ShrinkingCore(ImplicitlyCopyable):
         if time.value >= self.time_to(1).value:
             return 1
 
-        def below(share: Float64) raises capturing -> Bool:
+        def below(share: Float64) raises {imm} -> Bool:
             return self.time_to(share).value < time.value
 
-        return bisect[below](0.0, 1.0, _BISECTIONS)
+        return bisect(0.0, 1.0, _BISECTIONS, below)

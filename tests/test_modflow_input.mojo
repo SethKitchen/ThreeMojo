@@ -89,7 +89,7 @@ def _with(var f: Files, name: String, old: String, new: String) raises -> Files:
         Error: The file does not hold the text.
     """
     var t = f[name]
-    if t.find(old) < 0:
+    if old not in t:
         raise Error(String(name, " has no '", old, "'"))
     f[name] = t.replace(old, new)
     return f^
@@ -157,7 +157,7 @@ def _fails(f: Files, want: String) raises:
         _ = _run(f)
     except e:
         msg = String(e)
-    if msg.byte_length() == 0 or msg.find(want) < 0:
+    if msg.byte_length() == 0 or want not in msg:
         raise Error(String("want an error with '", want, "', got '", msg, "'"))
 
 
@@ -445,10 +445,10 @@ def test_time_units() raises:
     )
     var sim = _load(f)
     assert_equal(sim.tdis.nper, 1)
-    sim = _load(
+    _ = _load(
         _with(_base(), "model.tdis", "  TIME_UNITS DAYS\n", "  TIME_UNITS\n")
     )
-    sim = _load(_with(_base(), "model.tdis", "  NPER 1\n", "  NPER\n"))
+    _ = _load(_with(_base(), "model.tdis", "  NPER 1\n", "  NPER\n"))
 
 
 def test_time_discretization_errors() raises:
@@ -532,13 +532,13 @@ def test_length_units_and_heads() raises:
             _ = sim.head(cells[i], cells[i + 1], cells[i + 2])
         except e:
             msg = String(e)
-        assert_true(msg.find("outside the grid") >= 0)
+        assert_true("outside the grid" in msg)
     var msg = String()
     try:
         _ = sim.head(2, 1, 3)
     except e:
         msg = String(e)
-    assert_true(msg.find("not in the model") >= 0)
+    assert_true("not in the model" in msg)
 
 
 def test_grid_errors() raises:

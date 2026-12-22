@@ -147,7 +147,7 @@ struct MoveInput(ImplicitlyCopyable):
     var ground_wave: Bool
     var ultimate: Bool
     var dodge: Bool
-    var guard: Bool
+    var guarding: Bool
     var lock: Bool
     var high: Bool
     var middle: Bool
@@ -178,7 +178,7 @@ struct MoveInput(ImplicitlyCopyable):
         ground_wave: Bool = False,
         ultimate: Bool = False,
         dodge: Bool = False,
-        guard: Bool = False,
+        guarding: Bool = False,
         lock: Bool = False,
         high: Bool = False,
         middle: Bool = False,
@@ -207,7 +207,7 @@ struct MoveInput(ImplicitlyCopyable):
             ground_wave: Whether the ground wave's buttons are held.
             ultimate: Whether the ultimate's buttons are held.
             dodge: Whether the dodge's button is held.
-            guard: Whether the guard's button is held.
+            guarding: Whether the guard's button is held.
             lock: Whether the lock's button is held.
             high: Whether the high stance's buttons are held.
             middle: Whether the middle stance's buttons are held.
@@ -233,7 +233,7 @@ struct MoveInput(ImplicitlyCopyable):
         self.ground_wave = ground_wave
         self.ultimate = ultimate
         self.dodge = dodge
-        self.guard = guard
+        self.guarding = guarding
         self.lock = lock
         self.high = high
         self.middle = middle

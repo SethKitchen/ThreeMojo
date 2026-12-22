@@ -6,7 +6,7 @@
 """Weibull models of a classic trial, drawn over its Kaplan-Meier curves
 and carried past its follow-up.
 
-    mojo run -I . examples/parametric.mojo [out/parametric.png]
+    mojo run --num-threads 1 -I . examples/parametric.mojo [out/parametric.png]
 
 The page is Survival analysis. The data are the remission times, in
 weeks, of the trial of 6-mercaptopurine (6-MP) against a placebo of

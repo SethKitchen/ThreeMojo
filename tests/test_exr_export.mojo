@@ -164,7 +164,7 @@ def _same_image(a: FloatImage, b: FloatImage) raises:
 
 def test_files_match_three_js() raises:
     var text = String(
-        StringSlice(
+        StringSpan(
             unsafe_from_utf8=open(
                 "assets/exr_export/three.json", "r"
             ).read_bytes()

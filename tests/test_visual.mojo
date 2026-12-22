@@ -391,7 +391,7 @@ def test_tube() raises:
             Vec3d(1, 0, 0),
             1.0,
             0.0,
-            Int.MAX,
+            Int.max,
             Vec3d(1, 1, 1),
             Vec3d(0, 0, 0),
         )

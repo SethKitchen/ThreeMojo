@@ -5,7 +5,7 @@
 
 """Measure what a varied crowd of game humanoids costs, person by person.
 
-    mojo run -I . bench/crowd_bench.mojo [people] [frames] [triangles] [cards]
+    mojo run --num-threads 1 -I . bench/crowd_bench.mojo [people] [frames] [triangles] [cards]
 
 Each person takes a calling, a sex, a genome, a stature, an outfit, a
 hairstyle, a beard and, by chance, a cloak from a seed of their own. The

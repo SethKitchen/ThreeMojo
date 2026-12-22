@@ -21,7 +21,7 @@ The queries are each segment's midpoint and that point moved 0.7 m to the
 side and 0.3 m up, in the order the map stores its segments. Each run
 times every query three times after one warm-up pass.
 
-Run it with `mojo run -I . bench/carla_certified_query_bench.mojo`.
+Run it with `mojo run --num-threads 1 -I . bench/carla_certified_query_bench.mojo`.
 """
 
 from extensions.carla.lane_refinement import _checked_center

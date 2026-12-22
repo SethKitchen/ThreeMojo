@@ -67,7 +67,7 @@ def _wait_status(directory: String) raises -> String:
     while tries < 40:
         if Path(path).exists():
             var text = Path(path).read_text()
-            var end = text.find("\n")
+            var end = text.find("\n").or_else(-1)
             if end >= 0:
                 return String(text[byte=:end])
             return text
@@ -81,7 +81,7 @@ def _wait_status(directory: String) raises -> String:
 
 def _number(text: String) raises -> Float64:
     """Return the first line of `text` as a float."""
-    var end = text.find("\n")
+    var end = text.find("\n").or_else(-1)
     var body = text
     if end >= 0:
         body = String(text[byte=:end])
@@ -148,7 +148,7 @@ def _group_alarm(slow: String) raises:
         merge_errors=False,
     )
     var full = ran.output
-    var newline = full.find("\n")
+    var newline = full.find("\n").or_else(-1)
     var directory = full
     if newline >= 0:
         var head = String(full[byte=:newline])
@@ -203,7 +203,7 @@ def _group_alarm(slow: String) raises:
         )
         if tree.status != 0:
             raise Error(tree.output + tree.errors)
-        assert_true(tree.output.find("TREE_OK") >= 0)
+        assert_true("TREE_OK" in tree.output)
     finally:
         _cleanup_tree(directory)
 
@@ -232,7 +232,7 @@ def test_the_alarm_stops_a_slow_command() raises:
         merge_errors=False,
     )
     assert_equal(usage.status, 2)
-    assert_true(usage.errors.find("usage: coverage_group ") >= 0)
+    assert_true("usage: coverage_group " in usage.errors)
 
 
 def main() raises:

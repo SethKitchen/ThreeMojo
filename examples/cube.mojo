@@ -5,7 +5,7 @@
 
 """Render a spinning 3D cube to an animated PNG.
 
-    mojo run -I . examples/cube.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/cube.mojo [path.png]
 
 This is the first example that draws a *scene* rather than screen-space
 shapes: world-space corners in meters, turned by a model matrix, projected by

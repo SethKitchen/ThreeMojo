@@ -209,11 +209,11 @@ def test_a_counting_sort_refuses_what_it_cannot_sort() raises:
     with assert_raises(contains="larger than this port"):
         _ = CountingSort(store, 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = CountingSort(store, Int.MAX)
+        _ = CountingSort(store, Int.max)
     with assert_raises(contains="larger than this port"):
         _ = CountingSort(store, 4, 16777217)
     with assert_raises(contains="larger than this port"):
-        _ = CountingSort(store, 4, Int.MAX)
+        _ = CountingSort(store, 4, Int.max)
     var sort = CountingSort(store, 3, 2, 2)
     var runner = HostCompute()
     with assert_raises(contains="needs a bin node"):

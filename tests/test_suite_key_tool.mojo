@@ -161,8 +161,8 @@ def test_the_fixture_table_matches_the_native_support_tool() raises:
     for suite in suites:
         var fixtures = fixture_inputs([suite])
         assert_equal(len(fixtures), 1)
-        assert_true(source.find('"' + suite + '"') >= 0, suite)
-        assert_true(source.find('"' + fixtures[0] + '"') >= 0, fixtures[0])
+        assert_true('"' + suite + '"' in source, suite)
+        assert_true('"' + fixtures[0] + '"' in source, fixtures[0])
 
 
 def test_prints_only_the_suites_without_a_stamp() raises:

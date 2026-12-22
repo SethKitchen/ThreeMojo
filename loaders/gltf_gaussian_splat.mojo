@@ -491,7 +491,7 @@ def _buffers(
         else:
             var uri = document.string(document.get(buffer, "uri"))
             if uri.startswith("data:"):
-                var comma = uri.find(",")
+                var comma = uri.find(",").or_else(-1)
                 if comma < 0 or not uri[byte=:comma].endswith(";base64"):
                     raise Error("glTF: a data URI that is not base64")
                 data = decode_base64(String(uri[byte = comma + 1 :]))

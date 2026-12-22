@@ -62,7 +62,7 @@ def _attributes(name: String, value: String) -> List[ActorAttributeValue]:
 
 
 def _nonfinite() -> List[Float32]:
-    return [nan[DType.float32](), Float32.MAX * 2, -Float32.MAX * 2]
+    return [nan[DType.float32](), Float32.max * 2, -Float32.max * 2]
 
 
 def test_shared_float_narrowing_and_compatibility() raises:

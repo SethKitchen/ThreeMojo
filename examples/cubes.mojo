@@ -5,7 +5,7 @@
 
 """Two cubes orbiting on a scene graph, drawn with a depth buffer.
 
-    mojo run -I . examples/cubes.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/cubes.mojo [path.png]
 
 A small cube orbits a large one and passes behind it, so the correct image
 depends on comparing depth per pixel. Back faces are culled as an

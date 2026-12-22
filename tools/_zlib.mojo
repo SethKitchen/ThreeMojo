@@ -9,22 +9,68 @@ A fixture generator that used `zlib.compress` recorded the system zlib's
 exact output. `render/deflate` writes fflate's streams, which decode to the
 same bytes but are not the same bytes. These functions call the system
 library, `libz.so.1` on Linux or `libz.1.dylib` on macOS, as Python does.
+
+Mojo 1.3.0 loads `libLLVMSupport.so`, which exports its own zlib. A system
+zlib that is not linked with `-Bsymbolic` then calls that copy for its
+internal steps, and `deflateInit2_` returns -2. `open_isolated` prevents this.
 """
 
 from std.ffi import OwnedDLHandle
 from std.memory import OpaquePointer
 from std.sys import CompilationTarget
 
+comptime _RTLD_NOW = 2
+"""Resolve each symbol when the library loads."""
+comptime _RTLD_DEEPBIND = 8
+"""Let the library use its own symbols first. Only glibc has this flag."""
 comptime Z_OK = 0
 """The success code of zlib."""
 
 
-def _library() raises -> OwnedDLHandle:
-    """Open the system zlib."""
+def open_isolated(path: String) raises -> OwnedDLHandle:
+    """Open a C library that uses its own symbols before those of Mojo.
+
+    On Linux the first load sets the symbol order, so `dlopen` runs first
+    with `RTLD_DEEPBIND`. The handle then shares that load. macOS binds each
+    symbol to its library, so it needs no flag.
+
+    Args:
+        path: The library name or path.
+
+    Returns:
+        The open library.
+
+    Raises:
+        Error: If the library cannot be opened.
+    """
     comptime if CompilationTarget.is_macos():
-        return OwnedDLHandle("libz.1.dylib")
+        return OwnedDLHandle(path)
     else:
-        return OwnedDLHandle("libz.so.1")
+        var process = OwnedDLHandle()
+        var name = List[UInt8](path.as_bytes())
+        name.append(0)
+        var first = process.call["dlopen", Int](
+            name.unsafe_ptr(), Int32(_RTLD_NOW | _RTLD_DEEPBIND)
+        )
+        var library = OwnedDLHandle(path)
+        if first != 0:
+            _ = process.call["dlclose", Int32](first)
+        return library^
+
+
+def open_zlib() raises -> OwnedDLHandle:
+    """Open the system zlib, isolated from the zlib that Mojo exports.
+
+    Returns:
+        The open library.
+
+    Raises:
+        Error: If zlib cannot be opened.
+    """
+    comptime if CompilationTarget.is_macos():
+        return open_isolated("libz.1.dylib")
+    else:
+        return open_isolated("libz.so.1")
 
 
 def compress(data: List[UInt8], level: Int = 6) raises -> List[UInt8]:
@@ -42,7 +88,7 @@ def compress(data: List[UInt8], level: Int = 6) raises -> List[UInt8]:
     """
     if level < -1 or level > 9:
         raise Error("zlib level must be -1 to 9")
-    var library = _library()
+    var library = open_zlib()
     var bound = library.call["compressBound", UInt64](UInt64(len(data)))
     var out = List[UInt8](length=Int(bound), fill=0)
     var size = List[UInt64](length=1, fill=bound)
@@ -72,7 +118,7 @@ def crc32(data: List[UInt8], start: UInt32 = 0) raises -> UInt32:
     Raises:
         Error: If zlib cannot be loaded.
     """
-    var library = _library()
+    var library = open_zlib()
     return UInt32(
         library.call["crc32", UInt64](
             UInt64(start),
@@ -150,7 +196,7 @@ def deflate_filtered(data: List[UInt8], level: Int) raises -> List[UInt8]:
     """
     if level < -1 or level > 9:
         raise Error("zlib level must be -1 to 9")
-    var library = _library()
+    var library = open_zlib()
     var version = library.call["zlibVersion", OpaquePointer[MutAnyOrigin]]()
     var stream = List[UInt8](length=_STREAM_BYTES, fill=0)
     var stream_ptr = _pointer(Int(stream.unsafe_ptr()))

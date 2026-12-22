@@ -36,7 +36,7 @@ from tools._text import split_lines
 
 comptime ROUNDING_TOLERANCE = 5e-6
 """The relative roundoff tolerance of the tensor checks."""
-comptime PINNED_TOOLCHAIN = "Mojo 1.2.0 (2016d0cd)"
+comptime PINNED_TOOLCHAIN = "Mojo 1.3.0 (421b1046)"
 """The compiler version the report requires."""
 comptime BINDING_VERSION = "anatomy-binding-v4"
 """The binding rule. Bump it when the rule changes. Version 4 binds the Mojo
@@ -1210,7 +1210,7 @@ def read_text(path: String) raises -> String:
     """
     var bytes = Path(path).read_bytes()
     var text = String(from_utf8=Span(bytes))
-    if text.find("\r") < 0:
+    if "\r" not in text:
         return text^
     return text.replace("\r\n", "\n").replace("\r", "\n")
 
@@ -1508,7 +1508,7 @@ def imports_of(text: String) raises -> List[Import]:
                     for item in items:
                         var parsed = import_item(item)
                         if item != "*" and not (
-                            parsed and parsed.value().find(".") < 0
+                            parsed and "." not in parsed.value()
                         ):
                             raise _unreadable(statement)
                         if parsed:
@@ -1925,7 +1925,7 @@ def py_repr(text: String) -> String:
         The quoted string.
     """
     var quote = "'"
-    if text.find("'") >= 0 and text.find('"') < 0:
+    if "'" in text and '"' not in text:
         quote = '"'
     var out = String(quote)
     for codepoint in text.codepoints():
@@ -2003,9 +2003,7 @@ def run_checked(
     # The shell reports a missing path as 127, but macOS's bash 3.2 reports
     # an `exec` of a missing path with a slash as 126, as for no permission.
     var missing = result.status == 127 or (
-        result.status == 126
-        and command[0].find("/") >= 0
-        and not exists(command[0])
+        result.status == 126 and "/" in command[0] and not exists(command[0])
     )
     if missing and result.output.byte_length() == 0:
         raise Error(
@@ -2066,7 +2064,7 @@ def resolve_path(path: String) raises -> String:
     var full = absolute(path)
     if exists(full):
         return realpath(full)
-    var slash = full.rfind("/")
+    var slash = full.rfind("/").or_else(-1)
     var parent = String(full[byte=:slash]) if slash > 0 else String("/")
     if exists(parent):
         var real = realpath(parent)
@@ -2110,7 +2108,7 @@ def relpath(path: String, start: String) raises -> String:
 
 def _parent(path: String) -> String:
     """Return a path's directory, or empty for none."""
-    var slash = path.rfind("/")
+    var slash = path.rfind("/").or_else(-1)
     if slash < 0:
         return String()
     if slash == 0:
@@ -2145,7 +2143,7 @@ def prepare_probe(
         run_checked([mojo, "--version"], 600, String(), output, errors)
         var version = _strip(output)
         if version != PINNED_TOOLCHAIN:
-            raise Error("the report requires pinned Mojo 1.2.0 (2016d0cd)")
+            raise Error("the report requires pinned Mojo 1.3.0 (421b1046)")
         var parent = _parent(probe)
         if parent.byte_length() > 0:
             makedirs(parent, exist_ok=True)
@@ -2336,7 +2334,7 @@ struct Component(Copyable, Movable):
         Returns:
             The first part of the identity.
         """
-        var slash = self.component_id.find("/")
+        var slash = self.component_id.find("/").or_else(-1)
         if slash < 0:
             return self.component_id
         return String(self.component_id[byte=:slash])
@@ -3285,7 +3283,7 @@ def parse_options(
             unknown.append(word)
             continue
         var value = Optional[String]()
-        var equals = word.find("=")
+        var equals = word.find("=").or_else(-1)
         var key = word
         if equals >= 0:
             key = String(word[byte=:equals])

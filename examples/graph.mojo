@@ -5,7 +5,7 @@
 
 """A sphere whose color and size come from a node graph.
 
-    mojo run -I . examples/graph.mojo [path.png]
+    mojo run --num-threads 1 -I . examples/graph.mojo [path.png]
 
 The page is Node materials. A `COLOR_NODE` mixes orange and blue with
 the sine of `Renderer.time`. A `POSITION_NODE` pushes each vertex along

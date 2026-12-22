@@ -157,9 +157,9 @@ struct SurfaceMesh(Movable):
 
 def _blocks(span: Float64, cell: Float64, block: Int) raises -> Int:
     var fine = ceil(span / cell)
-    # Float64(Int.MAX) rounds up to 2**63. An exclusive bound keeps the
+    # Float64(Int.max) rounds up to 2**63. An exclusive bound keeps the
     # conversion defined and leaves room for padding and block rounding.
-    if not (fine >= 0.0 and fine < Float64(Int.MAX)):
+    if not (fine >= 0.0 and fine < Float64(Int.max)):
         raise Error("Mesh cell count cannot fit in Int")
     var cells = Int(fine) + 4
     return (cells + block - 1) // block
@@ -169,7 +169,7 @@ def _checked_count(count: Int, factor: Int) raises -> Int:
     """Multiply a nonnegative count by a positive factor without overflow."""
     if count < 0 or factor <= 0:
         raise Error("Mesh counts need a nonnegative count and positive factor")
-    if count > Int.MAX // factor:
+    if count > Int.max // factor:
         raise Error("Mesh grid exceeds addressable storage")
     return count * factor
 
@@ -205,7 +205,7 @@ def check_cell(cell: Length, block: Int) raises:
 
 
 __async def _sample_task(
-    model: Pointer[SdfModel, ImmutAnyOrigin],
+    model: Pointer[SdfModel, ImmAnyOrigin],
     lattice: Lattice,
     active: MutPointer[Int, MutAnyOrigin],
     starts: MutPointer[Int, MutAnyOrigin],
@@ -241,7 +241,7 @@ __async def _sample_task(
 
 
 __async def _vertex_task(
-    model: Pointer[SdfModel, ImmutAnyOrigin],
+    model: Pointer[SdfModel, ImmAnyOrigin],
     lattice: Lattice,
     cells: MutPointer[Int, MutAnyOrigin],
     blocks: MutPointer[Int, MutAnyOrigin],
@@ -394,7 +394,7 @@ struct _Grid:
         var side = f + 1
         var best_slot = -1
         var best_local = -1
-        var lowest = Int.MAX
+        var lowest = Int.max
         for n in range(8):  # pragma: no branch
             var i = min((gx - (n & 1)) // f, self.lattice.bx - 1)
             var j = min((gy - ((n >> 1) & 1)) // f, self.lattice.by - 1)
@@ -522,7 +522,7 @@ def _mesh_part(
     for task in range(tasks):  # pragma: no branch
         placers.create_task(
             _vertex_task(
-                Pointer(to=model).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=model).unsafe_origin_cast[ImmAnyOrigin](),
                 lattice,
                 cells.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 out.vertex_block.unsafe_ptr().unsafe_origin_cast[
@@ -654,7 +654,7 @@ def _sample_blocks(
     for task in range(tasks):  # pragma: no branch
         samplers.create_task(
             _sample_task(
-                Pointer(to=model).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=model).unsafe_origin_cast[ImmAnyOrigin](),
                 grid.lattice,
                 grid.active.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),
                 grid.list_start.unsafe_ptr().unsafe_origin_cast[MutAnyOrigin](),

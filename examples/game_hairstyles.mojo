@@ -5,7 +5,7 @@
 
 """One woman in every hairstyle, as a game humanoid with hair cards.
 
-    mojo run -I . examples/game_hairstyles.mojo [path.png] [turn] [cards]
+    mojo run --num-threads 1 -I . examples/game_hairstyles.mojo [path.png] [turn] [cards]
 
 The page is Head, "Hair cards". The same woman wears each named style,
 left to right and top to bottom, in the order of

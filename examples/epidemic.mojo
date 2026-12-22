@@ -5,7 +5,7 @@
 
 """One SEIR epidemic with three levels of vaccination.
 
-    mojo run -I . examples/epidemic.mojo [out/epidemic.png]
+    mojo run --num-threads 1 -I . examples/epidemic.mojo [out/epidemic.png]
 
 The page is Epidemic models. The disease has an R0 of 2.5, a latent period
 of 3 days and an infectious period of 5 days. It starts from 1 in 10000 of

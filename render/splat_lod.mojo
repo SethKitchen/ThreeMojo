@@ -194,8 +194,8 @@ def morton_order(
     """
     var count = geometry.count()
     ref c = geometry.centers
-    var low = SIMD[DType.float64, 4](Float64.MAX)
-    var high = SIMD[DType.float64, 4](-Float64.MAX)
+    var low = SIMD[DType.float64, 4](Float64.max)
+    var high = SIMD[DType.float64, 4](-Float64.max)
     for index in range(count):
         var at = SIMD[DType.float64, 4](
             Float64(c[index * 3]),
@@ -378,8 +378,8 @@ def _merge(
     """
     ref centers = g.centers
     # The bounding sphere: the box of the splats' reach, and its center.
-    var low = SIMD[DType.float64, 4](Float64.MAX)
-    var high = SIMD[DType.float64, 4](-Float64.MAX)
+    var low = SIMD[DType.float64, 4](Float64.max)
+    var high = SIMD[DType.float64, 4](-Float64.max)
     for index in range(node.low, node.high):  # pragma: no branch
         var at = SIMD[DType.float64, 4](
             Float64(centers[index * 3]),
@@ -730,7 +730,7 @@ def _select_from(
 
 __async def _select_task(
     found: MutPointer[List[Int], MutAnyOrigin],
-    lod: Pointer[SplatLod, ImmutAnyOrigin],
+    lod: Pointer[SplatLod, ImmAnyOrigin],
     selector: _Selector,
     frontier: MutPointer[List[Int], MutAnyOrigin],
     first: Int,
@@ -821,7 +821,7 @@ def select_splats(
                 found.unsafe_ptr()
                 .unsafe_offset(run)
                 .unsafe_origin_cast[MutAnyOrigin](),
-                Pointer(to=lod).unsafe_origin_cast[ImmutAnyOrigin](),
+                Pointer(to=lod).unsafe_origin_cast[ImmAnyOrigin](),
                 selector,
                 Pointer(to=frontier).unsafe_origin_cast[MutAnyOrigin](),
                 run * len(frontier) // runs,
