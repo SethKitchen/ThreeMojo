@@ -59,6 +59,6 @@ if sign != 1.0 and sign != -1.0:
 
 In `tests/test_capi_water.mojo`, a build with two, three or four threads had only the first comparison in its machine code. Thus `fft2` refused `-1.0`, and the water did not draw. A build with one thread had both comparisons. A build with `-O0` was also correct. A smaller program does not show the fault, so there is no short reproducer.
 
-One thread is also faster. That suite built in 4 seconds with one thread and in 8 seconds with four.
+One thread makes most builds slower. Seven examples took a median of 55% more time to compile with one thread than with the default. See [Benchmarks](Benchmarks#mojo-120-against-mojo-130).
 
 The `Makefile`, `tools/tool.sh`, `examples/capi/build.sh` and hosted CI pass `--num-threads 1`. `mojo doc` does not accept the flag. Pass it yourself when you type a `mojo build` or `mojo run` command.

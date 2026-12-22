@@ -13,8 +13,8 @@ MOJO := .venv/bin/mojo
 # resolves. Without it Mojo reports "unable to locate module".
 #
 # --num-threads 1 is for correctness. Mojo 1.3.0 can delete a live comparison
-# when it generates code on more than one thread. One thread is also faster
-# for one suite. See docs/wiki/Mojo-compiler-faults.md. `mojo doc` does not
+# when it generates code on more than one thread. Most builds take longer
+# with one thread. See docs/wiki/Mojo-compiler-faults.md. `mojo doc` does not
 # accept the flag, so its recipes remove it.
 MOJOFLAGS := -I . --num-threads 1
 # CPU lint builds may select a target; mojo doc does not accept target flags.

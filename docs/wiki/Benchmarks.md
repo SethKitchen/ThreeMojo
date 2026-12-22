@@ -35,29 +35,27 @@ WebGL did not run on this host.
 cpu-flat is a flat color fill, so the comparison is the CPU fill.
 
 cpu-flat is the draw comparison on this host.
-ThreeMojo wins 6 draws, 6 of them by 30% or more.
-cpu-flat wins 67 draws, 67 of them by 30% or more.
-3 draws are within 10% and count as ties.
-The median cpu-flat draw takes 0.42 times the ThreeMojo draw.
+ThreeMojo wins 8 draws, 6 of them by 30% or more.
+cpu-flat wins 68 draws, 67 of them by 30% or more.
+The median cpu-flat draw takes 0.34 times the ThreeMojo draw.
 The flat fill does less work than the ThreeMojo frame.
 
-ThreeMojo uses less memory on 75 of 76 examples.
-The median resident set is 45 MiB for ThreeMojo and 64 MiB for cpu-flat.
+ThreeMojo uses less memory on 73 of 76 examples.
+The median resident set is 46 MiB for ThreeMojo and 57 MiB for cpu-flat.
 
 Whole-process time includes startup and writing the image.
-The median ThreeMojo process takes 0.096 s.
-The median cpu-flat process takes 0.073 s.
-A Mojo program that does nothing takes 0.007 s.
-A Node process that does nothing takes 0.019 s.
-The median Mojo 1.2.0 compile takes 26.4 s.
+The median ThreeMojo process takes 0.12 s.
+The median cpu-flat process takes 0.092 s.
+A Mojo program that does nothing takes 0.011 s.
+A Node process that does nothing takes 0.023 s.
+The median Mojo 1.3.0 compile takes 56.7 s.
 
-Mojo 1.1.0 runs 2 programs.
-Refused programs: 75.
+Mojo 1.2.0 runs 1 programs.
+Refused programs: 76.
 A refused compile is not a faster compile.
-On those programs, Mojo 1.2.0 compiles faster on 1 of 2.
-1 compile is within 10%.
+Mojo 1.2.0 compiles faster on 1 of 1.
 
-2 runs are within 10%.
+1 run is within 10%.
 
 The catalog lists 76 examples.
 This host measures 76 of them.
@@ -94,11 +92,11 @@ This host measures 61 of them.
 ## Linux against macOS
 
 <!-- BENCH:CROSS -->
-For these saved runs, the median Linux/macOS whole-process time ratio is 1.6.
-The median Linux/macOS compile-time ratio is 3.0.
+For these saved runs, the median Linux/macOS whole-process time ratio is 2.1.
+The median Linux/macOS compile-time ratio is 6.2.
 Each ratio is Linux time divided by macOS time.
 
-The Linux date is 2026-10-23. The macOS date is 2026-09-26.
+The Linux date is 2026-12-22. The macOS date is 2026-09-26.
 The source and software can differ between these snapshots.
 These ratios do not isolate hardware speed.
 The comparison uses 61 shared examples.
@@ -109,15 +107,15 @@ The comparison uses 61 shared examples.
 ### Linux
 
 <!-- BENCH:HOST:linux -->
-- Latest refresh: `2026-10-23`
-- OS: Linux 6.12.94+
-- CPU: Intel(R) Xeon(R) Processor
-- Mojo: `Mojo 1.2.0 (2016d0cd)`
-- Previous Mojo: `Mojo 1.1.0 (8189361e)`
-- Node: `v22.23.4`
+- Latest refresh: `2026-12-22`
+- OS: Linux 6.18.44-fc-v4990
+- CPU: Intel(R) Xeon(R) Processor @ 2.10GHz
+- Mojo: `Mojo 1.3.0 (421b1046)`
+- Previous Mojo: `Mojo 1.2.0 (2016d0cd)`
+- Node: `v22.23.5`
 - three.js backends: `cpu-flat` (`webgl` did not run)
-- A Mojo program that does nothing: `0.007` s
-- A Node process that does nothing: `0.019` s
+- A Mojo program that does nothing: `0.011` s
+- A Node process that does nothing: `0.023` s
 <!-- /BENCH:HOST:linux -->
 
 ### macOS
@@ -135,7 +133,7 @@ The comparison uses 61 shared examples.
 <!-- /BENCH:HOST:macos -->
 
 The macOS record is from Mojo 1.1.0.
-No Mac was available for the move to Mojo 1.2.0, so that record is not measured again.
+No Mac was available for the moves to Mojo 1.2.0 and 1.3.0, so that record is not measured again.
 Run `make bench-examples` on a Mac to refresh it.
 
 ## What the columns measure
@@ -160,82 +158,82 @@ The refresh command is in [How to measure examples](How-to-measure-examples).
 <!-- BENCH:EXAMPLES:linux -->
 | Example | Size | Frames | Compile (s) | Mojo draw (s) | cpu-flat draw (s) | WebGL draw (s) | Draw winner | Mojo RSS (MiB) | Measured |
 |---|---|---|---|---|---|---|---|---|---|
-| `triangle` | 320×240 | 1 | 2.91 | 0.001 | 0.006 | unavailable | Mojo | 11 | 2026-10-23 |
-| `spin` | 160×120 | 24 | 3.02 | 0.002 | 0.007 | unavailable | Mojo | 18 | 2026-10-23 |
-| `cube` | 240×180 | 36 | 4.95 | 0.009 | 0.015 | unavailable | Mojo | 41 | 2026-10-23 |
-| `cubes` | 260×200 | 48 | 25.9 | 0.052 | 0.026 | unavailable | cpu-flat | 56 | 2026-10-23 |
-| `uv` | 320×200 | 2 | 18.1 | 0.008 | 0.008 | unavailable | tie | 14 | 2026-10-23 |
-| `textured` | 260×200 | 36 | 26.0 | 0.15 | 0.017 | unavailable | cpu-flat | 48 | 2026-10-23 |
-| `glass` | 260×200 | 36 | 25.6 | 0.068 | 0.021 | unavailable | cpu-flat | 48 | 2026-10-23 |
-| `floor` | 320×200 | 30 | 25.9 | 0.20 | 0.018 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `photo` | 260×200 | 36 | 26.5 | 0.092 | 0.017 | unavailable | cpu-flat | 48 | 2026-10-23 |
-| `lamps` | 260×200 | 36 | 25.7 | 0.063 | 0.032 | unavailable | cpu-flat | 51 | 2026-10-23 |
-| `first_scene` | 320×240 | 1 | 25.3 | 0.003 | 0.007 | unavailable | Mojo | 14 | 2026-10-23 |
-| `lit_scene` | 320×240 | 36 | 25.7 | 0.13 | 0.020 | unavailable | cpu-flat | 65 | 2026-10-23 |
-| `rotations` | 240×180 | 36 | 26.6 | 0.033 | 0.015 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `ortho` | 240×180 | 36 | 25.7 | 0.033 | 0.012 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `geometry` | 240×180 | 36 | 25.9 | 0.061 | 0.060 | unavailable | tie | 44 | 2026-10-23 |
-| `instances` | 240×180 | 36 | 25.6 | 0.043 | 0.028 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `raycast` | 240×180 | 36 | 26.7 | 0.063 | 0.041 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `curves` | 240×180 | 36 | 26.3 | 0.035 | 0.023 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `keyframes` | 240×180 | 36 | 28.3 | 0.025 | 0.016 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `skinning` | 240×180 | 36 | 26.2 | 0.037 | 0.013 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `phong` | 240×180 | 36 | 25.4 | 0.082 | 0.040 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `fog` | 240×180 | 36 | 25.9 | 0.021 | 0.015 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `culling` | 240×180 | 36 | 26.1 | 0.025 | 0.027 | unavailable | tie | 43 | 2026-10-23 |
-| `clipping` | 240×180 | 36 | 25.6 | 0.039 | 0.015 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `gpu_backend` | 240×180 | 36 | 27.6 | 0.061 | 0.027 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `exposure` | 240×180 | 36 | 26.9 | 0.077 | 0.015 | unavailable | cpu-flat | 46 | 2026-10-23 |
-| `model` | 240×180 | 36 | 27.2 | 0.037 | 0.015 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `orbit` | 240×180 | 36 | 26.4 | 0.036 | 0.016 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `clock` | 240×180 | 36 | 27.4 | 0.032 | 0.015 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `chain` | 240×180 | 36 | 26.3 | 0.038 | 0.015 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `additive` | 240×180 | 36 | 26.3 | 0.057 | 0.015 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `normals` | 240×180 | 36 | 26.7 | 0.071 | 0.035 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `fragments` | 240×180 | 36 | 26.0 | 0.060 | 0.023 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `edges` | 240×180 | 48 | 2.87 | 0.007 | 0.011 | unavailable | Mojo | 47 | 2026-10-23 |
-| `lines` | 240×180 | 36 | 26.0 | 0.036 | 0.017 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `sprites` | 240×180 | 36 | 26.0 | 0.043 | 0.024 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `stereo` | 240×120 | 36 | 29.1 | 0.049 | 0.021 | unavailable | cpu-flat | 34 | 2026-10-23 |
-| `television` | 240×180 | 36 | 27.3 | 0.10 | 0.017 | unavailable | cpu-flat | 49 | 2026-10-23 |
-| `mirror` | 240×180 | 30 | 27.2 | 0.25 | 0.032 | unavailable | cpu-flat | 41 | 2026-10-23 |
-| `split` | 240×180 | 36 | 27.0 | 0.068 | 0.027 | unavailable | cpu-flat | 47 | 2026-10-23 |
-| `physical` | 480×220 | 1 | 25.5 | 0.022 | 0.009 | unavailable | cpu-flat | 39 | 2026-10-23 |
-| `outlines` | 240×180 | 36 | 26.1 | 0.032 | 0.013 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `shadows` | 240×180 | 36 | 25.3 | 0.13 | 0.021 | unavailable | cpu-flat | 46 | 2026-10-23 |
-| `wide` | 240×180 | 36 | 26.1 | 0.053 | 0.030 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `bloom` | 240×180 | 36 | 38.1 | 0.23 | 0.048 | unavailable | cpu-flat | 52 | 2026-10-23 |
-| `gizmo` | 240×180 | 36 | 27.1 | 0.057 | 0.021 | unavailable | cpu-flat | 47 | 2026-10-23 |
-| `json_scene` | 240×180 | 36 | 54.7 | 0.034 | 0.014 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `reloaded` | 240×180 | 36 | 55.6 | 0.10 | 0.051 | unavailable | cpu-flat | 46 | 2026-10-23 |
-| `gem` | 240×180 | 36 | 27.9 | 0.25 | 0.034 | unavailable | cpu-flat | 51 | 2026-10-23 |
-| `distance` | 240×180 | 36 | 25.7 | 0.093 | 0.039 | unavailable | cpu-flat | 47 | 2026-10-23 |
-| `unfogged` | 240×180 | 36 | 26.2 | 0.033 | 0.014 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `targets` | 240×180 | 36 | 26.5 | 0.12 | 0.035 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `layers` | 320×180 | 36 | 26.5 | 0.18 | 0.048 | unavailable | cpu-flat | 57 | 2026-10-23 |
-| `graph` | 240×180 | 36 | 27.2 | 0.13 | 0.036 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `basis` | 320×180 | 36 | 32.6 | 0.062 | 0.012 | unavailable | cpu-flat | 54 | 2026-10-23 |
-| `coats` | 320×180 | 36 | 26.2 | 0.16 | 0.049 | unavailable | cpu-flat | 64 | 2026-10-23 |
-| `skyjson` | 240×180 | 36 | 52.7 | 0.22 | 0.029 | unavailable | cpu-flat | 51 | 2026-10-23 |
-| `daylight` | 240×180 | 36 | 39.6 | 1.50 | 0.100 | unavailable | cpu-flat | 48 | 2026-10-23 |
-| `faces` | 240×180 | 36 | 26.0 | 0.045 | 0.020 | unavailable | cpu-flat | 43 | 2026-10-23 |
-| `utah` | 240×180 | 36 | 28.9 | 0.11 | 0.061 | unavailable | cpu-flat | 49 | 2026-10-23 |
-| `blobs` | 240×180 | 36 | 36.0 | 0.034 | 0.080 | unavailable | Mojo | 43 | 2026-10-23 |
-| `flipbook` | 240×180 | 36 | 28.4 | 0.048 | 0.027 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `ripples` | 240×180 | 36 | 37.5 | 0.22 | 0.053 | unavailable | cpu-flat | 51 | 2026-10-23 |
-| `baked` | 240×180 | 36 | 30.7 | 0.62 | 0.022 | unavailable | cpu-flat | 46 | 2026-10-23 |
-| `diagram` | 240×180 | 36 | 12.0 | 0.036 | 0.026 | unavailable | cpu-flat | 42 | 2026-10-23 |
-| `bricks` | 240×180 | 36 | 30.7 | 0.046 | 0.017 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `terrain` | 240×180 | 36 | 26.3 | 0.059 | 0.038 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `override` | 240×180 | 36 | 26.1 | 0.083 | 0.042 | unavailable | cpu-flat | 47 | 2026-10-23 |
-| `clay` | 240×180 | 36 | 29.6 | 0.057 | 0.041 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `cells` | 240×180 | 36 | 28.6 | 0.70 | 0.053 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `cloud` | 240×180 | 36 | 26.1 | 0.061 | 0.003 | unavailable | cpu-flat | 44 | 2026-10-23 |
-| `bounce` | 240×180 | 36 | 27.6 | 7.64 | 0.030 | unavailable | cpu-flat | 49 | 2026-10-23 |
-| `sunlight` | 240×180 | 36 | 27.2 | 0.15 | 0.024 | unavailable | cpu-flat | 46 | 2026-10-23 |
-| `vase` | 240×180 | 36 | 27.1 | 0.045 | 0.032 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `sapling` | 240×180 | 36 | 27.0 | 0.034 | 0.014 | unavailable | cpu-flat | 45 | 2026-10-23 |
-| `particles` | 240×180 | 36 | 28.6 | 0.041 | 0.023 | unavailable | cpu-flat | 44 | 2026-10-23 |
+| `triangle` | 320×240 | 1 | 9.49 | 0.001 | 0.006 | unavailable | Mojo | 12 | 2026-12-22 |
+| `spin` | 160×120 | 24 | 7.14 | 0.002 | 0.008 | unavailable | Mojo | 19 | 2026-12-22 |
+| `cube` | 240×180 | 36 | 11.3 | 0.008 | 0.018 | unavailable | Mojo | 43 | 2026-12-22 |
+| `cubes` | 260×200 | 48 | 53.4 | 0.077 | 0.027 | unavailable | cpu-flat | 56 | 2026-12-22 |
+| `uv` | 320×200 | 2 | 33.5 | 0.009 | 0.011 | unavailable | Mojo | 14 | 2026-12-22 |
+| `textured` | 260×200 | 36 | 53.2 | 0.20 | 0.015 | unavailable | cpu-flat | 49 | 2026-12-22 |
+| `glass` | 260×200 | 36 | 63.7 | 0.11 | 0.038 | unavailable | cpu-flat | 50 | 2026-12-22 |
+| `floor` | 320×200 | 30 | 63.5 | 0.25 | 0.025 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `photo` | 260×200 | 36 | 63.9 | 0.12 | 0.017 | unavailable | cpu-flat | 49 | 2026-12-22 |
+| `lamps` | 260×200 | 36 | 52.9 | 0.11 | 0.040 | unavailable | cpu-flat | 49 | 2026-12-22 |
+| `first_scene` | 320×240 | 1 | 53.4 | 0.004 | 0.009 | unavailable | Mojo | 15 | 2026-12-22 |
+| `lit_scene` | 320×240 | 36 | 56.1 | 0.15 | 0.025 | unavailable | cpu-flat | 66 | 2026-12-22 |
+| `rotations` | 240×180 | 36 | 58.1 | 0.071 | 0.026 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `ortho` | 240×180 | 36 | 60.7 | 0.060 | 0.017 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `geometry` | 240×180 | 36 | 58.2 | 0.11 | 0.061 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `instances` | 240×180 | 36 | 50.9 | 0.087 | 0.033 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `raycast` | 240×180 | 36 | 57.8 | 0.11 | 0.053 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `curves` | 240×180 | 36 | 54.1 | 0.050 | 0.029 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `keyframes` | 240×180 | 36 | 59.4 | 0.045 | 0.019 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `skinning` | 240×180 | 36 | 61.7 | 0.053 | 0.019 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `phong` | 240×180 | 36 | 52.4 | 0.12 | 0.046 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `fog` | 240×180 | 36 | 45.0 | 0.026 | 0.016 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `culling` | 240×180 | 36 | 45.9 | 0.037 | 0.030 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `clipping` | 240×180 | 36 | 50.4 | 0.051 | 0.017 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `gpu_backend` | 240×180 | 36 | 55.2 | 0.086 | 0.031 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `exposure` | 240×180 | 36 | 52.4 | 0.14 | 0.017 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `model` | 240×180 | 36 | 63.4 | 0.065 | 0.018 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `orbit` | 240×180 | 36 | 55.7 | 0.054 | 0.019 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `clock` | 240×180 | 36 | 50.6 | 0.056 | 0.017 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `chain` | 240×180 | 36 | 56.3 | 0.065 | 0.020 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `additive` | 240×180 | 36 | 56.2 | 0.088 | 0.015 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `normals` | 240×180 | 36 | 55.0 | 0.12 | 0.036 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `fragments` | 240×180 | 36 | 51.0 | 0.14 | 0.026 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `edges` | 240×180 | 48 | 6.82 | 0.011 | 0.013 | unavailable | Mojo | 48 | 2026-12-22 |
+| `lines` | 240×180 | 36 | 53.5 | 0.070 | 0.020 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `sprites` | 240×180 | 36 | 58.8 | 0.078 | 0.033 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `stereo` | 240×120 | 36 | 55.2 | 0.089 | 0.024 | unavailable | cpu-flat | 38 | 2026-12-22 |
+| `television` | 240×180 | 36 | 56.7 | 0.17 | 0.017 | unavailable | cpu-flat | 50 | 2026-12-22 |
+| `mirror` | 240×180 | 30 | 52.1 | 0.39 | 0.030 | unavailable | cpu-flat | 43 | 2026-12-22 |
+| `split` | 240×180 | 36 | 59.0 | 0.11 | 0.030 | unavailable | cpu-flat | 49 | 2026-12-22 |
+| `physical` | 480×220 | 1 | 49.4 | 0.027 | 0.009 | unavailable | cpu-flat | 40 | 2026-12-22 |
+| `outlines` | 240×180 | 36 | 54.2 | 0.047 | 0.016 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `shadows` | 240×180 | 36 | 50.0 | 0.21 | 0.023 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `wide` | 240×180 | 36 | 47.7 | 0.089 | 0.034 | unavailable | cpu-flat | 48 | 2026-12-22 |
+| `bloom` | 240×180 | 36 | 73.7 | 0.29 | 0.061 | unavailable | cpu-flat | 52 | 2026-12-22 |
+| `gizmo` | 240×180 | 36 | 52.1 | 0.096 | 0.025 | unavailable | cpu-flat | 48 | 2026-12-22 |
+| `json_scene` | 240×180 | 36 | 114.7 | 0.050 | 0.015 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `reloaded` | 240×180 | 36 | 96.7 | 0.16 | 0.053 | unavailable | cpu-flat | 48 | 2026-12-22 |
+| `gem` | 240×180 | 36 | 56.7 | 0.40 | 0.042 | unavailable | cpu-flat | 51 | 2026-12-22 |
+| `distance` | 240×180 | 36 | 52.7 | 0.15 | 0.053 | unavailable | cpu-flat | 50 | 2026-12-22 |
+| `unfogged` | 240×180 | 36 | 52.9 | 0.060 | 0.016 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `targets` | 240×180 | 36 | 55.8 | 0.12 | 0.043 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `layers` | 320×180 | 36 | 57.9 | 0.28 | 0.060 | unavailable | cpu-flat | 62 | 2026-12-22 |
+| `graph` | 240×180 | 36 | 67.2 | 0.21 | 0.040 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `basis` | 320×180 | 36 | 77.7 | 0.14 | 0.015 | unavailable | cpu-flat | 53 | 2026-12-22 |
+| `coats` | 320×180 | 36 | 62.2 | 0.26 | 0.067 | unavailable | cpu-flat | 65 | 2026-12-22 |
+| `skyjson` | 240×180 | 36 | 124.9 | 0.32 | 0.049 | unavailable | cpu-flat | 52 | 2026-12-22 |
+| `daylight` | 240×180 | 36 | 85.6 | 2.72 | 0.11 | unavailable | cpu-flat | 49 | 2026-12-22 |
+| `faces` | 240×180 | 36 | 60.9 | 0.077 | 0.033 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `utah` | 240×180 | 36 | 62.5 | 0.17 | 0.091 | unavailable | cpu-flat | 49 | 2026-12-22 |
+| `blobs` | 240×180 | 36 | 77.8 | 0.055 | 0.10 | unavailable | Mojo | 46 | 2026-12-22 |
+| `flipbook` | 240×180 | 36 | 58.9 | 0.077 | 0.031 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `ripples` | 240×180 | 36 | 79.7 | 0.29 | 0.075 | unavailable | cpu-flat | 53 | 2026-12-22 |
+| `baked` | 240×180 | 36 | 65.4 | 0.94 | 0.042 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `diagram` | 240×180 | 36 | 27.6 | 0.021 | 0.034 | unavailable | Mojo | 43 | 2026-12-22 |
+| `bricks` | 240×180 | 36 | 68.2 | 0.080 | 0.020 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `terrain` | 240×180 | 36 | 55.7 | 0.080 | 0.045 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `override` | 240×180 | 36 | 60.7 | 0.13 | 0.057 | unavailable | cpu-flat | 50 | 2026-12-22 |
+| `clay` | 240×180 | 36 | 66.9 | 0.091 | 0.058 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `cells` | 240×180 | 36 | 62.9 | 1.20 | 0.076 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `cloud` | 240×180 | 36 | 56.7 | 0.052 | 0.004 | unavailable | cpu-flat | 44 | 2026-12-22 |
+| `bounce` | 240×180 | 36 | 63.1 | 10.6 | 0.033 | unavailable | cpu-flat | 50 | 2026-12-22 |
+| `sunlight` | 240×180 | 36 | 66.9 | 0.23 | 0.026 | unavailable | cpu-flat | 47 | 2026-12-22 |
+| `vase` | 240×180 | 36 | 61.3 | 0.076 | 0.049 | unavailable | cpu-flat | 45 | 2026-12-22 |
+| `sapling` | 240×180 | 36 | 60.6 | 0.046 | 0.025 | unavailable | cpu-flat | 46 | 2026-12-22 |
+| `particles` | 240×180 | 36 | 60.7 | 0.062 | 0.023 | unavailable | cpu-flat | 46 | 2026-12-22 |
 
 A legacy date is from an older aggregate file; its per-row measurement date is unknown.
 
@@ -329,13 +327,12 @@ A refused compile is not a faster compile.
 ### Linux
 
 <!-- BENCH:PREVIOUS:linux -->
-| Program | 1.2.0 compile (s) | 1.1.0 compile (s) | Compile winner | 1.2.0 run (s) | 1.1.0 run (s) | Run winner |
+| Program | 1.3.0 compile (s) | 1.2.0 compile (s) | Compile winner | 1.3.0 run (s) | 1.2.0 run (s) | Run winner |
 |---|---|---|---|---|---|---|
-| `probe` | 1.97 | 2.06 | tie | 0.042 | 0.043 | tie |
-| `diagram` | 12.0 | 14.0 | 1.2.0 | 0.081 | 0.078 | tie |
+| `probe` | 5.32 | 4.32 | 1.2.0 | 0.056 | 0.058 | tie |
 
-Programs in this table: 2.
-Refused catalog rows: 75.
+Programs in this table: 1.
+Refused catalog rows: 76.
 A refused compile is not a faster compile.
 Those rows stay out of this table.
 <!-- /BENCH:PREVIOUS:linux -->
@@ -357,17 +354,56 @@ A refused compile is not a faster compile.
 Those rows stay out of this table.
 <!-- /BENCH:PREVIOUS:macos -->
 
+## Mojo 1.2.0 against Mojo 1.3.0
+
+A compile with Mojo 1.3.0 and one thread takes 21% more time than a compile with Mojo 1.2.0.
+Mojo 1.3.0 draws at the same speed or faster.
+The compiler uses 19% less memory.
+
+The project builds with `--num-threads 1`, because more threads can give a wrong program.
+See [Mojo compiler faults](Mojo-compiler-faults).
+With its default threads, Mojo 1.3.0 compiles in 22% less time than Mojo 1.2.0.
+So the flag, and not the compiler, makes the build slower.
+
+The next table gives cold compile times in seconds.
+Each compile started with an empty compiler cache.
+The three builds of one example ran one after the other.
+Each compile ran once.
+
+| Example | 1.2.0, default threads | 1.3.0, one thread | 1.3.0, default threads |
+|---|---|---|---|
+| `vase` | 38.1 | 47.6 | 33.2 |
+| `cells` | 39.7 | 46.9 | 29.1 |
+| `textured` | 37.5 | 45.5 | 29.4 |
+| `lamps` | 39.7 | 49.9 | 33.8 |
+| `sapling` | 42.5 | 46.9 | 31.9 |
+| `diagram` | 20.3 | 21.5 | 13.2 |
+| `cube` | 7.1 | 9.8 | 6.3 |
+
+A run of the whole catalog with each release does not give a good comparison on this host.
+The host speed changed between the two runs.
+In those runs, 28 examples drew slower on 1.3.0.
+
+A second test ran the two binaries of 12 examples in turn, five times each, and kept the fastest process time.
+Those 12 included the eight with the largest slowdown.
+In that test, 11 of the 12 were faster on 1.3.0, and `fragments` was 5% slower.
+`diagram` took half the time.
+The other ten were 1% to 9% faster.
+
+The 1.2.0 source is commit `85ca4d58`, before the port to 1.3.
+So this is a toolchain and port comparison, not a compiler-only one.
+
 ## Mojo 1.1.0 against Mojo 1.2.0 on the whole catalog
 
 Mojo 1.2.0 compiles the catalog 10% faster than Mojo 1.1.0.
 It draws at the same speed.
 
-The previous-release table above lists only 2 programs, because Mojo 1.1.0 refuses the 1.2 source.
+The previous-release table for that move listed only 2 programs, because Mojo 1.1.0 refuses the 1.2 source.
 So a second run measures the whole catalog.
 That run builds the source of commit `9b910ded`, which is the source before the port to 1.2, with Mojo 1.1.0.
 The 1.2.0 numbers come from `make bench-examples` on the port.
 To repeat the 1.1.0 run, check out `9b910ded`, link a Mojo 1.1.0 environment as `.venv`, and run `sh tools/tool.sh .venv/bin/mojo bench_examples --skip-mojo10 --no-write-wiki`.
-Both runs used the Linux host above, one after the other, and no test or build ran beside them.
+Both runs used one Linux host in October 2026, one after the other, and no test or build ran beside them.
 
 | Measure, 76 examples | Mojo 1.1.0 | Mojo 1.2.0 |
 |---|---|---|
