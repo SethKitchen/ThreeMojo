@@ -47,6 +47,9 @@ way by habit:
 - In `__init__`, do not name `self` in a loop that has a loop inside it before
   every field has a value. 1.3.0 then destroys the fields that have no value.
   Fill local variables, and move them into the fields after the loops.
+- Open the system zlib with `open_zlib` from `tools/_zlib.mojo`, and not with
+  `OwnedDLHandle`. The 1.3.0 runtime exports its own zlib, and the system zlib
+  can call it by mistake.
 - A `Pointer` cannot be null. `Pointer(unsafe_from_address=0)` aborts at run
   time. Use `Optional[Pointer]` where C can pass or return null. All the
   `external_call`s of one C function in a program must use the same argument

@@ -17,16 +17,16 @@ Usage:
         [--datasets NAME ...]
 """
 
-from std.ffi import OwnedDLHandle, external_call
+from std.ffi import external_call
 from std.os import makedirs, mkdir
 from std.os.path import exists, realpath
 from std.pathlib import Path, cwd
 from std.reflection import source_location
-from std.sys import CompilationTarget, argv, exit, stderr
+from std.sys import argv, exit, stderr
 
 from tools._json_tree import JsonTree
 from tools._sha256 import sha256_hex
-from tools._zlib import compress, crc32
+from tools._zlib import compress, crc32, open_zlib
 
 comptime FNV_OFFSET = UInt64(14695981039346656037)
 """The FNV-1a 64-bit offset basis."""
@@ -252,11 +252,7 @@ def zlib_version() raises -> String:
     Raises:
         Error: If zlib cannot be loaded.
     """
-    var library: OwnedDLHandle
-    comptime if CompilationTarget.is_macos():
-        library = OwnedDLHandle("libz.1.dylib")
-    else:
-        library = OwnedDLHandle("libz.so.1")
+    var library = open_zlib()
     var address = library.call["zlibVersion", Int]()
     var length = external_call["strlen", Int](address)
     var bytes = List[UInt8](length=length, fill=0)

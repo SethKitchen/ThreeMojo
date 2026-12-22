@@ -8,7 +8,9 @@
 from std.testing import TestSuite, assert_equal, assert_raises
 
 from render.inflate import zlib_inflate
-from tools._zlib import compress, crc32
+from tests._tree import Tree
+from tools._process import run_program
+from tools._zlib import compress, crc32, open_isolated
 
 
 def _data() -> List[UInt8]:
@@ -47,6 +49,38 @@ def test_crc32_matches_python() raises:
     assert_equal(crc32(_data()), UInt32(3150855069))
     var abc: List[UInt8] = [97, 98, 99]
     assert_equal(crc32(abc, 12345), UInt32(3252201774))
+
+
+def test_a_c_library_keeps_its_own_symbols() raises:
+    """Mojo 1.3.0 exports a `deflateReset` that must not replace this one."""
+    var found = run_program(["sh", "-c", "command -v cc"], 5)
+    if found.status != 0:
+        print("SKIP (no cc): C library symbol order")
+        return
+    var tree = Tree()
+    tree.write(
+        "z.c",
+        (
+            "int deflateReset(void *s) { (void)s; return 0; }\n"
+            "int deflateInit2_(void *s) { return deflateReset(s); }\n"
+        ),
+    )
+    var path = tree.root + "/z.so"
+    var built = run_program(
+        ["cc", "-shared", "-fPIC", "-O0", tree.root + "/z.c", "-o", path], 10
+    )
+    assert_equal(built.status, 0, built.errors)
+    var stream = List[UInt8](length=112, fill=0)
+    var library = open_isolated(path)
+    assert_equal(
+        library.call["deflateInit2_", Int32](stream.unsafe_ptr()), Int32(0)
+    )
+    tree.close()
+
+
+def test_a_missing_library_is_refused() raises:
+    with assert_raises():
+        _ = open_isolated("/nonexistent/libz.so")
 
 
 def main() raises:

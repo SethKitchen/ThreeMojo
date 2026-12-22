@@ -25,13 +25,11 @@ the member is read. The system zlib expands a deflated member. These
 readers refuse a ZIP64 archive.
 """
 
-from std.ffi import OwnedDLHandle
 from std.memory import OpaquePointer
-from std.sys import CompilationTarget
 
 from tools._owned_process import c_text
 from tools._python_json import py_repr
-from tools._zlib import compress, crc32
+from tools._zlib import compress, crc32, open_zlib
 
 comptime ZIP64_LIMIT = (1 << 31) - 1
 """Past this size or offset, `zipfile` writes ZIP64 records."""
@@ -472,7 +470,7 @@ def read_directory(data: Span[UInt8, _]) raises -> List[ZipItem]:
 
 def _inflate(packed: Span[UInt8, _], size: Int) raises -> List[UInt8]:
     """Expand a raw DEFLATE stream with the system zlib."""
-    var library = _zlib()
+    var library = open_zlib()
     var stream = List[UInt8](length=_Z_STREAM_BYTES, fill=0)
     var out = List[UInt8](length=max(size, 1), fill=0)
     var version: List[UInt8] = [0x31, 0x2E, 0x32, 0x2E, 0x31, 0x31, 0]
@@ -599,11 +597,3 @@ def read_member(data: Span[UInt8, _], item: ZipItem) raises -> List[UInt8]:
 def _repr(text: String) -> String:
     """Return a name as `repr` writes it."""
     return py_repr(text)
-
-
-def _zlib() raises -> OwnedDLHandle:
-    """Open the system zlib."""
-    comptime if CompilationTarget.is_macos():
-        return OwnedDLHandle("libz.1.dylib")
-    else:
-        return OwnedDLHandle("libz.so.1")

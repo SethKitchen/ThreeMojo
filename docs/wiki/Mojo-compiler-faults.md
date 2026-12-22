@@ -1,15 +1,16 @@
 # Mojo compiler faults
 
-Mojo 1.3.0 has two faults that build a wrong program with no error. The project works around both. Build with `--num-threads 1`, and give every field a value before a loop inside a loop names `self`.
+Mojo 1.3.0 has two faults that build a wrong program with no error. Its runtime also replaces parts of the system zlib. The project works around all three. Build with `--num-threads 1`, give every field a value before a loop inside a loop names `self`, and open zlib with `open_zlib`.
 
 ## Affects
 
-| Fault | Toolchain | Workaround |
-|---|---|---|
-| A field with no value is destroyed in `__init__` | 1.3.0 (`421b1046`), Linux, x86-64 | Fill local variables. Then move them into the fields. |
-| A live comparison is deleted | 1.3.0 (`421b1046`), Linux, x86-64 | `--num-threads 1` |
+| Fault | Report | Toolchain | Workaround |
+|---|---|---|---|
+| A field with no value is destroyed in `__init__` | [modular/modular#8149](https://github.com/modular/modular/issues/8149) | 1.3.0 (`421b1046`), Linux, x86-64 | Fill local variables. Then move them into the fields. |
+| A live comparison is deleted | [modular/modular#8150](https://github.com/modular/modular/issues/8150) | 1.3.0 (`421b1046`), Linux, x86-64 | `--num-threads 1` |
+| The system zlib calls the zlib of Mojo | Not reported | 1.3.0 (`421b1046`), Linux, x86-64 | `open_zlib` in `tools/_zlib.mojo` |
 
-Neither fault is checked on macOS. Check both again when the pin moves.
+Mojo 1.2.0 does not have the first fault or the third. No fault is checked on macOS. Check all three again when the pin moves, and read the reports first.
 
 ## A field with no value is destroyed
 
@@ -62,3 +63,13 @@ In `tests/test_capi_water.mojo`, a build with two, three or four threads had onl
 One thread makes most builds slower. Seven examples took a median of 55% more time to compile with one thread than with the default. See [Benchmarks](Benchmarks#mojo-120-against-mojo-130).
 
 The `Makefile`, `tools/tool.sh`, `examples/capi/build.sh` and hosted CI pass `--num-threads 1`. `mojo doc` does not accept the flag. Pass it yourself when you type a `mojo build` or `mojo run` command.
+
+## The system zlib calls the zlib of Mojo
+
+Mojo 1.3.0 loads `libLLVMSupport.so` into each program. That library exports a full copy of zlib. Mojo 1.2.0 has no such library.
+
+A shared library can call its own functions through the symbol table of the process. The first library with the name then answers. So `deflateInit2_` in the system zlib can call `deflateReset` in `libLLVMSupport.so`. That copy does not know the stream, and the call returns -2.
+
+The result depends on how the system zlib is linked. The zlib of Ubuntu 24.04 binds its own names, so it is safe. In the Debian 12 image of the coverage jobs, two suites failed with -2.
+
+Open a C library that shares names with `libLLVMSupport.so` with `open_isolated`. It uses `RTLD_DEEPBIND`, so the library uses its own names first. For zlib, use `open_zlib`. `tests/test_zlib_tool.mojo` builds a small library that shows the fault.
