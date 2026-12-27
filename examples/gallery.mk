@@ -326,6 +326,10 @@ $(call gallery,funnel,funnel)
 $(call gallery,epidemic,epidemic)
 # 40 days of synthetic case counts with their fitted exponential growth.
 $(call gallery,incidence,incidence)
+# The years of life of a better diet at age 20, food by food, with intervals.
+$(call gallery,longevity,longevity)
+# The growth of three gut microbes on fiber, at each trade-off.
+$(call gallery,gut-community,gut_community)
 # A bone segment from CT: RLE DICOM slices, two labels with smoothed
 # surfaces, and the two-material voxel mesh under a platen, colored by
 # von Mises stress.

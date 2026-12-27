@@ -187,6 +187,8 @@
 - [Sample size and power](Sample-size-and-power)
 - [Group comparisons](Group-comparisons)
 - [Observational studies](Observational-studies)
+- [Nutrition and longevity](Nutrition-and-longevity)
+- [Metabolic networks](Metabolic-networks)
 
 **Explanation**
 - [Software rasterizer](Why-a-software-rasterizer)

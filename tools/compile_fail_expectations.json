@@ -1738,6 +1738,16 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_flux_goal_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 26,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'FluxGoal'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_focal_length_is_not_a_bare_float.mojo": {
     "errors": [
       {
@@ -1800,6 +1810,16 @@
       "candidate not viable: missing required argument: 'move'",
       "candidate not viable: value passed to 'kind' cannot be converted from 'IntLiteral[1]' to 'FogKind'"
     ]
+  },
+  "tests/compile_fail/a_food_group_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 28,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'FoodGroup'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_foot_bone_is_not_a_bare_int.mojo": {
     "errors": [
@@ -2743,6 +2763,16 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_linear_status_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 32,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'LinearStatus'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_load_case_id_is_not_a_bare_int.mojo": {
     "errors": [
@@ -4914,6 +4944,16 @@
         "column": 24,
         "line": 13,
         "message": "cannot implicitly convert 'IntLiteral[1]' value to 'SweepType'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/a_table_end_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 25,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'TableEnd'"
       }
     ],
     "notes": []

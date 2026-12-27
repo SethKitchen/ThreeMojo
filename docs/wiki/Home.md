@@ -106,6 +106,8 @@ Look something up.
 - [Sample size and power](Sample-size-and-power)
 - [Group comparisons](Group-comparisons)
 - [Observational studies](Observational-studies)
+- [Nutrition and longevity](Nutrition-and-longevity)
+- [Metabolic networks](Metabolic-networks)
 - [Animals](Animals)
   - [Animal anatomy](Animal-anatomy)
   - [Anatomy validity](Anatomy-validity)

@@ -1398,3 +1398,89 @@ constitute any such warranty. The software is provided on the condition that
 neither the USGS nor the U.S. Government shall be held liable for any damages
 resulting from the authorized or unauthorized use of the software.
 ```
+
+## Food4HealthyLife
+
+<https://doi.org/10.1371/journal.pmed.1003889>
+
+`extensions/nutrition/foods.mojo` holds the three diets and the hazard
+ratios of the food groups from "Estimating impact of food choices on life
+expectancy: A modeling study", by Lars T. Fadnes, Jan-Magnus Økland,
+Øystein A. Haaland and Kjell Arne Johansson, PLOS Medicine 19(2), 2022,
+e1003889. The article and its supporting information are under the Creative
+Commons Attribution License 4.0:
+<https://creativecommons.org/licenses/by/4.0/>. The port types the values
+into tables, and interpolates across the empty cells. The tests hold values
+of its Table 1, S2 Table and S3 Table.
+
+## United States life tables
+
+`extensions/nutrition/life_table.mojo` holds the probabilities of death of
+"United States Life Tables, 2024", National Vital Statistics Reports 75(5),
+2026, from the National Center for Health Statistics. It is in the public
+domain. The Centers for Disease Control and Prevention does not endorse this
+project.
+
+## bw
+
+<https://github.com/INSP-RH/bw>
+
+`extensions/nutrition/body_weight.mojo` is original code for the model of
+Hall and others, 2011. It takes the parameters and the equations from the
+source of bw.
+
+```
+MIT License
+
+Copyright (c) 2018 Instituto Nacional de Salud Pública
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```
+
+## simglucose
+
+<https://github.com/jxx123/simglucose>
+
+`average_adult_gut` in `extensions/nutrition/meal.mojo` holds the means of
+gut parameters over the ten adults of the patient file of simglucose. The
+code is original.
+
+```
+MIT License
+
+Copyright (c) 2017 Jinyu Xie
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.
+```

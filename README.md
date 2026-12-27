@@ -1014,6 +1014,9 @@ Medical images, macromolecules, solid mechanics and the statistics of clinical r
 - [x] [Correlations](https://github.com/SethKitchen/ThreeMojo/wiki/Group-comparisons#measure-a-correlation): Pearson's r with Fisher's interval, Spearman's rho and Kendall's tau-b with their tests; they match scipy [#1103](https://github.com/SethKitchen/ThreeMojo/issues/1103)
 - [x] [Several groups](https://github.com/SethKitchen/ThreeMojo/wiki/Group-comparisons#compare-several-groups): one-way analysis of variance and the Kruskal-Wallis test with ties; they match scipy [#1104](https://github.com/SethKitchen/ThreeMojo/issues/1104)
 - [x] [Linear regression](https://github.com/SethKitchen/ThreeMojo/wiki/Group-comparisons#fit-a-linear-model): least squares with intervals, t tests, R^2, the F test and predictions; they match statsmodels [#1105](https://github.com/SethKitchen/ThreeMojo/issues/1105)
+- [x] [Nutrition and longevity](https://github.com/SethKitchen/ThreeMojo/wiki/Nutrition-and-longevity): the years of life of a diet change, populations, body weight and meals; they match Food4HealthyLife and scipy [#1156](https://github.com/SethKitchen/ThreeMojo/issues/1156)
+- [x] [Metabolic networks](https://github.com/SethKitchen/ThreeMojo/wiki/Metabolic-networks): flux balance of COBRA models, diet changes that move a flux, and gut communities; they match COBRApy and HiGHS [#1157](https://github.com/SethKitchen/ThreeMojo/issues/1157)
+- [x] [Linear programs](https://github.com/SethKitchen/ThreeMojo/wiki/Numerics#solve-a-linear-program): a sparse simplex solver for bounded variables, which solves genome-scale metabolic models [#1155](https://github.com/SethKitchen/ThreeMojo/issues/1155)
 
 ### Out of scope
 
