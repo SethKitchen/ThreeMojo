@@ -1016,6 +1016,9 @@ Medical images, macromolecules, solid mechanics and the statistics of clinical r
 - [x] [Linear regression](https://github.com/SethKitchen/ThreeMojo/wiki/Group-comparisons#fit-a-linear-model): least squares with intervals, t tests, R^2, the F test and predictions; they match statsmodels [#1105](https://github.com/SethKitchen/ThreeMojo/issues/1105)
 - [x] [Nutrition and longevity](https://github.com/SethKitchen/ThreeMojo/wiki/Nutrition-and-longevity): the years of life of a diet change, populations, body weight and meals; they match Food4HealthyLife and scipy [#1156](https://github.com/SethKitchen/ThreeMojo/issues/1156)
 - [x] [Metabolic networks](https://github.com/SethKitchen/ThreeMojo/wiki/Metabolic-networks): flux balance of COBRA models, diet changes that move a flux, and gut communities; they match COBRApy and HiGHS [#1157](https://github.com/SethKitchen/ThreeMojo/issues/1157)
+- [x] [Cell needs and digestion](https://github.com/SethKitchen/ThreeMojo/wiki/Cell-needs-and-digestion): what one cell needs, where each gram of a food goes, and the foods that meet every need [#1158](https://github.com/SethKitchen/ThreeMojo/issues/1158)
+- [x] [Reasons for the long-life diet](https://github.com/SethKitchen/ThreeMojo/wiki/Reasons-for-the-long-life-diet): the nutrients, risk factors and fiber behind each food group, and the part without a cause [#1159](https://github.com/SethKitchen/ThreeMojo/issues/1159)
+- [x] [Blood markers and diet](https://github.com/SethKitchen/ThreeMojo/wiki/Blood-markers-and-diet): the reaction and the reason of ten markers, and the change to expect from a new diet [#1160](https://github.com/SethKitchen/ThreeMojo/issues/1160)
 - [x] [Linear programs](https://github.com/SethKitchen/ThreeMojo/wiki/Numerics#solve-a-linear-program): a sparse simplex solver for bounded variables, which solves genome-scale metabolic models [#1155](https://github.com/SethKitchen/ThreeMojo/issues/1155)
 
 ### Out of scope

@@ -125,6 +125,16 @@
       "candidate not viable: value passed to 'blend' cannot be converted from 'IntLiteral[7]' to 'Blending'"
     ]
   },
+  "tests/compile_fail/a_blood_marker_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 26,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Marker'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_blow_outcome_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -443,6 +453,16 @@
         "column": 22,
         "line": 12,
         "message": "cannot implicitly convert 'IntLiteral[0]' value to 'CellId'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/a_cell_type_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 26,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'CellType'"
       }
     ],
     "notes": []
@@ -1821,6 +1841,16 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_food_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 22,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Food'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_foot_bone_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -2885,6 +2915,16 @@
       "candidate not viable: value passed to 'lane_change' cannot be converted from 'IntLiteral[1]' to 'MarkLaneChange'"
     ]
   },
+  "tests/compile_fail/a_marker_basis_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 24,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Basis'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_material_id_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -3002,6 +3042,16 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_micronutrient_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 35,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Micronutrient'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_mirror_side_is_not_a_bare_int.mojo": {
     "errors": [
@@ -3292,6 +3342,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_need_evidence_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 30,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Evidence'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_nerve_part_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -3440,6 +3500,16 @@
         "line": 14,
         "column": 37,
         "message": "cannot implicitly convert 'IntLiteral[1]' value to 'NormalRoughnessMode'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/a_nutrient_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 30,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Nutrient'"
       }
     ],
     "notes": []
@@ -3727,6 +3797,16 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_plate_goal_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 27,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'PlateGoal'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_ply_format_is_not_a_bare_int.mojo": {
     "errors": [

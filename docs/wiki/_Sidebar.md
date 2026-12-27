@@ -189,6 +189,9 @@
 - [Observational studies](Observational-studies)
 - [Nutrition and longevity](Nutrition-and-longevity)
 - [Metabolic networks](Metabolic-networks)
+- [Cell needs and digestion](Cell-needs-and-digestion)
+- [Reasons for the long-life diet](Reasons-for-the-long-life-diet)
+- [Blood markers and diet](Blood-markers-and-diet)
 
 **Explanation**
 - [Software rasterizer](Why-a-software-rasterizer)

@@ -330,6 +330,14 @@ $(call gallery,incidence,incidence)
 $(call gallery,longevity,longevity)
 # The growth of three gut microbes on fiber, at each trade-off.
 $(call gallery,gut-community,gut_community)
+# What one cell of four kinds needs in a day, and the foods that bring it.
+$(call gallery,cell-needs,cell_needs)
+# Where every gram of 10 g of spinach goes.
+$(call gallery,food-fate,food_fate)
+# Why ten markers are in the blood, and what a new diet does to them.
+$(call gallery,blood-markers,blood_markers)
+# How much of the longest-life diet the needs of the cells explain.
+$(call gallery,why-long-life,why_long_life)
 # A bone segment from CT: RLE DICOM slices, two labels with smoothed
 # surfaces, and the two-material voxel mesh under a platen, colored by
 # von Mises stress.

@@ -1413,6 +1413,13 @@ Commons Attribution License 4.0:
 into tables, and interpolates across the empty cells. The tests hold values
 of its Table 1, S2 Table and S3 Table.
 
+## USDA National Nutrient Database
+
+`extensions/nutrition/digestion.mojo` and
+`extensions/nutrition/requirements.mojo` hold the values of 15 foods from the
+USDA National Nutrient Database for Standard Reference, release 28 (2015), of
+the Agricultural Research Service. It is in the public domain.
+
 ## United States life tables
 
 `extensions/nutrition/life_table.mojo` holds the probabilities of death of
