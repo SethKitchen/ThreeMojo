@@ -36,7 +36,7 @@ struct Tree(Movable):
 
     def remove(self, relative: String) raises:
         """Remove a file."""
-        _ = run_program(["rm", "-f", self.root + "/" + relative], 10)
+        _remove_all(self.root + "/" + relative)
 
     def known(self) -> Set[String]:
         """Return the tree's `.mojo` files."""
@@ -67,11 +67,21 @@ struct Tree(Movable):
         return result^
 
     def commit(self) raises:
-        """Commit every file, in a new repository the first time."""
-        if not Path(self.root + "/.git").exists():
-            _ = self.git(["init", "-q"])
-        _ = self.git(["add", "-A"])
-        _ = self.git(["commit", "-qm", "fixture", "--allow-empty"])
+        """Commit every file, in a new repository the first time.
+
+        One shell runs the three git programs, without the hook templates
+        and the automatic maintenance: a process start is slow on a Mac.
+        """
+        var script = (
+            "[ -e .git ] || git init -q --template= || exit 1\n"
+            "git add -A || exit 1\n"
+            "exec git -c user.name=Test -c user.email=test@example.invalid"
+            " -c commit.gpgsign=false -c gc.auto=0 -c maintenance.auto=false"
+            " commit -qm fixture --allow-empty"
+        )
+        var result = run_program(["sh", "-c", script], 30, directory=self.root)
+        if result.status != 0:
+            raise Error("git failed: " + result.output)
 
     def close(self) raises:
         """Remove the tree. A test calls it last, which also keeps the tree
@@ -131,11 +141,15 @@ def copy_suite_runner(
         "tools/_text.mojo",
     ]
     copy.extend(extra^)
-    _ = run_program(
-        ["mkdir", "-p", tree.root + "/tools", tree.root + "/.cache"], 10
-    )
+    makedirs(tree.root + "/tools", exist_ok=True)
+    makedirs(tree.root + "/.cache", exist_ok=True)
     copy.append(tree.root + "/tools/")
     var copied = run_program(copy, 10)
     if copied.status != 0:
         raise Error("cannot copy the suite runner: " + copied.output)
-    _ = run_program(["cp", "-Rp", ".cache/tools", tree.root + "/.cache/"], 10)
+    # Links to the built tools, and not copies: there are many of them. A
+    # temporary directory on another disk cannot have links to them.
+    var cache = tree.root + "/.cache/"
+    var linked = run_program(["cp", "-Rpl", ".cache/tools", cache], 10)
+    if linked.status != 0:
+        _ = run_program(["cp", "-Rp", ".cache/tools", cache], 10)

@@ -631,7 +631,8 @@ $(FMT_STAMP):
 	}; \
 	set --; size=0; copied=0; \
 	while IFS= read -r f; do \
-	  mkdir -p "$$tmp/$$(dirname "$$f")" || exit 1; \
+	  case $$f in */*) folder=$${f%/*} ;; *) folder=. ;; esac; \
+	  [ -d "$$tmp/$$folder" ] || mkdir -p "$$tmp/$$folder" || exit 1; \
 	  cp "$$f" "$$tmp/$$f" || exit 1; \
 	  path="$$tmp/$$f"; \
 	  if [ $$# -ge 64 ] || [ $$((size + $${#path} + 1)) -gt 8192 ]; then \
@@ -817,16 +818,24 @@ fmt:
 docstrings:
 	@$(TOOL) check_repository_contracts
 
+# The two benches build a program and then run it. `mojo run` applies
+# --num-threads 1 to the program too, so every worker count would measure
+# one thread.
+define build-and-run
+@mkdir -p $(BIN_DIR)
+@$(call run,$(MOJO) build $(MOJOFLAGS) -o $(BIN_DIR)/$(1) bench/$(1).mojo); \
+[ $$rc -eq 0 ] || exit 1
+@$(BIN_DIR)/$(1)
+endef
+
 bench:
-	@$(call run,$(MOJO) run $(MOJOFLAGS) bench/raster_bench.mojo); \
-	[ $$rc -eq 0 ] || exit 1
+	$(call build-and-run,raster_bench)
 
 # Standard library only, unlike `bench`: a whole scene through the CPU
 # renderer, with the transform stage and the rasterization stage timed apart
 # and the frame repeated with one worker per core.
 bench-scene:
-	@$(call run,$(MOJO) run $(MOJOFLAGS) bench/scene_bench.mojo); \
-	[ $$rc -eq 0 ] || exit 1
+	$(call build-and-run,scene_bench)
 
 # Uncached: the point is a fresh measurement. Writes this host's
 # bench/results-<linux|macos>.json and fills its tables on
