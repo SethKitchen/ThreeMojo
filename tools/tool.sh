@@ -34,8 +34,10 @@ if [ "$1" = --build ]; then
 fi
 name=$1
 shift
-root=$(cd "$(dirname "$0")/.." && pwd)
-cd "$root"
+case $0 in
+*/*) cd "${0%/*}/.." ;;
+*) cd .. ;;
+esac
 
 # Print the repository sources of a Mojo file: the file, and every module
 # under the root that it imports, directly or through others, one name to a
@@ -73,13 +75,52 @@ sources_of() {
     printf '%s\n' $seen
 }
 
-version=$($mojo --version 2>/dev/null | cksum | cut -d ' ' -f 1)
+# Print the checksum of the version that the compiler prints.
+ask_version() {
+    set -- $($mojo --version 2>/dev/null | cksum)
+    printf '%s\n' "$1"
+}
+
+# A compiler takes about 0.1 s to print its version, and the Makefile runs
+# this script many times. So the checksum is kept in .cache/tools/versions,
+# with what names the compiler: its file, and the packages beside it, whose
+# names hold their versions. The checksum is asked for again when one of them
+# changes. A compiler that is not one file in a folder is asked every time.
+version=
+kept=
+case $mojo in
+*[!A-Za-z0-9_./-]*) ;;
+*/*) [ ! -f "$mojo" ] || kept=.cache/tools/versions ;;
+esac
+if [ -n "$kept" ]; then
+    # Each file's number and its name without the folder, so that a relative
+    # and an absolute path to one compiler give the same answer.
+    identity=
+    for word in $(ls -diL "$mojo" \
+        "${mojo%/*}"/../lib/python*/site-packages/mojo*.dist-info \
+        2>/dev/null); do
+        identity="$identity${word##*/} "
+    done
+    was=
+    if [ "$kept" -nt "$mojo" ]; then
+        { IFS= read -r was && IFS= read -r version; } < "$kept" || version=
+        [ "$was" = "$identity" ] || version=
+    fi
+fi
+if [ -z "$version" ]; then
+    version=$(ask_version)
+    if [ -n "$kept" ]; then
+        mkdir -p .cache/tools
+        printf '%s\n%s\n' "$identity" "$version" > "$kept.$$"
+        mv -f "$kept.$$" "$kept"
+    fi
+fi
 directory=.cache/tools/$version
 program=$directory/$name
 stale=
 if [ ! -x "$program" ] || [ ! -s "$program.d" ]; then
     stale=1
-elif [ -n "$(find $(cat "$program.d") -newer "$program" 2>/dev/null | head -n 1)" ]; then
+elif [ -n "$(find $(cat "$program.d") -newer "$program" 2>/dev/null)" ]; then
     stale=1
 fi
 if [ -n "$stale" ]; then

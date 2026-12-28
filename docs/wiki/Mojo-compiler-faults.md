@@ -64,6 +64,19 @@ One thread makes most builds slower. Seven examples took a median of 55% more ti
 
 The `Makefile`, `tools/tool.sh`, `examples/capi/build.sh` and hosted CI pass `--num-threads 1`. `mojo doc` does not accept the flag. Pass it yourself when you type a `mojo build` or `mojo run` command.
 
+### `mojo run` applies the flag to the program
+
+`mojo run --num-threads 1` also gives the program one thread. `parallelism_level()` then returns 1, and a render with ten workers takes as long as a render with one. The output is correct, but the program is slower. Mojo 1.2.0 does the same with the flag.
+
+To time a program, or to use every core, build it and run the binary:
+
+```bash
+.venv/bin/mojo build --num-threads 1 -I . -o /tmp/cubes examples/cubes.mojo
+/tmp/cubes out/cubes.png
+```
+
+`make bench`, `make bench-scene` and `make bench-examples` build first for this reason.
+
 ## The system zlib calls the zlib of Mojo
 
 Mojo 1.3.0 loads `libLLVMSupport.so` into each program. That library exports a full copy of zlib. Mojo 1.2.0 has no such library.

@@ -29,6 +29,7 @@ set one takes three.js's default. Both rasterizers call `scatters`,
 from lights.lighting import Reflected
 from materials.material import MaterialKind, PHYSICAL
 from materials.nodes import (
+    Lanes,
     NodeInputs,
     NodeSource,
     THICKNESS_AMBIENT_NODE,
@@ -52,6 +53,9 @@ comptime DEFAULT_THICKNESS_AMBIENT = Float32(0.0)
 comptime DEFAULT_THICKNESS_ATTENUATION = Float32(0.1)
 comptime DEFAULT_THICKNESS_POWER = Float32(2.0)
 comptime DEFAULT_THICKNESS_SCALE = Float32(10.0)
+
+# How many outputs `thickness_of` reads: the color and the five numbers.
+comptime THICKNESS_OUTPUTS = 6
 
 
 @fieldwise_init
@@ -93,16 +97,64 @@ def scatters[S: NodeSource](source: S, noded: Bool, kind: MaterialKind) -> Bool:
     )
 
 
-def _number[
-    S: NodeSource
-](
-    source: S, output: NodeOutput, inputs: NodeInputs, default: Float32
-) -> Float32:
-    """Return what a `float` output computes, or the default where the
-    graph does not set it."""
-    if has_output(source, output):
-        return run_nodes(source, output, inputs)[0]
-    return default
+def thickness_output(index: Int) -> NodeOutput:
+    """Return one of the six thickness outputs, in the order
+    `thickness_from` reads them.
+
+    Args:
+        index: Which output, from zero to five.
+
+    Returns:
+        The color's output first, then the five numbers'.
+    """
+    var outputs: Array[NodeOutput, THICKNESS_OUTPUTS] = [
+        THICKNESS_COLOR_NODE,
+        THICKNESS_DISTORTION_NODE,
+        THICKNESS_AMBIENT_NODE,
+        THICKNESS_ATTENUATION_NODE,
+        THICKNESS_POWER_NODE,
+        THICKNESS_SCALE_NODE,
+    ]
+    return outputs[index]
+
+
+def default_thickness(index: Int) -> Lanes:
+    """Return three.js's default for one of the six thickness outputs.
+
+    Args:
+        index: Which output, from zero to five.
+
+    Returns:
+        What the output holds where the graph does not set it.
+    """
+    var defaults: Array[Float32, THICKNESS_OUTPUTS] = [
+        0,
+        DEFAULT_THICKNESS_DISTORTION,
+        DEFAULT_THICKNESS_AMBIENT,
+        DEFAULT_THICKNESS_ATTENUATION,
+        DEFAULT_THICKNESS_POWER,
+        DEFAULT_THICKNESS_SCALE,
+    ]
+    return Lanes(defaults[index])
+
+
+def thickness_from(ran: Array[Lanes, THICKNESS_OUTPUTS]) -> Thickness:
+    """Return a fragment's thickness from what its six outputs hold.
+
+    Args:
+        ran: Each output's value, in `thickness_output`'s order.
+
+    Returns:
+        The color and the five numbers.
+    """
+    return Thickness(
+        Vector3(ran[0][0], ran[0][1], ran[0][2]),
+        ran[1][0],
+        ran[2][0],
+        ran[3][0],
+        ran[4][0],
+        ran[5][0],
+    )
 
 
 def thickness_of[S: NodeSource](source: S, inputs: NodeInputs) -> Thickness:
@@ -116,27 +168,14 @@ def thickness_of[S: NodeSource](source: S, inputs: NodeInputs) -> Thickness:
     Returns:
         The color and the five numbers.
     """
-    var color = run_nodes(source, THICKNESS_COLOR_NODE, inputs)
-    return Thickness(
-        Vector3(color[0], color[1], color[2]),
-        _number(
-            source,
-            THICKNESS_DISTORTION_NODE,
-            inputs,
-            DEFAULT_THICKNESS_DISTORTION,
-        ),
-        _number(
-            source, THICKNESS_AMBIENT_NODE, inputs, DEFAULT_THICKNESS_AMBIENT
-        ),
-        _number(
-            source,
-            THICKNESS_ATTENUATION_NODE,
-            inputs,
-            DEFAULT_THICKNESS_ATTENUATION,
-        ),
-        _number(source, THICKNESS_POWER_NODE, inputs, DEFAULT_THICKNESS_POWER),
-        _number(source, THICKNESS_SCALE_NODE, inputs, DEFAULT_THICKNESS_SCALE),
-    )
+    var ran = Array[Lanes, THICKNESS_OUTPUTS](fill=Lanes(0))
+    for index in range(THICKNESS_OUTPUTS):  # pragma: no branch
+        var output = thickness_output(index)
+        if has_output(source, output):
+            ran[index] = run_nodes(source, output, inputs)
+        else:
+            ran[index] = default_thickness(index)
+    return thickness_from(ran)
 
 
 def subsurface_diffuse(

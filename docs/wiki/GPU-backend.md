@@ -222,23 +222,49 @@ The checker compares direct-call argument and return types with definitions or d
 
 This check covers supported call types. It does not validate every LLVM rule or execute GPU code. It needs MAX, but it needs no GPU and no Apple toolchain. CI runs it.
 
-The first compile of a changed `rasterize_kernel` takes about 15 minutes on an Apple M4 Max. Metal caches the result, and a later compile of the same kernel takes seconds.
+The first compile of a changed `rasterize_kernel` takes about four minutes and 4.6 GB of memory on an Apple M2 Pro with macOS 27.3. Metal caches the result, and a later compile of the same kernel takes seconds.
 
 ## Kernel size on Metal
 
 Keep each expensive helper at one call site in `rasterize_kernel`. Mojo marks every function `alwaysinline` for Metal, also one marked `@no_inline`. So each call site copies the whole callee into the kernel.
 
-The Metal compiler in macOS 26.7 crashes on a kernel that holds too many copies of some code. The crash is in `MTLCompilerService`, a `SmallVector` that cannot grow. Mojo reports only "Failed to create compute pipeline state", after several retries. The offline translator in the Metal Toolchain compiles the same AIR. The size of the kernel does not predict the crash, but fewer copies make it go away.
+The Metal compiler crashes on a kernel that holds too many copies of some code. Fewer copies make the crash go away. The crash is in `MTLCompilerService`, and it has two known forms:
+
+- On macOS 26.7, a `SmallVector` cannot grow. Mojo reports only "Failed to create compute pipeline state", after several retries. The offline translator in the Metal Toolchain compiles the same AIR.
+- On macOS 27.3, the register allocator has no more memory. On an M2 Pro with 16 GB, this took 73 minutes and 23 GB. Metal then starts the same compile again, up to 10 times, so the program seems to hang.
+
+The cost does not grow evenly. The node interpreter is the largest helper, and this table shows the first compile on an M2 Pro:
+
+| Copies of the node interpreter | Time | Peak memory |
+|---|---|---|
+| 28, before the outputs shared call sites | Crash after 73 min | 23 GB |
+| 13 | More than 9 min, stopped | More than 9 GB |
+| 11, the kernel now | 226 s | 4.6 GB |
+| 9, without points and lines | 142 s | 3.2 GB |
+| 4, triangles only, no shadow programs | 71 s | 1.9 GB |
+
+So a new `run_nodes` call site can make the kernel fail. Add an output to a loop that is there already.
 
 Follow these rules in the rasterizer and in the code it calls:
 
-- Run node programs through one `run_nodes` call in a loop over the outputs. The fragment outputs do this.
+- Run node programs through one `run_nodes` call in a loop over the outputs. The surface, the points and the lines each have one such loop.
+- Read every placed map through the one `_sample_placed_slot` loop. Add the map's state to `map_states`.
+- Sum the ordinary, toon and Phong light in the one loop of `_arriving`. A second loop shapes each light's shadow again.
 - Shape a light's shadow at one call site. Each lighting function walks every light in one loop through `_light_slot`, and `_light_through` calls `shape.shaped` once for every kind.
 - Read a node program's texture through `NodeSource.sample_either`, so that a plain read and an explicit-gradient read share one footprint.
 - Use one call site in a loop for each read of `_sample_filtered`, `_sample_level` and `_fetch`.
+- Read every tap of a footprint through the one loop of `_sample_footprint`. Do not put a `return` in that loop.
+- Keep a struct that holds a device pointer in registers. Give it plain numbers beside the pointer, as `LightView` and `DecodedVolume` do.
 - Keep exponent-tagged expansions (`math/scaled_products.mojo`) out of code that runs for each texel. `_principal_axes` divides by a power of two instead.
 
-The first run of a changed kernel compiles it in about four minutes on an M4 Max. Metal caches the result. Run one GPU test first, and check that it passes before you start the whole suite. A crash shows as `MTLCompilerService` reports in `~/Library/Logs/DiagnosticReports`.
+Do not trust a compile that ends without an error. In one version of `_arriving`, the toon branch was an `if` and the Lambert test was its `else`. The AIR was correct, but the full kernel shaded a toon surface as a Lambert one. The same source in a smaller kernel was correct. Run the parity tests on a Mac after each change to the kernel.
+
+These faults gave wrong pixels and no error on macOS 27.3:
+
+- **A device pointer in memory.** `DecodedVolume` held `Wrap` and `Filter` fields. Mojo copies those types through memory, so the whole view went to memory. Its pointer then lost its address space, and the lookup-table pass read zero from every texel. The AIR shows this as a `load ptr` where a `load ptr addrspace(1)` must be.
+- **Many taps with explicit gradients.** An earlier `_sample_footprint` read one tap apart from the others, and returned from inside the loop. One tap was correct, and eight taps gave wrong colors.
+
+The first run of a changed kernel compiles it. Run one GPU test first, and check that it passes before you start the whole suite. A crash shows as `MTLCompilerService` reports in `~/Library/Logs/DiagnosticReports`.
 
 ## Teardown
 
@@ -250,4 +276,6 @@ The coverage tool excludes this module. A kernel has no `stderr` for the probes 
 
 ## Performance
 
-`make bench` compares the two backends on one triangle. The numbers include allocation and the copy back. On an Apple M4 Max, the CPU wins at every size, from 56 times at 320 by 240 to 2 times at 3840 by 2160. A one-shot `render_triangles` allocates and copies every buffer the kernel binds, which costs about 17 ms before a pixel is drawn. See [Benchmarks](Benchmarks#other-cpu-benches).
+`make bench` compares the two backends on one triangle. The numbers include allocation and the copy back. On an Apple M2 Pro, the CPU wins at every size. It is about 376 times as fast at 320 by 240, and about 26 times at 3840 by 2160.
+
+A one-shot `render_triangles` allocates and copies every buffer the kernel binds. So the smallest image already takes about 41 ms. See [Benchmarks](Benchmarks#other-cpu-benches).
