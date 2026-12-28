@@ -23,6 +23,7 @@ from std.tempfile import mkdtemp
 
 from tools._cli import absolute_path
 from tools._process import ProcessResult, run_program, shell_quote
+from tools.compile_fail import clean_output
 from tools.run_suite import result_errors, slow_tests
 
 comptime _PROBE = """from std.testing import TestSuite
@@ -493,8 +494,9 @@ def check(mojo: String) raises:
             var printed = _invoke(
                 mojo, work, identity, source, profile, arguments, profile
             )
-            if printed[1].byte_length() > 0:
-                raise Error(printed[1])
+            var complaints = clean_output(printed[1])
+            if complaints.byte_length() > 0:
+                raise Error(complaints)
             identities[_key(profile, source)] = printed[0]
     var sources = List[String]()
     sources.append(identity)
