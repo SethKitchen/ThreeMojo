@@ -33,6 +33,16 @@ uv python install --no-bin 3.12.14
 uv pip install "mojo==1.3.0"
 ```
 
+### If the linker reports a malformed file
+
+A build can stop with `ld: tapi error: malformed file` and `unknown architecture`. The Command Line Tools then have a newer SDK than the linker of Xcode can read. A macOS update can cause this. On macOS 27.3, Xcode 26.6 cannot read the 27.3 SDK.
+
+Update Xcode. Or select the SDK of Xcode in your shell:
+
+```bash
+export SDKROOT=/Applications/Xcode.app/Contents/Developer/Platforms/MacOSX.platform/Developer/SDKs/MacOSX.sdk
+```
+
 ## Linux
 
 1. Install the tools. On Debian or Ubuntu:
