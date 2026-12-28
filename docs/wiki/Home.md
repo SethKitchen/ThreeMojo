@@ -109,6 +109,8 @@ Look something up.
 - [Nutrition and longevity](Nutrition-and-longevity)
 - [Metabolic networks](Metabolic-networks)
 - [Cell needs and digestion](Cell-needs-and-digestion)
+- [Molecules in a cell](Molecules-in-a-cell)
+- [Harm from too much food](Harm-from-too-much-food)
 - [Reasons for the long-life diet](Reasons-for-the-long-life-diet)
 - [Blood markers and diet](Blood-markers-and-diet)
 - [Animals](Animals)

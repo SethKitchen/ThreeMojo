@@ -19,13 +19,17 @@
 - `diet_change`: the smallest change of a diet that moves metabolic fluxes.
 - `community`: the growth of gut microbes on a diet, by the MICOM method.
 - `needs`: what one cell needs in a day, and what the whole body needs.
-- `requirements`: the vitamins, minerals and fats that food must bring.
+- `molecules`: the 40 molecules that one cell holds, and the stock of each.
+- `requirements`: the vitamins, minerals, fats and amino acids that food must
+  bring.
 - `digestion`: the parts of 16 foods, and where each gram of them goes.
 - `plate`: the foods that meet the needs, by a linear program.
 - `blood`: why a marker is in the blood, and how a diet moves it.
+- `harm`: what too much of a food does, from the food to the organ.
 - `explain`: how much of the longest-life diet the needs explain.
 
 The results are estimates of published models. They are not medical advice.
 See the wiki pages Nutrition and longevity, Metabolic networks, Cell needs
-and digestion, Reasons for the long-life diet, and Blood markers and diet.
+and digestion, Molecules in a cell, Harm from too much food, Reasons for the
+long-life diet, and Blood markers and diet.
 """

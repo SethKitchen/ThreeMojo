@@ -8,10 +8,11 @@
 
 ## What the comparison found
 
-- The needs had a gap. The first list of needs had five molecules, and it did not ask for fruit, vegetables or milk. With 24 more nutrients, it does ask for vegetables, fish, nuts and milk.
+- The needs had a gap. The first list of needs had five molecules, and it did not ask for fruit, vegetables or milk. With 33 more nutrients, it does ask for vegetables, fish, nuts and milk.
 - The diet had a gap. With broccoli as the only vegetable, the diet is short of vitamin A. So half of its vegetables are spinach here.
 - The needs of the cells explain why vegetables, fish, nuts and milk are in the diet.
 - The needs do not explain fruit, legumes, whole grains or the limits on meat, sweet drinks and refined grains. Only sodium falls short when these change, and a salt shaker fills that.
+- The nine amino acids that the body cannot make do not change the plate. The long-life plate brings three to five times the need of each.
 - LDL cholesterol and blood pressure explain about 7 percent of the whole effect. Fiber explains about 26 percent. The two overlap, because fiber lowers LDL.
 
 So most of the effect has no cause in this model. Some of it can come from molecules that the list does not have. Some of it can be a fault of the food studies, because people who eat well also smoke less and move more.

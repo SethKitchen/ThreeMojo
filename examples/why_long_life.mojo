@@ -65,7 +65,7 @@ def _ideas() -> List[String]:
         "Fiber and potassium. Yet no cell runs short without it.",
         "Essential fats for the membranes, in place of saturated fat.",
         "Soluble fiber drains bile, so the liver takes LDL from the blood.",
-        "Omega-3 fat can steady the heart. LDL does not explain it.",
+        "DHA for the brain. LDL does not explain the effect on life.",
         "Choline for membranes. The effect on life is small.",
         "Calcium for muscle and bone. Its saturated fat raises LDL.",
         "The mill takes out the bran, and the fiber goes with it.",

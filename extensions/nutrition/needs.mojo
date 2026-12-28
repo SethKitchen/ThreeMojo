@@ -23,6 +23,8 @@ The body is the reference man of 70 kg, of the ICRP. The cell counts are
 those of Hatton and others (2023), Azevedo and others (2009) and Sender and
 others (2016). The rates of energy are those of Elia (1992). The intakes are the Dietary Reference Intakes of the National
 Academies for adults from 19 to 50.
+
+`molecules` gives the other molecules that each cell holds.
 """
 
 from extensions.humanoid.sex import MALE, Sex
@@ -38,7 +40,7 @@ from units.si import (
     Mass64,
 )
 
-comptime CELL_TYPES = 4
+comptime CELL_TYPES = 5
 """The number of kinds of cell."""
 comptime NUTRIENTS = 5
 """The number of nutrients."""
@@ -53,9 +55,9 @@ comptime BODY_WATER = 42.0
 """The water of the reference man, in kilograms."""
 comptime SWEAT_SODIUM = 0.92
 """The grams of sodium in a kilogram of sweat, at a usual 40 mmol/L."""
-comptime REST_OF_BODY = 627.0
-"""The kilocalories that the heart, the kidneys, the fat and the other
-tissues use in a day of rest."""
+comptime REST_OF_BODY = 559.5
+"""The kilocalories that the heart, the kidneys and the other tissues use in a
+day of rest."""
 
 
 @fieldwise_init
@@ -63,13 +65,13 @@ struct CellType(Equatable, ImplicitlyCopyable, Writable):
     """One kind of cell."""
 
     var value: Int
-    """The number of the kind, from 0 to 3."""
+    """The number of the kind, from 0 to 4."""
 
     def is_valid(self) -> Bool:
         """Return True if this names a kind of cell.
 
         Returns:
-            Whether the value is from 0 to 3.
+            Whether the value is from 0 to 4.
         """
         return 0 <= self.value < CELL_TYPES
 
@@ -78,6 +80,7 @@ comptime MUSCLE_FIBER = CellType(0)
 comptime NEURON = CellType(1)
 comptime RED_CELL = CellType(2)
 comptime LIVER_CELL = CellType(3)
+comptime FAT_CELL = CellType(4)
 
 
 @fieldwise_init
@@ -135,7 +138,7 @@ def require_cell_type(cell: CellType) raises:
         Error: If the kind is not valid.
     """
     if not cell.is_valid():
-        raise Error("A cell type must be one of the 4 types")
+        raise Error("A cell type must be one of the 5 types")
 
 
 def require_nutrient(nutrient: Nutrient) raises:
@@ -230,6 +233,9 @@ def cell_tissue(cell: CellType) raises -> CellTissue:
         # 90 fL for each cell, at 1.1 kg for each liter. The rate of energy
         # is that of two ATP for each glucose, and it is not in Elia's list.
         return tissue("red blood cell", 25e12, 2.475, 0.65, 0)
+    if cell == FAT_CELL:
+        # The count is the mean of Spalding and others (2008).
+        return tissue("fat cell", 5.23e10, 15, 0.20, 4.5)
     # 139 million cells for each gram of liver.
     return tissue("liver cell", 139e6 * 1800, 1.8, 0.71, 200)
 
@@ -265,6 +271,8 @@ def cell_nutrients(cell: CellType) raises -> List[Nutrient]:
         return [WATER, GLUCOSE, DHA]
     if cell == RED_CELL:
         return [WATER, GLUCOSE, AMINO_ACIDS, IRON]
+    if cell == FAT_CELL:
+        return [WATER, GLUCOSE]
     return [WATER, GLUCOSE, AMINO_ACIDS]
 
 
@@ -279,7 +287,7 @@ def cell_need(cell: CellType, nutrient: Nutrient) raises -> Need:
     - Water is the share of the daily intake that renews the water of the
       cell. The body mixes its water, so each cell renews it at one rate.
     - Glucose is the fuel. A neuron and a red cell burn glucose. A muscle
-      fiber and a liver cell also burn fat, and their number is the glucose
+      fiber, a liver cell and a fat cell also burn fat, and their number is the glucose
       with the same energy.
     - Amino acids build the protein that the cell makes in a day: the fifth
       of a muscle that is protein, at 0.05 percent in an hour; the albumin of
@@ -589,6 +597,6 @@ def excess(nutrient: Nutrient) raises -> String:
         "The body stores it as glycogen, then as fat",
         "The body burns it, and the kidneys clear more urea",
         "Above 45 mg a day the gut suffers, and stores harm the liver",
-        "The body burns it as fuel, and no limit is set",
+        "Pills above 1 g a day raise the risk of an irregular heartbeat",
     ]
     return effects[nutrient.value]

@@ -34,8 +34,6 @@ from extensions.nutrition.needs import (
     Exercise,
     IRON,
     MEASURED,
-    MUSCLE_FIBER,
-    NEURON,
     NUTRIENTS,
     Nutrient,
     RED_CELL,
@@ -63,26 +61,21 @@ from extensions.nutrition.plate import (
     long_life_foods,
 )
 from extensions.visual.overlay import CENTER, RIGHT, fill_disc, fill_rect
-from geometries.cylinder import cylinder
-from geometries.lathe import lathe
-from math.vector2 import Vector2
-from math.vector3 import Vector3
 from render.framebuffer import Color
-from std.math import cos, pi, sin, sqrt
 from tools._chemistry_figure import MUTED, TEXT, series, write_figure
 from tools._example_output import example_destination
+from tools._nutrition_cells import draw_cell
 from tools._nutrition_figure import (
-    Model,
     Page,
     amount,
     card,
     short,
 )
-from units.si import DAY64, Duration64, Length, METER, Mass64, YEAR64
+from units.si import DAY64, Duration64, Mass64, YEAR64
 
 comptime DEFAULT_OUTPUT = "out/cell-needs.png"
 comptime WIDTH = 1680
-comptime HEIGHT = 2240
+comptime HEIGHT = 2624
 comptime TOP = 146.0
 comptime LINE = 72.0
 # The left of each column.
@@ -114,122 +107,6 @@ def _mark(evidence: Evidence) -> Color:
     if evidence == MEASURED:
         return Color(120, 200, 120)
     return Color(235, 200, 90)
-
-
-def _fiber(mut model: Model) raises:
-    """Add a piece of a muscle fiber, with its stripes and nuclei."""
-    for i in range(30):
-        var dark = i % 2 == 0
-        var wide: Float32 = 0.62 if dark else 0.6
-        model.add(
-            cylinder(
-                Length(wide, METER),
-                Length(wide, METER),
-                Length(0.12, METER),
-                48,
-            ),
-            Color(176, 62, 66) if dark else Color(232, 138, 130),
-            Float32(i) * 0.12 - 1.74,
-            0,
-            0,
-            0,
-            90,
-        )
-    for i in range(4):
-        var turn = Float32(i) * 0.9 - 0.2
-        model.ball(
-            Float32(i) * 0.95 - 1.35,
-            0.56 * cos(turn),
-            0.56 * sin(turn),
-            0.17,
-            Color(96, 72, 168),
-        )
-
-
-def _neuron(mut model: Model) raises:
-    """Add a neuron with its branches and a wrapped axon."""
-    var body = Color(232, 178, 92)
-    model.ball(-0.9, 0.1, 0, 0.42, body)
-    for i in range(7):
-        var turn = Float32(i) * 0.62 + 1.25
-        var x = -0.9 + 0.95 * cos(turn)
-        var y = 0.1 + 0.95 * sin(turn)
-        var z = 0.35 * sin(Float32(i) * 2.1)
-        model.rod([Vector3(-0.9, 0.1, 0), Vector3(x, y, z)], 0.075, body)
-        for side in [-1, 1]:
-            var end = turn + 0.38 * Float32(side)
-            model.rod(
-                [
-                    Vector3(x, y, z),
-                    Vector3(
-                        -0.9 + 1.45 * cos(end), 0.1 + 1.45 * sin(end), z * 1.6
-                    ),
-                ],
-                0.04,
-                body,
-            )
-    model.rod([Vector3(-0.6, 0.05, 0), Vector3(2.0, -0.3, 0)], 0.06, body)
-    for i in range(4):
-        var x = Float32(i) * 0.52 - 0.15
-        model.rod(
-            [
-                Vector3(x, -0.01 - (x + 0.15) * 0.135, 0),
-                Vector3(x + 0.3, -0.05 - (x + 0.15) * 0.135, 0),
-            ],
-            0.13,
-            Color(176, 196, 226),
-        )
-    for side in [-1, 0, 1]:
-        model.rod(
-            [
-                Vector3(2.0, -0.3, 0),
-                Vector3(2.35, -0.3 + 0.3 * Float32(side), 0),
-            ],
-            0.045,
-            body,
-        )
-
-
-def _red_cells(mut model: Model) raises:
-    """Add three red cells, in the shape that Evans and Fung measured."""
-    var profile = List[Vector2]()
-    for i in range(41):
-        # From the center of the lower face, around the rim, to the center
-        # of the upper one. The radius is 3.91 micrometers.
-        var turn = Float32(i) / 40 * Float32(pi) - Float32(pi) / 2
-        var r = max(cos(turn), 0.0)
-        var half = (
-            0.5 * abs(sin(turn)) * (0.81 + 7.83 * r * r - 4.39 * r * r * r * r)
-        ) / 3.91
-        var side: Float32 = -0.95 if i < 20 else 0.95
-        profile.append(Vector2(r * 0.95, half * side))
-    var red = Color(198, 40, 44)
-    model.add(lathe(profile, 48), red, -0.75, 0.3, 0, 62, 18)
-    model.add(lathe(profile, 48), red, 1.0, 0.45, -0.6, 25, -35)
-    model.add(lathe(profile, 48), red, 0.35, -0.65, 0.5, 80, -12)
-
-
-def _liver_cell(mut model: Model) raises:
-    """Add a liver cell, cut open to show the nucleus and the fuel."""
-    model.ball(0.05, 0.05, 0, 0.42, Color(96, 72, 168))
-    for i in range(16):
-        var height = Float32(i) / 15 * 1.6 - 0.8
-        var turn = Float32(i) * 2.4
-        var radius = sqrt(1 - height * height) * 0.82
-        var x = radius * cos(turn)
-        var z = radius * sin(turn)
-        if i % 3 == 0:
-            model.ball(x, height, z, 0.13, Color(244, 214, 110))
-        else:
-            model.rod(
-                [
-                    Vector3(x - 0.1, height, z),
-                    Vector3(x + 0.1, height + 0.08, z),
-                ],
-                0.075,
-                Color(226, 110, 60),
-            )
-    model.ball(0, 0, 0, 1.15, Color(196, 128, 96), 0.3)
 
 
 def _times(count: Float64) -> String:
@@ -277,24 +154,11 @@ def _cell_card(
 ) raises -> Float64:
     """Draw the card of a cell, and return the top of the next."""
     var nutrients = cell_nutrients(cell)
-    var tall = LINE * Float64(len(nutrients)) + 10
+    var tall = max(LINE * Float64(len(nutrients)) + 10, 200.0)
     card(page, 24, top, Float64(WIDTH) - 24, top + tall)
     var tissue = cell_tissue(cell)
-    var model = Model()
-    var eye = Vector3(1, 1.2, 4.8)
-    if cell == MUSCLE_FIBER:
-        _fiber(model)
-        eye = Vector3(2.6, 2.2, 6.6)
-    elif cell == NEURON:
-        _neuron(model)
-        eye = Vector3(0.4, 0.6, 7.2)
-    elif cell == RED_CELL:
-        _red_cells(model)
-        eye = Vector3(0, 0.5, 6.4)
-    else:
-        _liver_cell(model)
     var middle = top + tall / 2
-    model.draw(page, 30, Int(middle) - 104, 194, 148, eye)
+    draw_cell(page, cell, 30, Int(middle) - 104, 194, 148)
     page.write(tissue.name, 127, middle + 68, 21, TEXT, CENTER)
     page.write(
         String("× ", _times(tissue.count)), 127, middle + 90, 17, MUTED, CENTER
@@ -363,8 +227,9 @@ def _short_name(food: Food) raises -> String:
 
 
 def _small_needs(mut page: Page, plate: Plate, base: Float64) raises:
-    """Write the vitamins, minerals and fats, with the plate's share."""
-    page.write("And 24 things that all the cells share", 24, base, 26)
+    """Write the vitamins, minerals, fats and amino acids, with the plate's share.
+    """
+    page.write("And 33 things that all the cells share", 24, base, 26)
     page.write(
         (
             "In a day for a man. In brackets: how much the longest-life plate"
@@ -382,7 +247,8 @@ def _small_needs(mut page: Page, plate: Plate, base: Float64) raises:
         var left = 24 + Float64(i % 4) * (wide + 10)
         var y = base + 14 + Float64(i // 4) * 58
         card(page, left, y, left + wide, y + 52)
-        page.write(need.name, left + 14, y + 22, 18)
+        var size = 18.0 if need.name.byte_length() < 21 else 16.0
+        page.write(need.name, left + 14, y + 22, size)
         page.write(
             String(
                 short(need.least),
@@ -409,7 +275,7 @@ def _plates(
     page.write("The foods that meet those needs", 24, base, 26)
     page.write(
         (
-            "A solver picks the masses, and all 24 nutrients above are met in"
+            "A solver picks the masses, and all 33 nutrients above are met in"
             " each row. Portions are in brackets."
         ),
         510,
@@ -515,7 +381,7 @@ def main() raises:
             "Closest to the longest life, hard day",
         ],
         plates,
-        top + 734,
+        top + 908,
     )
     var red = cell_tissue(RED_CELL).count / (120 * 86400)
     var years = years_gained(
@@ -535,7 +401,7 @@ def main() raises:
             ),
         ),
         24,
-        top + 1044,
+        top + 1218,
         18,
     )
     page.write(
@@ -548,7 +414,7 @@ def main() raises:
             ),
         ),
         24,
-        top + 1068,
+        top + 1242,
         18,
     )
     write_figure(page.frame, destination)

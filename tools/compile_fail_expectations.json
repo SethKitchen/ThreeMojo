@@ -457,6 +457,16 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_cell_molecule_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 30,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Molecule'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_cell_type_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -1841,6 +1851,16 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_food_harm_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 22,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Harm'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_food_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -2579,6 +2599,16 @@
       "candidate not viable: missing required argument: 'move'",
       "candidate not viable: value passed to 'key' cannot be converted from 'IntLiteral[113]' to 'Key'"
     ]
+  },
+  "tests/compile_fail/a_kind_of_proof_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 24,
+        "line": 12,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Proof'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_kit_kind_is_not_a_bare_int.mojo": {
     "errors": [

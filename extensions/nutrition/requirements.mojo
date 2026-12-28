@@ -3,12 +3,13 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""The vitamins, minerals and fats that a day of food must bring, and why.
+"""The vitamins, minerals, fats and amino acids that food must bring, and why.
 
 `requirement` gives the amount for a man, the limit and the job of each in a
 cell. `food_content` gives how much of it a food holds. Biotin, iodine,
 chromium and molybdenum are not here, because the food database does not list
-them.
+them. It has no amino acids for the two breads, the frankfurter and the cola,
+so those count as zero, and a plate has more than this module says.
 
 The amounts are the Dietary Reference Intakes of the National Academies, with
 the 2019 value for potassium. The contents are those of the USDA National
@@ -18,7 +19,7 @@ Nutrient Database for Standard Reference, release 28.
 from extensions.nutrition.digestion import FOODS, Food, require_known_food
 from std.math import inf
 
-comptime MICRONUTRIENTS = 24
+comptime MICRONUTRIENTS = 33
 """The number of micronutrients."""
 
 
@@ -27,13 +28,13 @@ struct Micronutrient(Equatable, ImplicitlyCopyable, Writable):
     """One thing that the body needs beside fuel, protein, iron and water."""
 
     var value: Int
-    """The number of the micronutrient, from 0 to 23."""
+    """The number of the micronutrient, from 0 to 32."""
 
     def is_valid(self) -> Bool:
         """Return True if this names a micronutrient.
 
         Returns:
-            Whether the value is from 0 to 23.
+            Whether the value is from 0 to 32.
         """
         return 0 <= self.value < MICRONUTRIENTS
 
@@ -62,6 +63,15 @@ comptime VITAMIN_E = Micronutrient(20)
 comptime VITAMIN_K = Micronutrient(21)
 comptime VITAMIN_D3 = Micronutrient(22)
 comptime ESSENTIAL_FATS = Micronutrient(23)
+comptime TRYPTOPHAN = Micronutrient(24)
+comptime THREONINE = Micronutrient(25)
+comptime ISOLEUCINE = Micronutrient(26)
+comptime LEUCINE = Micronutrient(27)
+comptime LYSINE = Micronutrient(28)
+comptime SULFUR_AMINOS = Micronutrient(29)
+comptime AROMATIC_AMINOS = Micronutrient(30)
+comptime VALINE = Micronutrient(31)
+comptime HISTIDINE = Micronutrient(32)
 
 
 @fieldwise_init
@@ -90,7 +100,7 @@ def require_micronutrient(micronutrient: Micronutrient) raises:
         Error: If the micronutrient is not valid.
     """
     if not micronutrient.is_valid():
-        raise Error("A micronutrient must be one of the 24 micronutrients")
+        raise Error("A micronutrient must be one of the 33 micronutrients")
 
 
 def all_micronutrients() -> List[Micronutrient]:
@@ -124,6 +134,15 @@ def all_micronutrients() -> List[Micronutrient]:
         VITAMIN_K,
         VITAMIN_D3,
         ESSENTIAL_FATS,
+        TRYPTOPHAN,
+        THREONINE,
+        ISOLEUCINE,
+        LEUCINE,
+        LYSINE,
+        SULFUR_AMINOS,
+        AROMATIC_AMINOS,
+        VALINE,
+        HISTIDINE,
     ]
 
 
@@ -165,6 +184,15 @@ def requirement(micronutrient: Micronutrient) raises -> Requirement:
         "vitamin K",
         "vitamin D",
         "essential fats",
+        "tryptophan",
+        "threonine",
+        "isoleucine",
+        "leucine",
+        "lysine",
+        "methionine, cysteine",
+        "phenylalanine, tyrosine",
+        "valine",
+        "histidine",
     ]
     var jobs: List[String] = [
         "feeds the microbes of the colon",
@@ -191,6 +219,15 @@ def requirement(micronutrient: Micronutrient) raises -> Requirement:
         "finishes the proteins that clot blood",
         "lets the gut take in calcium",
         "build membranes, and no cell can make them",
+        "becomes serotonin and NAD",
+        "builds the mucus of the gut",
+        "builds protein, and burns in muscle",
+        "tells muscle to build protein",
+        "ties collagen, and becomes carnitine",
+        "start proteins, and make glutathione",
+        "become dopamine and adrenaline",
+        "builds protein, and burns in muscle",
+        "holds the iron of hemoglobin",
     ]
     var units: List[String] = [
         "g",
@@ -217,6 +254,15 @@ def requirement(micronutrient: Micronutrient) raises -> Requirement:
         "µg",
         "µg",
         "g",
+        "mg",
+        "mg",
+        "mg",
+        "mg",
+        "mg",
+        "mg",
+        "mg",
+        "mg",
+        "mg",
     ]
     var least: List[Float64] = [
         38,
@@ -243,6 +289,15 @@ def requirement(micronutrient: Micronutrient) raises -> Requirement:
         120,
         15,
         18.6,
+        280,
+        1050,
+        1400,
+        2730,
+        2100,
+        1050,
+        1750,
+        1820,
+        700,
     ]
     # A zero is no limit.
     var most: List[Float64] = [
@@ -269,6 +324,15 @@ def requirement(micronutrient: Micronutrient) raises -> Requirement:
         0,
         0,
         100,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
     ]
     var i = micronutrient.value
@@ -327,6 +391,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         482.9,
         0,
         0.165,
+        39,
+        122,
+        147,
+        223,
+        174,
+        88,
+        237,
+        161,
+        64,
         2.6,
         47,
         21,
@@ -351,6 +424,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         101.6,
         0,
         0.038,
+        33,
+        88,
+        79,
+        129,
+        135,
+        66,
+        167,
+        125,
+        59,
         2.4,
         6,
         5,
@@ -375,6 +457,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         2.2,
         0,
         0.051,
+        1,
+        6,
+        6,
+        13,
+        12,
+        2,
+        7,
+        12,
+        5,
         7.9,
         19,
         36,
@@ -399,6 +490,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         1.7,
         0,
         0.175,
+        81,
+        323,
+        390,
+        654,
+        630,
+        195,
+        686,
+        448,
+        254,
         6,
         161,
         75,
@@ -424,6 +524,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0,
         1.592,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         15,
         37,
         256,
@@ -447,6 +556,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0.1,
         9.4,
         3.256,
+        285,
+        1115,
+        1172,
+        2067,
+        2336,
+        1026,
+        1852,
+        1310,
+        749,
         6.7,
         98,
         158,
@@ -471,6 +589,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         2.7,
         0,
         47.174,
+        170,
+        596,
+        625,
+        1170,
+        424,
+        444,
+        1117,
+        753,
+        391,
         0,
         113,
         10,
@@ -495,6 +622,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0.3,
         1.3,
         0.195,
+        40,
+        134,
+        163,
+        299,
+        264,
+        102,
+        322,
+        206,
+        95,
         0,
         15,
         29,
@@ -519,6 +655,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0.3,
         0.1,
         0.77,
+        362,
+        1310,
+        1638,
+        2328,
+        2635,
+        1256,
+        2278,
+        1539,
+        963,
         0,
         56,
         12,
@@ -543,6 +688,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0.3,
         2,
         1.911,
+        167,
+        556,
+        671,
+        1086,
+        912,
+        652,
+        1179,
+        858,
+        309,
         0,
         1,
         0,
@@ -567,6 +721,24 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         60.2,
         0,
         10.523,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,
@@ -616,6 +788,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0,
         1.602,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         24,
         20,
         194,
@@ -639,6 +820,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         1.6,
         0,
         0.517,
+        131,
+        996,
+        1138,
+        2007,
+        2131,
+        927,
+        1796,
+        1264,
+        836,
         0,
         12,
         9,
@@ -664,6 +854,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0.9,
         0.765,
         0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         1,
         0,
         9,
@@ -681,6 +880,15 @@ def food_content(food: Food, micronutrient: Micronutrient) raises -> Float64:
         0,
         0,
         0.3,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
         0,
         0,
         0,

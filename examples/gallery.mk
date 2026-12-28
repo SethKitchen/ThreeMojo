@@ -330,8 +330,12 @@ $(call gallery,incidence,incidence)
 $(call gallery,longevity,longevity)
 # The growth of three gut microbes on fiber, at each trade-off.
 $(call gallery,gut-community,gut_community)
-# What one cell of four kinds needs in a day, and the foods that bring it.
+# What one cell of five kinds needs in a day, and the foods that bring it.
 $(call gallery,cell-needs,cell_needs)
+# The 40 molecules that one cell of five kinds holds.
+$(call gallery,cell-molecules,cell_molecules)
+# What too much of a food does, and how an artery hides its plaque.
+$(call gallery,too-much,too_much)
 # Where every gram of 10 g of spinach goes.
 $(call gallery,food-fate,food_fate)
 # Why ten markers are in the blood, and what a new diet does to them.

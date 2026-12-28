@@ -1420,6 +1420,11 @@ of its Table 1, S2 Table and S3 Table.
 USDA National Nutrient Database for Standard Reference, release 28 (2015), of
 the Agricultural Research Service. It is in the public domain.
 
+`extensions/nutrition/molecules.mojo`, `extensions/nutrition/harm.mojo` and
+the amino acids in `extensions/nutrition/requirements.mojo` hold values of the
+later release, USDA SR Legacy (April 2018), from FoodData Central. It is in the
+public domain too.
+
 ## United States life tables
 
 `extensions/nutrition/life_table.mojo` holds the probabilities of death of

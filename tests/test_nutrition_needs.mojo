@@ -257,8 +257,8 @@ def test_needs_refuse_bad_input() raises:
     assert_false(CellType(-1).is_valid())
     assert_false(Nutrient(-1).is_valid())
     assert_false(Evidence(-1).is_valid())
-    with assert_raises(contains="one of the 4 types"):
-        _ = cell_tissue(CellType(4))
+    with assert_raises(contains="one of the 5 types"):
+        _ = cell_tissue(CellType(CELL_TYPES))
     with assert_raises(contains="one of the 5 nutrients"):
         _ = shortage(Nutrient(5))
     with assert_raises(contains="measured or derived"):
@@ -297,7 +297,7 @@ def test_the_requirements_have_a_job_and_a_range() raises:
     assert_equal(food_content(BROCCOLI, VITAMIN_C), 89.2)
     assert_equal(food_content(SALMON, VITAMIN_D3), 9.4)
     assert_false(Micronutrient(-1).is_valid())
-    with assert_raises(contains="24 micronutrients"):
+    with assert_raises(contains="33 micronutrients"):
         _ = requirement(Micronutrient(MICRONUTRIENTS))
     with assert_raises(contains="one of the 16 foods"):
         _ = food_content(Food(-1), VITAMIN_C)
@@ -377,7 +377,7 @@ def test_an_empty_plate_brings_nothing() raises:
     assert_equal(plate.brings().energy.value, 0)
     assert_equal(plate.content(VITAMIN_C), 0)
     assert_equal(len(plate.shortages()), MICRONUTRIENTS)
-    with assert_raises(contains="24 micronutrients"):
+    with assert_raises(contains="33 micronutrients"):
         _ = plate.content(Micronutrient(-1))
 
 
