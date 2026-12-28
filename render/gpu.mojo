@@ -298,8 +298,11 @@ from materials.material import (
 )
 from materials.mesh_sss_node_material import (
     scatters,
+    THICKNESS_OUTPUTS,
+    default_thickness,
     subsurface_diffuse,
-    thickness_of,
+    thickness_from,
+    thickness_output,
 )
 from materials.volume_node_material import RayLights, volumetric_light
 from render.cube_texture import (
@@ -1635,13 +1638,56 @@ def _arriving[
     pz: Float32,
     receives: Bool = True,
     shape: R = Unshaped(),
-) -> Vector3:
-    """Return the light reaching a surface at (px, py, pz) facing (nx, ny, nz).
+    toon: Bool = False,
+    start: Int = 0,
+    tones: Int = 0,
+    steps: SurfaceSteps = SurfaceSteps(),
+    shiny: Bool = False,
+    specular: Vector3 = Vector3(0, 0, 0),
+    shininess: Float32 = 0,
+) -> Tuple[Vector3, Vector3]:
+    """Return the light reaching a surface at (px, py, pz) facing (nx, ny, nz),
+    and the highlight a `PHONG` surface sends toward the camera.
 
-    The device counterpart of `Lighting.intensity_at`, and held to the same
-    answer by the parity tests. A `Vector3` only because the kernel has no
-    color type; the three components are red, green and blue.
+    The device counterpart of `Lighting.intensity_at`, of `Lighting.toon_at`
+    and of `Lighting.specular_at`, and held to the same answers by the parity
+    tests. A `Vector3` only because the kernel has no color type; the three
+    components are red, green and blue.
+
+    One loop serves all three, so a light's shadow is read and shaped once.
+    Metal inlines every call, so a function for each sum copied the node
+    interpreter into the kernel once more; see `_light_slot`.
+
+    Under `toon` every cosine a light makes is read off the ramp at `start`
+    instead of used directly, and never clamped at zero, so a lamp behind the
+    surface still lights it to the ramp's left end. The ambient term and the
+    hemisphere lights are not stepped, because three.js reflects those
+    through `RE_IndirectDiffuse`. `steps` is the surface at the fragment's
+    pixel and the two beside it, which the fallback ramp's edge is
+    antialiased over, by the host's own two width functions.
+
+    The highlight is zero unless `shiny`. The ambient and hemisphere terms
+    are not in it: neither has a direction, so neither makes a highlight.
     """
+    # One fixed direction under a parallel projection, and the way to the
+    # camera's position under a converging one: the host's own function.
+    var toward_eye = toward_eye_at(
+        Vector3(
+            lights[unsafe_offset=LIGHTS_EYE],
+            lights[unsafe_offset=LIGHTS_EYE + 1],
+            lights[unsafe_offset=LIGHTS_EYE + 2],
+        ),
+        Vector3(
+            lights[unsafe_offset=LIGHTS_TOWARD],
+            lights[unsafe_offset=LIGHTS_TOWARD + 1],
+            lights[unsafe_offset=LIGHTS_TOWARD + 2],
+        ),
+        Vector3(px, py, pz),
+    )
+    var shines = shiny and toward_eye.length() != 0
+    var shine_r = Float32(0)
+    var shine_g = Float32(0)
+    var shine_b = Float32(0)
     var base = _ambient_at(lights, nx, ny, nz, px, py, pz)
     var red = base.x
     var green = base.y
@@ -1683,33 +1729,29 @@ def _arriving[
             green += lift_g
             blue += lift_b
             continue
-        var weight = Float32(0)
+        var place = Vector3(
+            lights[unsafe_offset=at],
+            lights[unsafe_offset=at + 1],
+            lights[unsafe_offset=at + 2],
+        )
+        # The way to the light: a directional light's own direction, and not
+        # yet a unit vector for the others.
+        var toward = place
+        var lambert: Float32
+        var fading = Float32(1)
+        var rim = Float32(1)
         if kind == _DIRECTIONAL:
-            var lambert = (
-                nx * lights[unsafe_offset=at]
-                + ny * lights[unsafe_offset=at + 1]
-                + nz * lights[unsafe_offset=at + 2]
-            )
-            if lambert <= 0:
-                continue
-            weight = lambert
+            lambert = nx * place.x + ny * place.y + nz * place.z
         else:
-            var ray = light_vector(
-                Vector3(
-                    lights[unsafe_offset=at],
-                    lights[unsafe_offset=at + 1],
-                    lights[unsafe_offset=at + 2],
-                ),
-                Vector3(px, py, pz),
-            )
-            var dx = ray[0].x
-            var dy = ray[0].y
-            var dz = ray[0].z
+            var ray = light_vector(place, Vector3(px, py, pz))
+            toward = ray[0]
+            var dx = toward.x
+            var dy = toward.y
+            var dz = toward.z
             var distance = ray[1]
             var direction_length = ray[2]
             if distance == 0:
                 continue
-            var rim = Float32(1)
             if kind == _SPOT:
                 # The cosine of the angle off the cone's axis, and from it
                 # how far inside the cone this is -- the host's arithmetic,
@@ -1730,25 +1772,38 @@ def _arriving[
                 )
                 if rim <= 0:
                     continue
-            var lambert = (nx * dx + ny * dy + nz * dz) / direction_length
-            if lambert <= 0:
-                continue
+            lambert = (nx * dx + ny * dy + nz * dz) / direction_length
             if kind == _POINT:
-                weight = lambert * falloff(
+                fading = falloff(
                     distance,
                     lights[unsafe_offset=at + 6],
                     lights[unsafe_offset=at + 7],
                 )
             else:
-                weight = (
-                    lambert
-                    * rim
-                    * falloff(
-                        distance,
-                        lights[unsafe_offset=at + 9],
-                        lights[unsafe_offset=at + 10],
-                    )
+                fading = falloff(
+                    distance,
+                    lights[unsafe_offset=at + 9],
+                    lights[unsafe_offset=at + 10],
                 )
+        # Two tests and not an `else`: with an `else`, Apple's compiler built
+        # a kernel that shaded a toon surface as a Lambert one, from AIR that
+        # was right. See "Kernel size on Metal" in the GPU backend's page.
+        if lambert <= 0 and not toon:
+            continue
+        if toon:
+            var cosine = lambert
+            var width: Float32
+            if kind == _DIRECTIONAL:
+                width = toon_width_along(steps, place)
+            else:
+                width = toon_width_toward(steps, place, toon_coord(cosine))
+            lambert = _toon_tone(texels, start, tones, cosine, width)
+        # The host's arithmetic, in its order.
+        var weight = lambert
+        if kind == _POINT:
+            weight = lambert * fading
+        elif kind == _SPOT:
+            weight = lambert * rim * fading
         var through = _light_through(
             lights,
             kind,
@@ -1758,6 +1813,9 @@ def _arriving[
             Vector3(nx, ny, nz),
             shape,
         )
+        var sent_r: Float32
+        var sent_g: Float32
+        var sent_b: Float32
         if kind == _SPOT:
             var tint = _spot_tint(
                 lights,
@@ -1768,17 +1826,36 @@ def _arriving[
                 Vector3(px, py, pz),
                 Vector3(nx, ny, nz),
             )
-            red += lights[unsafe_offset=at + 6] * tint.x * (weight * through.x)
-            green += (
+            sent_r = (
+                lights[unsafe_offset=at + 6] * tint.x * (weight * through.x)
+            )
+            sent_g = (
                 lights[unsafe_offset=at + 7] * tint.y * (weight * through.y)
             )
-            blue += lights[unsafe_offset=at + 8] * tint.z * (weight * through.z)
+            sent_b = (
+                lights[unsafe_offset=at + 8] * tint.z * (weight * through.z)
+            )
         else:
-            red += lights[unsafe_offset=at + 3] * (weight * through.x)
-            green += lights[unsafe_offset=at + 4] * (weight * through.y)
-            blue += lights[unsafe_offset=at + 5] * (weight * through.z)
+            sent_r = lights[unsafe_offset=at + 3] * (weight * through.x)
+            sent_g = lights[unsafe_offset=at + 4] * (weight * through.y)
+            sent_b = lights[unsafe_offset=at + 5] * (weight * through.z)
+        red += sent_r
+        green += sent_g
+        blue += sent_b
+        if shines:
+            if kind != _DIRECTIONAL:
+                toward.normalize()
+            var share = blinn_phong(
+                toward, toward_eye, Vector3(nx, ny, nz), specular, shininess
+            )
+            shine_r += sent_r * share.x
+            shine_g += sent_g * share.y
+            shine_b += sent_b * share.z
     var scale = lights[unsafe_offset=LIGHTS_SCALE]
-    return Vector3(red * scale, green * scale, blue * scale)
+    return (
+        Vector3(red * scale, green * scale, blue * scale),
+        Vector3(shine_r * scale, shine_g * scale, shine_b * scale),
+    )
 
 
 def _toon_tone(
@@ -1815,370 +1892,6 @@ def _toon_tone(
         Float32(texels[unsafe_offset=start + toon_index(coord, tones) * 4])
         / 255
     )
-
-
-def _toon_arriving[
-    R: ShadowShape = Unshaped
-](
-    lights: DevicePointer[Float32],
-    count: Int,
-    points: Int,
-    hemispheres: Int,
-    spots: Int,
-    texels: DevicePointer[UInt8],
-    ramp: DevicePointer[Float32],
-    table: DevicePointer[Int32],
-    start: Int,
-    tones: Int,
-    nx: Float32,
-    ny: Float32,
-    nz: Float32,
-    px: Float32,
-    py: Float32,
-    pz: Float32,
-    receives: Bool = True,
-    shape: R = Unshaped(),
-    steps: SurfaceSteps = SurfaceSteps(),
-) -> Vector3:
-    """Return the light reaching a `TOON` surface at (px, py, pz).
-
-    The device counterpart of `Lighting.toon_at`, and held to the same
-    answer by the parity tests. Every cosine a light makes is read off the
-    ramp instead of used directly, and never clamped at zero, so a lamp
-    behind the surface still lights it to the ramp's left end. The ambient
-    term and the hemisphere lights are not stepped, because three.js
-    reflects those through `RE_IndirectDiffuse`. `steps` is the surface at
-    the fragment's pixel and the two beside it, which the fallback ramp's
-    edge is antialiased over, by the host's own two width functions.
-    """
-    var base = _ambient_at(lights, nx, ny, nz, px, py, pz)
-    var red = base.x
-    var green = base.y
-    var blue = base.z
-    # Every light in one loop, in the host's order; see `_light_slot`.
-    for slot in range(count + points + hemispheres + spots):
-        var found = _light_slot(slot, count, points, hemispheres)
-        var kind = found[0]
-        var at = found[1]
-        if kind == _SKY:
-            # How far the surface is turned toward the sky, then ground to
-            # sky by that weight, exactly as `Lighting.intensity_at` mixes
-            # them.
-            var weight = (
-                0.5
-                * (
-                    nx * lights[unsafe_offset=at]
-                    + ny * lights[unsafe_offset=at + 1]
-                    + nz * lights[unsafe_offset=at + 2]
-                )
-                + 0.5
-            )
-            var lift_r = (
-                lights[unsafe_offset=at + 6]
-                + (lights[unsafe_offset=at + 3] - lights[unsafe_offset=at + 6])
-                * weight
-            )
-            var lift_g = (
-                lights[unsafe_offset=at + 7]
-                + (lights[unsafe_offset=at + 4] - lights[unsafe_offset=at + 7])
-                * weight
-            )
-            var lift_b = (
-                lights[unsafe_offset=at + 8]
-                + (lights[unsafe_offset=at + 5] - lights[unsafe_offset=at + 8])
-                * weight
-            )
-            red += lift_r
-            green += lift_g
-            blue += lift_b
-            continue
-        var weight = Float32(0)
-        if kind == _DIRECTIONAL:
-            var lambert = _toon_tone(
-                texels,
-                start,
-                tones,
-                nx * lights[unsafe_offset=at]
-                + ny * lights[unsafe_offset=at + 1]
-                + nz * lights[unsafe_offset=at + 2],
-                toon_width_along(
-                    steps,
-                    Vector3(
-                        lights[unsafe_offset=at],
-                        lights[unsafe_offset=at + 1],
-                        lights[unsafe_offset=at + 2],
-                    ),
-                ),
-            )
-            weight = lambert
-        else:
-            var ray = light_vector(
-                Vector3(
-                    lights[unsafe_offset=at],
-                    lights[unsafe_offset=at + 1],
-                    lights[unsafe_offset=at + 2],
-                ),
-                Vector3(px, py, pz),
-            )
-            var dx = ray[0].x
-            var dy = ray[0].y
-            var dz = ray[0].z
-            var distance = ray[1]
-            var direction_length = ray[2]
-            if distance == 0:
-                continue
-            var rim = Float32(1)
-            if kind == _SPOT:
-                # The cosine of the angle off the cone's axis, and from it
-                # how far inside the cone this is -- the host's arithmetic,
-                # in its order.
-                var angle_cos = (
-                    dx * lights[unsafe_offset=at + 3]
-                    + dy * lights[unsafe_offset=at + 4]
-                    + dz * lights[unsafe_offset=at + 5]
-                ) / direction_length
-                rim = _spot_attenuation(
-                    lights,
-                    texels,
-                    ramp,
-                    table,
-                    at,
-                    angle_cos,
-                    Vector3(px, py, pz),
-                )
-                if rim <= 0:
-                    continue
-            var cosine = (nx * dx + ny * dy + nz * dz) / direction_length
-            var lambert = _toon_tone(
-                texels,
-                start,
-                tones,
-                cosine,
-                toon_width_toward(
-                    steps,
-                    Vector3(
-                        lights[unsafe_offset=at],
-                        lights[unsafe_offset=at + 1],
-                        lights[unsafe_offset=at + 2],
-                    ),
-                    toon_coord(cosine),
-                ),
-            )
-            if kind == _POINT:
-                weight = lambert * falloff(
-                    distance,
-                    lights[unsafe_offset=at + 6],
-                    lights[unsafe_offset=at + 7],
-                )
-            else:
-                weight = (
-                    lambert
-                    * rim
-                    * falloff(
-                        distance,
-                        lights[unsafe_offset=at + 9],
-                        lights[unsafe_offset=at + 10],
-                    )
-                )
-        var through = _light_through(
-            lights,
-            kind,
-            at,
-            receives,
-            Vector3(px, py, pz),
-            Vector3(nx, ny, nz),
-            shape,
-        )
-        if kind == _SPOT:
-            var tint = _spot_tint(
-                lights,
-                texels,
-                ramp,
-                table,
-                at + 14,
-                Vector3(px, py, pz),
-                Vector3(nx, ny, nz),
-            )
-            red += lights[unsafe_offset=at + 6] * tint.x * (weight * through.x)
-            green += (
-                lights[unsafe_offset=at + 7] * tint.y * (weight * through.y)
-            )
-            blue += lights[unsafe_offset=at + 8] * tint.z * (weight * through.z)
-        else:
-            red += lights[unsafe_offset=at + 3] * (weight * through.x)
-            green += lights[unsafe_offset=at + 4] * (weight * through.y)
-            blue += lights[unsafe_offset=at + 5] * (weight * through.z)
-    var scale = lights[unsafe_offset=LIGHTS_SCALE]
-    return Vector3(red * scale, green * scale, blue * scale)
-
-
-def _highlight[
-    R: ShadowShape = Unshaped
-](
-    lights: DevicePointer[Float32],
-    texels: DevicePointer[UInt8],
-    ramp: DevicePointer[Float32],
-    table: DevicePointer[Int32],
-    count: Int,
-    points: Int,
-    hemispheres: Int,
-    spots: Int,
-    nx: Float32,
-    ny: Float32,
-    nz: Float32,
-    px: Float32,
-    py: Float32,
-    pz: Float32,
-    specular: Vector3,
-    shininess: Float32,
-    receives: Bool = True,
-    shape: R = Unshaped(),
-) -> Vector3:
-    """Return the highlight a `PHONG` surface sends toward the camera.
-
-    The device counterpart of `Lighting.specular_at`, held to the same
-    answer by the parity tests and summing the kinds in the same order.
-    The ambient and hemisphere terms are absent from both: neither has a
-    direction, so neither makes a highlight.
-    """
-    # One fixed direction under a parallel projection, and the way to the
-    # camera's position under a converging one: the host's own function.
-    var toward_eye = toward_eye_at(
-        Vector3(
-            lights[unsafe_offset=LIGHTS_EYE],
-            lights[unsafe_offset=LIGHTS_EYE + 1],
-            lights[unsafe_offset=LIGHTS_EYE + 2],
-        ),
-        Vector3(
-            lights[unsafe_offset=LIGHTS_TOWARD],
-            lights[unsafe_offset=LIGHTS_TOWARD + 1],
-            lights[unsafe_offset=LIGHTS_TOWARD + 2],
-        ),
-        Vector3(px, py, pz),
-    )
-    if toward_eye.length() == 0:
-        return Vector3(0, 0, 0)
-    var normal = Vector3(nx, ny, nz)
-    var red = Float32(0)
-    var green = Float32(0)
-    var blue = Float32(0)
-    # Every light in one loop, in the host's order; see `_light_slot`. The
-    # hemisphere lights make no highlight.
-    for slot in range(count + points + hemispheres + spots):
-        var found = _light_slot(slot, count, points, hemispheres)
-        var kind = found[0]
-        var at = found[1]
-        if kind == _SKY:
-            continue
-        var toward: Vector3
-        var distance = Float32(0)
-        var direction_length = Float32(1)
-        var rim = Float32(1)
-        if kind == _DIRECTIONAL:
-            toward = Vector3(
-                lights[unsafe_offset=at],
-                lights[unsafe_offset=at + 1],
-                lights[unsafe_offset=at + 2],
-            )
-        else:
-            var ray = light_vector(
-                Vector3(
-                    lights[unsafe_offset=at],
-                    lights[unsafe_offset=at + 1],
-                    lights[unsafe_offset=at + 2],
-                ),
-                Vector3(px, py, pz),
-            )
-            toward = ray[0]
-            distance = ray[1]
-            direction_length = ray[2]
-            if distance == 0:
-                continue
-            if kind == _SPOT:
-                var angle_cos = (
-                    toward.x * lights[unsafe_offset=at + 3]
-                    + toward.y * lights[unsafe_offset=at + 4]
-                    + toward.z * lights[unsafe_offset=at + 5]
-                ) / direction_length
-                rim = _spot_attenuation(
-                    lights,
-                    texels,
-                    ramp,
-                    table,
-                    at,
-                    angle_cos,
-                    Vector3(px, py, pz),
-                )
-                if rim <= 0:
-                    continue
-        var weight: Float32
-        if kind == _DIRECTIONAL:
-            var lambert = normal.dot(toward)
-            if lambert <= 0:
-                continue
-            weight = lambert
-        else:
-            var lambert = normal.dot(toward) / direction_length
-            if lambert <= 0:
-                continue
-            if kind == _POINT:
-                weight = lambert * falloff(
-                    distance,
-                    lights[unsafe_offset=at + 6],
-                    lights[unsafe_offset=at + 7],
-                )
-            else:
-                weight = (
-                    lambert
-                    * rim
-                    * falloff(
-                        distance,
-                        lights[unsafe_offset=at + 9],
-                        lights[unsafe_offset=at + 10],
-                    )
-                )
-        var through = _light_through(
-            lights, kind, at, receives, Vector3(px, py, pz), normal, shape
-        )
-        if kind != _DIRECTIONAL:
-            toward.normalize()
-        var sent = blinn_phong(toward, toward_eye, normal, specular, shininess)
-        if kind == _SPOT:
-            var tint = _spot_tint(
-                lights,
-                texels,
-                ramp,
-                table,
-                at + 14,
-                Vector3(px, py, pz),
-                normal,
-            )
-            red += (
-                lights[unsafe_offset=at + 6]
-                * tint.x
-                * (weight * through.x)
-                * sent.x
-            )
-            green += (
-                lights[unsafe_offset=at + 7]
-                * tint.y
-                * (weight * through.y)
-                * sent.y
-            )
-            blue += (
-                lights[unsafe_offset=at + 8]
-                * tint.z
-                * (weight * through.z)
-                * sent.z
-            )
-        else:
-            red += lights[unsafe_offset=at + 3] * (weight * through.x) * sent.x
-            green += (
-                lights[unsafe_offset=at + 4] * (weight * through.y) * sent.y
-            )
-            blue += lights[unsafe_offset=at + 5] * (weight * through.z) * sent.z
-    var scale = lights[unsafe_offset=LIGHTS_SCALE]
-    return Vector3(red * scale, green * scale, blue * scale)
 
 
 def _scattered[
@@ -3587,37 +3300,38 @@ def _sample_footprint(
     footprint: Footprint,
     explicit: Bool = False,
 ) -> FloatColor:
-    """Read bounded taps as `Texture._sample_footprint` reads them."""
+    """Read bounded taps as `Texture._sample_footprint` reads them.
+
+    One `_sample_level` in one loop reads every tap, and one tap is a loop
+    of one. A tap that is not finite is remembered and refused after the
+    loop. An earlier form read one tap apart and had a `return` inside the
+    loop. Apple's Metal compiler then gave wrong colors for many taps.
+    """
     if explicit:
         if not isfinite(footprint.level) or not footprint.step.is_finite():
             return TRANSPARENT_BLACK
-    if footprint.taps == 1:
-        if explicit:
-            return _sample_level(
-                texels,
-                ramp,
-                image,
-                gradient_sample_coordinate(u, image.wrap_s),
-                gradient_sample_coordinate(v, image.wrap_t),
-                footprint.level,
-            )
-        return _sample_level(texels, ramp, image, u, v, footprint.level)
     # The taps along the long axis, averaged premultiplied, exactly as
     # `Texture.sample_footprint` averages them.
     var total = TRANSPARENT_BLACK
+    var sampled = TRANSPARENT_BLACK
+    var finite = True
     for tap in range(footprint.taps):
         var along = Float32(tap) - Float32(footprint.taps - 1) / 2
         var tap_u = u + footprint.step.x * along
         var tap_v = v + footprint.step.y * along
         if explicit:
-            if not isfinite(tap_u) or not isfinite(tap_v):
-                return TRANSPARENT_BLACK
+            finite = finite and isfinite(tap_u) and isfinite(tap_v)
             tap_u = gradient_sample_coordinate(tap_u, image.wrap_s)
             tap_v = gradient_sample_coordinate(tap_v, image.wrap_t)
-        var sampled = _sample_level(
+        sampled = _sample_level(
             texels, ramp, image, tap_u, tap_v, footprint.level
-        ).premultiplied()
-        total = total + sampled
+        )
+        total = total + sampled.premultiplied()
+    if not finite:
+        return TRANSPARENT_BLACK
+    # One tap is the plain read, with no premultiply to round it.
+    if footprint.taps == 1:
+        return sampled
     var share = 1 / Float32(footprint.taps)
     return (total * share).unpremultiplied()
 
@@ -4931,6 +4645,12 @@ def _behind(
     return Rgba(red, green, blue, alpha)
 
 
+# How many maps `rasterize_kernel` reads in its one loop, and how many outputs
+# of a node graph it runs in the other before the fragment is lit.
+comptime _MAPS = 20
+comptime _EARLY_OUTPUTS = 11
+
+
 def rasterize_kernel(
     pixels: DevicePointer[UInt8],
     depth: DevicePointer[Float32],
@@ -5279,25 +4999,69 @@ def rasterize_kernel(
                 # Whether the program set the alpha, which then has no
                 # width for the alpha test's ramp, as on the host.
                 var point_graph_alpha = False
-                if point_noded:
-                    if has_output(point_nodes, COLOR_NODE):
-                        var diffuse = run_nodes(
-                            point_nodes, COLOR_NODE, point_given
-                        )
-                        red = diffuse[0]
-                        green = diffuse[1]
-                        blue = diffuse[2]
-                    if has_output(point_nodes, OPACITY_NODE):
-                        alpha = run_nodes(
-                            point_nodes, OPACITY_NODE, point_given
-                        )[0]
-                        point_graph_alpha = True
-                    if (
-                        point_masked
-                        and run_nodes(point_nodes, MASK_NODE, point_given)[0]
-                        == 0
-                    ):
+                # Every output through one `run_nodes` call in a loop, as the
+                # surface's outputs are run below. The fog and the output
+                # that reads the finished color change no alpha, so the tests
+                # that come after them read what the host's read.
+                var point_wanted: Array[NodeOutput, 4] = [
+                    COLOR_NODE,
+                    OPACITY_NODE,
+                    MASK_NODE,
+                    OUTPUT_NODE,
+                ]
+                var point_thrown = False
+                for output in range(4):
+                    if output == 3:
+                        if fog_on and (
+                            point_maps[
+                                unsafe_offset=index * STATE_PER_POINT
+                                + POINT_STATE_FOG
+                            ]
+                            != 0
+                        ):
+                            var veiled = fog_mix(
+                                FloatColor(red, green, blue, alpha),
+                                FloatColor(
+                                    fog[unsafe_offset=FOG_R],
+                                    fog[unsafe_offset=FOG_G],
+                                    fog[unsafe_offset=FOG_B],
+                                    1.0,
+                                ),
+                                fog_factor(
+                                    FogKind(Int(fog_kind)),
+                                    points[unsafe_offset=base + LANE_DEPTH],
+                                    fog[unsafe_offset=FOG_NEAR],
+                                    fog[unsafe_offset=FOG_FAR],
+                                    fog[unsafe_offset=FOG_DENSITY],
+                                ),
+                            )
+                            red = veiled.r
+                            green = veiled.g
+                            blue = veiled.b
+                        point_given.lit = Vector3(red, green, blue)
+                    var asked = point_noded and has_output(
+                        point_nodes, point_wanted[output]
+                    )
+                    if output == 2:
+                        asked = point_noded and point_masked
+                    if not asked:
                         continue
+                    var made = run_nodes(
+                        point_nodes, point_wanted[output], point_given
+                    )
+                    if output == 1:
+                        alpha = made[0]
+                        point_graph_alpha = True
+                    elif output == 2:
+                        point_thrown = made[0] == 0
+                        if point_thrown:
+                            break
+                    else:
+                        red = made[0]
+                        green = made[1]
+                        blue = made[2]
+                if point_thrown:
+                    continue
                 # The alpha test, a ramp under alpha to coverage, as
                 # `rasterize_point` asks it.
                 if tested and point_covered:
@@ -5336,40 +5100,6 @@ def rasterize_kernel(
                 stencil = test.stencil
                 if not test.passes:
                     continue
-                if fog_on and (
-                    point_maps[
-                        unsafe_offset=index * STATE_PER_POINT + POINT_STATE_FOG
-                    ]
-                    != 0
-                ):
-                    var veiled = fog_mix(
-                        FloatColor(red, green, blue, alpha),
-                        FloatColor(
-                            fog[unsafe_offset=FOG_R],
-                            fog[unsafe_offset=FOG_G],
-                            fog[unsafe_offset=FOG_B],
-                            1.0,
-                        ),
-                        fog_factor(
-                            FogKind(Int(fog_kind)),
-                            points[unsafe_offset=base + LANE_DEPTH],
-                            fog[unsafe_offset=FOG_NEAR],
-                            fog[unsafe_offset=FOG_FAR],
-                            fog[unsafe_offset=FOG_DENSITY],
-                        ),
-                    )
-                    red = veiled.r
-                    green = veiled.g
-                    blue = veiled.b
-                # The program's output last, reading the finished color.
-                if point_noded and has_output(point_nodes, OUTPUT_NODE):
-                    point_given.lit = Vector3(red, green, blue)
-                    var finished = run_nodes(
-                        point_nodes, OUTPUT_NODE, point_given
-                    )
-                    red = finished[0]
-                    green = finished[1]
-                    blue = finished[2]
                 # Composited exactly as a triangle's fragment is; see the
                 # triangle pass below for why each step is what it is.
                 var share = alpha
@@ -5553,23 +5283,73 @@ def rasterize_kernel(
                 var line_given = here_inputs(
                     line_nodes, mode == Int32(SHADE_TEXTURE.value)
                 )
-                if line_noded:
-                    if has_output(line_nodes, COLOR_NODE):
-                        var diffuse = run_nodes(
-                            line_nodes, COLOR_NODE, line_given
-                        )
-                        drawn = FloatColor(
-                            diffuse[0], diffuse[1], diffuse[2], drawn.a
-                        )
-                    if has_output(line_nodes, OPACITY_NODE):
-                        drawn.a = run_nodes(
-                            line_nodes, OPACITY_NODE, line_given
-                        )[0]
-                    if (
-                        has_output(line_nodes, MASK_NODE)
-                        and run_nodes(line_nodes, MASK_NODE, line_given)[0] == 0
+                # Every output through one `run_nodes` call in a loop, as the
+                # points' are, the fog and the finished color's output last.
+                var line_wanted: Array[NodeOutput, 4] = [
+                    COLOR_NODE,
+                    OPACITY_NODE,
+                    MASK_NODE,
+                    OUTPUT_NODE,
+                ]
+                var line_thrown = False
+                for output in range(4):
+                    if output == 3:
+                        # The host's line pass reads no shading mode: a line
+                        # has no surface coordinates, so there is no uv view
+                        # of one, and it is veiled by the fog whatever the
+                        # mode. See `rasterize_line`.
+                        if fog_kind != Int32(NO_FOG.value) and (
+                            segment_maps[
+                                unsafe_offset=index * STATE_PER_LINE
+                                + LINE_STATE_FOG
+                            ]
+                            != 0
+                        ):
+                            var ad = segments[unsafe_offset=base + LANE_DEPTH]
+                            var bd = segments[
+                                unsafe_offset=far_base + LANE_DEPTH
+                            ]
+                            var seen = mix_delta(ad, bd, toward)
+                            # By name, as the triangle pass reads it. Written
+                            # out as literal slots once, which took the color
+                            # out of the near, far and density lanes and the
+                            # distances out of the color: a white line in black
+                            # fog came back yellow.
+                            drawn = fog_mix(
+                                drawn,
+                                FloatColor(
+                                    fog[unsafe_offset=FOG_R],
+                                    fog[unsafe_offset=FOG_G],
+                                    fog[unsafe_offset=FOG_B],
+                                    1,
+                                ),
+                                fog_factor(
+                                    FogKind(Int(fog_kind)),
+                                    seen,
+                                    fog[unsafe_offset=FOG_NEAR],
+                                    fog[unsafe_offset=FOG_FAR],
+                                    fog[unsafe_offset=FOG_DENSITY],
+                                ),
+                            )
+                        line_given.lit = Vector3(drawn.r, drawn.g, drawn.b)
+                    if not (
+                        line_noded
+                        and has_output(line_nodes, line_wanted[output])
                     ):
                         continue
+                    var made = run_nodes(
+                        line_nodes, line_wanted[output], line_given
+                    )
+                    if output == 1:
+                        drawn.a = made[0]
+                    elif output == 2:
+                        line_thrown = made[0] == 0
+                        if line_thrown:
+                            break
+                    else:
+                        drawn = FloatColor(made[0], made[1], made[2], drawn.a)
+                if line_thrown:
+                    continue
                 # Not covering this sample, WebGL's alpha to coverage,
                 # before the stencil and the depth tests as on the host.
                 if state.alpha_to_coverage and not alpha_covers(drawn.a, x, y):
@@ -5581,47 +5361,6 @@ def rasterize_kernel(
                 stencil = test.stencil
                 if not test.passes:
                     continue
-                # The host's line pass reads no shading mode: a line has no surface
-                # coordinates, so there is no uv view of one, and it is veiled by
-                # the fog whatever the mode. See `rasterize_line`.
-                if fog_kind != Int32(NO_FOG.value) and (
-                    segment_maps[
-                        unsafe_offset=index * STATE_PER_LINE + LINE_STATE_FOG
-                    ]
-                    != 0
-                ):
-                    var ad = segments[unsafe_offset=base + LANE_DEPTH]
-                    var bd = segments[unsafe_offset=far_base + LANE_DEPTH]
-                    var seen = mix_delta(ad, bd, toward)
-                    # By name, as the triangle pass reads it. Written out as
-                    # literal slots once, which took the color out of the near,
-                    # far and density lanes and the distances out of the color: a
-                    # white line in black fog came back yellow.
-                    drawn = fog_mix(
-                        drawn,
-                        FloatColor(
-                            fog[unsafe_offset=FOG_R],
-                            fog[unsafe_offset=FOG_G],
-                            fog[unsafe_offset=FOG_B],
-                            1,
-                        ),
-                        fog_factor(
-                            FogKind(Int(fog_kind)),
-                            seen,
-                            fog[unsafe_offset=FOG_NEAR],
-                            fog[unsafe_offset=FOG_FAR],
-                            fog[unsafe_offset=FOG_DENSITY],
-                        ),
-                    )
-                # The program's output after the fog, as on the host.
-                if line_noded and has_output(line_nodes, OUTPUT_NODE):
-                    line_given.lit = Vector3(drawn.r, drawn.g, drawn.b)
-                    var finished = run_nodes(
-                        line_nodes, OUTPUT_NODE, line_given
-                    )
-                    drawn = FloatColor(
-                        finished[0], finished[1], finished[2], drawn.a
-                    )
                 # Dithered at this pixel, as the host's line pass does it.
                 if state.dithering:
                     drawn = dither(drawn, x, y, Int(height))
@@ -6157,80 +5896,42 @@ def rasterize_kernel(
                     var bump_scale = corners[
                         unsafe_offset=base + LANE_BUMP_SCALE
                     ]
-                    var height = (
-                        bump_scale
-                        * _sample_slot(
-                            texels,
-                            ramp,
-                            table,
-                            Int(bump_slot),
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            at.x,
-                            at.y,
-                            framed,
-                        ).r
-                    )
-                    var rise_x = (
-                        bump_scale
-                        * _sample_slot(
-                            texels,
-                            ramp,
-                            table,
-                            Int(bump_slot),
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            at.x + uv_along_x.x,
-                            at.y + uv_along_x.y,
-                            framed,
-                        ).r
-                        - height
-                    )
-                    var rise_y = (
-                        bump_scale
-                        * _sample_slot(
-                            texels,
-                            ramp,
-                            table,
-                            Int(bump_slot),
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            at.x + uv_along_y.x,
-                            at.y + uv_along_y.y,
-                            framed,
-                        ).r
-                        - height
-                    )
+                    # The height here, one pixel over and one down, read at
+                    # one call site; see "Kernel size on Metal" in the GPU
+                    # backend's page.
+                    var steps: Array[Vector2, 3] = [
+                        Vector2(0, 0),
+                        uv_along_x,
+                        uv_along_y,
+                    ]
+                    var heights = Array[Float32, 3](fill=0)
+                    for step in range(3):
+                        heights[step] = (
+                            bump_scale
+                            * _sample_slot(
+                                texels,
+                                ramp,
+                                table,
+                                Int(bump_slot),
+                                corners,
+                                base,
+                                sax,
+                                say,
+                                sbx,
+                                sby,
+                                scx,
+                                scy,
+                                span_inv,
+                                swapped,
+                                px,
+                                py,
+                                at.x + steps[step].x,
+                                at.y + steps[step].y,
+                                framed,
+                            ).r
+                        )
+                    var rise_x = heights[1] - heights[0]
+                    var rise_y = heights[2] - heights[0]
                     facing = bumped_normal(
                         Vector3(nx, ny, nz), along_x, along_y, rise_x, rise_y
                     )
@@ -6289,6 +5990,162 @@ def rasterize_kernel(
                 ),
                 received,
             )
+            # Every map the pixel reads where its own placement puts it, one
+            # `_sample_placed_slot` call in a loop. Metal inlines every call,
+            # and a call for each map made the kernel too large for Apple's
+            # compiler. Each is used further down, in the host's order.
+            var map_states: Array[Int, _MAPS] = [
+                STATE_TEXTURE,
+                STATE_ALPHA_MAP,
+                STATE_EMISSIVE_MAP,
+                STATE_ROUGHNESS_MAP,
+                STATE_METALNESS_MAP,
+                STATE_SPECULAR_MAP,
+                STATE_SHEEN_COLOR_MAP,
+                STATE_SHEEN_ROUGHNESS_MAP,
+                STATE_IRIDESCENCE_MAP,
+                STATE_FILM_THICKNESS_MAP,
+                STATE_ANISOTROPY_MAP,
+                STATE_SPECULAR_COLOR_MAP,
+                STATE_SPECULAR_INTENSITY_MAP,
+                STATE_CLEARCOAT_MAP,
+                STATE_CLEARCOAT_ROUGHNESS_MAP,
+                STATE_CLEARCOAT_NORMAL_MAP,
+                STATE_TRANSMISSION_MAP,
+                STATE_THICKNESS_MAP,
+                STATE_AO_MAP,
+                STATE_LIGHT_MAP,
+            ]
+            var mapped = Array[Bool, _MAPS](fill=False)
+            var map_texels = Array[FloatColor, _MAPS](
+                fill=FloatColor(1, 1, 1, 1)
+            )
+            if textured:
+                for map in range(_MAPS):
+                    var slot = Int(
+                        maps[
+                            unsafe_offset=index * STATE_PER_TRIANGLE
+                            + map_states[map]
+                        ]
+                    )
+                    if slot < 0:
+                        continue
+                    mapped[map] = True
+                    map_texels[map] = _sample_placed_slot(
+                        texels,
+                        ramp,
+                        table,
+                        slot,
+                        corners,
+                        base,
+                        sax,
+                        say,
+                        sbx,
+                        sby,
+                        scx,
+                        scy,
+                        span_inv,
+                        swapped,
+                        px,
+                        py,
+                        uv,
+                        uv1,
+                    )
+            # Every output of the node graph that reads the fragment before
+            # it is lit, through one `run_nodes` call in a loop, for the same
+            # reason: each call site copies the whole interpreter. Each is
+            # used further down, where the host runs it.
+            var sss = scatters(nodes, noded, MaterialKind(Int(kind)))
+            var ran = Array[Lanes, _EARLY_OUTPUTS](fill=Lanes(0))
+            var set = Array[Bool, _EARLY_OUTPUTS](fill=False)
+            var thick = Array[Lanes, THICKNESS_OUTPUTS](fill=Lanes(0))
+            if noded:
+                var given = NodeInputs(
+                    u,
+                    v,
+                    Vector3(wx, wy, wz),
+                    Vector3(nx, ny, nz),
+                    tint,
+                    Vector3(0, 0, 0),
+                    textured,
+                )
+                var wanted: Array[NodeOutput, _EARLY_OUTPUTS] = [
+                    COLOR_NODE,
+                    OPACITY_NODE,
+                    EMISSIVE_NODE,
+                    ROUGHNESS_NODE,
+                    METALNESS_NODE,
+                    BACKDROP_NODE,
+                    BACKDROP_ALPHA_NODE,
+                    MASK_NODE,
+                    FRAGMENT_NODE,
+                    OFFSET_NODE,
+                    AO_NODE,
+                ]
+                for output in range(_EARLY_OUTPUTS + THICKNESS_OUTPUTS):
+                    var layer = output - _EARLY_OUTPUTS
+                    var asked_for: NodeOutput
+                    if layer >= 0:
+                        if not sss:
+                            break
+                        asked_for = thickness_output(layer)
+                        thick[layer] = default_thickness(layer)
+                    else:
+                        asked_for = wanted[output]
+                    if not has_output(nodes, asked_for):
+                        continue
+                    var made = run_nodes(nodes, asked_for, given)
+                    if layer >= 0:
+                        thick[layer] = made
+                    else:
+                        ran[output] = made
+                        set[output] = True
+            # The light through from behind, for a Phong surface's scatter
+            # map and for `materials.mesh_sss_node_material`, exactly as
+            # `rasterize_shaded` sums it for each.
+            var scatter_slot = maps[
+                unsafe_offset=index * STATE_PER_TRIANGLE + STATE_SCATTER_MAP
+            ]
+            var backlit = (
+                kind == Int32(PHONG.value)
+                and lit
+                and scatter_slot >= 0
+                and textured
+            )
+            var behind = Vector3(0, 0, 0)
+            if sss or backlit:
+                var bend = corners[unsafe_offset=base + LANE_SCATTER + 3]
+                var tight = corners[unsafe_offset=base + LANE_SCATTER + 6]
+                var bright = corners[unsafe_offset=base + LANE_SCATTER + 7]
+                var everywhere = corners[unsafe_offset=base + LANE_SCATTER + 4]
+                if sss:
+                    var thickness = thickness_from(thick)
+                    bend = thickness.distortion
+                    tight = thickness.power
+                    bright = thickness.scale
+                    everywhere = thickness.ambient
+                behind = _scattered(
+                    lights,
+                    texels,
+                    ramp,
+                    table,
+                    Int(light_count),
+                    Int(point_count),
+                    Int(hemisphere_count),
+                    Int(spot_count),
+                    nx,
+                    ny,
+                    nz,
+                    wx,
+                    wy,
+                    wz,
+                    bend,
+                    tight,
+                    bright,
+                    everywhere,
+                    receives,
+                    shape,
+                )
             if mode != Int32(SHADE_UV.value) and (lit or looked_up):
                 if looked_up:
                     # Which way the surface is turned in the camera's frame,
@@ -6360,46 +6217,6 @@ def rasterize_kernel(
                     else:
                         var gray = matcap_fallback(place.y)
                         arriving = Vector3(gray, gray, gray)
-                elif kind == Int32(TOON.value):
-                    # Every cosine read off the ramp rather than faded, and
-                    # never clamped at zero: see `_toon_arriving`. Where the
-                    # ramp lives is looked up once here, not once per light.
-                    var start = 0
-                    var tones = 0
-                    var ramp_slot = maps[
-                        unsafe_offset=index * STATE_PER_TRIANGLE
-                        + STATE_GRADIENT_MAP
-                    ]
-                    if ramp_slot >= 0:
-                        var shades = _describe(table, Int(ramp_slot))
-                        start = shades.start
-                        tones = shades.width
-                    # The fallback's edge is as wide as the coordinate
-                    # changes across this pixel, as the host measures it.
-                    var beside = SurfaceSteps()
-                    if tones <= 0:
-                        beside = surface_steps(nodes)
-                    arriving = _toon_arriving(
-                        lights,
-                        Int(light_count),
-                        Int(point_count),
-                        Int(hemisphere_count),
-                        Int(spot_count),
-                        texels,
-                        ramp,
-                        table,
-                        start,
-                        tones,
-                        nx,
-                        ny,
-                        nz,
-                        wx,
-                        wy,
-                        wz,
-                        receives,
-                        shape,
-                        beside,
-                    )
                 elif kind == Int32(GOURAUD.value):
                     # Lit at the corners, and the direct light darkened
                     # here by the shadows, as `rasterize_shaded` lights it.
@@ -6440,7 +6257,53 @@ def rasterize_kernel(
                 elif not physical:
                     # A physical surface is lit below, once its maps have
                     # had their say, exactly as `rasterize_shaded` defers it.
-                    arriving = _arriving(
+                    #
+                    # A toon surface's cosines are read off its ramp rather
+                    # than faded; see `_arriving`. Where the ramp lives is
+                    # looked up once here, not once per light.
+                    var toon = kind == Int32(TOON.value)
+                    var start = 0
+                    var tones = 0
+                    var beside = SurfaceSteps()
+                    if toon:
+                        var ramp_slot = maps[
+                            unsafe_offset=index * STATE_PER_TRIANGLE
+                            + STATE_GRADIENT_MAP
+                        ]
+                        if ramp_slot >= 0:
+                            var shades = _describe(table, Int(ramp_slot))
+                            start = shades.start
+                            tones = shades.width
+                        # The fallback's edge is as wide as the coordinate
+                        # changes across this pixel, as the host measures it.
+                        if tones <= 0:
+                            beside = surface_steps(nodes)
+                    # A Phong surface's specular, interpolated like the
+                    # emissive.
+                    var shiny = kind == Int32(PHONG.value)
+                    var sheen = Vector3(0, 0, 0)
+                    if shiny:
+                        sheen = Vector3(
+                            corners[unsafe_offset=base + LANE_SPECULAR_R]
+                            * share_a
+                            + corners[unsafe_offset=b_base + LANE_SPECULAR_R]
+                            * share_b
+                            + corners[unsafe_offset=c_base + LANE_SPECULAR_R]
+                            * share_c,
+                            corners[unsafe_offset=base + LANE_SPECULAR_G]
+                            * share_a
+                            + corners[unsafe_offset=b_base + LANE_SPECULAR_G]
+                            * share_b
+                            + corners[unsafe_offset=c_base + LANE_SPECULAR_G]
+                            * share_c,
+                            corners[unsafe_offset=base + LANE_SPECULAR_B]
+                            * share_a
+                            + corners[unsafe_offset=b_base + LANE_SPECULAR_B]
+                            * share_b
+                            + corners[unsafe_offset=c_base + LANE_SPECULAR_B]
+                            * share_c,
+                        )
+                    var arrived = _arriving(
                         lights,
                         texels,
                         ramp,
@@ -6457,52 +6320,18 @@ def rasterize_kernel(
                         wz,
                         receives,
                         shape,
-                    )
-                if kind == Int32(PHONG.value):
-                    # Interpolated like the emissive, and summed over the
-                    # lights that have a direction; see `_highlight`.
-                    var sheen = Vector3(
-                        corners[unsafe_offset=base + LANE_SPECULAR_R] * share_a
-                        + corners[unsafe_offset=b_base + LANE_SPECULAR_R]
-                        * share_b
-                        + corners[unsafe_offset=c_base + LANE_SPECULAR_R]
-                        * share_c,
-                        corners[unsafe_offset=base + LANE_SPECULAR_G] * share_a
-                        + corners[unsafe_offset=b_base + LANE_SPECULAR_G]
-                        * share_b
-                        + corners[unsafe_offset=c_base + LANE_SPECULAR_G]
-                        * share_c,
-                        corners[unsafe_offset=base + LANE_SPECULAR_B] * share_a
-                        + corners[unsafe_offset=b_base + LANE_SPECULAR_B]
-                        * share_b
-                        + corners[unsafe_offset=c_base + LANE_SPECULAR_B]
-                        * share_c,
-                    )
-                    highlight = _highlight(
-                        lights,
-                        texels,
-                        ramp,
-                        table,
-                        Int(light_count),
-                        Int(point_count),
-                        Int(hemisphere_count),
-                        Int(spot_count),
-                        nx,
-                        ny,
-                        nz,
-                        wx,
-                        wy,
-                        wz,
+                        toon,
+                        start,
+                        tones,
+                        beside,
+                        shiny,
                         sheen,
                         corners[unsafe_offset=base + LANE_SHININESS],
-                        receives,
-                        shape,
                     )
-                    var scatter_slot = maps[
-                        unsafe_offset=index * STATE_PER_TRIANGLE
-                        + STATE_SCATTER_MAP
-                    ]
-                    if scatter_slot >= 0 and mode == Int32(SHADE_TEXTURE.value):
+                    arriving = arrived[0]
+                    highlight = arrived[1]
+                if kind == Int32(PHONG.value):
+                    if backlit:
                         var thickness = _sample_slot(
                             texels,
                             ramp,
@@ -6523,40 +6352,18 @@ def rasterize_kernel(
                             u,
                             v,
                         ).r
-                        var through = _scattered(
-                            lights,
-                            texels,
-                            ramp,
-                            table,
-                            Int(light_count),
-                            Int(point_count),
-                            Int(hemisphere_count),
-                            Int(spot_count),
-                            nx,
-                            ny,
-                            nz,
-                            wx,
-                            wy,
-                            wz,
-                            corners[unsafe_offset=base + LANE_SCATTER + 3],
-                            corners[unsafe_offset=base + LANE_SCATTER + 6],
-                            corners[unsafe_offset=base + LANE_SCATTER + 7],
-                            corners[unsafe_offset=base + LANE_SCATTER + 4],
-                            receives,
-                            shape,
-                        )
                         var share = (
                             thickness
                             * corners[unsafe_offset=base + LANE_SCATTER + 5]
                         )
                         scatter = Vector3(
-                            through.x
+                            behind.x
                             * corners[unsafe_offset=base + LANE_SCATTER]
                             * share,
-                            through.y
+                            behind.y
                             * corners[unsafe_offset=base + LANE_SCATTER + 1]
                             * share,
-                            through.z
+                            behind.z
                             * corners[unsafe_offset=base + LANE_SCATTER + 2]
                             * share,
                         )
@@ -6578,49 +6385,11 @@ def rasterize_kernel(
             ):
                 if ao_slot >= 0:
                     occlusion = ambient_occlusion(
-                        _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            Int(ao_slot),
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).r,
+                        map_texels[18].r,
                         corners[unsafe_offset=base + LANE_AO_INTENSITY],
                     )
                 if light_slot >= 0:
-                    var glowed = _sample_placed_slot(
-                        texels,
-                        ramp,
-                        table,
-                        Int(light_slot),
-                        corners,
-                        base,
-                        sax,
-                        say,
-                        sbx,
-                        sby,
-                        scx,
-                        scy,
-                        span_inv,
-                        swapped,
-                        px,
-                        py,
-                        uv,
-                        uv1,
-                    )
+                    var glowed = map_texels[19]
                     var strength = corners[
                         unsafe_offset=base + LANE_LIGHT_MAP_INTENSITY
                     ] * (
@@ -6639,19 +6408,7 @@ def rasterize_kernel(
             # map's with it.
             var occludes = noded and has_output(nodes, AO_NODE)
             if occludes:
-                occlusion = run_nodes(
-                    nodes,
-                    AO_NODE,
-                    NodeInputs(
-                        u,
-                        v,
-                        Vector3(wx, wy, wz),
-                        Vector3(nx, ny, nz),
-                        tint,
-                        Vector3(0, 0, 0),
-                        textured,
-                    ),
-                )[0]
+                occlusion = ran[10][0]
             if (
                 (mode == Int32(SHADE_TEXTURE.value))
                 and (ao_slot >= 0 or light_slot >= 0)
@@ -6778,526 +6535,64 @@ def rasterize_kernel(
                     + corners[unsafe_offset=c_base + LANE_EB] * share_c
                 )
                 if mode == Int32(SHADE_TEXTURE.value):
-                    # Which image, from the triangle; -1 is no texture, which
-                    # samples as white and so leaves the lighting alone.
-                    var slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_TEXTURE
-                        ]
-                    )
-                    if slot != NO_TEXTURE.value:
-                        var sampled = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        )
-                        red *= sampled.r
-                        green *= sampled.g
-                        blue *= sampled.b
-                        alpha *= sampled.a
-                    # The emissive map multiplies the glow the same way, alpha
-                    # aside: light given off has no coverage.
-                    var glow_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_EMISSIVE_MAP
-                        ]
-                    )
+                    # A map the triangle does not have reads as white, and so
+                    # leaves the lighting alone.
+                    red *= map_texels[0].r
+                    green *= map_texels[0].g
+                    blue *= map_texels[0].b
+                    alpha *= map_texels[0].a
                     # The alpha map's green channel thins the surface,
                     # three.js's `alphamap_fragment`, exactly as the host
                     # multiplies it.
-                    var mask_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_ALPHA_MAP
-                        ]
-                    )
-                    if mask_slot != NO_TEXTURE.value:
-                        var thinning = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            mask_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        )
-                        alpha *= thinning.g
-                    if glow_slot != NO_TEXTURE.value:
-                        var glowing = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            glow_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        )
-                        glow_r *= glowing.r
-                        glow_g *= glowing.g
-                        glow_b *= glowing.b
+                    alpha *= map_texels[1].g
+                    # The emissive map multiplies the glow the same way, alpha
+                    # aside: light given off has no coverage.
+                    glow_r *= map_texels[2].r
+                    glow_g *= map_texels[2].g
+                    glow_b *= map_texels[2].b
                     # The roughness map's green and the metalness map's
                     # blue, exactly as `rasterize_shaded` reads them.
-                    var rough_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_ROUGHNESS_MAP
-                        ]
-                    )
-                    if rough_slot != NO_TEXTURE.value:
-                        rough_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            rough_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).g
-                    var metal_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_METALNESS_MAP
-                        ]
-                    )
-                    if metal_slot != NO_TEXTURE.value:
-                        metal_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            metal_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).b
+                    rough_factor = map_texels[3].g
+                    metal_factor = map_texels[4].b
                     # The specular map's red scales the highlight here and
                     # the reflectivity below, exactly as `rasterize_shaded`
                     # scales them.
-                    var strength_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_SPECULAR_MAP
-                        ]
-                    )
-                    if strength_slot != NO_TEXTURE.value:
-                        specular_strength = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            strength_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).r
+                    specular_strength = map_texels[5].r
+                    if mapped[5]:
                         highlight = highlight * specular_strength
                     # The layers' maps, exactly as `rasterize_shaded`
                     # reads them: a color, an alpha, a red, a green, and a
                     # whole texel.
-                    var tint_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_SHEEN_COLOR_MAP
-                        ]
+                    sheen_tint = Vector3(
+                        map_texels[6].r, map_texels[6].g, map_texels[6].b
                     )
-                    if tint_slot != NO_TEXTURE.value:
-                        var tint = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            tint_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        )
-                        sheen_tint = Vector3(tint.r, tint.g, tint.b)
-                    var cloth_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_SHEEN_ROUGHNESS_MAP
-                        ]
-                    )
-                    if cloth_slot != NO_TEXTURE.value:
-                        sheen_alpha = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            cloth_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).a
-                    var film_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_IRIDESCENCE_MAP
-                        ]
-                    )
-                    if film_slot != NO_TEXTURE.value:
-                        film_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            film_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).r
-                    var thick_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_FILM_THICKNESS_MAP
-                        ]
-                    )
-                    if thick_slot != NO_TEXTURE.value:
-                        thickness_texel = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            thick_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).g
+                    sheen_alpha = map_texels[7].a
+                    film_factor = map_texels[8].r
+                    if mapped[9]:
+                        thickness_texel = map_texels[9].g
                         thickness_mapped = True
-                    var turn_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_ANISOTROPY_MAP
-                        ]
-                    )
-                    if turn_slot != NO_TEXTURE.value:
-                        var turn = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            turn_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
+                    if mapped[10]:
+                        stretch_texel = Vector3(
+                            map_texels[10].r,
+                            map_texels[10].g,
+                            map_texels[10].b,
                         )
-                        stretch_texel = Vector3(turn.r, turn.g, turn.b)
                     # The specular and coat maps, exactly as
                     # `rasterize_shaded` reads them: a color, an alpha, a
                     # red, a green, and a whole texel.
-                    var specular_tint_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_SPECULAR_COLOR_MAP
-                        ]
+                    specular_texel = Vector3(
+                        map_texels[11].r, map_texels[11].g, map_texels[11].b
                     )
-                    if specular_tint_slot != NO_TEXTURE.value:
-                        var tint = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            specular_tint_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        )
-                        specular_texel = Vector3(tint.r, tint.g, tint.b)
-                    var specular_alpha_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_SPECULAR_INTENSITY_MAP
-                        ]
-                    )
-                    if specular_alpha_slot != NO_TEXTURE.value:
-                        specular_alpha = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            specular_alpha_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).a
-                    var coat_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_CLEARCOAT_MAP
-                        ]
-                    )
-                    if coat_slot != NO_TEXTURE.value:
-                        coat_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            coat_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).r
-                    var coat_rough_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_CLEARCOAT_ROUGHNESS_MAP
-                        ]
-                    )
-                    if coat_rough_slot != NO_TEXTURE.value:
-                        coat_rough_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            coat_rough_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).g
-                    var coat_normal_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_CLEARCOAT_NORMAL_MAP
-                        ]
-                    )
-                    if coat_normal_slot != NO_TEXTURE.value:
-                        coat_texel = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            coat_normal_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        )
+                    specular_alpha = map_texels[12].a
+                    coat_factor = map_texels[13].r
+                    coat_rough_factor = map_texels[14].g
+                    if mapped[15]:
+                        coat_texel = map_texels[15]
                         coat_mapped = True
                     # The transmission map's red and the thickness map's
                     # green, sampled where the host samples them.
-                    var through_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_TRANSMISSION_MAP
-                        ]
-                    )
-                    if through_slot != NO_TEXTURE.value:
-                        transmission_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            through_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).r
-                    var deep_slot = Int(
-                        maps[
-                            unsafe_offset=index * STATE_PER_TRIANGLE
-                            + STATE_THICKNESS_MAP
-                        ]
-                    )
-                    if deep_slot != NO_TEXTURE.value:
-                        thickness_factor = _sample_placed_slot(
-                            texels,
-                            ramp,
-                            table,
-                            deep_slot,
-                            corners,
-                            base,
-                            sax,
-                            say,
-                            sbx,
-                            sby,
-                            scx,
-                            scy,
-                            span_inv,
-                            swapped,
-                            px,
-                            py,
-                            uv,
-                            uv1,
-                        ).g
+                    transmission_factor = map_texels[16].r
+                    thickness_factor = map_texels[17].g
                 # Whether the graph set the alpha, which then has no
                 # width for the alpha test's ramp, as on the host.
                 var graph_alpha = False
@@ -7305,41 +6600,6 @@ def rasterize_kernel(
                 # maps have had their say, exactly as `rasterize_shaded`
                 # replaces them.
                 if noded:
-                    var given = NodeInputs(
-                        u,
-                        v,
-                        Vector3(wx, wy, wz),
-                        Vector3(nx, ny, nz),
-                        tint,
-                        Vector3(0, 0, 0),
-                        textured,
-                    )
-                    # Every output through one `run_nodes` call in a loop.
-                    # Metal inlines every call, so each call site copied the
-                    # whole interpreter into this kernel once more.
-                    var wanted: Array[NodeOutput, 8] = [
-                        COLOR_NODE,
-                        OPACITY_NODE,
-                        EMISSIVE_NODE,
-                        ROUGHNESS_NODE,
-                        METALNESS_NODE,
-                        BACKDROP_NODE,
-                        BACKDROP_ALPHA_NODE,
-                        MASK_NODE,
-                    ]
-                    var ran = Array[Lanes, 8](fill=Lanes(0))
-                    var set = Array[Bool, 8](fill=False)
-                    for index in range(8):
-                        var asked = has_output(nodes, wanted[index])
-                        if index == 6:
-                            asked = asked and has_output(nodes, BACKDROP_NODE)
-                        if index == 7:
-                            # The mask, before the alpha test, as the host
-                            # asks it.
-                            asked = masked
-                        if asked:
-                            ran[index] = run_nodes(nodes, wanted[index], given)
-                            set[index] = True
                     if set[0]:
                         red = ran[0][0] * arriving.x
                         green = ran[0][1] * arriving.y
@@ -7853,44 +7113,9 @@ def rasterize_kernel(
                     )
                     # The light through from behind, as `rasterize_shaded`
                     # adds it; see `materials.mesh_sss_node_material`.
-                    if scatters(nodes, noded, MaterialKind(Int(kind))):
-                        var thickness = thickness_of(
-                            nodes,
-                            NodeInputs(
-                                u,
-                                v,
-                                spot,
-                                facing,
-                                tint,
-                                Vector3(0, 0, 0),
-                                textured,
-                            ),
-                        )
+                    if sss:
                         direct = subsurface_diffuse(
-                            direct,
-                            _scattered(
-                                lights,
-                                texels,
-                                ramp,
-                                table,
-                                Int(light_count),
-                                Int(point_count),
-                                Int(hemisphere_count),
-                                Int(spot_count),
-                                facing.x,
-                                facing.y,
-                                facing.z,
-                                spot.x,
-                                spot.y,
-                                spot.z,
-                                thickness.distortion,
-                                thickness.power,
-                                thickness.scale,
-                                thickness.ambient,
-                                receives,
-                                shape,
-                            ),
-                            thickness,
+                            direct, behind, thickness_from(thick)
                         )
                     var around = _indirect(
                         lights,
@@ -8125,9 +7350,6 @@ def rasterize_kernel(
                         Vector3(0, 0, 0),
                         textured,
                     )
-                    var offset = Float32(0)
-                    if noded and has_output(nodes, OFFSET_NODE):
-                        offset = run_nodes(nodes, OFFSET_NODE, given)[0]
                     var scene_depth = inf[DType.float32]()
                     if corners[unsafe_offset=base + LANE_VOLUME + 2] != 0:
                         var start = Int(width) * Int(height) * 4
@@ -8161,7 +7383,7 @@ def rasterize_kernel(
                         ),
                         corners[unsafe_offset=base + LANE_VOLUME + 1],
                         Int(corners[unsafe_offset=base + LANE_VOLUME]),
-                        offset,
+                        ran[9][0],
                         Length(scene_depth, METER),
                         view_back,
                     )
@@ -8171,23 +7393,10 @@ def rasterize_kernel(
                 # A fragment node's color in place of the material's, as the
                 # host takes it.
                 if fragmented:
-                    var own = run_nodes(
-                        nodes,
-                        FRAGMENT_NODE,
-                        NodeInputs(
-                            u,
-                            v,
-                            Vector3(wx, wy, wz),
-                            Vector3(nx, ny, nz),
-                            tint,
-                            Vector3(0, 0, 0),
-                            textured,
-                        ),
-                    )
-                    red = own[0]
-                    green = own[1]
-                    blue = own[2]
-                    alpha = own[3]
+                    red = ran[8][0]
+                    green = ran[8][1]
+                    blue = ran[8][2]
+                    alpha = ran[8][3]
                 # Veiled by the fog last, in linear light, from the same depth
                 # lane and with the same function as `rasterize_shaded`. Alpha
                 # is coverage and is left alone.

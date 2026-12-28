@@ -374,7 +374,7 @@ comptime FOG_FLOATS = FOG_OUTPUT + OUTPUT_FLOATS
 # How the light buffer begins: where the camera is, the one direction
 # toward it when its rays are parallel, then the ambient term, then the
 # directional lights. Named here for the reason the vertex lanes are, and
-# read by `flatten_lights`, `_arriving` and `_highlight` alike.
+# read by `flatten_lights`, `_arriving` and `_physical` alike.
 comptime LIGHTS_EYE = 0
 comptime LIGHTS_TOWARD = 3
 comptime LIGHTS_UP = 6

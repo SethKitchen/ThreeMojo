@@ -756,14 +756,21 @@ struct DecodedVolume(ImplicitlyCopyable, VolumeSampler, VolumeTexels):
     outlive every read. Build its texels with `decoded_texels`.
     """
 
-    var texels: Pointer[FloatColor, UntrackedOrigin[mut=False]]
+    # Four floats a texel. A `Float32` pointer and not a `FloatColor` one: a
+    # whole color loaded through a device buffer crashed Apple's Metal
+    # linker (`air-lld`).
+    var floats: Pointer[Float32, UntrackedOrigin[mut=False]]
     var width: Int
     var height: Int
     var depth: Int
-    var wrap_s: Wrap
-    var wrap_t: Wrap
-    var wrap_r: Wrap
-    var filter: Filter
+    # The values of the wrap modes and the filter, and not the types. A
+    # kernel copies a `Wrap` field through memory, so the whole view goes to
+    # memory. There the pointer loses its address space, and on Metal every
+    # texel then reads as zero.
+    var _wrap_s: Int
+    var _wrap_t: Int
+    var _wrap_r: Int
+    var _filter: Int
 
     def __init__(out self, texels: List[FloatColor], volume: Data3DTexture):
         """View decoded texels with a texture's size and modes.
@@ -773,16 +780,18 @@ struct DecodedVolume(ImplicitlyCopyable, VolumeSampler, VolumeTexels):
                 the view.
             volume: The texture.
         """
-        self.texels = texels.unsafe_ptr().unsafe_origin_cast[
-            UntrackedOrigin[mut=False]
-        ]()
+        self.floats = (
+            texels.unsafe_ptr()
+            .unsafe_bitcast[Float32]()
+            .unsafe_origin_cast[UntrackedOrigin[mut=False]]()
+        )
         self.width = volume.image.width
         self.height = volume.image.height
         self.depth = volume.image.depth
-        self.wrap_s = volume.wrap_s
-        self.wrap_t = volume.wrap_t
-        self.wrap_r = volume.wrap_r
-        self.filter = volume.filter
+        self._wrap_s = volume.wrap_s.value
+        self._wrap_t = volume.wrap_t.value
+        self._wrap_r = volume.wrap_r.value
+        self._filter = volume.filter.value
 
     def __init__(
         out self,
@@ -809,18 +818,16 @@ struct DecodedVolume(ImplicitlyCopyable, VolumeSampler, VolumeTexels):
             wrap_r: How a slice outside the image is resolved.
             filter: `NEAREST` or `BILINEAR`.
         """
-        self.texels = (
-            floats.unsafe_bitcast[FloatColor]()
-            .unsafe_mut_cast[False]()
-            .unsafe_origin_cast[UntrackedOrigin[mut=False]]()
-        )
+        self.floats = floats.unsafe_mut_cast[False]().unsafe_origin_cast[
+            UntrackedOrigin[mut=False]
+        ]()
         self.width = width
         self.height = height
         self.depth = depth
-        self.wrap_s = wrap_s
-        self.wrap_t = wrap_t
-        self.wrap_r = wrap_r
-        self.filter = filter
+        self._wrap_s = wrap_s.value
+        self._wrap_t = wrap_t.value
+        self._wrap_r = wrap_r.value
+        self._filter = filter.value
 
     def texel_at(self, x: Int, y: Int, z: Int) -> FloatColor:
         """Return texel `(x, y, z)`, unchecked.
@@ -833,15 +840,12 @@ struct DecodedVolume(ImplicitlyCopyable, VolumeSampler, VolumeTexels):
         Returns:
             The color.
         """
-        # Four floats, not one `FloatColor`: a whole color loaded through
-        # a device buffer crashed Apple's Metal linker (`air-lld`).
-        var floats = self.texels.unsafe_bitcast[Float32]()
         var at = ((z * self.height + y) * self.width + x) * 4
         return FloatColor(
-            floats[unsafe_offset=at],
-            floats[unsafe_offset=at + 1],
-            floats[unsafe_offset=at + 2],
-            floats[unsafe_offset=at + 3],
+            self.floats[unsafe_offset=at],
+            self.floats[unsafe_offset=at + 1],
+            self.floats[unsafe_offset=at + 2],
+            self.floats[unsafe_offset=at + 3],
         )
 
     def volume_width(self) -> Int:
@@ -869,10 +873,10 @@ struct DecodedVolume(ImplicitlyCopyable, VolumeSampler, VolumeTexels):
             self.width,
             self.height,
             self.depth,
-            self.wrap_s,
-            self.wrap_t,
-            self.wrap_r,
-            self.filter,
+            Wrap(self._wrap_s),
+            Wrap(self._wrap_t),
+            Wrap(self._wrap_r),
+            Filter(self._filter),
             s,
             t,
             r,

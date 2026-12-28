@@ -1040,18 +1040,6 @@ def _leaf[
             return Lanes(1)
         var behind = source.behind(x[0], x[1])
         return Lanes(behind.r, behind.g, behind.b, behind.a)
-    if op == NODE_ATTRIBUTE.value:
-        # Interpolated from the corners even at the fragment, whose own
-        # attributes carry no custom floats.
-        var at = AT_HERE if context == AT_FRAGMENT.value else NodeContext(
-            context
-        )
-        var custom = node_attributes(source, at, inputs.textured).custom
-        var first = Int(immediate) % 8
-        var out = Lanes(0)
-        for lane in range(Int(immediate) // 8):  # pragma: no branch
-            out[lane] = custom[first + lane]
-        return out
     if op == NODE_COMPUTE_BUILTIN.value:
         return Lanes(source.compute_builtin(Int(immediate)))
     if op == NODE_STORAGE_ELEMENT.value:
@@ -1065,9 +1053,21 @@ def _leaf[
             behind = behind != source.flip_sided()
         return Lanes(0 if behind else 1)
     # An attribute, of the fragment or of the context the node runs in.
+    # A custom attribute is interpolated from the corners even at the
+    # fragment, whose own attributes carry no custom floats.
     var given = inputs
-    if context != AT_FRAGMENT.value:
-        given = node_attributes(source, NodeContext(context), inputs.textured)
+    var custom = op == NODE_ATTRIBUTE.value
+    if custom or context != AT_FRAGMENT.value:
+        var at = AT_HERE if context == AT_FRAGMENT.value else NodeContext(
+            context
+        )
+        given = node_attributes(source, at, inputs.textured)
+    if custom:
+        var first = Int(immediate) % 8
+        var out = Lanes(0)
+        for lane in range(Int(immediate) // 8):  # pragma: no branch
+            out[lane] = given.custom[first + lane]
+        return out
     if op == NODE_UV.value:
         return Lanes(given.u, given.v, 0, 0)
     if _in_kinds(op, NODE_POSITION_LOCAL, NODE_POSITION_WORLD):
@@ -1333,9 +1333,12 @@ def perlin_noise_vec3(p: Lanes, count: Int) -> Lanes:
     Returns:
         The noise, each component from about minus one to one.
     """
-    return Lanes(
-        _perlin(p, count, 0), _perlin(p, count, 1), _perlin(p, count, 2), 0
-    )
+    # One `_perlin` call in a loop: Metal inlines every call, and each copy
+    # of the noise makes the rasterize kernel larger.
+    var out = Lanes(0)
+    for byte in range(3):
+        out[byte] = _perlin(p, count, byte)
+    return out
 
 
 def _pick(byte: Int, hash: UInt32) -> UInt32:
