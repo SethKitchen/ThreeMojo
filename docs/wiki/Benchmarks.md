@@ -64,42 +64,47 @@ This host measures 76 of them.
 <!-- BENCH:SCORE:macos -->
 ### macOS
 
-This file has no ThreeMojo draw times.
-The draw winner stays blank until the next measurement.
+WebGL is the draw comparison on this host.
+ThreeMojo wins 14 draws, 9 of them by 30% or more.
+WebGL wins 48 draws, 41 of them by 30% or more.
+14 draws are within 10% and count as ties.
+The median WebGL draw takes 0.72 times the ThreeMojo draw.
 
-ThreeMojo uses less memory on 61 of 61 examples.
+cpu-flat is a flat color fill. It is not the same work.
+The median cpu-flat draw takes 0.31 times the ThreeMojo draw.
+
+ThreeMojo uses less memory on 76 of 76 examples.
 The median resident set is 46 MiB for ThreeMojo and 87 MiB for WebGL.
 
 Whole-process time includes startup and writing the image.
-The median ThreeMojo process takes 0.058 s.
-The median WebGL process takes 0.099 s.
-A Mojo program that does nothing takes 0.010 s.
-A Node process that does nothing takes 0.023 s.
-The median Mojo 1.1.0 compile takes 8.79 s.
+The median ThreeMojo process takes 0.080 s.
+The median WebGL process takes 0.13 s.
+A Mojo program that does nothing takes 0.032 s.
+A Node process that does nothing takes 0.043 s.
+The median Mojo 1.3.0 compile takes 23.4 s.
 
-Mojo 1.0.0 runs 5 programs.
-Refused programs: 57.
+Mojo 1.2.0 runs 1 programs.
+Refused programs: 76.
 A refused compile is not a faster compile.
-On those programs, Mojo 1.1.0 compiles faster on 5 of 5.
+Mojo 1.2.0 compiles faster on 1 of 1.
 
-Mojo 1.1.0 runs faster on 4 of 5.
-1 run is within 10%.
+Mojo 1.3.0 runs faster on 1 of 1.
 
 The catalog lists 76 examples.
-This host measures 61 of them.
+This host measures 76 of them.
 <!-- /BENCH:SCORE:macos -->
 
 ## Linux against macOS
 
 <!-- BENCH:CROSS -->
-For these saved runs, the median Linux/macOS whole-process time ratio is 2.1.
-The median Linux/macOS compile-time ratio is 6.2.
+For these saved runs, the median Linux/macOS whole-process time ratio is 1.6.
+The median Linux/macOS compile-time ratio is 2.4.
 Each ratio is Linux time divided by macOS time.
 
-The Linux date is 2026-12-22. The macOS date is 2026-09-26.
+The Linux date is 2026-12-22. The macOS date is 2026-12-28.
 The source and software can differ between these snapshots.
 These ratios do not isolate hardware speed.
-The comparison uses 61 shared examples.
+The comparison uses 76 shared examples.
 <!-- /BENCH:CROSS -->
 
 ## Machines
@@ -121,20 +126,22 @@ The comparison uses 61 shared examples.
 ### macOS
 
 <!-- BENCH:HOST:macos -->
-- Latest refresh: `2026-09-26`
-- OS: macOS 26.7 (arm64)
-- CPU: Apple M4 Max, 16 cores
-- Mojo: `Mojo 1.1.0 (8189361e)`
-- Previous Mojo: `Mojo 1.0.0 (ed45d567)`
-- Node: `v24.20.0`
+- Latest refresh: `2026-12-28`
+- OS: macOS 27.3 (arm64)
+- CPU: Apple M2 Pro, 10 cores
+- Mojo: `Mojo 1.3.0 (421b1046)`
+- Previous Mojo: `Mojo 1.2.0 (2016d0cd)`
+- Node: `v26.13.0`
 - three.js backends: `cpu-flat` and `webgl`
-- A Mojo program that does nothing: `0.010` s
-- A Node process that does nothing: `0.023` s
+- A Mojo program that does nothing: `0.032` s
+- A Node process that does nothing: `0.043` s
 <!-- /BENCH:HOST:macos -->
 
-The macOS record is from Mojo 1.1.0.
-No Mac was available for the moves to Mojo 1.2.0 and 1.3.0, so that record is not measured again.
-Run `make bench-examples` on a Mac to refresh it.
+The macOS record is one full catalog run on Mojo 1.3.0.
+The `cells` and `graph` rows were measured again one day later, after a change to the node materials.
+The record before it came from Mojo 1.1.0 on an Apple M4 Max.
+This Mac has a slower processor, so the two records do not compare the releases.
+Background work of macOS used one to two of the ten cores during the run.
 
 ## What the columns measure
 
@@ -248,67 +255,82 @@ WebGL did not run, so the draw winner uses cpu-flat.
 <!-- BENCH:EXAMPLES:macos -->
 | Example | Size | Frames | Compile (s) | Mojo draw (s) | cpu-flat draw (s) | WebGL draw (s) | Draw winner | Mojo RSS (MiB) | Measured |
 |---|---|---|---|---|---|---|---|---|---|
-| `triangle` | 320×240 | 1 | 1.39 | — | 0.002 | 0.014 | — | 14 | unknown (legacy: 2026-09-26) |
-| `spin` | 160×120 | 24 | 1.37 | — | 0.003 | 0.020 | — | 20 | unknown (legacy: 2026-09-26) |
-| `cube` | 240×180 | 36 | 2.33 | — | 0.006 | 0.032 | — | 45 | unknown (legacy: 2026-09-26) |
-| `cubes` | 260×200 | 48 | 9.46 | — | 0.012 | 0.035 | — | 51 | unknown (legacy: 2026-09-26) |
-| `uv` | 320×200 | 2 | 6.87 | — | 0.002 | 0.016 | — | 16 | unknown (legacy: 2026-09-26) |
-| `textured` | 260×200 | 36 | 9.06 | — | 0.007 | 0.032 | — | 53 | unknown (legacy: 2026-09-26) |
-| `glass` | 260×200 | 36 | 8.91 | — | 0.010 | 0.035 | — | 53 | unknown (legacy: 2026-09-26) |
-| `floor` | 320×200 | 30 | 9.03 | — | 0.008 | 0.029 | — | 42 | unknown (legacy: 2026-09-26) |
-| `photo` | 260×200 | 36 | 9.18 | — | 0.007 | 0.034 | — | 53 | unknown (legacy: 2026-09-26) |
-| `lamps` | 260×200 | 36 | 8.66 | — | 0.014 | 0.032 | — | 45 | unknown (legacy: 2026-09-26) |
-| `first_scene` | 320×240 | 1 | 8.61 | — | 0.002 | 0.015 | — | 17 | unknown (legacy: 2026-09-26) |
-| `lit_scene` | 320×240 | 36 | 8.73 | — | 0.009 | 0.032 | — | 70 | unknown (legacy: 2026-09-26) |
-| `rotations` | 240×180 | 36 | 8.69 | — | 0.006 | 0.030 | — | 46 | unknown (legacy: 2026-09-26) |
-| `ortho` | 240×180 | 36 | 8.69 | — | 0.004 | 0.030 | — | 46 | unknown (legacy: 2026-09-26) |
-| `geometry` | 240×180 | 36 | 8.75 | — | 0.035 | 0.030 | — | 46 | unknown (legacy: 2026-09-26) |
-| `instances` | 240×180 | 36 | 8.65 | — | 0.012 | 0.031 | — | 47 | unknown (legacy: 2026-09-26) |
-| `raycast` | 240×180 | 36 | 9.03 | — | 0.019 | 0.035 | — | 46 | unknown (legacy: 2026-09-26) |
-| `curves` | 240×180 | 36 | 8.82 | — | 0.011 | 0.032 | — | 46 | unknown (legacy: 2026-09-26) |
-| `keyframes` | 240×180 | 36 | 9.63 | — | 0.007 | 0.030 | — | 46 | unknown (legacy: 2026-09-26) |
-| `skinning` | 240×180 | 36 | 8.84 | — | 0.005 | 0.030 | — | 46 | unknown (legacy: 2026-09-26) |
-| `phong` | 240×180 | 36 | 8.62 | — | 0.018 | 0.097 | — | 46 | unknown (legacy: 2026-09-26) |
-| `fog` | 240×180 | 36 | 8.69 | — | 0.006 | 0.028 | — | 46 | unknown (legacy: 2026-09-26) |
-| `culling` | 240×180 | 36 | 8.67 | — | 0.013 | 0.031 | — | 46 | unknown (legacy: 2026-09-26) |
-| `clipping` | 240×180 | 36 | 8.74 | — | 0.006 | 0.028 | — | 46 | unknown (legacy: 2026-09-26) |
-| `gpu_backend` | 240×180 | 36 | 9.31 | — | 0.013 | 0.033 | — | 46 | unknown (legacy: 2026-09-26) |
-| `exposure` | 240×180 | 36 | 8.68 | — | 0.006 | 0.030 | — | 46 | unknown (legacy: 2026-09-26) |
-| `model` | 240×180 | 36 | 9.13 | — | 0.006 | 0.032 | — | 46 | unknown (legacy: 2026-09-26) |
-| `orbit` | 240×180 | 36 | 8.73 | — | 0.006 | 0.026 | — | 46 | unknown (legacy: 2026-09-26) |
-| `clock` | 240×180 | 36 | 8.74 | — | 0.006 | 0.025 | — | 46 | unknown (legacy: 2026-09-26) |
-| `chain` | 240×180 | 36 | 8.68 | — | 0.006 | 0.029 | — | 40 | unknown (legacy: 2026-09-26) |
-| `additive` | 240×180 | 36 | 8.53 | — | 0.006 | 0.026 | — | 46 | unknown (legacy: 2026-09-26) |
-| `normals` | 240×180 | 36 | 8.50 | — | 0.017 | 0.024 | — | 46 | unknown (legacy: 2026-09-26) |
-| `fragments` | 240×180 | 36 | 8.60 | — | 0.010 | 0.026 | — | 46 | unknown (legacy: 2026-09-26) |
-| `edges` | 240×180 | 48 | 1.30 | — | 0.004 | 0.027 | — | 51 | unknown (legacy: 2026-09-26) |
-| `lines` | 240×180 | 36 | 8.80 | — | 0.007 | 0.026 | — | 40 | unknown (legacy: 2026-09-26) |
-| `sprites` | 240×180 | 36 | 8.77 | — | 0.010 | 0.028 | — | 47 | unknown (legacy: 2026-09-26) |
-| `stereo` | 240×120 | 36 | 8.84 | — | 0.008 | 0.025 | — | 36 | unknown (legacy: 2026-09-26) |
-| `television` | 240×180 | 36 | 9.04 | — | 0.006 | 0.025 | — | 50 | unknown (legacy: 2026-09-26) |
-| `mirror` | 240×180 | 30 | 9.18 | — | 0.011 | 0.024 | — | 41 | unknown (legacy: 2026-09-26) |
-| `split` | 240×180 | 36 | 9.23 | — | 0.011 | 0.026 | — | 46 | unknown (legacy: 2026-09-26) |
-| `physical` | 480×220 | 1 | 8.95 | — | 0.003 | 0.085 | — | 76 | unknown (legacy: 2026-09-26) |
-| `outlines` | 240×180 | 36 | 8.99 | — | 0.005 | 0.025 | — | 40 | unknown (legacy: 2026-09-26) |
-| `shadows` | 240×180 | 36 | 8.79 | — | 0.009 | 0.033 | — | 47 | unknown (legacy: 2026-09-26) |
-| `wide` | 240×180 | 36 | 8.99 | — | 0.015 | 0.026 | — | 47 | unknown (legacy: 2026-09-26) |
-| `bloom` | 240×180 | 36 | 12.1 | — | 0.027 | 0.032 | — | 43 | unknown (legacy: 2026-09-26) |
-| `gizmo` | 240×180 | 36 | 9.24 | — | 0.008 | 0.026 | — | 41 | unknown (legacy: 2026-09-26) |
-| `json_scene` | 240×180 | 36 | 19.5 | — | 0.005 | 0.025 | — | 47 | unknown (legacy: 2026-09-26) |
-| `reloaded` | 240×180 | 36 | 21.3 | — | 0.028 | 0.025 | — | 47 | unknown (legacy: 2026-09-26) |
-| `gem` | 240×180 | 36 | 8.77 | — | 0.015 | 0.049 | — | 52 | unknown (legacy: 2026-09-26) |
-| `distance` | 240×180 | 36 | 8.59 | — | 0.019 | 0.024 | — | 46 | unknown (legacy: 2026-09-26) |
-| `unfogged` | 240×180 | 36 | 8.64 | — | 0.005 | 0.029 | — | 46 | unknown (legacy: 2026-09-26) |
-| `targets` | 240×180 | 36 | 8.44 | — | 0.015 | 0.026 | — | 40 | unknown (legacy: 2026-09-26) |
-| `layers` | 320×180 | 36 | 8.70 | — | 0.022 | 0.040 | — | 53 | unknown (legacy: 2026-09-26) |
-| `graph` | 240×180 | 36 | 9.25 | — | 0.016 | 0.029 | — | 46 | unknown (legacy: 2026-09-26) |
-| `basis` | 320×180 | 36 | 12.4 | — | 0.005 | 0.029 | — | 58 | unknown (legacy: 2026-09-26) |
-| `coats` | 320×180 | 36 | 8.94 | — | 0.027 | 0.036 | — | 50 | unknown (legacy: 2026-09-26) |
-| `skyjson` | 240×180 | 36 | 19.7 | — | 0.012 | 0.040 | — | 40 | unknown (legacy: 2026-09-26) |
-| `daylight` | 240×180 | 36 | 11.7 | — | 0.044 | 0.028 | — | 47 | unknown (legacy: 2026-09-26) |
-| `faces` | 240×180 | 36 | 8.61 | — | 0.008 | 0.027 | — | 46 | unknown (legacy: 2026-09-26) |
-| `utah` | 240×180 | 36 | 9.13 | — | 0.036 | 0.025 | — | 47 | unknown (legacy: 2026-09-26) |
-| `blobs` | 240×180 | 36 | 15.7 | — | 0.051 | 0.024 | — | 46 | unknown (legacy: 2026-09-26) |
+| `triangle` | 320×240 | 1 | 3.09 | 0.001 | 0.002 | 0.008 | Mojo | 14 | 2026-12-27 |
+| `spin` | 160×120 | 24 | 3.11 | 0.001 | 0.003 | 0.018 | Mojo | 19 | 2026-12-27 |
+| `cube` | 240×180 | 36 | 4.51 | 0.004 | 0.008 | 0.026 | Mojo | 44 | 2026-12-27 |
+| `cubes` | 260×200 | 48 | 22.7 | 0.037 | 0.016 | 0.033 | WebGL | 60 | 2026-12-27 |
+| `uv` | 320×200 | 2 | 15.7 | 0.006 | 0.002 | 0.011 | Mojo | 16 | 2026-12-27 |
+| `textured` | 260×200 | 36 | 22.6 | 0.056 | 0.009 | 0.030 | WebGL | 52 | 2026-12-27 |
+| `glass` | 260×200 | 36 | 22.5 | 0.047 | 0.013 | 0.031 | WebGL | 53 | 2026-12-27 |
+| `floor` | 320×200 | 30 | 22.5 | 0.064 | 0.011 | 0.028 | WebGL | 42 | 2026-12-27 |
+| `photo` | 260×200 | 36 | 23.3 | 0.040 | 0.009 | 0.030 | WebGL | 52 | 2026-12-27 |
+| `lamps` | 260×200 | 36 | 22.5 | 0.047 | 0.021 | 0.029 | WebGL | 52 | 2026-12-27 |
+| `first_scene` | 320×240 | 1 | 22.3 | 0.004 | 0.002 | 0.010 | Mojo | 16 | 2026-12-27 |
+| `lit_scene` | 320×240 | 36 | 22.5 | 0.051 | 0.012 | 0.031 | WebGL | 70 | 2026-12-27 |
+| `rotations` | 240×180 | 36 | 22.7 | 0.026 | 0.008 | 0.026 | tie | 46 | 2026-12-27 |
+| `ortho` | 240×180 | 36 | 22.5 | 0.026 | 0.005 | 0.027 | tie | 46 | 2026-12-27 |
+| `geometry` | 240×180 | 36 | 22.6 | 0.052 | 0.046 | 0.027 | WebGL | 46 | 2026-12-27 |
+| `instances` | 240×180 | 36 | 22.6 | 0.037 | 0.016 | 0.027 | WebGL | 47 | 2026-12-27 |
+| `raycast` | 240×180 | 36 | 23.5 | 0.051 | 0.027 | 0.032 | WebGL | 47 | 2026-12-27 |
+| `curves` | 240×180 | 36 | 22.7 | 0.029 | 0.014 | 0.026 | tie | 39 | 2026-12-27 |
+| `keyframes` | 240×180 | 36 | 24.4 | 0.023 | 0.010 | 0.026 | tie | 46 | 2026-12-27 |
+| `skinning` | 240×180 | 36 | 22.9 | 0.027 | 0.007 | 0.030 | Mojo | 39 | 2026-12-27 |
+| `phong` | 240×180 | 36 | 22.6 | 0.060 | 0.027 | 0.028 | WebGL | 46 | 2026-12-27 |
+| `fog` | 240×180 | 36 | 22.5 | 0.021 | 0.008 | 0.026 | Mojo | 46 | 2026-12-27 |
+| `culling` | 240×180 | 36 | 22.6 | 0.019 | 0.014 | 0.034 | Mojo | 46 | 2026-12-27 |
+| `clipping` | 240×180 | 36 | 22.8 | 0.032 | 0.009 | 0.027 | WebGL | 46 | 2026-12-27 |
+| `gpu_backend` | 240×180 | 36 | 23.9 | 0.041 | 0.017 | 0.028 | WebGL | 46 | 2026-12-27 |
+| `exposure` | 240×180 | 36 | 22.7 | 0.062 | 0.008 | 0.027 | WebGL | 40 | 2026-12-27 |
+| `model` | 240×180 | 36 | 24.3 | 0.030 | 0.008 | 0.027 | WebGL | 46 | 2026-12-27 |
+| `orbit` | 240×180 | 36 | 22.6 | 0.028 | 0.009 | 0.029 | tie | 46 | 2026-12-27 |
+| `clock` | 240×180 | 36 | 22.6 | 0.027 | 0.008 | 0.027 | tie | 46 | 2026-12-27 |
+| `chain` | 240×180 | 36 | 22.8 | 0.031 | 0.008 | 0.029 | tie | 47 | 2026-12-27 |
+| `additive` | 240×180 | 36 | 22.7 | 0.049 | 0.008 | 0.027 | WebGL | 46 | 2026-12-27 |
+| `normals` | 240×180 | 36 | 22.6 | 0.045 | 0.023 | 0.025 | WebGL | 46 | 2026-12-27 |
+| `fragments` | 240×180 | 36 | 22.5 | 0.067 | 0.013 | 0.027 | WebGL | 46 | 2026-12-27 |
+| `edges` | 240×180 | 48 | 3.13 | 0.003 | 0.005 | 0.029 | Mojo | 50 | 2026-12-27 |
+| `lines` | 240×180 | 36 | 22.7 | 0.030 | 0.009 | 0.029 | tie | 46 | 2026-12-27 |
+| `sprites` | 240×180 | 36 | 22.9 | 0.031 | 0.014 | 0.029 | tie | 46 | 2026-12-27 |
+| `stereo` | 240×120 | 36 | 23.2 | 0.041 | 0.011 | 0.029 | WebGL | 39 | 2026-12-27 |
+| `television` | 240×180 | 36 | 23.5 | 0.055 | 0.007 | 0.027 | WebGL | 50 | 2026-12-27 |
+| `mirror` | 240×180 | 30 | 23.4 | 0.21 | 0.016 | 0.024 | WebGL | 40 | 2026-12-27 |
+| `split` | 240×180 | 36 | 23.4 | 0.053 | 0.016 | 0.027 | WebGL | 48 | 2026-12-27 |
+| `physical` | 480×220 | 1 | 22.8 | 0.011 | 0.004 | 0.015 | Mojo | 37 | 2026-12-27 |
+| `outlines` | 240×180 | 36 | 23.3 | 0.028 | 0.007 | 0.027 | tie | 40 | 2026-12-27 |
+| `shadows` | 240×180 | 36 | 22.7 | 0.078 | 0.013 | 0.036 | WebGL | 47 | 2026-12-27 |
+| `wide` | 240×180 | 36 | 22.8 | 0.042 | 0.019 | 0.029 | WebGL | 46 | 2026-12-27 |
+| `bloom` | 240×180 | 36 | 32.3 | 0.14 | 0.037 | 0.031 | WebGL | 43 | 2026-12-27 |
+| `gizmo` | 240×180 | 36 | 23.5 | 0.043 | 0.011 | 0.028 | WebGL | 43 | 2026-12-27 |
+| `json_scene` | 240×180 | 36 | 44.6 | 0.024 | 0.007 | 0.029 | Mojo | 46 | 2026-12-27 |
+| `reloaded` | 240×180 | 36 | 45.2 | 0.068 | 0.038 | 0.031 | WebGL | 47 | 2026-12-27 |
+| `gem` | 240×180 | 36 | 25.0 | 0.13 | 0.022 | 0.066 | WebGL | 44 | 2026-12-27 |
+| `distance` | 240×180 | 36 | 24.5 | 0.059 | 0.027 | 0.036 | WebGL | 47 | 2026-12-27 |
+| `unfogged` | 240×180 | 36 | 24.7 | 0.030 | 0.007 | 0.035 | Mojo | 46 | 2026-12-27 |
+| `targets` | 240×180 | 36 | 24.3 | 0.075 | 0.023 | 0.028 | WebGL | 40 | 2026-12-27 |
+| `layers` | 320×180 | 36 | 24.8 | 0.095 | 0.035 | 0.051 | WebGL | 64 | 2026-12-27 |
+| `graph` | 240×180 | 36 | 25.8 | 0.081 | 0.025 | 0.040 | WebGL | 39 | 2026-12-28 |
+| `basis` | 320×180 | 36 | 30.9 | 0.035 | 0.008 | 0.031 | WebGL | 57 | 2026-12-27 |
+| `coats` | 320×180 | 36 | 25.0 | 0.089 | 0.037 | 0.043 | WebGL | 61 | 2026-12-27 |
+| `skyjson` | 240×180 | 36 | 49.0 | 0.12 | 0.019 | 0.055 | WebGL | 42 | 2026-12-27 |
+| `daylight` | 240×180 | 36 | 33.5 | 0.97 | 0.067 | 0.037 | WebGL | 47 | 2026-12-27 |
+| `faces` | 240×180 | 36 | 24.6 | 0.035 | 0.011 | 0.033 | tie | 46 | 2026-12-27 |
+| `utah` | 240×180 | 36 | 25.5 | 0.074 | 0.049 | 0.030 | WebGL | 47 | 2026-12-27 |
+| `blobs` | 240×180 | 36 | 35.3 | 0.027 | 0.074 | 0.031 | Mojo | 46 | 2026-12-27 |
+| `flipbook` | 240×180 | 36 | 25.8 | 0.042 | 0.018 | 0.035 | WebGL | 48 | 2026-12-27 |
+| `ripples` | 240×180 | 36 | 33.4 | 0.17 | 0.039 | 0.027 | WebGL | 52 | 2026-12-27 |
+| `baked` | 240×180 | 36 | 27.0 | 0.31 | 0.015 | 0.052 | WebGL | 42 | 2026-12-27 |
+| `diagram` | 240×180 | 36 | 11.2 | 0.018 | 0.016 | 0.029 | Mojo | 45 | 2026-12-27 |
+| `bricks` | 240×180 | 36 | 29.0 | 0.041 | 0.009 | 0.034 | WebGL | 47 | 2026-12-27 |
+| `terrain` | 240×180 | 36 | 24.8 | 0.045 | 0.032 | 0.039 | WebGL | 46 | 2026-12-27 |
+| `override` | 240×180 | 36 | 24.9 | 0.049 | 0.031 | 0.035 | WebGL | 49 | 2026-12-27 |
+| `clay` | 240×180 | 36 | 27.7 | 0.046 | 0.029 | 0.031 | WebGL | 40 | 2026-12-27 |
+| `cells` | 240×180 | 36 | 25.8 | 0.35 | 0.040 | 0.040 | WebGL | 46 | 2026-12-28 |
+| `cloud` | 240×180 | 36 | 24.0 | 0.028 | 0.003 | 0.028 | tie | 39 | 2026-12-27 |
+| `bounce` | 240×180 | 36 | 26.4 | 10.5 | 0.019 | 0.029 | WebGL | 44 | 2026-12-27 |
+| `sunlight` | 240×180 | 36 | 25.2 | 0.089 | 0.013 | 0.044 | WebGL | 47 | 2026-12-27 |
+| `vase` | 240×180 | 36 | 25.8 | 0.040 | 0.021 | 0.029 | WebGL | 40 | 2026-12-27 |
+| `sapling` | 240×180 | 36 | 24.9 | 0.028 | 0.007 | 0.030 | tie | 46 | 2026-12-27 |
+| `particles` | 240×180 | 36 | 27.1 | 0.031 | 0.013 | 0.034 | tie | 40 | 2026-12-27 |
 
 A legacy date is from an older aggregate file; its per-row measurement date is unknown.
 
@@ -340,16 +362,12 @@ Those rows stay out of this table.
 ### macOS
 
 <!-- BENCH:PREVIOUS:macos -->
-| Program | 1.1.0 compile (s) | 1.0.0 compile (s) | Compile winner | 1.1.0 run (s) | 1.0.0 run (s) | Run winner |
+| Program | 1.3.0 compile (s) | 1.2.0 compile (s) | Compile winner | 1.3.0 run (s) | 1.2.0 run (s) | Run winner |
 |---|---|---|---|---|---|---|
-| `probe` | 0.34 | 3.19 | 1.1.0 | 0.025 | 0.029 | 1.1.0 |
-| `triangle` | 1.39 | 6.53 | 1.1.0 | 0.012 | 0.011 | tie |
-| `spin` | 1.37 | 6.65 | 1.1.0 | 0.014 | 0.018 | 1.1.0 |
-| `cube` | 2.33 | 7.65 | 1.1.0 | 0.026 | 0.034 | 1.1.0 |
-| `edges` | 1.30 | 6.25 | 1.1.0 | 0.030 | 0.042 | 1.1.0 |
+| `probe` | 2.20 | 1.98 | 1.2.0 | 0.046 | 0.057 | 1.3.0 |
 
-Programs in this table: 5.
-Refused catalog rows: 57.
+Programs in this table: 1.
+Refused catalog rows: 76.
 A refused compile is not a faster compile.
 Those rows stay out of this table.
 <!-- /BENCH:PREVIOUS:macos -->
@@ -505,24 +523,26 @@ Every other CPU bench is named here.
 The catalog comparison is `make bench-examples`.
 `make bench` times raster sizes.
 `make bench-scene` times renderer stages.
-Those two Mac tables below are from the Apple M4 Max.
+Those two Mac tables below name their machine.
 They are not from the Linux host above.
 
 ### On the Mac
 
-`make bench` on the Apple M4 Max, one triangle, best of five runs. The GPU column includes allocation and the copy back:
+`make bench` draws one triangle and keeps the best of five runs. The GPU column includes allocation and the copy back. The M2 Pro ran it three times on Mojo 1.3.0, and its columns are the medians. The M4 Max numbers are from an older release:
 
-| Size | CPU | GPU (Metal) |
-|---|---|---|
-| 320×240 | 0.3 ms | 17.6 ms |
-| 640×480 | 1.2 ms | 19.0 ms |
-| 1280×720 | 3.4 ms | 22.7 ms |
-| 1920×1080 | 8.3 ms | 34.6 ms |
-| 3840×2160 | 30.3 ms | 89.8 ms |
-
-`make bench-scene` on the same Mac, the sphere of 12096 triangles at 1280×720:
-
-| Workers | prepare | rasterize | resolve | frame |
+| Size | CPU, M2 Pro | GPU, M2 Pro | CPU, M4 Max | GPU, M4 Max |
 |---|---|---|---|---|
-| 1 | 1.9 ms | 82.7 ms | 8.9 ms | 96.8 ms |
-| 16 | 1.9 ms | 9.1 ms | 1.0 ms | 15.4 ms |
+| 320×240 | 0.1 ms | 41.4 ms | 0.3 ms | 17.6 ms |
+| 640×480 | 0.4 ms | 50.3 ms | 1.2 ms | 19.0 ms |
+| 1280×720 | 1.3 ms | 66.2 ms | 3.4 ms | 22.7 ms |
+| 1920×1080 | 2.9 ms | 102.3 ms | 8.3 ms | 34.6 ms |
+| 3840×2160 | 11.1 ms | 292.0 ms | 30.3 ms | 89.8 ms |
+
+`make bench-scene` renders the sphere of 12096 triangles at 1280×720:
+
+| Machine | Workers | prepare | rasterize | resolve | frame |
+|---|---|---|---|---|---|
+| Apple M2 Pro, Mojo 1.3.0 | 1 | 2.6 ms | 81.7 ms | 3.4 ms | 87.1 ms |
+| Apple M2 Pro, Mojo 1.3.0 | 10 | 1.5 ms | 18.9 ms | 0.9 ms | 20.9 ms |
+| Apple M4 Max, an older release | 1 | 1.9 ms | 82.7 ms | 8.9 ms | 96.8 ms |
+| Apple M4 Max, an older release | 16 | 1.9 ms | 9.1 ms | 1.0 ms | 15.4 ms |

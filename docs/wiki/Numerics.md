@@ -21,9 +21,18 @@
 | `noise` | `Xorshift64`, seeded uniform and normal numbers for synthetic data, and `lattice_hash` |
 | `distance` | `distance_transform` and `NO_SEED`, the exact distance from each grid point to the nearest seed |
 | `sparse` | `SparseBuilder`, which assembles triplets, and `CsrMatrix` |
+| `linear_program` | `LinearProgram`, `solve_linear_program` and `LinearStatus`, linear programs with bounded variables |
 | `iterative` | `conjugate_gradient` with a Jacobi preconditioner, and `SolveStatus` |
 | `skyline` | `reverse_cuthill_mckee`, `profile` and `SkylineFactor` |
 | `eigen` | `lowest_modes` and `count_eigenvalues_below` |
+
+## Solve a linear program
+
+A `LinearProgram` finds the least cost `c x` with `A x = b` and a bound on each side of each variable. `add_row(rhs)` adds a row. `add_variable(lower, upper, cost)` adds a variable, and `add_term(row, variable, value)` adds an entry of A. For an inequality, add a slack variable from 0 to infinity to its row.
+
+`solve_linear_program(program)` gives a status, the least cost and the values. The status is `LP_OPTIMAL`, `LP_INFEASIBLE` or `LP_UNBOUNDED`. The method is the revised simplex method with a sparse basis. The solver builds the factors of the basis again after each 100 steps, so errors do not add up.
+
+Each lower bound must be finite. The answer meets the bounds to about 1e-9, so scale the program to amounts near 1 to 1000. A program with 1805 rows and 2583 variables takes some seconds. The page [Metabolic networks](Metabolic-networks) uses it.
 
 ## Assemble a sparse matrix
 

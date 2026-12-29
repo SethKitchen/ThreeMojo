@@ -20,6 +20,8 @@ ThreeMojo has solvers that follow well known engineering programs. The EPANET an
 | EPANET | The engine of EPANET 2.3.6: input files, hydraulics over time and water quality. This is a translation. | `extensions/epanet/` | [Pipe networks](Pipe-networks) |
 | HEC-RAS | Steady profiles by the standard step method | `extensions/hydraulics/channel.mojo` | [Open channels](Open-channels) |
 | MODFLOW | The groundwater flow model and the IMS solver of MODFLOW 6: input files, steady and transient flow, and the Newton formulation. This is a translation. | `extensions/groundwater/` | [Groundwater flow](Groundwater-flow) |
+| COBRA Toolbox | Flux balance and flux variability analysis, and the nutrition algorithm | `extensions/nutrition/metabolism.mojo`, `extensions/nutrition/diet_change.mojo` | [Metabolic networks](Metabolic-networks) |
+| MICOM | Community growth by cooperative trade-off | `extensions/nutrition/community.mojo` | [Metabolic networks](Metabolic-networks#grow-a-community) |
 
 The project already had the base of these solvers. [Tetrahedral FEM](Tetrahedral-FEM) has static, modal and thermal analysis of solids. [Frame analysis](Frame-analysis) and [Shell analysis](Shell-analysis) have linear frames and shells. [Numerics](Numerics) has the sparse matrices and the factorizations.
 
@@ -35,6 +37,8 @@ A translation of source code is a derived work. It keeps the license of its sour
 | EPANET | Public domain for version 2.0, and the MIT license from version 2.2 | A translation is allowed. `extensions/epanet/` translates version 2.3.6 and keeps its notice. |
 | HEC-RAS | Free software of the US Army Corps of Engineers | Its source is not published. Its manuals give its methods. |
 | MODFLOW | Public domain, from the US Geological Survey, and CC0 1.0 worldwide | A translation is allowed. `extensions/groundwater/` translates MODFLOW 6 and keeps its notice. Libraries that it bundles under the LGPL are not translated. |
+| COBRA Toolbox | GNU GPL, version 3 | A translation must have the GPL. |
+| MICOM | Apache License 2.0 | A translation is allowed. The port is original code all the same. |
 
 ThreeMojo has the PolyForm Noncommercial license, with a commercial license beside it. Code under the GPL cannot have those terms. So a translation of OpenFOAM or of CalculiX cannot be part of this project.
 

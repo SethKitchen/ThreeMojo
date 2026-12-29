@@ -714,23 +714,18 @@ def changed_paths(root: String, base: String) -> Optional[Dict[String, Bool]]:
         Each changed path and whether it was deleted, or nothing when git
         cannot say.
     """
-    var merge_base = git(root, ["merge-base", base, "HEAD"])
-    if not merge_base:
-        return None
+    # One call, and not `git merge-base` before it: a process start is slow
+    # on a Mac. Git 2.30 and later have the option.
     var diff = git(
         root,
-        [
-            "diff",
-            "--name-status",
-            "--no-renames",
-            "-z",
-            _strip(merge_base.value()),
-        ],
+        ["diff", "--merge-base", "--name-status", "--no-renames", "-z", base],
     )
+    if not diff:
+        return None
     var untracked = git(
         root, ["ls-files", "--others", "--exclude-standard", "-z"]
     )
-    if not diff or not untracked:
+    if not untracked:
         return None
     var paths = Dict[String, Bool]()
     var fields = diff.value().split("\0")
@@ -901,29 +896,35 @@ def test_imports_removed(
             tests.append(entry.key)
     if len(tests) == 0:
         return False
-    var merge_base = git(root, ["merge-base", base, "HEAD"])
-    if not merge_base:
-        reasons.append("the test import baseline could not be established")
-        return True
-    var revision = _strip(merge_base.value())
+    # The raw difference names the former content of each file, so no other
+    # call has to find the merge base or list its files. Each file has two
+    # fields: `:MODE MODE FORMER NOW STATUS`, and the path.
     var arguments: List[String] = [
-        "ls-tree",
-        "-r",
-        "--name-only",
+        "--literal-pathspecs",
+        "diff",
+        "--merge-base",
+        "--raw",
+        "--no-abbrev",
+        "--no-renames",
         "-z",
-        revision,
+        base,
         "--",
     ]
     arguments.extend(tests^)
-    var tracked = git(root, arguments)
-    if not tracked:
-        reasons.append("the baseline test inventory could not be read")
+    var difference = git(root, arguments)
+    if not difference:
+        reasons.append("the test import baseline could not be established")
         return True
-    for path in split_nul(tracked.value()):
+    var fields = split_nul(difference.value())
+    for index in range(0, len(fields) - 1, 2):
+        var about = fields[index].split(" ")
+        var path = fields[index + 1]
+        if about[4] == "A":
+            continue
         if changed.get(path).or_else(False):
             reasons.append("a test or helper was deleted: " + path)
             return True
-        var before = git(root, ["show", revision + ":" + path])
+        var before = git(root, ["cat-file", "blob", String(about[2])])
         if not before:
             reasons.append("a baseline test could not be read: " + path)
             return True

@@ -351,7 +351,9 @@ jobs:
   # Each macOS group compiles one suite at a time (JOBS=1). Two groups ran
   # to within seconds of the 150-minute timeout, so the suites split three
   # ways. Three groups then ran 133 to 144 minutes, and a change that added
-  # suites passed the timeout, so the suites split four ways.
+  # suites passed the timeout, so the suites split four ways. Four groups
+  # then ran to 139 minutes, and more suites passed the timeout on a slower
+  # runner with no failed test, so the suites split five ways.
   cpu-macos:
     needs: scope
     if: needs.scope.outputs.run_cpu == 'true'
@@ -364,14 +366,16 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - part: suites 1/4
-            target: test-cpu SHARD=1/4
-          - part: suites 2/4
-            target: test-cpu SHARD=2/4
-          - part: suites 3/4
-            target: test-cpu SHARD=3/4
-          - part: suites 4/4
-            target: test-cpu SHARD=4/4
+          - part: suites 1/5
+            target: test-cpu SHARD=1/5
+          - part: suites 2/5
+            target: test-cpu SHARD=2/5
+          - part: suites 3/5
+            target: test-cpu SHARD=3/5
+          - part: suites 4/5
+            target: test-cpu SHARD=4/5
+          - part: suites 5/5
+            target: test-cpu SHARD=5/5
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

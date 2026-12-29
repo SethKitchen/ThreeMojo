@@ -326,6 +326,22 @@ $(call gallery,funnel,funnel)
 $(call gallery,epidemic,epidemic)
 # 40 days of synthetic case counts with their fitted exponential growth.
 $(call gallery,incidence,incidence)
+# The years of life of a better diet at age 20, food by food, with intervals.
+$(call gallery,longevity,longevity)
+# The growth of three gut microbes on fiber, at each trade-off.
+$(call gallery,gut-community,gut_community)
+# What one cell of five kinds needs in a day, and the foods that bring it.
+$(call gallery,cell-needs,cell_needs)
+# The 40 molecules that one cell of five kinds holds.
+$(call gallery,cell-molecules,cell_molecules)
+# What too much of a food does, and how an artery hides its plaque.
+$(call gallery,too-much,too_much)
+# Where every gram of 10 g of spinach goes.
+$(call gallery,food-fate,food_fate)
+# Why ten markers are in the blood, and what a new diet does to them.
+$(call gallery,blood-markers,blood_markers)
+# How much of the longest-life diet the needs of the cells explain.
+$(call gallery,why-long-life,why_long_life)
 # A bone segment from CT: RLE DICOM slices, two labels with smoothed
 # surfaces, and the two-material voxel mesh under a platen, colored by
 # von Mises stress.
