@@ -175,6 +175,7 @@
 - [Diamond growth](Diamond-growth)
 - [Medical imaging](Medical-imaging)
 - [Molecular structures](Molecular-structures)
+- [Drafting](Drafting)
 - [Tetrahedral FEM](Tetrahedral-FEM)
 - [Finite-volume flow](Finite-volume-flow)
 - [Pipe networks](Pipe-networks)

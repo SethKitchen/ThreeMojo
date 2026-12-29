@@ -1412,6 +1412,90 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_drafting_block_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 19,
+        "message": "invalid call to 'require_block': value passed to 'block' cannot be converted from 'IntLiteral[0]' to 'BlockId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_dwg_version_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "invalid call to 'require_dwg_version': value passed to 'version' cannot be converted from 'IntLiteral[1]' to 'DwgVersion'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_entity_kind_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "invalid call to 'require_entity_kind': value passed to 'kind' cannot be converted from 'IntLiteral[1]' to 'EntityKind'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_layer_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 19,
+        "message": "invalid call to 'require_layer': value passed to 'layer' cannot be converted from 'IntLiteral[0]' to 'LayerId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_line_type_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 23,
+        "message": "invalid call to 'require_line_type': value passed to 'line_type' cannot be converted from 'IntLiteral[0]' to 'LineTypeId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_text_anchor_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "invalid call to 'require_text_anchor': value passed to 'anchor' cannot be converted from 'IntLiteral[1]' to 'TextAnchor'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_text_style_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 24,
+        "message": "invalid call to 'require_text_style': value passed to 'style' cannot be converted from 'IntLiteral[0]' to 'TextStyleId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_drag_action_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -1480,6 +1564,18 @@
       }
     ],
     "notes": []
+  },
+  "tests/compile_fail/a_drawing_unit_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 26,
+        "message": "invalid call to 'require_drawing_unit': value passed to 'unit' cannot be converted from 'IntLiteral[1]' to 'DrawingUnit'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
   },
   "tests/compile_fail/a_driver_signature_is_not_a_bare_int.mojo": {
     "errors": [

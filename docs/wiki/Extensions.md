@@ -38,6 +38,8 @@ The warp subject ports WarpFactory. It finds the stress-energy tensor that a war
 
 The Streamline subject types NVIDIA's DLSS 4.5 Super Resolution and Ray Reconstruction: modes, presets, options, per-frame constants and buffer checks. It has a CPU fallback upscaler, and a native Windows host that runs both features through `sl.interposer`. See [Streamline](Streamline).
 
+The drafting subject holds two-dimensional drawings of lines, arcs, splines, polylines, text and blocks on layers. It reads and writes them as DXF text, reads binary DXF files, reads them from DWG files, and turns them into strokes. See [Drafting](Drafting).
+
 See [Femur](Femur), [Tibia](Tibia), [Fibula](Fibula), [Patella](Patella), [Knee](Knee) and [Muscles](Muscles). See [Vessels](Vessels), [Lymph](Lymph), [Nerves](Nerves), [Integument](Integument), [Leg](Leg) and [Foot](Foot).
 
 ## Layout
@@ -278,6 +280,16 @@ extensions/
     density.mojo          materials from CT density
     modal.mojo            mass matrices and natural frequencies
     thermal.mojo          heat conduction with Pennes' bioheat term
+  drafting/
+    ids.mojo              layer ids, block ids, entity kinds and units
+    tags.mojo             the group codes and values of DXF text and of binary DXF
+    drawing.mojo          layers, blocks, entities, and the DXF reader and writer
+    strokes.mojo          chords of arcs and bulges, and placed blocks
+    dwg.mojo              the pages and sections of a DWG file
+    dwg_2007.mojo         the R2007 pages of an AC1021 DWG file
+    dwg_objects.mojo      the objects of a DWG file as a drawing
+    extract.mojo          inserts counted by their attribute values
+    geometry.mojo         strokes as line segments with layer colors
 ```
 
 Import from the module that defines the symbol. Do not put original content in `geometries/` or `objects/`. Those packages follow three.js.

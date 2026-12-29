@@ -5,7 +5,7 @@
 
 """3DS files, from three.js `examples/jsm/loaders/TDSLoader.js`.
 
-Autodesk's 3D Studio format is a tree of chunks. Each chunk is a
+The 3D Studio format is a tree of chunks. Each chunk is a
 little-endian 16-bit id, a 32-bit size that counts its own six bytes,
 and a body that holds values and more chunks. `parse_3ds` reads the
 chunks three.js reads and steps over the others.

@@ -94,6 +94,7 @@ Look something up.
   - [Why the energy conditions use the Eulerian frame](Why-the-energy-conditions-use-the-Eulerian-frame)
 - [Medical imaging](Medical-imaging)
 - [Molecular structures](Molecular-structures)
+- [Drafting](Drafting)
 - [Tetrahedral FEM](Tetrahedral-FEM)
 - [Finite-volume flow](Finite-volume-flow)
 - [Pipe networks](Pipe-networks)

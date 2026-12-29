@@ -339,7 +339,7 @@ three.js logs most of these problems and continues, or throws a `TypeError`.
 
 ## 3DS
 
-`loaders/tds.mojo`. `read_3ds(path, scene, assets)` reads an Autodesk 3D Studio file into a scene and its assets. three.js: `TDSLoader`.
+`loaders/tds.mojo`. `read_3ds(path, scene, assets)` reads a 3D Studio file into a scene and its assets. three.js: `TDSLoader`.
 
 ```mojo
 var scene = Scene()

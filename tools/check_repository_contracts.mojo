@@ -90,6 +90,7 @@ comptime ALLOWED_EXTENSION_EDGES = [
     "design:building",
     "design:geotech",
     "design:structure",
+    "drafting:sdf",
     "energy:building",
     "energy:numerics",
     "epanet:numerics",
