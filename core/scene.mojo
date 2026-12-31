@@ -539,12 +539,15 @@ struct Scene(Movable):
         return True
 
     def _show_level(mut self, index: Int):
-        """Show the level an LOD has chosen and hide the others, as
-        three.js's `LOD.update` sets each level object's `visible`."""
+        """Show the level an LOD has chosen, and the next while it fades
+        in, and hide the others, as three.js's `LOD.update` sets each level
+        object's `visible`."""
         ref lod = self.lods[index]
         for level in range(len(lod.levels)):
             ref node = self._nodes[lod.levels[level].object.value]
-            var shown = level == lod.shown
+            var shown = level == lod.shown or (
+                level == lod.shown + 1 and lod.progress > 0
+            )
             # Only a change leaves the scene to be updated again.
             if node.visible != shown:
                 node.visible = shown

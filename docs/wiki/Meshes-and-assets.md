@@ -212,6 +212,8 @@ scene.update_lods(camera_position)                  # before each frame
 | `shown` | The level last chosen. Zero at first. |
 | `auto_update` | Whether `scene.update_lods` updates the LOD. three.js's `autoUpdate`. |
 | `scene.add_lod(lod)` | Add an LOD. Each level becomes a child of its node, and only level zero shows. |
+| `transition`, `transition_progress()`, `level_state(index)` | Whether adjacent levels crossfade, how far the crossfade is, and the state of one level in it. |
+| `lod_opacity(state)`, `lod_dither(state, noise)` | The opacity of a level, and whether a fragment of it is drawn. three.js's `lodTransition` and `lodDither`. |
 | `scene.add_lod_level(index, object, distance, hysteresis)` | Add a level to an LOD in the scene. |
 | `scene.remove_lod_level(index, distance) -> Bool` | Remove a level, and take its node off the LOD's node. |
 | `scene.update_lods(eye, zoom=1)` | Choose, show and hide the levels of every LOD with `auto_update`, for a camera at `eye`. |
@@ -224,6 +226,8 @@ Choosing a level shows its node and hides the other levels' nodes, as three.js's
 three.js's renderer calls `LOD.update(camera)` on every LOD while it draws. This renderer does not change the scene it draws. So call `scene.update_lods` before each frame, as you call `scene.update`. A scene never given `update_lods` shows level zero.
 
 A level's `hysteresis` is a fraction of its distance, from zero to one. Once the level is shown, it keeps showing until the camera comes that fraction nearer than its distance. That stops the level flipping every frame when the camera hovers at the distance. three.js's `addLevel` takes the same fraction.
+
+To crossfade adjacent levels, set `transition=True` on the `Lod`, as in three.js r188. The hysteresis of a level is then the band before its distance. In the band, both levels are visible and `transition_progress()` goes from zero to one. The renderers do not blend the two levels. Before a frame, set the opacity of each level's material to `lod_opacity(lod.level_state(index))`.
 
 A distance is a `Length`. A bare number does not compile. A negative distance raises. A hysteresis outside zero to one raises. A level that is the LOD's own node, a node that is a level already, or a node above the LOD's node raises.
 

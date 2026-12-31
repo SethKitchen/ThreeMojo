@@ -31,6 +31,16 @@ until the camera comes that fraction nearer than its distance. three.js
 remembers which level is shown in its objects' `visible` flags and in
 `_currentLevel`; this remembers it in `shown`.
 
+**Transition.** With `transition` set, two adjacent levels crossfade
+instead of switching at once, three.js r188's `LOD.transition`. The
+hysteresis of a level is then the band before its distance. In the band
+the level and the one before it are both shown, and
+`transition_progress` goes from zero to one. `level_state` gives the state
+of one level, and `lod_opacity` and `lod_dither` turn it into an opacity
+and a screen-door mask, three.js's `lodTransition` and `lodDither`. No
+renderer here applies them on its own: set the material's opacity from
+`level_state` before a frame.
+
 **Updating.** three.js's renderer calls `LOD.update(camera)` on every LOD
 whose `autoUpdate` is set, as it draws. This renderer does not change the
 scene it draws. Call `Scene.update_lods` with the camera's position before
@@ -76,14 +86,28 @@ struct Lod(Copyable, Movable):
     # Whether `Scene.update_lods` updates this LOD: three.js's
     # `autoUpdate`.
     var auto_update: Bool
+    # Whether adjacent levels crossfade over the hysteresis band instead of
+    # switching at once: three.js's `transition`.
+    var transition: Bool
+    # How far the crossfade from `shown` to the next level has gone, zero
+    # when `shown` is drawn alone: three.js's `_transitionProgress`.
+    var progress: Float32
 
-    def __init__(out self, node: NodeId, *, auto_update: Bool = True) raises:
+    def __init__(
+        out self,
+        node: NodeId,
+        *,
+        auto_update: Bool = True,
+        transition: Bool = False,
+    ) raises:
         """Start an LOD with no levels on a scene node.
 
         Args:
             node: Index of the scene node the levels hang from.
             auto_update: Whether `Scene.update_lods` updates it, three.js's
                 `autoUpdate`. On by default, as there.
+            transition: Whether adjacent levels crossfade, three.js's
+                `transition`. Off by default, as there.
 
         Raises:
             Error: If the node index is negative.
@@ -93,6 +117,8 @@ struct Lod(Copyable, Movable):
         self.levels = List[LodLevel]()
         self.shown = 0
         self.auto_update = auto_update
+        self.transition = transition
+        self.progress = 0
 
     def count(self) -> Int:
         """Return how many levels there are."""
@@ -119,7 +145,8 @@ struct Lod(Copyable, Movable):
             hysteresis: How much nearer than `distance`, as a fraction of
                 it from zero to one, the camera must come before this
                 level, once shown, gives way. Zero, the default, flips at
-                `distance` both ways.
+                `distance` both ways. With `transition`, the band before
+                `distance` in which this level fades in.
 
         Raises:
             Error: If the node id is negative, is the LOD's own node, or
@@ -167,12 +194,42 @@ struct Lod(Copyable, Movable):
                 var object = self.levels.pop(index).object
                 if self.shown > index or self.shown >= len(self.levels):
                     self.shown = max(self.shown - 1, 0)
+                self.progress = 0
                 return object
         return None
 
     def current_level(self) -> Int:
         """Return the level last chosen, three.js's `getCurrentLevel`."""
         return self.shown
+
+    def transition_progress(self) -> Float32:
+        """Return how far the crossfade from the current level to the next
+        has gone, three.js's `getTransitionProgress`: from zero to one, and
+        zero when the current level is drawn alone."""
+        return self.progress
+
+    def level_state(self, index: Int) raises -> Float32:
+        """Return the crossfade state of one level, three.js's
+        `lodTransitionState`.
+
+        Args:
+            index: Which level, from zero at the nearest.
+
+        Returns:
+            One when there is no crossfade. In a crossfade, the progress
+            less one for the current level, which fades out, and the
+            progress for any other, which fades in. `lod_opacity` and
+            `lod_dither` read this.
+
+        Raises:
+            Error: If there is no such level.
+        """
+        require_index_in_count(
+            index, len(self.levels), "No level has that index"
+        )
+        if self.progress == 0:
+            return 1
+        return self.progress - 1 if index == self.shown else self.progress
 
     def level_at(self, index: Int) raises -> LodLevel:
         """Return one level, in order of distance.
@@ -213,7 +270,8 @@ struct Lod(Copyable, Movable):
 
         Each level from the second is reached at its distance, or at its
         distance less its hysteresis's share of it while it is the one
-        shown. The level chosen is the last reached, and the first when
+        shown. With `transition`, the hysteresis is the crossfade's band,
+        and each level is reached at its distance. The level chosen is the last reached, and the first when
         none is.
 
         Args:
@@ -230,7 +288,7 @@ struct Lod(Copyable, Movable):
         while chosen + 1 < len(self.levels):
             ref next = self.levels[chosen + 1]
             var reach = next.distance.value
-            if chosen + 1 == shown:
+            if chosen + 1 == shown and not self.transition:
                 reach -= reach * next.hysteresis
             if distance.value < reach:
                 break
@@ -241,8 +299,9 @@ struct Lod(Copyable, Movable):
         """Choose the level to show from `distance` away, three.js's
         `LOD.update`, and remember it for the next choice's hysteresis.
 
-        `Scene.update_lods` calls this and then shows the level chosen and
-        hides the others.
+        With `transition`, this also works out the progress of the
+        crossfade to the next level. `Scene.update_lods` calls this, shows
+        the level chosen and the one fading in, and hides the others.
 
         Args:
             distance: How far the camera is from the node.
@@ -251,6 +310,46 @@ struct Lod(Copyable, Movable):
             The level's index, now `shown`, or -1 when there are no levels.
         """
         var chosen = self.level_from(distance, self.shown)
+        self.progress = 0
         if chosen >= 0:
             self.shown = chosen
+        if self.transition and chosen + 1 < len(self.levels):
+            ref next = self.levels[chosen + 1]
+            var end = next.distance.value
+            var start = end * (1 - next.hysteresis)
+            # The level is below `end`, so a band of no width is not entered.
+            if distance.value > start:
+                self.progress = (distance.value - start) / (end - start)
         return chosen
+
+
+def lod_opacity(state: Float32) -> Float32:
+    """Return the opacity of a level in a crossfade, three.js r188's
+    `lodTransition`. The opacities of the two levels add up to one.
+
+    Args:
+        state: The level's state, from `Lod.level_state`.
+
+    Returns:
+        The opacity, from zero to one.
+    """
+    return abs(state)
+
+
+def lod_dither(state: Float32, noise: Float32) -> Bool:
+    """Return whether a fragment of a level is drawn in a crossfade,
+    three.js r188's `lodDither`: a screen-door mask with no blending. Each
+    pixel is drawn by exactly one of the two levels.
+
+    Args:
+        state: The level's state, from `Lod.level_state`.
+        noise: The threshold of the pixel, from zero up to one, the same
+            for the two levels. three.js takes
+            `math.utils.interleaved_gradient_noise` of the pixel.
+
+    Returns:
+        Whether the fragment is drawn.
+    """
+    if state >= 0:
+        return noise < state
+    return noise >= state + 1
