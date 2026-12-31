@@ -9,12 +9,17 @@ the camera or an object moves between frames."""
 
 from cameras.orthographic_camera import OrthographicCamera, centered
 from core.assets import Assets
+from core.buffer_attribute import BufferAttribute
+from core.buffer_geometry import BufferGeometry
+from core.morph import MorphInfluences
 from core.object3d import Object3D
 from core.scene import Scene
 from geometries.plane import plane
-from materials.material import BASIC, Material
+from materials.material import BASIC, PHONG, Material
+from math.matrix4 import Matrix4
 from math.vector2 import Vector2
 from math.vector3 import Vector3
+from objects.instanced_mesh import InstancedMesh
 from objects.mesh import Mesh
 from render.framebuffer import Color, FloatColor
 from postprocessing.composer import (
@@ -43,6 +48,7 @@ from render.target import (
     RenderTarget,
     TargetOutput,
 )
+from render.texture import IGNORED, data_texture
 from renderers.renderer import Renderer
 from std.testing import (
     TestSuite,
@@ -305,6 +311,110 @@ def test_an_object_that_moved_leaves_its_velocity() raises:
     # Still, the next frame has not moved.
     target = drawn(renderer, scene, assets, a_camera())
     assert_almost_equal(target.velocity_at(9, 8).x, 0, atol=1e-6)
+
+
+def a_sliding_square() raises -> BufferGeometry:
+    """Return a meter-wide square whose morph target is a meter to the
+    right."""
+    var square = plane(Length(1.0, METER), Length(1.0, METER))
+    var offsets = List[Float32]()
+    for _ in range(square.attribute_view(String("position")).count()):
+        offsets.append(1)
+        offsets.append(0)
+        offsets.append(0)
+    square.add_morph_target(BufferAttribute(offsets^, 3))
+    square.morph_relative = True
+    return square^
+
+
+def test_a_morph_leaves_its_velocity() raises:
+    # three.js r188's `positionPrevious` wears the last frame's weights:
+    # a quarter of a meter on a two-meter view is a quarter in device
+    # coordinates.
+    var assets = Assets()
+    var scene = Scene()
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(a_sliding_square()),
+            assets.materials.add(Material(Color(255, 255, 255), kind=BASIC)),
+            scene.add(Object3D()),
+        )
+    )
+    scene.update()
+    var renderer = Renderer(SIZE, SIZE)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_equal(target.velocity_at(8, 8).x, 0)
+    scene.meshes[0].set_morph_influence(0, 0.25)
+    target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(9, 8).x, 0.25, atol=1e-5)
+    assert_almost_equal(target.velocity_at(9, 8).y, 0, atol=1e-6)
+    # The same weight again has not moved.
+    target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(9, 8).x, 0, atol=1e-6)
+    # The object's own motion adds to the morph's.
+    move(scene, 0, 0.125)
+    scene.meshes[0].set_morph_influence(0, 0.5)
+    target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(11, 8).x, 0.375, atol=1e-5)
+
+
+def test_each_instance_leaves_its_own_morph_s_velocity() raises:
+    var assets = Assets()
+    var scene = Scene()
+    var group = InstancedMesh(
+        assets.geometries.add(a_sliding_square()),
+        assets.materials.add(Material(Color(255, 255, 255), kind=BASIC)),
+        scene.add(Object3D()),
+        2,
+    )
+    # One instance on the left and one on the right, a half as large.
+    for index in range(2):
+        var placed = Matrix4()
+        placed.elements[0] = 0.5
+        placed.elements[5] = 0.5
+        placed.elements[12] = Float32(index) - 0.5
+        group.set_matrix_at(index, placed)
+    scene.add_instanced_mesh(group^)
+    scene.update()
+    var renderer = Renderer(SIZE, SIZE)
+    _ = drawn(renderer, scene, assets, a_camera())
+    var weights = MorphInfluences()
+    weights.set(0, 0.25)
+    scene.instanced_meshes[0].set_morph_at(0, weights)
+    weights.set(0, -0.5)
+    scene.instanced_meshes[0].set_morph_at(1, weights)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(5, 8).x, 0.125, atol=1e-5)
+    assert_almost_equal(target.velocity_at(10, 8).x, -0.25, atol=1e-5)
+
+
+def test_a_displaced_morph_leaves_its_velocity() raises:
+    # A flat white map moves every vertex a tenth of a meter toward the
+    # camera in both frames, so only the morph is motion.
+    var assets = Assets()
+    var scene = Scene()
+    var height: List[Float32] = [1.0]
+    var material = Material(Color(255, 255, 255), kind=PHONG)
+    material.set_displacement(
+        assets.textures.add(
+            data_texture(1, 1, height, channels=1, alpha=IGNORED)
+        ),
+        Length(0.1, METER),
+    )
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(a_sliding_square()),
+            assets.materials.add(material^),
+            scene.add(Object3D()),
+        )
+    )
+    scene.update()
+    var renderer = Renderer(SIZE, SIZE)
+    _ = drawn(renderer, scene, assets, a_camera())
+    scene.meshes[0].set_morph_influence(0, 0.25)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(9, 8).x, 0.25, atol=1e-5)
+    assert_almost_equal(target.depth_motion_at(9, 8), 0, atol=1e-5)
 
 
 def test_a_camera_that_moved_moves_the_world_the_other_way() raises:

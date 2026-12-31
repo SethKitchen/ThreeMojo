@@ -201,6 +201,7 @@ A frame drawn into a target with the attachment keeps velocities. The renderer k
 
 - The camera's view and projection. They move on once for each frame that keeps velocities, as three.js's `VelocityNode` moves them once a frame.
 - The world matrix of each object that the frame drew, by its node.
+- The morph weights of each object, and of each instance, that the frame drew. A vertex is where those weights put it in the frame before, as three.js r188's `positionPrevious`. So a morph leaves a velocity.
 
 Each corner of a mesh carries its clip-space place under the last frame's matrices. Both rasterizers interpolate it and divide it at each fragment, and `fragment_velocity` gives the difference. The first frame has not moved, so its velocities are zero. `prepare_frame(scene, assets, camera, keeps_velocity=True)` prepares such a frame for the GPU.
 
@@ -211,7 +212,7 @@ The attachment also keeps the change of the view-space z of each pixel, three.js
 The velocity attachment differs from three.js in four ways:
 
 - A line, a point and a sprite leave no velocity. three.js computes one for every object.
-- A skinned or morphed mesh moves by its object's matrix alone. Its vertices carry this frame's shape into the last frame's place.
+- A skinned mesh moves by its object's matrix alone. Its vertices carry this frame's pose into the last frame's place. The matrix of an instance is this frame's too.
 - A frame in texture space, a [light map's](Progressive-light-map), keeps no velocity.
 - The renderer keeps one camera's history. three.js keeps one for each camera.
 

@@ -995,6 +995,10 @@ struct _Draw(ImplicitlyCopyable):
     # Which faces a light's view of the casters draws: the object's own
     # material's `shadow_face`, whatever material draws it there.
     var cast_side: Side
+    # Which of its object's draws this is: the instance of an instanced
+    # mesh, and zero for the rest. What the last frame's morph weights are
+    # found by.
+    var place: Int
 
     def source(self) -> _Source:
         """Return what drew this draw, for its run's `RenderItem`."""
@@ -1044,6 +1048,11 @@ struct _RendererState(Movable):
     var current_projection: Matrix4
     var previous_worlds: Dict[Int, Matrix4]
     var drawn_worlds: Dict[Int, Matrix4]
+    # And how much of each morph target each morphed draw wore, by its
+    # node, its geometry and its place in its object: three.js's
+    # `getPreviousMorphInfluences` and `getPreviousMorphTexture`.
+    var previous_morphs: Dict[String, MorphInfluences]
+    var drawn_morphs: Dict[String, MorphInfluences]
 
     def __init__(out self):
         """Count nothing yet."""
@@ -1059,6 +1068,8 @@ struct _RendererState(Movable):
         self.current_projection = Matrix4()
         self.previous_worlds = Dict[Int, Matrix4]()
         self.drawn_worlds = Dict[Int, Matrix4]()
+        self.previous_morphs = Dict[String, MorphInfluences]()
+        self.drawn_morphs = Dict[String, MorphInfluences]()
 
     def advance_camera(mut self, view: Matrix4, projection: Matrix4):
         """Begin a frame that keeps velocities: the camera's matrices of the
@@ -1167,12 +1178,48 @@ struct _RendererState(Movable):
                 model = then * undo * world
         return model^
 
+    def previous_morph(
+        mut self,
+        node: NodeId,
+        geometry: GeometryId,
+        place: Int,
+        worn: MorphInfluences,
+    ) raises -> MorphInfluences:
+        """Return how much of each morph target a draw wore the frame
+        before, and note this frame's for the next: three.js's
+        `getPreviousMorphInfluences`.
+
+        A draw first seen now has not morphed.
+
+        Args:
+            node: The draw's node.
+            geometry: Its geometry.
+            place: Its place in its object.
+            worn: How much of each target it wears this frame.
+
+        Returns:
+            The last frame's weights.
+
+        Raises:
+            Error: Never: the draw is looked up after it is known.
+        """
+        var key = String(node.value, "/", geometry.value, "/", place)
+        var then = worn
+        if key in self.previous_morphs:
+            then = self.previous_morphs[key]
+        self.drawn_morphs[key] = worn
+        return then^
+
     def commit_worlds(mut self):
         """End a frame that keeps velocities: each object it drew keeps its
-        world matrix for the next, three.js's `updateAfter`."""
+        world matrix and its morph weights for the next, three.js's
+        `updateAfter`."""
         for entry in self.drawn_worlds.items():
             self.previous_worlds[entry.key] = entry.value
         self.drawn_worlds = Dict[Int, Matrix4]()
+        for entry in self.drawn_morphs.items():
+            self.previous_morphs[entry.key] = entry.value
+        self.drawn_morphs = Dict[String, MorphInfluences]()
         self.tracks_velocity = False
 
     def begin_frame(mut self, auto_reset: Bool):
@@ -1502,6 +1549,7 @@ def _gather(
                 group_count,
                 node,
                 cast_side,
+                index,
             )
         )
 
@@ -1918,6 +1966,7 @@ def _draws(
                 -1,
                 sprite.node,
                 FRONT_SIDE,
+                0,
             )
         )
     # The wide lines, sorted among the meshes by their own depth, as the
@@ -1971,6 +2020,7 @@ def _draws(
                 -1,
                 line.node,
                 FRONT_SIDE,
+                0,
             )
         )
 
