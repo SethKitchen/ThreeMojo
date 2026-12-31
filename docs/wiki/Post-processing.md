@@ -668,7 +668,7 @@ A box blur above 2047 taps from the center is refused.
 
 The near field's circle is blurred by `gaussianBlur(coc, 1, 2)` and halved in size. Then each field blurs the frame at half size with 64 taps on a golden-angle spiral, spread by its circle. It spreads the brightest of 16 more taps of that. The composite mixes the far blur over the frame and the near blur over that, each by twice its circle, at most one.
 
-`denoise_pass` is three.js r186's `DenoiseNode` over the frame. three.js r188 replaced that node by an SVGF filter. See [SVGF denoiser](#svgf-denoiser). The composer draws its frame with a normal attachment while the pass is on. Each pixel that holds a surface averages 16 taps on a disk, which a noise texture turns. Each tap weighs by how like the pixel it is in luminance, in depth along the normal, and in normal. The noise is a 64 by 64 grid. A shorter list is refused.
+`denoise_pass` is three.js r186's `DenoiseNode` over the frame. three.js r188 replaced that node by an SVGF filter, which `svgf_pass` runs. See [SVGF denoiser](#svgf-denoiser). The composer draws its frame with a normal attachment while the pass is on. Each pixel that holds a surface averages 16 taps on a disk, which a noise texture turns. Each tap weighs by how like the pixel it is in luminance, in depth along the normal, and in normal. The noise is a 64 by 64 grid. A shorter list is refused.
 
 The node's texture coordinate grows down the image, so its disk is upside down against the WebGL `PoissonDenoiseShader`. The node reads the noise as the angle itself, where the shader multiplies it by two pi. This port does both as the node does. The noise is seeded, as the [GTAO pass's](#gtao) is.
 
@@ -898,7 +898,19 @@ The expected values of the specular tests come from `assets/ssr_denoise/referenc
 
 ### SVGF denoiser
 
-`svgf_denoise` and `svgf_denoise_texture` in `postprocessing/svgf.mojo` are three.js r188's `DenoiseNode`. They take a signal and return it without its noise. No composer pass runs them.
+`svgf_denoise` and `svgf_denoise_texture` in `postprocessing/svgf.mojo` are three.js r188's `DenoiseNode`. They take a signal and return it without its noise.
+
+A composer runs the filter in three ways:
+
+| Pass | three.js | What it filters |
+|---|---|---|
+| `svgf_pass(quality=FAST_SVGF, temporal=True, max_frames=8, luminance_phi=3)` | `temporalDenoise( beauty, ... )`, or `denoise` with `temporal=False` | The frame, where it has a surface. |
+| `ssgi_pass(denoise=True, denoiser=SVGF_DENOISER)` | `temporalDenoise( vec4( gi, ao ), { alpha: true } )`, as in `webgpu_postprocessing_ssgi_ballpool` | The light and the AO, before they go into the frame. |
+| `ssr_node_pass(stochastic=True, denoise=True, denoiser=SVGF_DENOISER)` | `temporalDenoise( reflections, { coverage: true } )` | The reflections and their coverage. The pass gives the roughness and the hit distances too. |
+
+`RECURRENT_DENOISER` is the default of the last two. It is [the SSGI denoiser](#the-ssgi-denoiser) or [the SSR denoiser](#the-ssr-denoiser). The pass keeps its settings in `svgf` and its frames in `svgf_history`. Call `svgf_history.reset()` after a cut to another camera.
+
+To filter a signal of your own, call the function:
 
 ```mojo
 var history = SvgfHistory()
