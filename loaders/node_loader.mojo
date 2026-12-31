@@ -154,8 +154,9 @@ def node_material_properties() -> List[String]:
     its value.
 
     Returns:
-        Twenty-five names: `colorNode` for `COLOR_NODE` at zero through
-        `offsetNode` for `OFFSET_NODE` at twenty-four.
+        Twenty-seven names: `colorNode` for `COLOR_NODE` at zero through
+        `scatteringAnisotropyNode` for `SCATTERING_ANISOTROPY_NODE` at
+        twenty-six.
     """
     return [
         "colorNode",
@@ -183,6 +184,8 @@ def node_material_properties() -> List[String]:
         "thicknessScaleNode",
         "scatteringNode",
         "offsetNode",
+        "scatteringEmissiveNode",
+        "scatteringAnisotropyNode",
     ]
 
 

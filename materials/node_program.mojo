@@ -43,11 +43,11 @@ from units.si import (
 )
 
 
-# How a program begins: where each of the twenty-five outputs starts and how many
+# How a program begins: where each of the twenty-seven outputs starts and how many
 # instructions it holds, then the frame's time in seconds, then the view
 # matrix, sixteen floats, column-major. The renderer writes the last two
 # every frame, as three.js updates its `time` and `cameraViewMatrix` nodes.
-comptime NODE_OUTPUT_COUNT = 25
+comptime NODE_OUTPUT_COUNT = 27
 
 
 comptime PROGRAM_TIME = NODE_OUTPUT_COUNT * 2
@@ -224,7 +224,7 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
     var value: Int
 
     def is_valid(self) -> Bool:
-        """Return True if this is one of the twenty-five outputs there are.
+        """Return True if this is one of the twenty-seven outputs there are.
 
         Returns:
             Whether the value names an output.
@@ -237,8 +237,8 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
         Returns:
             `NODE_FLOAT` for the opacity, the mask, the ambient occlusion,
             the depth, the size, the backdrop's alpha, the roughness, the
-            metalness, the five thickness numbers, the scattering and the
-            offset, `NODE_VEC4` for the fragment and the cast shadow, and
+            metalness, the five thickness numbers, the scattering, the
+            offset and the scattering's anisotropy, `NODE_VEC4` for the fragment and the cast shadow, and
             `NODE_VEC3` for the rest.
         """
         return NODE_FLOAT if (
@@ -257,6 +257,7 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
             or self == THICKNESS_SCALE_NODE
             or self == SCATTERING_NODE
             or self == OFFSET_NODE
+            or self == SCATTERING_ANISOTROPY_NODE
         ) else (
             NODE_VEC4 if self == FRAGMENT_NODE
             or self == CAST_SHADOW_NODE else NODE_VEC3
@@ -317,8 +318,16 @@ comptime SCATTERING_NODE = NodeOutput(23)
 comptime OFFSET_NODE = NodeOutput(24)
 
 
+# The light the volume gives off at a step of the ray, and how far it
+# scatters forward or backward, from minus one to one.
+comptime SCATTERING_EMISSIVE_NODE = NodeOutput(25)
+
+
+comptime SCATTERING_ANISOTROPY_NODE = NodeOutput(26)
+
+
 def require_node_output(output: NodeOutput) raises:
-    """Refuse a node output that is none of the twenty-five.
+    """Refuse a node output that is none of the twenty-seven.
 
     Nothing. The call returns when the output is named.
 
@@ -326,10 +335,10 @@ def require_node_output(output: NodeOutput) raises:
         output: The output.
 
     Raises:
-        Error: If the output is none of the twenty-five.
+        Error: If the output is none of the twenty-seven.
     """
     require_valid(
-        output.is_valid(), "A node output that is none of the twenty-five"
+        output.is_valid(), "A node output that is none of the twenty-seven"
     )
 
 
@@ -457,13 +466,13 @@ struct NodeProgram(Copyable, Movable):
         """Return True if the program sets an output.
 
         Args:
-            output: One of the twenty-five outputs.
+            output: One of the twenty-seven outputs.
 
         Returns:
             Whether a graph node feeds it.
 
         Raises:
-            Error: If the output is none of the twenty-five.
+            Error: If the output is none of the twenty-seven.
         """
         require_node_output(output)
         return self.code[output.value * 2 + 1] > 0

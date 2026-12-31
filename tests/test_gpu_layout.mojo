@@ -102,6 +102,7 @@ from materials.nodes import (
     NodeProgramStore,
     OPACITY_NODE as NODES_OPACITY,
 )
+from materials.volume_node_material import VolumeBounds
 from math.vector2 import (
     Vector2,
 )
@@ -416,18 +417,27 @@ def test_flattening_lays_out_a_lane_per_varying() raises:
         )
     )
     var flat = flatten(corners)
-    assert_equal(len(flat), 130)
+    assert_equal(len(flat), 145)
     assert_equal(len(flat), FLOATS_PER_VERTEX)
-    # A volume's ray rides last: its steps, then the mesh's radius.
+    # A volume's ray rides last: its steps, its depth flag, then the box
+    # around its mesh.
     var marched = corners.copy()
     marched[0].steps = 25
-    marched[0].model_radius = 1.5
+    marched[0].volume_bounds = VolumeBounds(
+        Vector3(1, 2, 3),
+        Vector3(4, 5, 6),
+        Vector3(7, 8, 9),
+        Vector3(10, 11, 12),
+        Vector3(13, 14, 15),
+        16,
+    )
     marched[0].volume_scene_depth = True
     var volume = flatten(marched)
     assert_equal(volume[LANE_VOLUME], Float32(25))
-    assert_equal(volume[LANE_VOLUME + 1], Float32(1.5))
-    assert_equal(volume[LANE_VOLUME + 2], Float32(1))
-    assert_equal(flat[LANE_VOLUME + 2], Float32(0))
+    assert_equal(volume[LANE_VOLUME + 1], Float32(1))
+    assert_equal(flat[LANE_VOLUME + 1], Float32(0))
+    for lane in range(16):
+        assert_equal(volume[LANE_VOLUME + 2 + lane], Float32(lane + 1))
     assert_equal(flat[0], Float32(1))
     assert_equal(flat[1], Float32(2))
     assert_equal(flat[2], Float32(3))
@@ -901,12 +911,13 @@ def test_flattening_fog_lays_out_six_floats() raises:
         linear_fog(Color(128, 0, 255), Length(2.0, METER), Length(9.0, METER))
     )
     var flat = flatten_fog(view)
-    assert_equal(len(flat), 18)
+    assert_equal(len(flat), 19)
     assert_equal(len(flat), FOG_FLOATS)
     # Then the output encoding: sRGB by default, the matrix skipped.
     assert_equal(flat[FOG_OUTPUT], Float32(1))
     assert_equal(flat[FOG_OUTPUT + 9], Float32(1))
     assert_equal(flat[FOG_OUTPUT + 10], Float32(1))
+    assert_equal(flat[FOG_OUTPUT + 11], Float32(0))
     # No custom tone mapping curve: its start is -1.
     assert_equal(flat[6], Float32(-1))
     assert_equal(flatten_fog(view, 12)[6], Float32(12))

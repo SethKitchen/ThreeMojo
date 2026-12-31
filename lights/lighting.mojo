@@ -1224,6 +1224,44 @@ def shadowed_twice(light: Vector3, reach: Float32, through: Vector3) -> Vector3:
     return ((light * reach) * through) * through
 
 
+def henyey_greenstein(cosine: Float32, anisotropy: Float32) -> Float32:
+    """Return how much of a volume's light scatters toward the camera:
+    three.js r188's `henyeyGreenstein`, the Henyey-Greenstein phase
+    function, one in every direction at an anisotropy of zero.
+
+    Args:
+        cosine: Between the way to the light and the way the ray goes.
+        anisotropy: From minus one, all backward, to one, all forward, both
+            left out.
+
+    Returns:
+        The share, from zero.
+    """
+    var squared = anisotropy * anisotropy
+    var spread = squared + 1 - anisotropy * 2 * cosine
+    return (1 - squared) / (spread * sqrt(spread))
+
+
+def phase_toward(
+    toward: Vector3, divisor: Float32, way: Vector3, anisotropy: Float32
+) -> Float32:
+    """Return `henyey_greenstein` for one light at a step of a volume's
+    ray, on CPU and GPU.
+
+    Args:
+        toward: `light_vector`'s offset to the light.
+        divisor: Its directional divisor.
+        way: The unit direction the camera looks along.
+        anisotropy: See `henyey_greenstein`.
+
+    Returns:
+        The share, or one without anisotropy or a direction.
+    """
+    if anisotropy == 0 or divisor == 0:
+        return 1
+    return henyey_greenstein(toward.dot(way) / divisor, anisotropy)
+
+
 def rect_volume_light(
     position: Vector3,
     light_position: Vector3,
@@ -2347,7 +2385,7 @@ struct Lighting(Movable):
         return self.shadows[slot].lit(position, normal)
 
     def shadow_through[
-        R: ShadowShape = Unshaped
+        R: ShadowShape = Unshaped, single: Bool = False
     ](
         self,
         slot: Int,
@@ -2363,6 +2401,11 @@ struct Lighting(Movable):
         lets all of it through and is not shaped, as three.js builds no
         shadow node for it.
 
+        Parameters:
+            R: How the surface shapes the shadow.
+            single: Whether one sample of the map answers; see
+                `ShadowMap.through`.
+
         Args:
             slot: Which shadow map the light drew, or -1 for none.
             position: Where the surface is, in world space.
@@ -2375,7 +2418,9 @@ struct Lighting(Movable):
         """
         if slot < 0 or not receives:
             return Vector3(1, 1, 1)
-        return shape.shaped(self.shadows[slot].through(position, normal))
+        return shape.shaped(
+            self.shadows[slot].through[single](position, normal)
+        )
 
     def direction_through[
         R: ShadowShape = Unshaped
@@ -2931,16 +2976,22 @@ struct Lighting(Movable):
         return _opaque(sum)
 
     def volume_light_at(
-        self, position: Vector3, normal: Vector3, receives: Bool
+        self,
+        position: Vector3,
+        normal: Vector3,
+        receives: Bool,
+        way: Vector3 = Vector3(0, 0, 0),
+        anisotropy: Float32 = 0,
     ) -> Vector3:
         """Return the light that one step of a volume's ray gathers:
-        three.js's `VolumetricLightingModel.scatteringLight`, summed over
+        three.js's `VolumetricLightingModel.direct`, summed over
         the point, spot, and rectangle lights. A directional light has no
         distance and adds nothing, as three.js skips it. A spot light adds
         nothing at its own position, where it has no direction. Point and
-        spot lights are `shadowed_twice`, not scaled. Spots use their cone,
+        spot lights are `shadowed_twice`, not scaled, by one sample of
+        their map, and weighed by `henyey_greenstein`. Spots use their cone,
         IES profile or projector frame at the ray step, as surfaces do.
-        Rectangle lights use the r186 volume LTC form factor in view space
+        Rectangle lights use the volume LTC form factor in view space
         and raise their radiance times that factor to the power 1.5.
 
         Args:
@@ -2948,6 +2999,10 @@ struct Lighting(Movable):
             normal: The unit normal of the surface the ray starts from, for
                 the shadow maps' normal bias.
             receives: Whether the lights' shadows fall on the volume.
+            way: The unit direction the camera looks along through the
+                fragment.
+            anisotropy: How far the light scatters forward, or backward
+                below zero. A rectangle's light does not read it.
 
         Returns:
             The light, linear.
@@ -2956,17 +3011,22 @@ struct Lighting(Movable):
         for index in range(len(self.positions)):
             # A step on the bulb is lit by `falloff`'s floor, as three.js's
             # `getDistanceAttenuation` lights it: no direction is read.
-            var _, distance, _ = light_vector(self.positions[index], position)
+            var toward, distance, divisor = light_vector(
+                self.positions[index], position
+            )
             ref bulb = self.point_radiances[index]
             total = total + shadowed_twice(
-                rgb_channels(bulb),
+                rgb_channels(bulb)
+                * phase_toward(toward, divisor, way, anisotropy),
                 falloff(distance, self.decays[index], self.cutoffs[index]),
-                self.shadow_through(
+                self.shadow_through[single=True](
                     self.point_shadows[index], position, normal, receives
                 ),
             )
         for index in range(len(self.spot_positions)):
-            var _, distance, _, rim = self._spot_reach(index, position)
+            var toward, distance, divisor, rim = self._spot_reach(
+                index, position
+            )
             if distance == 0:
                 continue
             if rim <= 0:
@@ -2974,12 +3034,14 @@ struct Lighting(Movable):
             ref bulb = self.spot_radiances[index]
             var tint = self.spot_tint(index, position, normal)
             total = total + shadowed_twice(
-                rgb_channels(bulb) * tint,
+                rgb_channels(bulb)
+                * tint
+                * phase_toward(toward, divisor, way, anisotropy),
                 rim
                 * falloff(
                     distance, self.spot_decays[index], self.spot_cutoffs[index]
                 ),
-                self.shadow_through(
+                self.shadow_through[single=True](
                     self.spot_shadows[index], position, normal, receives
                 ),
             )

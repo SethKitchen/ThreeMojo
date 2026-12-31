@@ -464,8 +464,8 @@ var bubble = assets.materials.add(
 |---|---|---|---|
 | `iridescence` | `iridescence` | `0.0` | How much film there is, from zero to one. Zero is no film. |
 | `iridescence_ior` | `iridescenceIOR` | `1.3` | The film's index of refraction, from one to 2.333. |
-| `iridescence_thickness_minimum` | `iridescenceThicknessRange[0]` | 100 nm | The film's thickness at a thickness texel of zero. |
-| `iridescence_thickness_maximum` | `iridescenceThicknessRange[1]` | 400 nm | Its thickness at a texel of one, and everywhere without a thickness map. |
+| `iridescence_thickness_minimum` | `iridescenceThicknessMinimum` | 100 nm | The film's thickness at a thickness texel of zero. |
+| `iridescence_thickness_maximum` | `iridescenceThicknessMaximum` | 400 nm | Its thickness at a texel of one, and everywhere without a thickness map. |
 | `iridescence_map` | `iridescenceMap` | `NO_TEXTURE` | Its red channel multiplies `iridescence`. Data: `LINEAR` and `IGNORED`. |
 | `iridescence_thickness_map` | `iridescenceThicknessMap` | `NO_TEXTURE` | Its green channel mixes the two thicknesses. Data: `LINEAR` and `IGNORED`. |
 

@@ -528,6 +528,11 @@ struct Renderer(Movable):
     # `outputColorSpace`: sRGB unless `set_output_color_space` says
     # otherwise. See `render.color_spaces.output_encoding`.
     var output_color_space: ColorSpaceId
+    # Whether the finished image is dithered as its bytes are rounded, which
+    # hides the bands of a smooth gradient: three.js r188's
+    # `WebGPURenderer.dithering`. Off by default. A material's own
+    # `dithering` is another thing, as in three.js.
+    var dithering: Bool
     # Where on the target the camera's image lands: three.js's
     # `setViewport`. The whole target by default. Folded into the screen
     # matrix by `prepare` and `prepare_lines`, so both backends draw the
@@ -660,6 +665,7 @@ struct Renderer(Movable):
         self.tone_mapping = NO_TONE_MAPPING
         self.tone_mapping_exposure = 1.0
         self.output_color_space = SRGB_COLOR_SPACE
+        self.dithering = False
         self.override_material = None
         self.viewport = Rect.whole(width, height)
         self.scissor = Rect.whole(width, height)
@@ -814,6 +820,7 @@ struct Renderer(Movable):
         other.tone_mapping = self.tone_mapping
         other.tone_mapping_exposure = self.tone_mapping_exposure
         other.output_color_space = self.output_color_space
+        other.dithering = self.dithering
         other.override_material = self.override_material
         # The planes cut in camera space, and the shadow filter reads the
         # light's own map, so neither changes with the frame's size.
@@ -1109,13 +1116,16 @@ struct Renderer(Movable):
         that resolves a target of its own the way `render` does.
 
         Returns:
-            The encoding of `output_color_space`.
+            The encoding of `output_color_space`, dithered if `dithering`
+            is on.
 
         Raises:
             Error: If `output_color_space` was set by hand to a value that
                 names no color space, or to `NO_COLOR_SPACE`.
         """
-        return output_encoding(self.output_color_space)
+        var output = output_encoding(self.output_color_space)
+        output.dithers = self.dithering
+        return output
 
     def set_depth_mode(mut self, mode: DepthMode) raises:
         """Choose how a frame's depth is stored and compared: three.js's

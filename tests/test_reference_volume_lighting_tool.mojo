@@ -3,9 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""The volume-light reference agrees with its saved r186 fixture.
-
-The fixture's digits came from the Python reference that the tool replaces.
+"""The volume-light reference agrees with its saved r188 fixture.
 """
 
 from std.testing import TestSuite, assert_equal, assert_false, assert_true
@@ -28,7 +26,7 @@ def test_the_saved_fixture_matches() raises:
         outcome[1],
         (
             "checked 5 direct cases and 20 ray scenes:"
-            " assets/volume_lighting/r186.json\n"
+            " assets/volume_lighting/r188.json\n"
         ),
     )
 

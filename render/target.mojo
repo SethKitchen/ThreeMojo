@@ -586,6 +586,8 @@ def _encode_run(
     program: Pointer[List[Float32], ImmAnyOrigin],
     output: OutputEncoding,
     bytes: Pointer[SrgbBytes, ImmAnyOrigin],
+    width: Int,
+    height: Int,
 ):
     """Encode the pixels in `[first, past)` from linear light to bytes.
 
@@ -597,6 +599,7 @@ def _encode_run(
     that holds data skips the curve, as the kernel skips it.
 
     A pixel still holding the clear color is written as `clear_shown`,
+    unless the output dithers and each pixel has noise of its own,
     which `resolve` encoded once by the same three steps. Most of most
     frames is background, and three `pow` calls a pixel were the second
     largest cost of a frame; the bytes are the ones the steps would give,
@@ -605,7 +608,11 @@ def _encode_run(
     # A run is never empty: `resolve` never makes more bands than pixels.
     for slot in range(first, past):  # pragma: no branch
         var shown: Color
-        if not data[unsafe_offset=slot] and colors[unsafe_offset=slot] == clear:
+        if (
+            not data[unsafe_offset=slot]
+            and colors[unsafe_offset=slot] == clear
+            and not output.dithers
+        ):
             shown = clear_shown
         else:
             var curve = tone_mapping
@@ -622,6 +629,10 @@ def _encode_run(
             # so that sRGB's curve gives back its bytes.
             if data[unsafe_offset=slot]:
                 shown = mapped.encode_with(bytes[])
+            elif output.dithers:
+                shown = output.encode_at(
+                    mapped, slot % width, slot // width, height
+                )
             else:
                 shown = output.encode_with(mapped, bytes[])
         var at = slot * Framebuffer.CHANNELS
@@ -644,6 +655,8 @@ __async def _encode_band(
     program: Pointer[List[Float32], ImmAnyOrigin],
     output: OutputEncoding,
     bytes: Pointer[SrgbBytes, ImmAnyOrigin],
+    width: Int,
+    height: Int,
 ):
     """`_encode_run` as a task, one per worker; see `resolve`."""
     _encode_run(
@@ -659,6 +672,8 @@ __async def _encode_band(
         program,
         output,
         bytes,
+        width,
+        height,
     )
 
 
@@ -1208,6 +1223,7 @@ struct RenderTarget(Movable, SampleSource):
         mode: Int = NORMAL_MODE,
         premultiplied: Bool = False,
         constant: Rgba = Rgba(0),
+        weighed: Bool = False,
     ) raises:
         """Mix `color` into pixel (x, y) by a blending mode.
 
@@ -1237,6 +1253,9 @@ struct RenderTarget(Movable, SampleSource):
                 on; see `render.blend.blend_fragment`. Off by default.
             constant: The constant color the constant factors read,
                 `RasterState.blend_constant`. Clear black by default.
+            weighed: Whether a `premultiplied` color is multiplied by its
+                alpha already, as a volume's light is. One adds its light
+                at an alpha of zero too. Off by default.
 
         Raises:
             Error: If the coordinate is out of bounds.
@@ -1244,7 +1263,7 @@ struct RenderTarget(Movable, SampleSource):
         var slot = self._slot(x, y)
         if not self.scissor.contains_pixel(x, y, self.height):
             return
-        if mode == NORMAL_MODE and not color.a > 0:
+        if mode == NORMAL_MODE and not color.a > 0 and not weighed:
             return
         var behind = self.light_at(slot)
         self.data[slot] = False
@@ -1254,6 +1273,7 @@ struct RenderTarget(Movable, SampleSource):
             mode,
             premultiplied,
             constant,
+            weighed,
         )
         self.colors[slot] = FloatColor(out[0], out[1], out[2], out[3])
 
@@ -1302,7 +1322,7 @@ struct RenderTarget(Movable, SampleSource):
         )
         if self.data[slot]:
             return mapped.encode()
-        return output.encode(mapped)
+        return output.encode_at(mapped, x, y, self.height)
 
     def downsampled(self, factor: Int) raises -> Self:
         """Return this target shrunk by `factor` each way, every pixel of
@@ -1596,6 +1616,8 @@ struct RenderTarget(Movable, SampleSource):
                 words,
                 output,
                 table,
+                self.width,
+                self.height,
             )
         else:
             var group = TaskGroup()
@@ -1619,6 +1641,8 @@ struct RenderTarget(Movable, SampleSource):
                         words,
                         output,
                         table,
+                        self.width,
+                        self.height,
                     )
                 )
             group.wait()

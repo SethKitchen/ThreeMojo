@@ -560,7 +560,10 @@ def test_the_newer_material_fields_round_trip() raises:
     # And a scale with no map to scale is left out.
     assert_equal(text.find("clearcoatNormalScale").or_else(-1), -1)
     assert_equal(text.find("clearcoatNormalMap").or_else(-1), -1)
-    assert_true('"iridescenceThicknessRange":[' in text)
+    # r188 writes the thicknesses as two members, not as a range.
+    assert_true('"iridescenceThicknessMinimum":' in text)
+    assert_true('"iridescenceThicknessMaximum":' in text)
+    assert_false('"iridescenceThicknessRange"' in text)
     var again = _read(text)
     assert_equal(
         again[1].materials.get(MaterialId(0)).attenuation_distance.to(METER),

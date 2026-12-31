@@ -36,6 +36,8 @@ from materials.nodes import (
     NodeProgramId,
     OFFSET_NODE,
     ProgramSource,
+    SCATTERING_ANISOTROPY_NODE,
+    SCATTERING_EMISSIVE_NODE,
     SCATTERING_NODE,
     THICKNESS_AMBIENT_NODE,
     THICKNESS_ATTENUATION_NODE,
@@ -219,7 +221,7 @@ def test_the_light_through_joins_the_direct_diffuse_light() raises:
 
 
 def test_the_outputs_are_three_js_s_properties() raises:
-    assert_equal(NODE_OUTPUT_COUNT, 25)
+    assert_equal(NODE_OUTPUT_COUNT, 27)
     assert_true(OFFSET_NODE.is_valid())
     assert_false(NodeOutput(NODE_OUTPUT_COUNT).is_valid())
     assert_true(THICKNESS_COLOR_NODE.value_type() == NODE_VEC3)
@@ -239,6 +241,12 @@ def test_the_outputs_are_three_js_s_properties() raises:
     assert_true(node_output_of("thicknessColorNode") == THICKNESS_COLOR_NODE)
     assert_true(node_output_of("thicknessScaleNode") == THICKNESS_SCALE_NODE)
     assert_true(node_output_of("scatteringNode") == SCATTERING_NODE)
+    assert_true(
+        node_output_of("scatteringEmissiveNode") == SCATTERING_EMISSIVE_NODE
+    )
+    assert_true(
+        node_output_of("scatteringAnisotropyNode") == SCATTERING_ANISOTROPY_NODE
+    )
     assert_true(node_output_of("offsetNode") == OFFSET_NODE)
     assert_equal(
         plain_material_type("MeshSSSNodeMaterial"), "MeshPhysicalMaterial"

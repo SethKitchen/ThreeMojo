@@ -219,6 +219,7 @@ from units.si import (
     RADIAN,
     SECOND,
 )
+from materials.volume_node_material import volume_bounds
 from materials.nodes import (
     NO_NODES,
     POSITION_NODE,
@@ -685,8 +686,7 @@ def _march_volume(
     scene_depth: Bool = False,
 ) raises:
     """Give a `VOLUME` draw's corners their ray: the material's steps, and
-    the mesh's bounding radius carried to world space, three.js's
-    `modelRadius`.
+    the box around its geometry.
 
     Args:
         corners: The frame's raster vertices.
@@ -700,8 +700,7 @@ def _march_volume(
         Error: If `steps` is below one, or the geometry has no positions.
     """
     check_steps(steps)
-    var bound = geometry.bounding_sphere()
-    bound.apply_matrix4(world)
+    var bounds = volume_bounds(geometry.bounding_box(), world)
     # On the surfaces of the corners the draw added: the draw's own.
     if begin < len(corners):
         for surface in range(  # pragma: no branch
@@ -709,7 +708,7 @@ def _march_volume(
         ):
             corners.surfaces[surface].steps = steps
             corners.surfaces[surface].volume_scene_depth = scene_depth
-            corners.surfaces[surface].model_radius = bound.radius
+            corners.surfaces[surface].volume_bounds = bounds
 
 
 def _customs(

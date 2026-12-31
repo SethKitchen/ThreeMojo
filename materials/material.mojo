@@ -2584,7 +2584,9 @@ struct Material(ImplicitlyCopyable):
         self.tone_mapped = True
         self.alpha_hash = False
         self.alpha_to_coverage = False
-        self.premultiplied_alpha = False
+        # three.js's `VolumeNodeMaterial` sets it: a ray's light is already
+        # multiplied by what the volume covers.
+        self.premultiplied_alpha = kind == VOLUME
         self.blend_color = Color(0, 0, 0)
         self.blend_alpha = 0
         self.check_data()
@@ -2899,7 +2901,7 @@ struct Material(ImplicitlyCopyable):
         """Set whether this volume reads the captured opaque-scene depth.
 
         Args:
-            enabled: True to gate each ray sample against scene depth.
+            enabled: True to end each ray at the opaque scene.
 
         Raises:
             Error: If this material is not VOLUME.

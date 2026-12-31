@@ -15,7 +15,7 @@ reads it out of a device buffer, through the `NodeSource` trait, so the two
 backends run the same arithmetic in the same order. `materials.glsl`
 compiles GLSL source to the same graphs.
 
-A graph sets up to twenty-five outputs, each three.js's property of the same name:
+A graph sets up to twenty-seven outputs, each three.js's property of the same name:
 
 - `COLOR_NODE`, a `vec3`: the surface's diffuse color, three.js's
   `colorNode`. It replaces the material's color, its vertex colors and its
@@ -69,10 +69,13 @@ A graph sets up to twenty-five outputs, each three.js's property of the same nam
   `MeshSSSNodeMaterial`. A `PHYSICAL` surface whose graph sets the color
   lets each light with a direction through from behind. See
   `materials.mesh_sss_node_material`.
-- `SCATTERING_NODE` and `OFFSET_NODE`, `float`s: three.js's
-  `VolumeNodeMaterial`'s `scatteringNode` and `offsetNode`. A `VOLUME`
-  surface runs the scattering node once at each step of its ray, with the
-  world position at that step, and moves the ray's start by the offset.
+- `SCATTERING_NODE`, `OFFSET_NODE` and `SCATTERING_ANISOTROPY_NODE`,
+  `float`s, and `SCATTERING_EMISSIVE_NODE`, a `vec3`: three.js's
+  `VolumeNodeMaterial`'s `scatteringNode`, `offsetNode`,
+  `scatteringAnisotropyNode` and `scatteringEmissiveNode`. A `VOLUME`
+  surface runs the scattering and the emissive node once at each step of its
+  ray, with the world position at that step. It moves the ray's start by the
+  offset, and scatters forward or backward by the anisotropy.
   See `materials.volume_node_material`.
 
 A graph refuses a type error as it is built: a `vec3` added to a `vec2`, a
@@ -168,6 +171,8 @@ from materials.node_program import (
     MAX_INSTRUCTIONS,
     MAX_REGISTERS,
     ROUGHNESS_NODE,
+    SCATTERING_ANISOTROPY_NODE,
+    SCATTERING_EMISSIVE_NODE,
     SCATTERING_NODE,
     SIZE_NODE,
     THICKNESS_AMBIENT_NODE,
@@ -713,13 +718,13 @@ struct NodeGraph(Copyable, Movable):
         """Return the node that feeds an output, or `NodeRef(-1)` for none.
 
         Args:
-            output: One of the twenty-five outputs.
+            output: One of the twenty-seven outputs.
 
         Returns:
             The node's ref.
 
         Raises:
-            Error: If the output is none of the twenty-five.
+            Error: If the output is none of the twenty-seven.
         """
         require_node_output(output)
         return NodeRef(self._outputs[output.value])
@@ -4942,13 +4947,13 @@ struct NodeGraph(Copyable, Movable):
         does.
 
         Args:
-            output: Which output: one of the twenty-five.
+            output: Which output: one of the twenty-seven.
             node: The node, of the type the output takes: a `float` for the
                 opacity, the mask, the ambient occlusion and the depth, and
                 a `vec3` for the rest.
 
         Raises:
-            Error: If the output is none of the twenty-five, the node is not in
+            Error: If the output is none of the twenty-seven, the node is not in
                 this graph, or its type is not the output's.
         """
         require_node_output(output)

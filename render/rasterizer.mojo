@@ -168,7 +168,7 @@ from materials.nodes import (
     OUTPUT_NODE,
     RECEIVED_SHADOW_NODE,
     OFFSET_NODE,
-    SCATTERING_NODE,
+    SCATTERING_ANISOTROPY_NODE,
     CAST_SHADOW_NODE,
     ProgramShape,
     NodeContext,
@@ -210,7 +210,11 @@ from materials.mesh_sss_node_material import (
     subsurface_diffuse,
     thickness_of,
 )
-from materials.volume_node_material import LitRay, volumetric_light
+from materials.volume_node_material import (
+    LitRay,
+    anisotropy_of,
+    volumetric_light,
+)
 from lights.physical_layers import (
     NO_ANISOTROPY_TEXEL,
     PhysicalLayers,
@@ -1151,8 +1155,8 @@ def check_triangle_state(
         raise Error("A triangle's corners disagree about volume scene depth")
     if a.kind == VOLUME:
         check_steps(a.steps)
-        if not (a.model_radius >= 0):
-            raise Error("A volume's bounding radius cannot be negative")
+        if not a.volume_bounds.is_valid():
+            raise Error("A volume's diagonal must be zero or more")
     if b.receives_shadow != a.receives_shadow or (
         c.receives_shadow != a.receives_shadow
     ):
@@ -2589,7 +2593,8 @@ def rasterize_shaded(
     # nothing out. See `render.fragment_flags`.
     var hashed = a.state.alpha_hash and mode != SHADE_UV
     var covered = a.state.alpha_to_coverage and mode != SHADE_UV
-    var may_discard = tested or hashed or covered
+    # The opaque scene can hide a volume's fragment.
+    var may_discard = tested or hashed or covered or a.volume_scene_depth
     # Whether the finished color is dithered, three.js's `dithering`.
     # Never data, which is bytes and not light.
     var dithered = a.state.dithering and not data
@@ -4196,17 +4201,24 @@ def rasterize_shaded(
                 var offset = Float32(0)
                 if noded and has_output(nodes, OFFSET_NODE):
                     offset = run_nodes(nodes, OFFSET_NODE, given)[0]
+                var anisotropy = Float32(0)
+                if noded and has_output(nodes, SCATTERING_ANISOTROPY_NODE):
+                    anisotropy = anisotropy_of(
+                        run_nodes(nodes, SCATTERING_ANISOTROPY_NODE, given)[0]
+                    )
                 var ray = volumetric_light(
                     LitRay(
                         Pointer(to=lighting),
                         facing,
                         a.receives_shadow,
+                        -toward_eye_at(lighting.eye, lighting.toward_eye, spot),
+                        anisotropy,
                     ),
                     nodes,
-                    noded and has_output(nodes, SCATTERING_NODE),
+                    noded,
                     given,
                     lighting.eye,
-                    a.model_radius,
+                    a.volume_bounds,
                     a.steps,
                     offset,
                     transmission.volume_depth_at(
@@ -4216,8 +4228,14 @@ def rasterize_shaded(
                     ),
                     lighting.back,
                 )
+                if not ray.visible:
+                    continue
+                # The light is multiplied by the coverage already.
                 shaded = FloatColor(
-                    ray.x + glow.r, ray.y + glow.g, ray.z + glow.b, shaded.a
+                    ray.light.x * shaded.a + glow.r,
+                    ray.light.y * shaded.a + glow.g,
+                    ray.light.z * shaded.a + glow.b,
+                    shaded.a * ray.coverage,
                 )
             if fragmented:
                 var own = run_nodes(
@@ -4284,6 +4302,7 @@ def rasterize_shaded(
                     a.blend.value,
                     a.state.premultiplied_alpha,
                     a.state.blend_constant(),
+                    weighed=a.kind == VOLUME,
                 )
             else:
                 # An opaque fragment is written with an alpha of one, as
