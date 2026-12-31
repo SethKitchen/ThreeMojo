@@ -113,6 +113,7 @@ from materials.material import (
     MaterialId,
 )
 from math.matrix4 import Matrix4
+from math.vector3 import Vector3
 from render.framebuffer import Color, Framebuffer
 from exporters.common import resized_image
 from render.png_compress import encode_compressed
@@ -518,19 +519,18 @@ struct _Exporter(Movable):
         return out
 
     def xform(
-        mut self, node: NodeId, name: String, matrix: Matrix4
+        mut self, node: NodeId, name: String, placed: Object3D
     ) raises -> _UsdNode:
         """Return three.js's `buildXform`."""
         var out = _UsdNode(self.name(node, name, "Object"), "Xform")
-        out.add_property("matrix4d xformOp:transform = " + _matrix(matrix))
-        out.add_property('uniform token[] xformOpOrder = ["xformOp:transform"]')
+        _place(out, placed)
         return out^
 
     def mesh(
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         mesh: _Drawn,
         assets: Assets,
     ) raises -> Optional[_UsdNode]:
@@ -552,7 +552,7 @@ struct _Exporter(Movable):
             )
         if first_match(self.materials, mesh.material.value) < 0:
             self.materials.append(mesh.material.value)
-        var out = self.xform(node, name, matrix)
+        var out = self.xform(node, name, placed)
         out.add_metadata(
             "prepend references",
             "@./geometries/" + file + ".usda@</Geometry>",
@@ -569,15 +569,14 @@ struct _Exporter(Movable):
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         projection: String,
         near: Float32,
         far: Float32,
     ) raises -> _UsdNode:
         """Return the transform, projection and clipping of a camera."""
         var out = _UsdNode(self.name(node, name, "Camera"), "Camera")
-        out.add_property("matrix4d xformOp:transform = " + _matrix(matrix))
-        out.add_property('uniform token[] xformOpOrder = ["xformOp:transform"]')
+        _place(out, placed)
         out.add_property('token projection = "' + projection + '"')
         out.add_property(
             "float2 clippingRange = ("
@@ -592,7 +591,7 @@ struct _Exporter(Movable):
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         camera: PerspectiveCamera,
     ) raises -> _UsdNode:
         """Return three.js's `buildCamera` for a perspective camera. USD has
@@ -600,7 +599,7 @@ struct _Exporter(Movable):
         var out = self._camera(
             node,
             name,
-            matrix,
+            placed,
             "perspective",
             Float32(camera.near.to(METER)),
             Float32(camera.far.to(METER)),
@@ -631,7 +630,7 @@ struct _Exporter(Movable):
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         camera: OrthographicCamera,
     ) raises -> _UsdNode:
         """Return three.js's `buildCamera` for an orthographic camera: the
@@ -640,7 +639,7 @@ struct _Exporter(Movable):
         var out = self._camera(
             node,
             name,
-            matrix,
+            placed,
             "orthographic",
             Float32(camera.near.to(METER)),
             Float32(camera.far.to(METER)),
@@ -1005,6 +1004,57 @@ def _matrix_of(node: Object3D) raises -> Matrix4:
     return node.matrix
 
 
+def _float3(v: Vector3) raises -> String:
+    """Return three numbers as a USD tuple, each three.js's
+    `toPrecision(PRECISION)`."""
+    return (
+        "("
+        + js_to_precision(_js(v.x), _PRECISION)
+        + ", "
+        + js_to_precision(_js(v.y), _PRECISION)
+        + ", "
+        + js_to_precision(_js(v.z), _PRECISION)
+        + ")"
+    )
+
+
+def _place(mut out: _UsdNode, node: Object3D) raises:
+    """Write a node's transform, three.js's `addTransformProperties`: one
+    matrix, or the separate operations about a `pivot`."""
+    if not node.pivot:
+        out.add_property(
+            "matrix4d xformOp:transform = " + _matrix(_matrix_of(node))
+        )
+        out.add_property('uniform token[] xformOpOrder = ["xformOp:transform"]')
+        return
+    var parts = node.copy()
+    if not node.matrix_auto_update:
+        # The matrix is what the caller set, so the parts come from it.
+        parts.set_from_matrix(node.matrix)
+    out.add_property("float3 xformOp:translate = " + _float3(parts.position))
+    out.add_property(
+        "float3 xformOp:translate:pivot = " + _float3(node.pivot.value())
+    )
+    var q = parts.quaternion
+    out.add_property(
+        "quatf xformOp:orient = ("
+        + js_to_precision(_js(q.w), _PRECISION)
+        + ", "
+        + js_to_precision(_js(q.x), _PRECISION)
+        + ", "
+        + js_to_precision(_js(q.y), _PRECISION)
+        + ", "
+        + js_to_precision(_js(q.z), _PRECISION)
+        + ")"
+    )
+    out.add_property("float3 xformOp:scale = " + _float3(parts.scale))
+    out.add_property(
+        'uniform token[] xformOpOrder = ["xformOp:translate",'
+        ' "xformOp:translate:pivot", "xformOp:orient", "xformOp:scale",'
+        ' "!invert!xformOp:translate:pivot"]'
+    )
+
+
 struct UsdzFiles(Movable):
     """The files of a USDZ archive, in the order three.js writes them."""
 
@@ -1060,7 +1110,6 @@ def _build(
         var node = scene.get(child)
         if not node.visible and exporter.options.only_visible:
             continue
-        var matrix = _matrix_of(node)
         ref carried = meshes[child.value]
         var perspective = List[Int]()
         for i in range(len(cameras.perspective)):
@@ -1073,21 +1122,21 @@ def _build(
         var things = len(carried) + len(perspective) + len(orthographic)
         var out: Optional[_UsdNode]
         if things == 1 and len(carried) == 1:
-            out = exporter.mesh(child, node.name, matrix, carried[0], assets)
+            out = exporter.mesh(child, node.name, node, carried[0], assets)
         elif things == 1 and len(perspective) == 1:
             out = exporter.perspective(
-                child, node.name, matrix, cameras.perspective[perspective[0]]
+                child, node.name, node, cameras.perspective[perspective[0]]
             )
         elif things == 1:
             out = exporter.orthographic(
                 child,
                 node.name,
-                matrix,
+                node,
                 cameras.orthographic[orthographic[0]],
             )
         else:
-            var group = exporter.xform(child, node.name, matrix)
-            var still = Matrix4()
+            var group = exporter.xform(child, node.name, node)
+            var still = Object3D()
             for m in carried:
                 var item = exporter.mesh(child, "", still, m, assets)
                 if Bool(item):

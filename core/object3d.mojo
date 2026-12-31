@@ -18,7 +18,8 @@ changes, and the graph can be checked for a loop, which three.js cannot do
 for a child added under its own descendant.
 
 A node's local transform composes as translation * rotation * scale, matching
-three.js: a point is scaled first, then rotated, then moved.
+three.js: a point is scaled first, then rotated, then moved. A node with a
+`pivot` scales and rotates about that point instead of its own origin.
 
 The rotation is a quaternion, as three.js's `Object3D.quaternion` is. Euler
 angles are one way to *set* it -- `set_euler`, the order being three.js's --
@@ -211,11 +212,16 @@ struct Object3D(ImplicitlyCopyable):
     # as near it as they can. A direction in world space, as three.js reads
     # it, and `DEFAULT_UP` unless set. Written to and read from scene JSON.
     var up: Vector3
+    # The point, in the node's own frame, that the rotation and the scale
+    # hold still, three.js's `Object3D.pivot`. The matrix takes this point
+    # to `position + pivot`. None, the default, turns and scales the node
+    # about its own origin. Written to and read from scene JSON.
+    var pivot: Optional[Vector3]
 
     def __init__(out self):
         """Create an untransformed node with no parent, on layer zero,
-        visible, unnamed, at render order zero, with no user data, and with
-        `DEFAULT_UP` for up."""
+        visible, unnamed, at render order zero, with no user data, with
+        `DEFAULT_UP` for up, and with no pivot."""
         self.position = Vector3(0, 0, 0)
         self.scale = Vector3(1, 1, 1)
         self.quaternion = Quaternion.identity()
@@ -229,6 +235,7 @@ struct Object3D(ImplicitlyCopyable):
         self.object_type = OBJECT3D_TYPE
         self.user_data = UserData()
         self.up = DEFAULT_UP
+        self.pivot = None
 
     def __init__(out self, *, copy: Self):
         """Copy another node, every field included."""
@@ -245,6 +252,7 @@ struct Object3D(ImplicitlyCopyable):
         self.object_type = copy.object_type
         self.user_data = UserData(copy=copy.user_data)
         self.up = copy.up
+        self.pivot = copy.pivot
 
     def set_position(mut self, x: Float32, y: Float32, z: Float32):
         """Move this node, relative to its parent."""
@@ -472,7 +480,8 @@ struct Object3D(ImplicitlyCopyable):
 
         Returns:
             The product translation * rotation * scale, so a point is scaled
-            first, then rotated, then moved.
+            first, then rotated, then moved. With a `pivot`, the rotation
+            and the scale are about that point.
 
         Raises:
             Error: Never; present to match the matrix helpers.
@@ -482,6 +491,22 @@ struct Object3D(ImplicitlyCopyable):
         )
         matrix.multiply(self.quaternion.to_matrix())
         matrix.multiply(scaling(self.scale.x, self.scale.y, self.scale.z))
+        if self.pivot:
+            var held = self.pivot.value()
+            var px = Float64(held.x)
+            var py = Float64(held.y)
+            var pz = Float64(held.z)
+            ref te = matrix.elements
+            # Three rows; the loop always runs.
+            for row in range(3):  # pragma: no branch
+                var still = px if row == 0 else (py if row == 1 else pz)
+                te[12 + row] = Float32(
+                    Float64(te[12 + row])
+                    + still
+                    - Float64(te[row]) * px
+                    - Float64(te[4 + row]) * py
+                    - Float64(te[8 + row]) * pz
+                )
         return matrix^
 
     def set_from_matrix(mut self, matrix: Matrix4) raises:
@@ -492,6 +517,10 @@ struct Object3D(ImplicitlyCopyable):
         the first three columns, the x scale is negated when the matrix
         mirrors, and the rotation is read from the columns divided by
         their scales. `matrix` is left as it was.
+
+        A node with a `pivot` keeps it. The position is then the pivot
+        taken through the matrix, less the pivot, as three.js's
+        `applyMatrix4` sets it, so `local_matrix` gives `matrix` back.
 
         Args:
             matrix: A translation times a rotation times a scale.
@@ -514,6 +543,14 @@ struct Object3D(ImplicitlyCopyable):
         self.position = Vector3(e[12], e[13], e[14])
         self.quaternion = Quaternion.from_matrix(rotation)
         self.scale = scale
+        self._keep_pivot(matrix)
+
+    def _keep_pivot(mut self, matrix: Matrix4):
+        """Move the position so that `matrix` takes the pivot to `position +
+        pivot`. Without a pivot the position stays."""
+        if self.pivot:
+            var held = self.pivot.value()
+            self.position = matrix.transform_point(held) - held
 
     def apply_matrix4(mut self, matrix: Matrix4) raises:
         """Transform this node in its parent's frame, three.js's
@@ -572,6 +609,7 @@ def _place_decomposed(
     node.set_position(position.x, position.y, position.z)
     node.set_quaternion(rotation)
     node.set_scale(scale.x, scale.y, scale.z)
+    node._keep_pivot(matrix)
 
 
 def _place_from_column_major(

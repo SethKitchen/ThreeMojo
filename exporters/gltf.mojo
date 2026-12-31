@@ -3043,10 +3043,21 @@ def export_gltf(
         meshes.append(exporter.mesh(scene, carried[at], assets))
         instancing.append(exporter.instancing(scene, carried[at]))
         morphs.append(_morph_count(_geometries(scene, carried[at]), assets))
+    # A node with a pivot is written as two, as three.js's exporter writes
+    # it: one with its place, and one under it, moved back by the pivot,
+    # with what it carries and its children. `inner` is that second node,
+    # after all the first ones, and a bone's joint is the inner one.
+    var inner = written.copy()
+    var total = len(kept)
+    for index in kept:
+        if scene.get(NodeId(index)).pivot:
+            inner[index] = total
+            total += 1
     var skins = List[Int]()
     for at in range(len(kept)):
-        skins.append(exporter.skin(scene, carried[at], written))
+        skins.append(exporter.skin(scene, carried[at], inner))
     var nodes = List[String]()
+    var held = List[String]()
     for at in range(len(kept)):
         var node = scene.get(NodeId(kept[at]))
         var camera = -1
@@ -3058,7 +3069,13 @@ def export_gltf(
             camera = exporter.orthographic(
                 cameras.orthographic[carried[at].orthographic], node.name
             )
-        var parts = exporter.user_parts(node.user_data)
+        var data = node.user_data.copy()
+        if node.pivot:
+            var pivot = JsonWriter()
+            var point = node.pivot.value()
+            pivot.numbers([point.x, point.y, point.z])
+            data.set_json("pivot", pivot.finish())
+        var parts = exporter.user_parts(data)
         var extensions = JsonWriter()
         extensions.begin_object()
         if carried[at].light >= 0:
@@ -3074,6 +3091,40 @@ def export_gltf(
             extensions.raw(instancing[at])
         extensions.end_object()
         var extended = carried[at].light >= 0 or instancing[at] != ""
+        if node.pivot:
+            var point = node.pivot.value()
+            var parts_of = node.copy()
+            if not node.matrix_auto_update:
+                parts_of.set_from_matrix(node.matrix)
+                parts_of.matrix_auto_update = True
+            parts_of.position = parts_of.position + point
+            var back = Object3D()
+            back.position = -point
+            nodes.append(
+                _node_json(
+                    parts_of,
+                    -1,
+                    [inner[kept[at]]],
+                    -1,
+                    -1,
+                    parts.extras,
+                    _with_custom(parts, ""),
+                    True,
+                )
+            )
+            held.append(
+                _node_json(
+                    back,
+                    meshes[at],
+                    children[at],
+                    camera,
+                    skins[at],
+                    "",
+                    extensions.finish() if extended else "",
+                    True,
+                )
+            )
+            continue
         nodes.append(
             _node_json(
                 node,
@@ -3086,6 +3137,7 @@ def export_gltf(
                 len(animations) > 0,
             )
         )
+    nodes.extend(held^)
     for clip in animations:
         exporter.animation(clip, scene, written, morphs)
     var top = exporter.user_parts(options.scene_user_data)

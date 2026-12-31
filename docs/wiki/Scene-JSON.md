@@ -58,7 +58,7 @@ three.js gives each thing a random uuid. The writer makes each uuid from the kin
 
 ## Objects
 
-Each object becomes one scene node. The node gets the `name`, `visible`, `layers`, `renderOrder`, `userData`, `up` and `matrix` of the object. The writer writes each node's `up`, as three.js writes it for every object. A child object that the writer makes for a second thing on a node gets three.js's default `[0, 1, 0]`. See [User data](Scene-graph#user-data).
+Each object becomes one scene node. The node gets the `name`, `visible`, `layers`, `renderOrder`, `userData`, `up`, `pivot` and `matrix` of the object. The writer writes each node's `up`, as three.js writes it for every object. It writes `pivot` only for a node that has one. A child object that the writer makes for a second thing on a node gets three.js's default `[0, 1, 0]`. See [User data](Scene-graph#user-data).
 
 The reader decomposes the matrix as three.js's `Matrix4.decompose` does. Without a matrix, the reader reads `position`, `rotation`, `quaternion` and `scale`. An object with `matrixAutoUpdate` false keeps its matrix as it is.
 
@@ -218,7 +218,9 @@ These fields use three.js's keys and three.js's defaults:
 
 Each clipping plane is an object with a `normal` of three numbers and a `constant`. This is the shape that `JSON.stringify` gives a three.js `Plane`. three.js's `Material.toJSON` does not write the clipping, distance and `dashOffset` keys, and its `MaterialLoader` ignores them. This port writes them, so that a scene that it reads back renders the same. Each key is the name of the three.js property: `Material.clippingPlanes`, `clipIntersection` and `clipShadows`, `MeshDistanceMaterial.referencePosition`, `nearDistance` and `farDistance`, and `LineMaterial.dashOffset`. three.js's `ShaderMaterial.toJSON` writes a `LineMaterial`'s `dashOffset` in its `uniforms`, but this port does not write wide lines.
 
-The writer writes a map intensity, a displacement scale and a displacement bias only with their map, as `Material.toJSON` does. The reader reads them only with their map. The writer writes `normalScale` and `clearcoatNormalScale` only with their map too, but the reader always reads them. The writer does not write an infinite `attenuationDistance`, because that is the default. The reader reads a `null` one as infinite, as three.js does since r188. The reader also reads `iridescenceThicknessRange`, the key that three.js used before r187. The stencil functions and operations use three.js's numbers: `stencilFunc` 519 is `ALWAYS_STENCIL_FUNC`, and `stencilFail` 7680 is `KEEP_STENCIL_OP`.
+The writer writes a map intensity, a displacement scale and a displacement bias only with their map, as `Material.toJSON` does. The reader reads them only with their map. The writer writes `normalScale` and `clearcoatNormalScale` only with their map too, but the reader always reads them. The writer does not write an infinite `attenuationDistance`, because that is the default. The reader reads a `null` one as infinite, as three.js does since r188. The reader also reads `iridescenceThicknessRange`, the key that three.js used before r187.
+
+The stencil functions and operations use three.js's numbers: `stencilFunc` 519 is `ALWAYS_STENCIL_FUNC`, and `stencilFail` 7680 is `KEEP_STENCIL_OP`.
 
 three.js's `blending` is a number. `NormalBlending`, the default, follows `transparent`. `NoBlending` is `OPAQUE`. `AdditiveBlending`, `SubtractiveBlending` and `MultiplyBlending` are `ADDITIVE`, `SUBTRACTIVE` and `MULTIPLY`.
 
@@ -299,7 +301,6 @@ The writer does not write these things, and the reader refuses them:
 The writer does not write these things, and the reader ignores them:
 
 - An `envMap` on a class that does not reflect, for example a `MeshToonMaterial` or a `LineBasicMaterial`.
-- An `up` other than the default. The writer writes `up` as `[0, 1, 0]` on each object, and the reader ignores it.
 - The material keys that have no field here.
 - A batched mesh's sorting, reserved ranges and bounds.
 - An object's `matrixWorldAutoUpdate`, `static`, `frustumCulled` on a light or a camera, and the `count` of a mesh or a sprite. They have no field here.

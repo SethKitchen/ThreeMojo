@@ -2192,8 +2192,12 @@ struct _Loader(Movable):
             self.place(self.document.at(list, at), parent, scene, assets)
 
     def transform(self, item: Int, mut node: Object3D) raises:
-        """Set a node from an object's matrix, or its separate parts, and
-        its `up`."""
+        """Set a node from an object's matrix, or its separate parts, its
+        `up` and its `pivot`."""
+        # The pivot comes first: it says how the matrix splits into parts.
+        var pivot = self.numbers(item, "pivot", 3)
+        if len(pivot) == 3:
+            node.pivot = Vector3(pivot[0], pivot[1], pivot[2])
         var up = self.numbers(item, "up", 3)
         if len(up) == 3:
             node.up = Vector3(up[0], up[1], up[2])

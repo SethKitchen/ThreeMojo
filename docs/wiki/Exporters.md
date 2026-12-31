@@ -61,6 +61,10 @@ var files = export_gltf(
 
 Each node becomes a glTF node with its name, its translation, its rotation, its scale and its children. A node with `matrix_auto_update` off writes its `matrix` instead. glTF does not let an animated node have a `matrix`. Thus, in a file with animations, that node writes the translation, rotation and scale of its matrix. The writer leaves out a transform that moves nothing, as three.js does.
 
+A node with a [`pivot`](Rotations) becomes two glTF nodes, as in three.js. The first is at the position plus the pivot. It has the name, the rotation, the scale and the animations of the node, and `extras.pivot`. The second is its child, moved back by the pivot. It has the mesh, the camera, the skin, the light and the children of the node.
+
+`read_gltf` gives the first node its pivot back, and leaves the second at the origin. three.js drops `extras.pivot` when the object has user data, and puts a light on the first node. This port keeps the pivot, and puts the light on the second node.
+
 The nodes keep the scene order. Node `k` of the file is the `k`th node that the writer keeps. With `only_visible`, the default, a hidden node is left out, with its descendants and its meshes. This is three.js's `onlyVisible`.
 
 ### User data and options
@@ -403,6 +407,8 @@ The glTF, USDZ and scene JSON writers compress each PNG with `render.png_compres
 | A node with one camera of `cameras` | A `Camera`, with its clipping range and apertures. A perspective camera writes its film gauge and its focus, and its focal length times its zoom. An orthographic camera divides its apertures by its zoom, and writes an aperture offset when its box is not centered on its axis. |
 | A node with more than one mesh or camera | An `Xform` with one child for each. three.js has no such node. |
 | Any other node | An `Xform`. |
+
+A node with a `pivot` writes the operations `xformOp:translate`, `xformOp:translate:pivot`, `xformOp:orient` and `xformOp:scale`, as three.js does. Every other node writes one matrix.
 
 | `UsdzOptions` field | three.js option | Default |
 |---|---|---|

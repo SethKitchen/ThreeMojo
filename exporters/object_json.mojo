@@ -422,6 +422,8 @@ struct _Header(Copyable, Movable):
     var auto: Bool
     # The node's `up`, which three.js writes for every object.
     var up: List[Float32]
+    # The node's `pivot`, or empty for none.
+    var pivot: List[Float32]
 
     def __init__(out self, uuid: String, node: Object3D) raises:
         """Start from a node: its type, name, visibility, user data,
@@ -445,6 +447,10 @@ struct _Header(Copyable, Movable):
         self.auto = node.matrix_auto_update
         self.matrix = node.local_matrix() if self.auto else node.matrix
         self.up = [node.up.x, node.up.y, node.up.z]
+        self.pivot = List[Float32]()
+        if node.pivot:
+            var pivot = node.pivot.value()
+            self.pivot = [pivot.x, pivot.y, pivot.z]
 
     def __init__(out self, uuid: String, layers: Layers):
         """Start a part: unnamed, visible, at the identity."""
@@ -461,6 +467,7 @@ struct _Header(Copyable, Movable):
         self.matrix = Matrix4()
         self.auto = True
         self.up = [0, 1, 0]
+        self.pivot = List[Float32]()
 
     def set_draw(
         mut self,
@@ -508,6 +515,9 @@ struct _Header(Copyable, Movable):
         _matrix(writer, self.matrix)
         writer.key("up")
         writer.numbers(self.up)
+        if len(self.pivot) > 0:
+            writer.key("pivot")
+            writer.numbers(self.pivot)
         if not self.auto:
             writer.key("matrixAutoUpdate")
             writer.boolean(False)
