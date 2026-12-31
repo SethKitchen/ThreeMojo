@@ -279,8 +279,11 @@ def test_the_history_follows_the_jitter_of_the_projection() raises:
         var depth = still.view.depth[2 * W + 2]
         still.view.depth = List[Float32](length=W * H, fill=depth)
         _ = svgf_denoise(signal(0), W, H, still, settings, history)
-        ref e = still.view.projection.elements
-        e[12 if orthographic else 8] += 2.0 / W
+        var moved = still.view.projection
+        moved.elements[12 if orthographic else 8] += 2.0 / W
+        still.view.projection = moved
+        moved.invert()
+        still.view.inverse = moved
         _ = svgf_denoise(signal(0), W, H, still, settings, history)
         assert_almost_equal(abs(history.jitter.x), 1 / Float32(W), atol=1e-6)
         # The pixel's own column was one to the side.
