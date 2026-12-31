@@ -736,7 +736,8 @@ The loader differs from three.js here:
 - `position` and `normal` in object space read the world ones in a surface. A fragment here has no object space, and for a mesh at the origin the two are the same. In a displacement they read the object ones.
 - A displacement that is a vector moves along the normal only.
 - A `geompropvalue` of an attribute that the geometry does not have is zero. three.js gives the node's `default`.
-- `normalmap`, `bump`, `heighttonormal`, `tangent`, `bitangent`, `frame`, `ramp`, `ramp_gradient`, the unified noises, the hexagon tiles, the `gltf_` images, the transforms and the matrix nodes are refused. A Worley noise whose `style` is not zero is refused.
+- `normalmap`, `bump`, `heighttonormal`, `tangent`, `bitangent`, `frame`, `ramp` and `ramp_gradient` are refused.
+- The unified noises, the hexagon tiles, the `gltf_` images, the transforms and the matrix nodes are refused. A Worley noise whose `style` is not zero is refused.
 - The normal of a coat is refused.
 - three.js warns about a node that it does not know, and reads it as zero. This port refuses it.
 - An extract index that is not a whole number from zero to three is refused.

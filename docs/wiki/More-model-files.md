@@ -628,7 +628,7 @@ The loader refuses these, with a message that names the problem:
 
 ### Example
 
-`assets/ies/` has six profiles. They are a quadrant with tilt data, a full circle, one whose horizontal angles go backward, one with a fractional last angle, one with no entry at 360 degrees, and one that is the same all around. `assets/ies/fixture.json` has a digest of three.js 0.188's texture data for each, in each type. `tests/test_ies.mojo` compares them.
+`assets/ies/` has six profiles. They are a quadrant with tilt data, a full circle, and one whose horizontal angles go backward. The others have a fractional last angle, no entry at 360 degrees, and one row for all directions. `assets/ies/fixture.json` has a digest of three.js 0.188's texture data for each, in each type. `tests/test_ies.mojo` compares them.
 
 ## 3DL
 
@@ -656,7 +656,9 @@ var floats = read_lut_3dl("assets/lut/table.3dl", FLOAT_TYPE)
 
 The first line of only digits and spaces is the grid. Each line of exactly three numbers is an entry. Blue changes fastest, then green, then red. A grid of three values is an entry too, as in three.js.
 
-The loader finds the largest number. It divides each number by the largest value of the bits that hold it. So a 10-bit table is divided by 1023. The divisor is one or more. `UNSIGNED_BYTE_TYPE` is the default. It stores each value times 255, cut to a whole number, and a magnitude at or past 2^63 wraps to zero. `FLOAT_TYPE` stores the value. Alpha is one.
+The loader finds the largest number. It divides each number by the largest value of the bits that hold it. So a 10-bit table is divided by 1023. The divisor is one or more.
+
+`UNSIGNED_BYTE_TYPE` is the default. It stores each value times 255, cut to a whole number, and a magnitude at or past 2^63 wraps to zero. `FLOAT_TYPE` stores the value. Alpha is one.
 
 Entries past `size` cubed wrap around and write over the first ones, as in three.js. Missing entries are zero.
 
@@ -763,7 +765,9 @@ The other nodes are read but not built, as in three.js. These are the lights, th
 
 ### Example
 
-`assets/vrml/` has seven worlds. They hold groups and shapes, face sets, line sets and point sets, primitives and grids and extrusions, pixel textures, empty nodes, and the changes of r188. Each `.json` file beside them holds what three.js 0.188 builds. `assets/vrml/three_vrml.mjs` writes them in node. `tests/test_vrml.mojo` compares them. `assets/vrml/earcut.json` holds earcut's triangles for `tests/test_earcut.mojo`.
+`assets/vrml/` has seven worlds. They hold groups, shapes, face sets, line sets, point sets, primitives, grids and extrusions. They also hold pixel textures, empty nodes and the changes of r188.
+
+Each `.json` file beside them holds what three.js 0.188 builds. `assets/vrml/three_vrml.mjs` writes them in node. `tests/test_vrml.mojo` compares them. `assets/vrml/earcut.json` holds earcut's triangles for `tests/test_earcut.mojo`.
 
 ## Draco
 

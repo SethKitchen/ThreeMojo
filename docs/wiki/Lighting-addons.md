@@ -59,7 +59,9 @@ var profile = assets.textures.add(ies_texture(lamp, IES_FLOAT))
 scene.add_light(ies_spot_light(Color(255, 240, 220), lamp_node, profile, 40.0))
 ```
 
-The light reads the profile across at the angle off its axis, and down at the angle around its axis, linearly. The angle around the axis comes from the place of the surface in the light's shadow camera. So a profile that is not the same all around turns with the light. A profile of one row is the same all around. This is three.js's `IESSpotLightNode.getSpotAttenuation`. The profile replaces the cone. The light keeps its distance falloff, its shadow and its map.
+The light reads the profile across at the angle off its axis, and down at the angle around its axis, linearly. The angle around the axis comes from the place of the surface in the light's shadow camera. So a profile that is not the same all around turns with the light. A profile of one row is the same all around. This is three.js's `IESSpotLightNode.getSpotAttenuation`.
+
+The profile replaces the cone. The light keeps its distance falloff, its shadow and its map.
 
 `ies_spot_light` takes the numbers of `spot_light`, in the same order, after `ies_map`. The angle still sets the shadow camera and the frame of the map. With `ies_map` set to `NO_TEXTURE`, the light keeps its cone, as three.js's does when `iesMap` is null.
 
