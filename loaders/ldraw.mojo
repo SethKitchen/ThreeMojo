@@ -28,7 +28,7 @@ conditional edges one `Line` a color group, the conditional ones
 **Where three.js's quirks are kept.** The colors of a file's own faces are
 not counted when deciding whether to split normals at the ends of lines,
 as three.js's loop over them never runs. A part built once is kept and
-copied for each placement. A group's last run is as long as there is.
+copied for each placement.
 
 ## Numerical range correction
 
@@ -71,17 +71,12 @@ from render.framebuffer import opaque_from_linear
 from std.math import isfinite, sqrt
 from std.pathlib import Path
 
-# A group that runs to the end, three.js's `Infinity`.
-comptime TO_THE_END = -1
-# A material slot three.js leaves null: a missing color's conditional edge.
-comptime NO_MATERIAL = -2
-
 
 struct LDrawGroup(Copyable, Movable):
     """A run of an object's vertices that wears one material."""
 
     var start: Int
-    # How many vertices, or `TO_THE_END`.
+    # How many vertices.
     var count: Int
     var material_index: Int
 
@@ -90,7 +85,7 @@ struct LDrawGroup(Copyable, Movable):
 
         Args:
             start: Its first vertex.
-            count: How many, or `TO_THE_END`.
+            count: How many.
             material_index: Which material.
         """
         self.start = start
@@ -126,9 +121,9 @@ struct LDrawNode(Copyable, Movable):
     var control1: List[Float32]
     var direction: List[Float32]
     var groups: List[LDrawGroup]
-    # Each material: an index into `LDrawLoader.all`, -1 for a color not
-    # yet known, whose code `codes` holds, or `NO_MATERIAL`. `single` when three.js gave
-    # the object one material rather than a list.
+    # Each material: an index into `LDrawLoader.all`, or -1 for a color not
+    # yet known, whose code `codes` holds. `single` when three.js gave the
+    # object one material rather than a list.
     var slots: List[Int]
     var codes: List[String]
     var single: Bool
@@ -774,9 +769,7 @@ struct LDrawBuilder(Movable):
                     material = self.model.loader.all[material].edge
                     if self.model.nodes[n].type == "ConditionalLineSegments":
                         material = self.model.loader.all[material].conditional
-                self.model.nodes[n].slots[k] = (
-                    material if material >= 0 else NO_MATERIAL
-                )
+                self.model.nodes[n].slots[k] = material
 
     def process(
         mut self,
@@ -1027,10 +1020,18 @@ struct LDrawBuilder(Movable):
             if not face.has_face_normal:
                 face.face_normal = _stored_face_normal(face.vertices)
                 face.has_face_normal = True
-            for j in range(len(corners)):  # pragma: no branch
-                var v = face.vertices[corners[j]]
-                var h = face.normals[corners[j]]
+            # The front, then the back: the corners the other way around and
+            # the normals negated.
+            var sides = 2 if face.double_sided else 1
+            var drawn = len(corners) * sides
+            for j in range(drawn):  # pragma: no branch
+                var back = j >= len(corners)
+                var corner = corners[drawn - 1 - j if back else j]
+                var v = face.vertices[corner]
+                var h = face.normals[corner]
                 var n = face.face_normal if h < 0 else normals[h]
+                if back:
+                    n = -n
                 for c in range(3):  # pragma: no branch
                     node.positions[offset + j * 3 + c] = Float32(v[c])
                     node.normals[offset + j * 3 + c] = Float32(n[c])
@@ -1043,12 +1044,12 @@ struct LDrawBuilder(Movable):
                 previous = face.color_code
                 has_previous = True
                 start = offset // 3
-                count = len(corners)
+                count = drawn
             else:
-                count += len(corners)
-            offset += 3 * len(corners)
+                count += drawn
+            offset += 3 * drawn
         # There is a face, so the last group has a vertex; three.js asks.
-        node.groups.append(LDrawGroup(start, TO_THE_END, len(node.slots) - 1))
+        node.groups.append(LDrawGroup(start, count, len(node.slots) - 1))
         node.single = len(node.slots) == 1
         return node^
 
@@ -1100,7 +1101,7 @@ struct LDrawBuilder(Movable):
             else:
                 count += 2
         # There is a segment, so the last group has a vertex; three.js asks.
-        node.groups.append(LDrawGroup(start, TO_THE_END, len(node.slots) - 1))
+        node.groups.append(LDrawGroup(start, count, len(node.slots) - 1))
         node.single = len(node.slots) == 1
         return node^
 
@@ -1207,7 +1208,6 @@ def _material(m: LDrawMaterial) raises -> Material:
             metalness=Float32(m.metalness),
         )
         out.depth_write = m.depth_write
-        out.premultiplied_alpha = m.premultiplied_alpha
         out.polygon_offset = m.polygon_offset
         out.polygon_offset_factor = Float32(m.polygon_offset_factor)
         return out^
@@ -1237,8 +1237,7 @@ def load_ldraw(
     """Put a built model into a scene: each group a node, each mesh a
     `Mesh` with its material groups, and each color group of edges or
     conditional edges a `Line` of `SEGMENTS`, `conditional` for the
-    latter, as a line here draws one material. A group with no material,
-    which three.js's renderer skips, is left out.
+    latter, as a line here draws one material.
 
     Args:
         model: The model; `scene_nodes` is set, one for each node.
@@ -1291,15 +1290,11 @@ def load_ldraw(
             continue
         var worn = List[MaterialId]()
         for s in node.slots:  # pragma: no branch
-            if s < 0:
-                worn.append(MaterialId(-1))
-                continue
             if ids[s] < 0:
                 ids[s] = assets.materials.add(
                     _material(model.loader.all[s])
                 ).value
             worn.append(MaterialId(ids[s]))
-        var count = len(node.positions) // 3
         if node.type == "Mesh":
             var geometry = BufferGeometry()
             geometry.set_attribute(
@@ -1309,9 +1304,8 @@ def load_ldraw(
                 String(NORMAL), BufferAttribute(node.normals.copy(), 3)
             )
             for g in node.groups:  # pragma: no branch
-                var end = count if g.count == TO_THE_END else g.start + g.count
                 geometry.add_group(
-                    g.start, end - g.start, MaterialIndex(g.material_index)
+                    g.start, g.count, MaterialIndex(g.material_index)
                 )
             var shape = assets.geometries.add(geometry^)
             if node.single:
@@ -1322,9 +1316,7 @@ def load_ldraw(
         var conditional = node.type == "ConditionalLineSegments"
         for g in node.groups:  # pragma: no branch
             var material = worn[g.material_index]
-            if material.value < 0:
-                continue
-            var end = count if g.count == TO_THE_END else g.start + g.count
+            var end = g.start + g.count
             var geometry = BufferGeometry()
             geometry.set_attribute(
                 String(POSITION),

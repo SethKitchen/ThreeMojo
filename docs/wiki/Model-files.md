@@ -1093,7 +1093,7 @@ The loader raises for:
 - A rotation order, an inherit type, a light type or a camera projection that is not a whole number, or that does not fit.
 - A skin that deforms no geometry. A cluster with no `TransformLink`, a `TransformLink` that is not 16 numbers, or a cluster with not one weight for each index. A cluster with no bone.
 - A blend shape that holds something other than a `BlendShapeChannel`, or a channel with no shape. A shape with not three numbers for each index, or an index outside the positions.
-- An animation curve with no `KeyTime` or `KeyValueFloat`, or not one value for each time. A curve on a curve node that is not read. A curve node that drives nothing. A stack with no layer. A blend shape channel with no model. A rotation curve with no keys.
+- An animation curve with no `KeyTime` or `KeyValueFloat`, or not one value for each time. A curve node that drives nothing. A stack with no layer. A blend shape channel with no model. A rotation curve with no keys.
 
 ## Fonts
 

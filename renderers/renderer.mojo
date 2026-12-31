@@ -4391,9 +4391,9 @@ struct Renderer(Movable):
         for `Lighting` to shape the lights with.
 
         One per spot light on the camera's layers that `needs_profile`:
-        an `IES_SPOT` with its profile's texture, three.js's `iesMap`, and
-        a `PROJECTOR_SPOT` with the frame of the camera its shadow would
-        be drawn through, at its aspect. `render_into` builds these itself
+        an `IES_SPOT` with its profile's texture, three.js's `iesMap`, or
+        a `PROJECTOR_SPOT`. Each has the frame of the camera its shadow
+        would be drawn through, at its aspect. `render_into` builds these itself
         in every shading mode, as the beam is not a surface's texture.
         Call this to hand the same profiles to `GpuRenderer.draw`,
         through `Lighting`.
@@ -4422,6 +4422,16 @@ struct Renderer(Movable):
             if not scene.light_shown(light):
                 continue
             var held = SIMD[DType.float32, 16](0)
+            var camera = _spot_camera(
+                light,
+                scene.world_position(light.node),
+                _light_aim(scene, light),
+                projector_aspect(light, assets.textures),
+            )
+            var frame = camera.projection_matrix()
+            frame.multiply(camera.view_matrix_in(scene))
+            for element in range(16):  # pragma: no branch
+                held[element] = frame.elements[element]
             if light.spot_shape == IES_SPOT:
                 profiles.append(
                     SpotProfile(
@@ -4433,16 +4443,6 @@ struct Renderer(Movable):
                     )
                 )
                 continue
-            var camera = _spot_camera(
-                light,
-                scene.world_position(light.node),
-                _light_aim(scene, light),
-                projector_aspect(light, assets.textures),
-            )
-            var frame = camera.projection_matrix()
-            frame.multiply(camera.view_matrix_in(scene))
-            for element in range(16):  # pragma: no branch
-                held[element] = frame.elements[element]
             profiles.append(
                 SpotProfile(index, PROJECTOR_SPOT, NO_TEXTURE, Texture(), held)
             )

@@ -14174,7 +14174,7 @@ def a_ramp_profile() raises -> Texture:
     """Return an IES profile 180 texels wide and two high, as
     `loaders.ies.ies_texture` lays one out: the first row rises from zero
     on the axis to one straight back, and the second row is a half, so a
-    read of the wrong row shows."""
+    read of the wrong row shows. It repeats down."""
     var data = List[Float32]()
     for row in range(2):
         for column in range(180):
@@ -14183,7 +14183,9 @@ def a_ramp_profile() raises -> Texture:
             data.append(0)
             data.append(0)
             data.append(1)
-    return float_texture(180, 2, data^)
+    var profile = float_texture(180, 2, data^)
+    profile.wrap_t = REPEAT
+    return profile^
 
 
 def a_wide_slide() raises -> Texture:

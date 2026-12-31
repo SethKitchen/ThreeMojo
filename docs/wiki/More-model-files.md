@@ -146,7 +146,7 @@ Each object becomes a node. The triangles of a mesh object are put in groups by 
 
 All materials use flat shading. A component object puts its components under its own node, each at its `transform`. Each build item puts its object under `root`, at its `transform`. A mesh has its own node under its object's node. Clones share their geometry and material, as three.js clones do.
 
-The loader walks each dictionary in JavaScript key order, as three.js does. Keys that are array indices come first, in numeric order. Thus the meshes come out in three.js's order.
+The loader keeps resources, groups and material indices in the order that the file first names them, as three.js does. Thus the meshes come out in three.js's order.
 
 ### Differences from three.js
 
@@ -235,7 +235,7 @@ for path in data.paths:
 |---|---|
 | `sub_paths` | The outlines. Each `SvgSubPath` has its curves and its `auto_close` flag. |
 | `color` | The fill as a linear color. It is white when there is no fill, as in three.js. |
-| `style` | The `SvgStyle`: fill, fill opacity, fill rule, opacity, stroke, stroke opacity, stroke width, joins, caps, miter limit and visibility. |
+| `style` | The `SvgStyle`: color, display, fill, fill opacity, fill rule, opacity, stroke, stroke opacity, stroke width, joins, caps, miter limit and visibility. |
 | `node` | The element, as an index into `document`. |
 
 An `SvgCurve` is a line, a quadratic Bezier curve, a cubic Bezier curve or an arc of an ellipse. Its numbers are `Float64`, as in three.js. `SvgSubPath.get_points(divisions)` samples it as three.js's `getPoints` does. `SvgShape.to_shape()` gives a `math.path.Shape` for `shape_geometry`. A run count above 16777216 is refused. A straight line still uses one run.
@@ -243,12 +243,16 @@ An `SvgCurve` is a line, a quadratic Bezier curve, a cubic Bezier curve or an ar
 ### What is read
 
 - The elements `path`, `rect`, `polygon`, `polyline`, `circle`, `ellipse` and `line` draw.
-- `svg` and `g` give their style to their children.
-- `style` holds CSS rules. A rule applies to an element by its class or its id.
-- `defs` hides its children, except `style` and `defs`.
-- `use` draws the element that its `xlink:href` names, at its `x` and `y`.
+- A `rect` with no width or no height draws nothing. A `circle` or an `ellipse` with no radius draws nothing.
+- The corner radius of a `rect` is at most half its side.
+- `style` holds CSS rules. A rule applies to an element by its class or its id. The rules apply to the whole file, wherever the `style` element is.
+- `defs`, `clipPath`, `mask`, `pattern` and `marker` hide their children. A `symbol` draws only through a `use`.
+- `use` draws the element that its `xlink:href` or its `href` names, at its `x` and `y`.
 - The `transform` attribute: `translate`, `rotate`, `scale`, `skewX`, `skewY` and `matrix`.
-- The loader reads each other element's children with the parent's style.
+- Each element gives its style to its children. An element with `display` of `none` draws nothing, and its children draw nothing.
+- A fill or a stroke of `currentColor` is the `color` of the element.
+- A draw command after `Z` starts a new outline at the start of the closed outline.
+- A stroke of no length is a dot when its cap is round or square.
 
 A style property comes from the parent, then the attribute, then a CSS rule, then the `style` attribute. A length can have the unit `mm`, `cm`, `in`, `pt`, `pc` or `px`. The loader converts it to `default_unit` with `default_dpi` pixels for each inch.
 
@@ -276,11 +280,11 @@ The loader refuses these, with a message that names the problem:
 - A `fill-rule` other than `nonzero` and `evenodd`, in `create_shapes`.
 - An outline that the scan line of `create_shapes` does not cross. This happens only with a coordinate that is not a number.
 
-three.js throws for most of these, or continues with `NaN`. A fill that three.js cannot read, such as `url(#gradient)`, keeps the path white, as in three.js.
+three.js throws for most of these, or continues with `NaN`. This port does not read gradients, so a `url(#gradient)` fill keeps the path white.
 
 ### Example
 
-`assets/svg/fixture.svg` has each element, each path command, styles from CSS, transforms, `use` and `defs`. `assets/svg/fixture.json` has what three.js 0.180 gives for it: colors, styles, curves, points, shapes and strokes. `assets/svg/strokes.json` has three.js's strokes for each join and cap. `tests/test_svg.mojo` compares all of them.
+`assets/svg/fixture.svg` has each element, each path command, styles from CSS, transforms, `use` and `defs`. `assets/svg/elements.svg` has the special cases of these. `assets/svg/three_svg.mjs` writes `fixture.json` and `elements.json`, what three.js 0.188 gives for the two files: colors, styles, curves, points, shapes and strokes. `assets/svg/strokes.json` has three.js's strokes for each join and cap. `tests/test_svg.mojo` compares all of them.
 
 ## BVH
 
@@ -603,16 +607,15 @@ var profile = assets.textures.add(ies_texture(lamp))
 
 The loader reads the lines up to the one with `TILT`. With `TILT=INCLUDE`, it reads the tilt data. Then it reads the ten lamp values, the three factors, the vertical and horizontal angles, and the candela values. Numbers can go over many lines, with spaces or commas between them.
 
-three.js multiplies each candela value by itself and by the multiplier. Then it divides each value by the largest one, so that the brightest value is one. This port does the same.
+three.js multiplies each candela value by the multiplier, the ballast factor and the ballast lamp factor. Then it divides each value by the largest one, so that the brightest value is one. This port does the same.
 
-`ies_values` gives 360 rows of 180 values. There is one row for each whole horizontal degree, and one value for each whole vertical degree. A profile of one quadrant or one half fills only the rows that its angles reach, as in three.js. The other rows are NaN.
+`ies_values` gives 360 rows of 180 values. There is one row for each whole horizontal degree. The values of a row go from zero to 180 vertical degrees. A profile of one quadrant or one half is mirrored around the circle, as in three.js. A profile of one horizontal angle is the same all around, and gives one row.
+
+The loader moves the horizontal angles to start at zero. A range wider than 180 degrees that ends before 360 degrees gets its first angle again at 360, as in three.js.
 
 A byte texture stores each value times 255, cut toward zero and wrapped modulo 256. A product at or past 2^63 is zero.
 
-### Differences from three.js
-
-- three.js gives its `DataTexture` a width of 180 and a height of one, but 64800 values. The texture here is 180 wide and 360 high.
-- An empty row is zero in each type. three.js has NaN in an empty row of a float texture.
+The texture repeats down, so the last degree filters into the first.
 
 ### Errors
 
@@ -625,7 +628,7 @@ The loader refuses these, with a message that names the problem:
 
 ### Example
 
-`assets/ies/` has four profiles. They are a quadrant with tilt data, a full circle, one whose horizontal angles go backward, and one with a fractional last angle. `assets/ies/fixture.json` has a digest of three.js 0.180's texture data for each, in each type. `tests/test_ies.mojo` compares them.
+`assets/ies/` has six profiles. They are a quadrant with tilt data, a full circle, one whose horizontal angles go backward, one with a fractional last angle, one with no entry at 360 degrees, and one that is the same all around. `assets/ies/fixture.json` has a digest of three.js 0.188's texture data for each, in each type. `tests/test_ies.mojo` compares them.
 
 ## 3DL
 
@@ -1369,8 +1372,13 @@ In the scene, each color group of edges becomes one `Line`, because a line draws
 - A number where a color directive expects a keyword sets the luminance.
 - `parseInt` reads a leading `0x` as hexadecimal. A color style that is not `#RGB` or `#RRGGBB` leaves the color white.
 - The colors of a file's own faces are not counted when the loader decides to split normals at the ends of lines. three.js's loop over them never runs.
-- The conditional edges of a missing color have no material, because three.js caches that material before it makes it. They are not drawn.
+- A missing color is magenta, on faces, edges and conditional edges.
+- A face with no culling is drawn from both sides. The back has the normals of the front, turned around.
 - A part that fails is left out, and the rest of the model is built.
+
+### Differences from three.js
+
+- three.js 0.188 loses the back sides when it copies a parsed file, and leaves zeros in their place. This port draws them.
 
 ### Errors
 
@@ -1383,4 +1391,4 @@ The loader refuses these, as three.js throws on them:
 
 ### Example
 
-`assets/ldraw/scene.mpd` embeds a model and a submodel. It places a brick, a mirrored brick, a plate in several colors, and the submodel. The parts in `assets/ldraw/library/` use a primitive, a high-resolution primitive, a subpart and BFC directives. `assets/ldraw/ldraw.json` has what three.js 0.180 builds: loaded, loaded without smoothing, parsed, and loaded with a file map. `tests/test_ldraw.mojo` compares each group, object, attribute, material group and material.
+`assets/ldraw/scene.mpd` embeds a model and a submodel. It places a brick, a mirrored brick, a plate in several colors, and the submodel. The parts in `assets/ldraw/library/` use a primitive, a high-resolution primitive, a subpart and BFC directives. `assets/ldraw/ldraw.json` has what three.js 0.188 builds: loaded, loaded without smoothing, parsed, and loaded with a file map. `tests/test_ldraw.mojo` compares each group, object, attribute, material group and material.

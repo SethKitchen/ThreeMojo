@@ -50,10 +50,9 @@ three.js's meshes and groups do. A geometry and a material are made once
 and shared by every place that shows them, as three.js's clones share
 them.
 
-**Order.** three.js walks its dictionaries in JavaScript key order: keys
-that are array indices first, by value, then the rest in the order they
-were added. This walks them the same way, so the meshes come out in
-three.js's order.
+**Order.** three.js keeps the resources, the groups and the material
+indices in `Map`s, which it walks in the order the file first names them.
+So does this, and the meshes come out in three.js's order.
 
 **Where this port differs.** A material has no
 name here, so the names are in `ThreeMfModel.material_names`. three.js's
@@ -79,7 +78,6 @@ from core.scene import Scene
 from core.search import first_match
 from loaders.bytes import bytes_match, hex_digit_value
 from loaders.image_file import decode_image
-from loaders.js_object import js_key_order
 from loaders.js_number import js_parse_float
 from loaders.js_text import split_fields
 from loaders.utf8 import byte_slice
@@ -443,7 +441,7 @@ struct _Loader(Movable):
                 if id not in part.objects:
                     ids.append(id)
                 part.objects[id] = element
-            part.object_ids = js_key_order(ids)
+            part.object_ids = ids^
         part.build = _first(doc, root, "build")
         self.parts.append(part^)
 
@@ -570,7 +568,7 @@ struct _Loader(Movable):
                 keys.append(pid)
             groups[pid].append(len(triangles))
             triangles.append(_Triangle(corners^, properties^, pid))
-        for key in js_key_order(keys):
+        for key in keys:
             var chosen = List[_Triangle]()
             # A group holds a triangle or more: the loop always runs.
             for at in groups[key]:  # pragma: no branch
@@ -665,7 +663,7 @@ struct _Loader(Movable):
                 by_index[index] = List[Int]()
                 keys.append(index)
             by_index[index].append(at)
-        for index in js_key_order(keys):  # pragma: no branch
+        for index in keys:  # pragma: no branch
             var material = self.base_material(
                 part, key, bases, Int(index), assets
             )
