@@ -115,9 +115,9 @@ bake_light_probe_grid(grid, renderer, scene, assets)
 renderer.set_light_probe_grid(grid^)
 ```
 
-three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, depthProbes )`. A count left at `AUTO_PROBES` is `max( 1, round( size ) )`, as in three.js. The box is split into one cell for each probe.
+three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, depthProbes )`. A count left at `AUTO_PROBES` is `max( 1, round( size ) )`, as in three.js. The box is split into one cell for each probe. `get_probe_position(x, y, z)` gives where a probe stands: in the middle of its cell.
 
-`get_probe_position(x, y, z)` gives where a probe stands: in the middle of its cell. So the outermost probes are half a cell inside the box, and not in the walls that the box follows. This changed in r187. `index(x, y, z)` gives the place of a probe in `probes`, with x fastest.
+So the outermost probes are half a cell inside the box, and not in the walls that the box follows. This changed in r187. `index(x, y, z)` gives the place of a probe in `probes`, with x fastest.
 
 | Member | three.js | Meaning |
 |---|---|---|
@@ -125,8 +125,18 @@ three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, 
 | `resolution_x`, `resolution_y`, `resolution_z` | `resolution` | How many probes along each axis. |
 | `position` | `position` | The middle of the box. |
 | `intensity` | `intensity` | What the irradiance is multiplied by. |
+| `priority` | `priority` | Which grid wins where boxes overlap. The highest wins. |
 
 `validate()` requires one stored probe per grid point and finite coefficients before and after intensity scaling. Call it after edits to the counts or probe array. The renderer and `Lighting` check a nonempty grid before they adopt it. Counts must fit the shared host and device indices; invalid counts fail before allocation.
+
+### More than one grid
+
+One grid lights a surface. Where boxes overlap, the grid with the highest `priority` wins. On a tie, the last grid that you added wins, as in three.js. `set_light_probe_grid` replaces each grid that the renderer holds. `add_light_probe_grid` adds one.
+
+```mojo
+renderer.set_light_probe_grid(city^)
+renderer.add_light_probe_grid(room^)
+```
 
 ### The bake
 
@@ -137,11 +147,38 @@ three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, 
 | `cubemap_size` | `8` | How many texels a side each cube is. |
 | `near`, `far` | `0.1 m`, `100 m` | The planes of each cube. |
 | `bounces` | `0` | How many more passes to draw. Each pass is lit by the grid that the pass before left. |
-| `start`, `count` | `0`, `ALL_PROBES` | Which probes to bake. |
+| `start`, `count` | `0`, `ALL_PROBES` | Which steps of the bake to do. The steps go along x, then z, then y. |
+| `lit_by` | none | The grid that lights the first pass. This is three.js's `pass` above zero. |
 
-The bake does not use the renderer's grid. A sun's shadow is fit to one view camera, and a cube has six. So `replace_sun_lights` draws each sun that casts as one directional light, as three.js's `LightProbeGridUtils` does. Its shadow camera is fit to the sphere around every mesh that casts. `restore_sun_lights` puts the sun back after the bake, also when the bake raises.
+The renderer's other grids light the bake outside the box of the grid. The first pass does not see the grid's own light.
+
+To bounce light over ranges, bake the whole grid first. Then copy it, and give the copy as `lit_by` to each range of the next pass.
+
+A sun's shadow is fit to one view camera, and a cube has six. So `replace_sun_lights` draws each sun that casts as one directional light, as three.js's `LightProbeGridUtils` does. Its shadow camera is fit to the sphere around every mesh that casts. `restore_sun_lights` puts the sun back after the bake, also when the bake raises.
 
 Replacement reads all suns before it changes the scene. A failed replacement leaves all suns unchanged.
+
+### The bake from voxels
+
+`renderers/light_probe_voxel_baker.mojo` is three.js r188's `LightProbeGridVoxelBaker`. It fills a box of voxels with the colors of the scene, and walks rays from each probe through them. It draws nothing, so its cost does not grow with the triangles. Use it for a city or a hall.
+
+```mojo
+var baker = LightProbeGridVoxelBaker(grid)
+baker.voxelize_scene(grid, scene, assets)
+baker.start_bake(scene, assets)
+while baker.baking:
+    baker.step(grid)
+renderer.set_light_probe_grid(grid)
+```
+
+- It reads the first directional light or sun, the background, the surfaces that give light, and the diffuse bounces. It does not read the other lights. Use `bake_light_probe_grid` for them.
+- `voxelize_boxes(grid, boxes)` takes a list of `VoxelBox` in place of a scene. Each tower of a [city](Procedural-generators) has such a box: `box_center`, `box_size` and `color`.
+- `voxel_size` is the grid's longest side over 128 by default. `rays` is 128 and `bounces` is 2.
+- A voxel is solid when a triangle goes through it. A thin railing blocks light as a wall does. Put it on another layer, and give `layers` to `voxelize_scene`.
+- A probe in a solid voxel traces no ray. It takes the light of the probes around it.
+- `seeds` are points in open air. With seeds, a probe that their air does not reach is filled in the same way.
+- `step` traces `layers_per_step` level layers. Call it once a frame to spread the bake. `progress` returns how much is done.
+- To light the probes with a `Sky`, draw it with `scene_cube` and give the cube to `start_bake`. Hide the sun's disc first, because the sun is a light of its own.
 
 ### The lookup
 
@@ -153,7 +190,7 @@ The lookup is three.js's `LightProbeGridNode`:
 4. Both rasterizers blend the coefficients lane by lane over the eight corners, then sum the irradiance in index order.
 5. The irradiance is held at zero or above and multiplied by `intensity`.
 
-`Lighting.ambient_at` adds the result to the ambient term and the light probes. `Lighting` holds the grid with the intensity already multiplied in. The intensity is not negative, so the order does not change the result.
+`Lighting.ambient_at` adds the result to the ambient term and the light probes. `Lighting` holds each grid with the intensity already multiplied in. The intensity is not negative, so the order does not change the result.
 
 ### The helper
 
@@ -176,7 +213,7 @@ A spot light takes sixteen floats in the light buffer. The sixteenth is where it
 
 The kernel reads an IES profile from the texture buffer that it already has, through the same filter as the host. `GpuRenderer.draw` refuses a profile that names a texture it did not upload.
 
-The grid follows the profiles, as `LightProbeGrid.flatten` lays it out: the two corners, the three counts and 27 floats for each probe. The header float `LIGHTS_GRID` says where the grid begins, or holds `NO_SHADOW`. Nothing is added to the kernel's arguments. See [GPU backend](GPU-backend).
+The grids follow the profiles, as `LightProbeGrid.flatten` lays each out. Each has the two corners, the three counts, a flag that tells if another grid follows, and 27 floats for each probe. The winner of an overlap is first. The header float `LIGHTS_GRID` says where the first grid begins, or holds `NO_SHADOW`. Nothing is added to the kernel's arguments. See [GPU backend](GPU-backend).
 
 A directional light takes fifteen floats. The last three of its cascade are its `CascadeBlend`, its fade start and where the cascade before it ends. A `NODE_BLEND` cascade has no fade start, so that float holds its near plane as a fraction of its span.
 
@@ -186,7 +223,7 @@ A directional light takes fifteen floats. The last three of its cascade are its 
 - `Light.validate` refuses an `ies_map` on a light that is not an `IES_SPOT`. It refuses a projector's aspect that is negative or not finite.
 - `Lighting` refuses an IES spot light with a profile, or a projector, that has no `SpotProfile`. It refuses a profile that names a missing light or a light of another shape.
 - `SpotProfile` refuses a shape that is not `IES_SPOT` or `PROJECTOR_SPOT`, and an IES profile with no texture or a blank one.
-- `LightProbeGrid.validate` refuses a count below one, a size that is not a positive length and a position that is not finite. It refuses an intensity that is negative or not finite, and a coefficient that is not finite.
+- `LightProbeGrid.validate` refuses a count below one, a size that is not a positive length and a position that is not finite. It refuses an intensity that is negative or not finite, a priority that is not finite, and a coefficient that is not finite.
 - `bake_light_probe_grid` refuses a range outside the grid, negative bounces, and bounces over part of the grid.
 - A bounce count above 16777216 is refused.
 - `SunLight.update` refuses a scene that does not hold the sun's cascades, a sun at the origin, and a shadow that `LightShadow.validate` refuses.
@@ -194,9 +231,8 @@ A directional light takes fifteen floats. The last three of its cascade are its 
 
 ## What is not ported
 
-- three.js adds a `LightProbeGrid` to the scene. Here the renderer holds the grid, as it holds the LTC tables. Call `Renderer.set_light_probe_grid`.
-- three.js keeps the probes in seven 3D textures of half floats and bakes them on the GPU. Here the probes are a list of 32-bit floats, and the bake draws each cube on the host. The bake has no `pass` option for ranged indirect passes.
-- three.js reads the grid of the highest `priority` where grids overlap. Here a renderer holds one grid, so there is no `priority`.
+- three.js adds a `LightProbeGrid` to the scene. Here the renderer holds the grids, as it holds the LTC tables. Call `Renderer.set_light_probe_grid`.
+- three.js keeps the probes in seven 3D textures of half floats and bakes them on the GPU. Here the probes are a list of 32-bit floats, and the bake draws each cube on the host.
 - The bake takes the casters from the meshes alone, not from instanced, skinned or batched meshes.
 - A sun's cascade cameras look along the light with this project's `up`. Their square can turn about the axis relative to three.js's, so the texels are snapped on another grid.
 - `lighting/` in three.js has no package here. The grid is in `lights/`, beside `light_probe.mojo`, and its bake is in `renderers/`, because it draws.

@@ -214,7 +214,9 @@ inputs keep direct reciprocal-multiply behavior.
 
 A `TubePainter` is a pen that draws tubes. `move_to` and `line_to` refuse a nonfinite position before changing the pen.
 
-`move_to` lifts the pen to a point. `line_to` draws a tube of fifteen sides from the pen to a point. A half ball closes each end of a line. The tube does not twist where the line turns. `set_size` scales the radius, which is one centimeter at a size of one. `geometry()` returns what the pen drew, with `position`, `normal` and `color`. `update()` returns the vertices drawn since the last update.
+`move_to` lifts the pen to a point. `line_to` draws a tube of fifteen sides from the pen to a point. A half ball closes each end of a line. The tube does not twist where the line turns. `set_size` scales the radius, which is one centimeter at a size of one.
+
+`geometry()` returns what the pen drew, with `position`, `normal` and `color`. `update()` returns the vertices drawn since the last update.
 
 Only equal endpoints skip a stroke. A nonzero subnormal displacement still
 draws a stroke; a squared-length test can incorrectly erase it. This corrects
@@ -274,12 +276,4 @@ The result is an `UnwrapAtlas`. It has the density, the place of each chart, and
 
 ## Finish a baked map
 
-A baked map shows a line at each cut of a smooth surface, and a dark outline where a filter reads past a chart. `render/baked_map.mojo` corrects both. Do the steps in this order:
-
-1. Find the cuts with `find_seams(scene, assets, root, channel)`. One list serves every map of the atlas.
-2. Stitch the map with `SeamStitch(seams).generate(map)`. The two sides of each cut then read the same light.
-3. Fill the gutters with `gutter_fill(map)`. Each texel outside the charts takes the color of the nearest ones.
-
-A map is a `FloatImage`. An alpha above zero marks a texel that a chart covers. An edge sharper than about 26 degrees is not stitched, because the light changes there.
-
-three.js does these steps in compute passes on a WebGPU device. This port does the same arithmetic on the host.
+A baked map shows a line at each cut of a smooth surface, and a dark outline where a filter reads past a chart. See [Light mapper](Light-mapper#stitch-the-seams-and-fill-the-gutters) for the functions that correct both.

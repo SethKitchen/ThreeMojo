@@ -107,7 +107,9 @@ A subgroup is one invocation. `subgroup_size()` is one. Each subgroup function g
 
 `CountingSort(store, count, bin_count, workgroup_size)` orders the places `0` to `count - 1` by a bin. Set the bin with `set_bin_node(bin_node)`. The bin node is a function that builds the bin from the kernel. `sort.order` holds the sorted places after `compute`. `compute_cpu(store, bins)` gives the same order without a compute program. A place count or a bin count above 16777216 is refused.
 
-`PrefixSum(store, input, output, is_inclusive, workgroup_size)` writes the running total of a buffer of floats. `sum.output` holds the totals after `compute`. An inclusive total counts its own number. An exclusive total does not. Give an output buffer, or let the sum add one. three.js selects a serial sum or a reduce and scan from the subgroups of the device. This port always runs one scan of `log2(count)` passes, and the totals are the same.
+`PrefixSum(store, input, output, is_inclusive, workgroup_size)` writes the running total of a buffer of floats. `sum.output` holds the totals after `compute`. An inclusive total counts its own number. An exclusive total does not. Give an output buffer, or let the sum add one.
+
+three.js selects a serial sum or a reduce and scan from the subgroups of the device. This port always runs one scan of `log2(count)` passes, and the totals are the same.
 
 The prefix pass of a counting sort is one invocation with two statements for each bin. The default of 4096 bins takes a few seconds to build.
 

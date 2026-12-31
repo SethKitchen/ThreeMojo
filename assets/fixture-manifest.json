@@ -695,6 +695,24 @@
       }
     },
     {
+      "family": "sky",
+      "generator": "assets/sky/three_sky.mjs",
+      "generator_sha256": "890e5d9d2a0350bc77e844c028a6a7cf32b57b3cc4b906aa2b1edec4851868f2",
+      "three_version": "0.188.0",
+      "version_evidence": "The generator refuses another version of three.js.",
+      "cwd": "assets/sky",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0 playwright",
+        "node three_sky.mjs > three.json"
+      ],
+      "notes": [
+        "three.js draws the colors with WebGL 2 in headless Chromium."
+      ],
+      "artifacts": {
+        "assets/sky/three.json": "6cb307a1e933e5754e7a6de319c3d852e77e1d2df1440c60904ed3596e9cfd9f"
+      }
+    },
+    {
       "family": "sog",
       "generator": "assets/sog/make_sog.mjs",
       "generator_sha256": "60b6ccfa83aaebc2833d7b6763b4db7580ff97d0dffcccc42f11bec6e5d43625",
@@ -1411,6 +1429,24 @@
         "assets/svg/fixture.json": "4fd7326bd460096eceeaf2c35ee1e0d6fd23d0281ec61b6721f3a2d01a86c8c5",
         "assets/svg/fixture.svg": "b29ceacada01ea2563f5f91521b15feb9b57dfde1e28cc77da126281c991a681",
         "assets/svg/strokes.json": "4e034a86f9900779f957ad18e894ae74b7f0969604af4540a100afb23adb9f59"
+      }
+    },
+    {
+      "family": "water",
+      "generator": "assets/water/three_water.mjs",
+      "generator_sha256": "2bc8f3f16b20e2961d2913a1ab980e78ff11cd9121d244b988bd2663efe59c43",
+      "three_version": "0.188.0",
+      "version_evidence": "The generator refuses another version of three.js.",
+      "cwd": "assets/water",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0 playwright",
+        "node three_water.mjs > three.json"
+      ],
+      "notes": [
+        "three.js draws the colors with WebGL 2 in headless Chromium."
+      ],
+      "artifacts": {
+        "assets/water/three.json": "9d17fd25ab82a2ba300b99f6e8ef5957ff58bd66ae16e59224ce89df9d151005"
       }
     }
   ]

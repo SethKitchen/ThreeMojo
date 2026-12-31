@@ -32,7 +32,11 @@ from core.ordinal import require_index_in_count
 from generators.car import CarGenerator, CarPlacement
 from generators.person import PersonGenerator
 from generators.sidewalk import SidewalkGenerator, SidewalkInstances
-from generators.skyscraper import SkyscraperGenerator, SkyscraperParameters
+from generators.skyscraper import (
+    SkyscraperGenerator,
+    SkyscraperParameters,
+    building_palette,
+)
 from generators.street_furniture import (
     BenchGenerator,
     HydrantGenerator,
@@ -54,8 +58,11 @@ from generators.utils import (
     place_yaw_scale,
 )
 from geometries.box import box
+from lights.vxgi_cone_tracer import pcg_hash
 from math.matrix4 import Matrix4
 from math.utils import SeededRandom
+from render.framebuffer import FloatColor
+from render.srgb import srgb_to_linear
 from std.math import floor, pi
 from units.si import Length, METER
 
@@ -262,6 +269,9 @@ struct TowerPlan(Copyable, Movable):
     # The box: its center and its size, in meters.
     var box_center: Vec3d
     var box_size: Vec3d
+    # The box's color, linear: the lot's masonry tint, darkened to the
+    # average of a facade that is part glass. three.js's `pickTowerColor`.
+    var color: FloatColor
 
 
 @fieldwise_init
@@ -369,6 +379,37 @@ def _front(near: Float64, lot: Float64, size: Float64, sign: Int) -> Float64:
     )
 
 
+def pick_tower_color(cell_x: Int, cell_z: Int, seed: Int) -> FloatColor:
+    """Return the color of one tower's plain box, three.js r188's
+    `pickTowerColor`: an entry of `building_palette` picked by a hash of
+    the lot's cell, at 0.65 of its light.
+
+    Args:
+        cell_x: The lot's column over the whole city.
+        cell_z: The lot's row over the whole city.
+        seed: The city's seed.
+
+    Returns:
+        The linear color.
+    """
+    var key = (
+        UInt32(cell_x + 4096) * 73856093
+        ^ UInt32(cell_z + 4096) * 19349663
+        ^ UInt32(seed) * 2654435761
+    )
+    # `Math.round( ( 127.1 + 311.7 * 7 ) * 100 )`.
+    var pick = pcg_hash(key + 230900)
+    var palette = building_palette()
+    var index = min(Int(pick * Float32(len(palette))), len(palette) - 1)
+    var hex = palette[index]
+    return FloatColor(
+        srgb_to_linear(Float32((hex >> 16) & 255) / 255) * 0.65,
+        srgb_to_linear(Float32((hex >> 8) & 255) / 255) * 0.65,
+        srgb_to_linear(Float32(hex & 255) / 255) * 0.65,
+        1,
+    )
+
+
 def _plan_tower(
     mut plan: CityPlan,
     mut random: SeededRandom,
@@ -377,6 +418,7 @@ def _plan_tower(
     lx: Int,
     lz: Int,
     curb: Float64,
+    color: FloatColor,
 ):
     """Draw one lot's tower, three.js's lot loop in `build`."""
     ref layout = plan.layout
@@ -421,6 +463,7 @@ def _plan_tower(
             Vec3d(cx, curb, cz),
             Vec3d(cx, curb + total_height / 2, cz),
             Vec3d(fw, total_height, fd),
+            color,
         )
     )
 
@@ -537,6 +580,7 @@ def _plan_block(
     bx: Int,
     bz: Int,
     curb: Float64,
+    seed: Int,
 ):
     """Lay out one block: its slab when the curb has a height, and a tower
     on each lot, lot by lot."""
@@ -560,7 +604,16 @@ def _plan_block(
     for lx in range(layout.lots_x):  # pragma: no branch
         for lz in range(layout.lots_z):  # pragma: no branch
             _plan_tower(
-                plan, random, block_x + walk, block_z + walk, lx, lz, curb
+                plan,
+                random,
+                block_x + walk,
+                block_z + walk,
+                lx,
+                lz,
+                curb,
+                pick_tower_color(
+                    bx * layout.lots_x + lx, bz * layout.lots_z + lz, seed
+                ),
             )
 
 
@@ -675,7 +728,7 @@ struct CityGenerator(Movable):
         var curb = meters(self.parameters.curb_height)
         for bx in range(layout.blocks_x):  # pragma: no branch
             for bz in range(layout.blocks_z):  # pragma: no branch
-                _plan_block(plan, random, bx, bz, curb)
+                _plan_block(plan, random, bx, bz, curb, self.parameters.seed)
         for bx in range(layout.blocks_x):  # pragma: no branch
             for bz in range(layout.blocks_z):  # pragma: no branch
                 _plan_block_furniture(plan, random, bx, bz, curb)
@@ -734,9 +787,10 @@ struct CityGenerator(Movable):
         return City(plan^, buildings^, sidewalk^, furniture^)
 
     def build_proxy(self, plan: CityPlan) raises -> Instances:
-        """Return one plain box a tower, three.js's `buildProxy`: a cheap
-        stand-in for a global illumination bake, which casts the same
-        street shadows.
+        """Return one plain box a tower, three.js r187's `buildProxy`: a
+        cheap stand-in for a global illumination bake, which casts the
+        same street shadows. three.js r188 took it away; the towers keep
+        its boxes, each with its `color`.
 
         Args:
             plan: The city's plan.

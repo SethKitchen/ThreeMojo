@@ -181,7 +181,7 @@ def scene_cube(
     far: Length = DEFAULT_SCENE_FAR,
     size: Int = DEFAULT_SCENE_SIZE,
     position: Vector3 = Vector3(0, 0, 0),
-    probe_grid: LightProbeGrid = LightProbeGrid.none(),
+    probe_grids: List[LightProbeGrid] = List[LightProbeGrid](),
 ) raises -> CubeTexture:
     """Draw a scene into a cube around a point, in linear light: what
     three.js's `CubeCamera` renders, before `pmrem_from_scene` prefilters
@@ -191,7 +191,7 @@ def scene_cube(
     face's size with `renderer`'s background, shading, depth mode,
     clipping, shadow map type and workers, into a float target, so light
     above one survives. Nothing is tone mapped. The renderer's LTC tables
-    go along. Its probe grid does not: the faces are lit by `probe_grid`
+    go along. Its probe grids do not: the faces are lit by `probe_grids`
     alone, empty by default, so a grid is not baked from its own light.
 
     Args:
@@ -202,21 +202,21 @@ def scene_cube(
         far: Each face's far plane.
         size: How many texels a side each face is.
         position: Where to stand, in world space.
-        probe_grid: A grid of light probes that lights the faces, as a
-            bake's later passes light them, or an empty grid.
+        probe_grids: The grids of light probes that light the faces, as a
+            bake lights them.
 
     Returns:
         The six faces as float textures.
 
     Raises:
         Error: If `CubeCamera` refuses the size or the planes, or
-            `render_into` refuses the scene, or `set_light_probe_grid`
+            `render_into` refuses the scene, or `Lighting`
             refuses the grid.
     """
     var camera = CubeCamera(near, far, size)
     camera.place(position)
     var side = renderer._cube_renderer(size, copy_probe_grid=False)
-    side.set_light_probe_grid(LightProbeGrid(copy=probe_grid))
+    side.probe_grids = probe_grids.copy()
     # The six faces share the same layers, so they share one set of
     # shadow maps. Lights on other layers must not enter this set.
     var shadows = side.shadow_maps(scene, assets, camera.layers)

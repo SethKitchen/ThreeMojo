@@ -29,8 +29,10 @@ weights. Both backends call it, and both blend the coefficients and then
 take the irradiance in one order, so their sums round alike. The
 irradiance is held at zero or above, times `intensity`.
 
-**One grid.** three.js reads the grid of the highest `priority` where grids
-overlap. Here a renderer holds one grid, so there is no `priority`.
+**One grid lights a surface.** Where boxes overlap, the grid with the
+highest `priority` lights the surface, and on a tie the last one.
+`ordered_grids` puts the winners first, so both backends take the first grid
+that `grid_holds` the surface.
 
 This module lives in `lights/`, beside `light_probe.mojo`. three.js's
 `lighting/` directory has no counterpart here, and a new top-level
@@ -46,6 +48,7 @@ limits, and explicit zero and nonfinite rules.
 
 from core.ordinal import require_index_in_count
 from math.finite import (
+    require_finite,
     require_finite_group,
     require_positive_finite,
     require_non_negative_finite,
@@ -273,6 +276,9 @@ struct LightProbeGrid(Copyable, Movable):
     var position: Vector3
     # What the irradiance is multiplied by, three.js's `intensity`.
     var intensity: Float32
+    # Which grid lights a surface where boxes overlap: the highest,
+    # three.js's `priority`. On a tie, the last grid.
+    var priority: Float32
     # One probe per point, x fastest, then y, then z, three.js's texture
     # order. Darkness until the grid is baked.
     var probes: List[SphericalHarmonics3]
@@ -317,6 +323,7 @@ struct LightProbeGrid(Copyable, Movable):
             self.resolution_z = _default_probes(depth)
         self.position = position
         self.intensity = 1
+        self.priority = 0
         self.probes = List[SphericalHarmonics3]()
         var amount = self._validate_settings()
         for _ in range(amount):  # pragma: no branch
@@ -346,6 +353,7 @@ struct LightProbeGrid(Copyable, Movable):
         self.resolution_z = copy.resolution_z
         self.position = copy.position
         self.intensity = copy.intensity
+        self.priority = copy.priority
         self.probes = copy.probes.copy()
 
     def __init__(out self, *, empty: Bool):
@@ -362,6 +370,7 @@ struct LightProbeGrid(Copyable, Movable):
         self.resolution_z = 0
         self.position = Vector3(0, 0, 0)
         self.intensity = 1
+        self.priority = 0
         self.probes = List[SphericalHarmonics3]()
 
     def validate(self) raises:
@@ -415,6 +424,10 @@ struct LightProbeGrid(Copyable, Movable):
         require_non_negative_finite(
             Float64(self.intensity),
             "A light probe grid's intensity must be finite and not negative",
+        )
+        require_finite(
+            Float64(self.priority),
+            "A light probe grid's priority must be finite",
         )
         return amount
 
@@ -529,6 +542,28 @@ struct LightProbeGrid(Copyable, Movable):
         var z = index // (self.resolution_x * self.resolution_y)
         return self.get_probe_position(x, y, z)
 
+    def bake_order(self, step: Int) raises -> Int:
+        """Return which probe a step of a bake measures: along x, then z,
+        then y, three.js's order.
+
+        Args:
+            step: The step.
+
+        Returns:
+            The probe's place in `probes`.
+
+        Raises:
+            Error: If the step is outside the grid.
+        """
+        require_index_in_count(
+            step, self.count(), "A light probe grid has no probe there"
+        )
+        return self.index(
+            step % self.resolution_x,
+            step // (self.resolution_x * self.resolution_z),
+            (step // self.resolution_x) % self.resolution_z,
+        )
+
     def taps(self, position: Vector3, normal: Vector3) -> GridTaps:
         """Return the eight probes a surface blends and their weights.
 
@@ -641,9 +676,13 @@ struct LightProbeGrid(Copyable, Movable):
         out.intensity = 1
         return out^
 
-    def flatten(self) -> List[Float32]:
+    def flatten(self, followed: Bool = False) -> List[Float32]:
         """Return the grid as the kernel reads it: the low corner, the
-        high corner, the three counts, and then the 27 lanes of each probe in order.
+        high corner, the three counts, one if another grid follows, and
+        then the 27 lanes of each probe in order.
+
+        Args:
+            followed: Whether another grid follows this one.
 
         Returns:
             `GRID_HEADER + 27 * count` floats, or none for an empty grid.
@@ -658,6 +697,7 @@ struct LightProbeGrid(Copyable, Movable):
         flat.append(Float32(self.resolution_x))
         flat.append(Float32(self.resolution_y))
         flat.append(Float32(self.resolution_z))
+        flat.append(Float32(1) if followed else Float32(0))
         # Not empty, as checked above.
         for index in range(len(self.probes)):  # pragma: no branch
             for lane in range(SH_COUNT * 3):  # pragma: no branch
@@ -666,7 +706,36 @@ struct LightProbeGrid(Copyable, Movable):
 
 
 # How many floats come before the probes in `LightProbeGrid.flatten`.
-comptime GRID_HEADER = 9
+comptime GRID_HEADER = 10
+
+
+def ordered_grids(
+    grids: List[LightProbeGrid],
+) raises -> List[LightProbeGrid]:
+    """Return the grids that light a frame, the winner of an overlap first.
+
+    Args:
+        grids: The grids, in the order they were added. An empty grid is
+            left out.
+
+    Returns:
+        A copy of each grid with its intensity multiplied in: the highest
+        `priority` first, and on a tie the last grid first.
+
+    Raises:
+        Error: If `LightProbeGrid.validate` refuses a grid.
+    """
+    var out = List[LightProbeGrid]()
+    for index in range(len(grids)):
+        if grids[index].is_empty():
+            continue
+        grids[index].validate()
+        var place = 0
+        for other in range(len(out)):
+            if out[other].priority > grids[index].priority:
+                place = other + 1
+        out.insert(place, grids[index].scaled())
+    return out^
 
 
 def _along(middle: Float32, size: Float32, step: Int, count: Int) -> Float32:

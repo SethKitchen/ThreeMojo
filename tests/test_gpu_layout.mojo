@@ -1940,7 +1940,7 @@ def test_the_light_buffer_carries_the_spot_profiles_and_the_grid() raises:
         shadows=shadows^,
         spot_maps=slides^,
         profiles=profiles^,
-        probe_grid=grid,
+        probe_grids=[grid.copy()],
     )
     var flat = flatten_lights(lighting)
     assert_equal(SPOT_FLOATS, 16)
@@ -1966,6 +1966,14 @@ def test_the_light_buffer_carries_the_spot_profiles_and_the_grid() raises:
     assert_equal(flat[projector_at + 17], lighting.spot_profiles[1].frame[15])
     assert_equal(flat[LIGHTS_GRID], Float32(grid_at))
     assert_equal(len(flat), grid_at + GRID_HEADER + 27 * 8)
+    # No grid follows this one.
+    assert_equal(flat[grid_at + 9], Float32(0))
+    var two = flatten_lights(
+        Lighting(scene=Scene(), probe_grids=[grid.copy(), grid.copy()])
+    )
+    var at = Int(two[LIGHTS_GRID])
+    assert_equal(two[at + 9], Float32(1))
+    assert_equal(two[at + GRID_HEADER + 27 * 8 + 9], Float32(0))
     assert_equal(flat[grid_at], Float32(-3))
     assert_equal(flat[grid_at + 6], Float32(2))
     # The grid rides with its intensity multiplied in.

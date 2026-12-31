@@ -105,7 +105,7 @@ def test_cube_face_settings_keep_scene_state_and_reset_capture_state() raises:
     assert_equal(side.local_clipping_enabled, True)
     assert_equal(side.time.to(SECOND), Float32(3))
     assert_equal(side.override_material.value(), MaterialId(4))
-    assert_equal(side.probe_grid.count(), 8)
+    assert_equal(side.probe_grids[0].count(), 8)
     assert_equal(side.tone_mapping, NO_TONE_MAPPING)
     assert_equal(side.tone_mapping_exposure, Float32(1))
     assert_equal(side.viewport, Rect.whole(8, 8))
@@ -123,7 +123,7 @@ def test_cube_face_settings_keep_scene_state_and_reset_capture_state() raises:
     assert_equal(renderer.scissor, Rect(1, 2, 4, 2))
     assert_equal(renderer.antialias, True)
     var bake = renderer._cube_renderer(8, copy_probe_grid=False)
-    assert_equal(bake.probe_grid.count(), 0)
+    assert_equal(len(bake.probe_grids), 0)
 
 
 def main() raises:

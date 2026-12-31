@@ -20,6 +20,8 @@ The shader is three.js's `MirrorShader` in the GLSL subset:
 - The texture matrix acts on world positions, as three.js's does for this
   object alone.
 
+`material.transparent` is set when `alpha` is below one, as three.js sets it.
+
 Move the waves on with `set_time`, three.js's `uniforms.time.value`.
 """
 
@@ -69,7 +71,6 @@ comptime DEFAULT_DISTORTION_SCALE = Float32(20.0)
 
 comptime WATER_VERTEX = """
 uniform mat4 textureMatrix;
-uniform float time;
 
 varying vec4 mirrorCoord;
 varying vec4 worldPosition;
@@ -99,10 +100,10 @@ varying vec4 mirrorCoord;
 varying vec4 worldPosition;
 
 vec4 getNoise( vec2 uv ) {
-    vec2 uv0 = ( uv / 103.0 ) + vec2(time / 17.0, time / 29.0);
-    vec2 uv1 = uv / 107.0-vec2( time / -19.0, time / 31.0 );
-    vec2 uv2 = uv / vec2( 8907.0, 9803.0 ) + vec2( time / 101.0, time / 97.0 );
-    vec2 uv3 = uv / vec2( 1091.0, 1027.0 ) - vec2( time / 109.0, time / -113.0 );
+    vec2 uv0 = uv * ( 1.0 / 103.0 ) + time * vec2( 1.0 / 17.0, 1.0 / 29.0 );
+    vec2 uv1 = uv * ( 1.0 / 107.0 ) - time * vec2( - 1.0 / 19.0, 1.0 / 31.0 );
+    vec2 uv2 = uv * vec2( 1.0 / 8907.0, 1.0 / 9803.0 ) + time * vec2( 1.0 / 101.0, 1.0 / 97.0 );
+    vec2 uv3 = uv * vec2( 1.0 / 1091.0, 1.0 / 1027.0 ) - time * vec2( 1.0 / 109.0, - 1.0 / 113.0 );
     vec4 noise = texture2D( normalSampler, uv0 ) +
         texture2D( normalSampler, uv1 ) +
         texture2D( normalSampler, uv2 ) +
@@ -111,7 +112,7 @@ vec4 getNoise( vec2 uv ) {
 }
 
 vec3 sunSpecular( vec3 surfaceNormal, vec3 eyeDirection, float shiny, float spec ) {
-    vec3 reflection = normalize( reflect( -sunDirection, surfaceNormal ) );
+    vec3 reflection = reflect( - sunDirection, surfaceNormal );
     float direction = max( 0.0, dot( eyeDirection, reflection ) );
     return pow( direction, shiny ) * sunColor * spec;
 }
@@ -127,21 +128,26 @@ void main() {
     vec3 diffuseLight = vec3(0.0);
     vec3 specularLight = vec3(0.0);
 
-    vec3 worldToEye = eye-worldPosition.xyz;
-    vec3 eyeDirection = normalize( worldToEye );
+    vec3 worldToEye = eye - worldPosition.xyz;
+    float invDistance = inversesqrt( dot( worldToEye, worldToEye ) );
+    vec3 eyeDirection = worldToEye * invDistance;
     specularLight += sunSpecular( surfaceNormal, eyeDirection, 100.0, 2.0 );
     diffuseLight += sunDiffuse( surfaceNormal, 0.5 );
 
-    float distance = length(worldToEye);
-
-    vec2 distortion = surfaceNormal.xz * ( 0.001 + 1.0 / distance ) * distortionScale;
+    vec2 viewRight = vec2( ( viewMatrix * vec4( 1.0, 0.0, 0.0, 0.0 ) ).x, ( viewMatrix * vec4( 0.0, 0.0, 1.0, 0.0 ) ).x );
+    vec2 normalTilt = vec2(
+        surfaceNormal.x * viewRight.x + surfaceNormal.z * viewRight.y,
+        surfaceNormal.z * viewRight.x - surfaceNormal.x * viewRight.y
+    );
+    vec2 distortion = - normalTilt * ( 0.001 + invDistance ) * distortionScale;
     vec3 reflectionSample = vec3( texture2D( mirrorSampler, mirrorCoord.xy / mirrorCoord.w + distortion ) );
 
     float theta = max( dot( eyeDirection, surfaceNormal ), 0.0 );
-    float rf0 = 0.3;
-    float reflectance = rf0 + ( 1.0 - rf0 ) * pow( ( 1.0 - theta ), 5.0 );
-    vec3 scatter = max( 0.0, dot( surfaceNormal, eyeDirection ) ) * waterColor;
-    vec3 albedo = mix( ( sunColor * diffuseLight * 0.3 + scatter ), ( vec3( 0.1 ) + reflectionSample * 0.9 + reflectionSample * specularLight ), reflectance);
+    float oneMinusTheta = 1.0 - theta;
+    float oneMinusTheta2 = oneMinusTheta * oneMinusTheta;
+    float reflectance = 0.02 + 0.98 * ( oneMinusTheta2 * oneMinusTheta2 * oneMinusTheta );
+    vec3 scatter = theta * waterColor;
+    vec3 albedo = mix( diffuseLight * 0.3 + scatter, reflectionSample + specularLight, reflectance );
     vec3 outgoingLight = albedo;
     gl_FragColor = vec4( outgoingLight, alpha );
 }
@@ -248,6 +254,7 @@ struct Water(Movable):
         program.set_uniform("waterColor", water_color)
         self.program = assets.programs.add(program^)
         var material = shader_material(self.program, side=side)
+        material.transparent = alpha < 1
         material.fog = fog
         self.mesh = Mesh(geometry, assets.materials.add(material), node)
         self.texture_width = texture_width

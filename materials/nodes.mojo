@@ -5307,7 +5307,15 @@ struct NodeGraph(Copyable, Movable):
             try:
                 return _lay_out(self, order, root, zero, pool, _NEEDIEST)
             except:
+                pass
+            try:
                 return _lay_out(self, order, root, zero, pool, _OLDEST)
+            except:
+                # A long shader reads the same numbers from its first line to
+                # its last. Load them again where they are read.
+                return _lay_out(
+                    self, order, root, zero, pool, _NEEDIEST, reload=True
+                )
 
     def _assemble(
         self, layouts: List[_Layout], pool: _Pool, mut program: NodeProgram
@@ -5537,6 +5545,8 @@ def _canonical(
 comptime _SLOT_ORDER = 0
 comptime _NEEDIEST = 1
 comptime _OLDEST = 2
+# How many instructions a reloaded constant can wait for its next reader.
+comptime _RELOAD_WINDOW = 8
 
 
 def _lay_out(
@@ -5546,10 +5556,14 @@ def _lay_out(
     zero: Int,
     mut pool: _Pool,
     mode: Int,
+    reload: Bool = False,
 ) raises -> _Layout:
     """Return one output's instructions, each node in each context it is
     needed in once, inputs first, with registers given back as soon as the
     last reader of a value has run.
+
+    With `reload`, a constant or a uniform is loaded again near each of its
+    readers, so it holds no register between them. See `_reloaded`.
 
     Raises:
         Error: If a varying or a derivative reads what it cannot, or the
@@ -5590,6 +5604,8 @@ def _lay_out(
         _ = stack.pop()
         _emit(graph, node, context, children, made, reads, layout, pool)
         made[key] = len(layout.ops) - 1
+    if reload:
+        layout = _reloaded(layout, reads)
     if len(layout.ops) > MAX_INSTRUCTIONS:
         raise Error(
             "A node output needs at most "
@@ -5598,6 +5614,65 @@ def _lay_out(
         )
     _allocate(reads, layout)
     return layout^
+
+
+def _reloaded(layout: _Layout, mut reads: List[Int]) -> _Layout:
+    """Return a layout whose constants and uniforms are loaded where they are
+    read.
+
+    An instruction that reads a load gets a copy of it just before itself. A
+    copy that was made less than `_RELOAD_WINDOW` instructions before serves
+    again. The other instructions keep their order. `reads` becomes the
+    operands of the new instructions.
+    """
+    var count = len(layout.ops)
+    var out = _Layout()
+    var operands = List[Int]()
+    # Where each old instruction stands now: for a load, its newest copy.
+    var place = List[Int](length=count, fill=-_RELOAD_WINDOW)
+    for index in range(count):  # pragma: no branch
+        # Only an output of many values gets here, and it ends in a sum of
+        # them, not in a load.
+        if _is_load(layout.ops[index]):
+            continue
+        for slot in range(3):  # pragma: no branch
+            var operand = reads[index * 3 + slot]
+            if operand < 0 or not _is_load(layout.ops[operand]):
+                continue
+            if len(out.ops) - place[operand] >= _RELOAD_WINDOW:
+                _copy_instruction(layout, operand, place, reads, out, operands)
+        _copy_instruction(layout, index, place, reads, out, operands)
+    reads = operands^
+    return out^
+
+
+def _is_load(op: Int) -> Bool:
+    """Return whether an instruction only loads a constant or a uniform."""
+    return op == NODE_CONSTANT.value or op == NODE_UNIFORM.value
+
+
+def _copy_instruction(
+    layout: _Layout,
+    index: Int,
+    mut place: List[Int],
+    reads: List[Int],
+    mut out: _Layout,
+    mut operands: List[Int],
+):
+    """Append one instruction of a layout to another, with its operands
+    where they stand there, and note its place."""
+    for slot in range(3):  # pragma: no branch
+        var operand = reads[index * 3 + slot]
+        operands.append(place[operand] if operand >= 0 else -1)
+    place[index] = len(out.ops)
+    out.ops.append(layout.ops[index])
+    out.a.append(layout.a[index])
+    out.b.append(layout.b[index])
+    out.c.append(layout.c[index])
+    out.immediates.append(layout.immediates[index])
+    out.pooled.append(layout.pooled[index])
+    out.scale.append(layout.scale[index])
+    out.dest.append(layout.dest[index])
 
 
 def _visit(children: List[Int], mode: Int, need: List[Int]) -> List[Int]:
