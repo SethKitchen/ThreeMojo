@@ -3780,9 +3780,13 @@ struct _Ribbon(ImplicitlyCopyable):
         if along.length() == 0:
             along = Vector3(1, 0, 0)
         along.normalize()
-        # three.js's `tmpFwd`: toward the segment's middle from the eye.
-        var forward = (a.position + b.position) * 0.5
-        forward.normalize()
+        # three.js's `tmpFwd`: toward the segment's middle from the eye, or
+        # straight ahead under a parallel projection, whose rays all run
+        # that way.
+        var forward = Vector3(0, 0, -1)
+        if not to_screen.is_affine():
+            forward = (a.position + b.position) * 0.5
+            forward.normalize()
         var across = along
         across.cross(forward)
         if across.length() == 0:
