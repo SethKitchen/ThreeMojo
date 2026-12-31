@@ -70,6 +70,8 @@ from lights.lighting import (
     geometry_roughness,
     gouraud_light,
     light_cosines,
+    NO_GIVEN_LIGHT,
+    given_light,
     occluded_light,
     physical_light,
     scattering_through,
@@ -357,6 +359,8 @@ from materials.nodes import (
     DEPTH_NODE,
     EMISSIVE_NODE,
     FRAGMENT_NODE,
+    INDIRECT_DIFFUSE_NODE,
+    INDIRECT_SPECULAR_NODE,
     METALNESS_NODE,
     ROUGHNESS_NODE,
     MASK_NODE,
@@ -4814,7 +4818,7 @@ def _behind(
 # How many maps `rasterize_kernel` reads in its one loop, and how many outputs
 # of a node graph it runs in the other before the fragment is lit.
 comptime _MAPS = 21
-comptime _EARLY_OUTPUTS = 12
+comptime _EARLY_OUTPUTS = 14
 
 
 def rasterize_kernel(
@@ -6254,6 +6258,8 @@ def rasterize_kernel(
                     OFFSET_NODE,
                     AO_NODE,
                     SCATTERING_ANISOTROPY_NODE,
+                    INDIRECT_DIFFUSE_NODE,
+                    INDIRECT_SPECULAR_NODE,
                 ]
                 for output in range(_EARLY_OUTPUTS + THICKNESS_OUTPUTS):
                     var layer = output - _EARLY_OUTPUTS
@@ -6582,10 +6588,29 @@ def rasterize_kernel(
             var occludes = noded and has_output(nodes, AO_NODE)
             if occludes:
                 occlusion = ran[10][0]
+            # Light from another pass in the place of the surface's own
+            # indirect light, as the host takes it.
+            var given_irradiance = NO_GIVEN_LIGHT
+            var given_radiance = NO_GIVEN_LIGHT
+            var takes_light = (
+                MaterialKind(Int(kind)).is_lit()
+                and Int(
+                    maps[unsafe_offset=index * STATE_PER_TRIANGLE + STATE_BLEND]
+                )
+                == OPAQUE.value
+            )
+            var covers = takes_light and set[12]
+            if covers:
+                given_irradiance = given_light(
+                    ran[12], lights[unsafe_offset=LIGHTS_SCALE]
+                )
+            if takes_light and set[13]:
+                given_radiance = given_light(ran[13], 1)
             if (
                 (mode == Int32(SHADE_TEXTURE.value))
                 and (ao_slot >= 0 or light_slot >= 0)
                 or occludes
+                or covers
             ) and not physical:
                 var indirect = arriving
                 if kind == Int32(GOURAUD.value):
@@ -6612,7 +6637,9 @@ def rasterize_kernel(
                         wy,
                         wz,
                     )
-                arriving = occluded_light(arriving, indirect, baked, occlusion)
+                arriving = occluded_light(
+                    arriving, indirect, baked, occlusion, given_irradiance
+                )
             # What a physical surface's roughness and metalness are
             # multiplied by: its maps' green and blue, or one for none.
             var rough_factor = Float32(1)
@@ -7525,6 +7552,8 @@ def rasterize_kernel(
                         through,
                         transmitted,
                         layers=layers,
+                        given_irradiance=given_irradiance,
+                        given_radiance=given_radiance,
                     )
                     red = outgoing.x
                     green = outgoing.y

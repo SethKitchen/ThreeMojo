@@ -159,6 +159,8 @@ from materials.nodes import (
     DEPTH_NODE,
     EMISSIVE_NODE,
     FRAGMENT_NODE,
+    INDIRECT_DIFFUSE_NODE,
+    INDIRECT_SPECULAR_NODE,
     METALNESS_NODE,
     ROUGHNESS_NODE,
     MASK_NODE,
@@ -199,6 +201,8 @@ from lights.lighting import (
     floored_roughness,
     geometry_roughness,
     gouraud_light,
+    NO_GIVEN_LIGHT,
+    given_light,
     occluded_light,
     physical_outgoing,
     physical_surface,
@@ -3286,7 +3290,55 @@ def rasterize_shaded(
                         textured,
                     ),
                 )[0]
-            if (bakes or occludes) and not physical:
+            # Light from another pass in the place of the surface's own
+            # indirect light, three.js r188's two contexts, which a surface
+            # that blends does not read. The irradiance is scaled as every
+            # lit sum is; the radiance is read below as it is.
+            var given_irradiance = NO_GIVEN_LIGHT
+            var given_radiance = NO_GIVEN_LIGHT
+            var takes_light = noded and a.kind.is_lit() and not a.blend.mixes()
+            var covers = takes_light and has_output(
+                nodes, INDIRECT_DIFFUSE_NODE
+            )
+            if covers:
+                given_irradiance = given_light(
+                    run_nodes(
+                        nodes,
+                        INDIRECT_DIFFUSE_NODE,
+                        NodeInputs(
+                            u,
+                            v,
+                            spot,
+                            facing,
+                            Vector3(base.r, base.g, base.b),
+                            Vector3(0, 0, 0),
+                            textured,
+                        ),
+                    ),
+                    lighting.scale,
+                )
+            if (
+                takes_light
+                and physical
+                and has_output(nodes, INDIRECT_SPECULAR_NODE)
+            ):
+                given_radiance = given_light(
+                    run_nodes(
+                        nodes,
+                        INDIRECT_SPECULAR_NODE,
+                        NodeInputs(
+                            u,
+                            v,
+                            spot,
+                            facing,
+                            Vector3(base.r, base.g, base.b),
+                            Vector3(0, 0, 0),
+                            textured,
+                        ),
+                    ),
+                    1,
+                )
+            if (bakes or occludes or covers) and not physical:
                 var indirect = Vector3(arriving.r, arriving.g, arriving.b)
                 if a.kind == GOURAUD:
                     indirect = weighted_sum3(
@@ -3305,6 +3357,7 @@ def rasterize_shaded(
                     indirect,
                     baked,
                     occlusion,
+                    given_irradiance,
                 )
                 arriving = FloatColor(occluded.x, occluded.y, occluded.z, 1.0)
             var shaded = FloatColor(
@@ -4160,6 +4213,8 @@ def rasterize_shaded(
                     through,
                     transmitted,
                     layers=layers,
+                    given_irradiance=given_irradiance,
+                    given_radiance=given_radiance,
                 )
                 shaded = FloatColor(
                     outgoing.x, outgoing.y, outgoing.z, shaded.a * thinned

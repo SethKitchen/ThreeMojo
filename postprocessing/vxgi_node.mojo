@@ -32,9 +32,10 @@ opacity, at `debug_level`.
 the device in `render.gpu_vxgi`.
 
 **Where this port differs.** three.js adds the two images to the lighting
-of the next draw, through `builtinAOContext` and `builtinGIContext`.
-`vxgi_light` lays them over a drawn frame instead: the light times the
-occlusion, plus the diffuse color times the irradiance over pi. The
+of the next draw, through `builtinIndirectDiffuseContext`:
+`vxgi_light_texture` makes the texture for that. `vxgi_light` lays the
+images over a drawn frame instead: the light times the occlusion, plus the
+diffuse color times the irradiance over pi. The
 normals are the frame's, or the ones `DepthView` reconstructs.
 """
 
@@ -63,6 +64,7 @@ from math.vector3 import Vector3
 from postprocessing.screen_space import DepthView
 from render.framebuffer import FloatColor
 from render.target import RenderTarget
+from render.texture import NEAREST, Texture, float_texture
 from std.math import exp2, floor, isfinite, pow, tan
 from units.si import Angle, DEGREE, Length, METER
 
@@ -659,3 +661,33 @@ def vxgi_light(
             was.a,
         ).premultiplied()
         frame.data[slot] = False
+
+
+def vxgi_light_texture(gathered: VxgiFrame) raises -> Texture:
+    """Return a VXGI pass as light for the materials of the next draw, as
+    three.js r188's example joins its two images: the irradiance, and one
+    minus the occlusion as its coverage.
+
+    Read it at `screen_uv` and give it to `INDIRECT_DIFFUSE_NODE`, three.js's
+    `builtinIndirectDiffuseContext`. The nearest texel is read, so draw at
+    the pass's size: a blend of texels would weigh the light by its coverage.
+
+    Args:
+        gathered: The pass's images.
+
+    Returns:
+        A float texture of the pass's size.
+
+    Raises:
+        Error: If the pass has no pixels, or not one for each place.
+    """
+    var floats = List[Float32](capacity=len(gathered.gi) * 4)
+    for slot in range(len(gathered.gi)):
+        var gi = gathered.gi[slot]
+        floats.append(gi.r)
+        floats.append(gi.g)
+        floats.append(gi.b)
+        floats.append(1 - gathered.ao[slot])
+    return float_texture(
+        gathered.width, gathered.height, floats^, filter=NEAREST
+    )

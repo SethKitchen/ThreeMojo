@@ -26,7 +26,7 @@ A picture can differ from one that an older version of this port drew. r188 chan
 These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
 
 - `SkyNode`, the sky sampled by direction in the node graph. Draw the `Sky` into a cube texture instead.
-- The builtin contexts for indirect light in the node graph.
+- A builtin context that acts on a whole pass or on one light. The [indirect lights](Node-materials#light-from-another-pass) are outputs of a material's graph. `RECEIVED_SHADOW_NODE` shapes the shadow of every light, and `builtinShadowContext` shapes one.
 - `MaterialXLoader.setNodeResolver`. A MaterialX node that the port cannot read is refused with a message.
 
 ## What three.js removed and this port keeps

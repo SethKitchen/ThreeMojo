@@ -102,6 +102,8 @@ The debug view `VXGI_DEBUG_RADIANCE` shows the first voxel with radiance along t
 
 `vxgi_light(frame, gathered, diffuse)` lays the pass over a drawn frame. Each pixel's light is multiplied by the occlusion. The diffuse color times the irradiance over pi is added, as three.js's `BRDF_Lambert` weighs indirect light.
 
+`vxgi_light` also darkens the direct light. To light only the indirect part, draw the scene again with `vxgi_light_texture(gathered)`. It holds the irradiance, and one minus the occlusion as the coverage. Give it to `INDIRECT_DIFFUSE_NODE`, as three.js's example gives it to `builtinIndirectDiffuseContext`. See [Light from another pass](Node-materials#light-from-another-pass).
+
 ## Both backends
 
 `render/gpu_vxgi.mojo` runs every pass on the device. `GpuVxgi.update` voxelizes and lights a volume, and `GpuVxgi.render` gathers the pixels. Each kernel calls the host's own function for its voxel or its pixel.
@@ -112,7 +114,6 @@ three.js voxelizes with one thread for each triangle, with `atomicOr`. Here one 
 
 - three.js reads a light's shadow map for the injected visibility. Here every light is seen through a traced cone, as three.js sees a light that has no shadow map.
 - The directionally filtered radiance, `directionalRadiance`, is not ported.
-- three.js adds the two images to the lighting of the next draw with `builtinAOContext` and `builtinGIContext`. `vxgi_light` lays them over a drawn frame instead, so the occlusion also darkens the direct light.
 - A changed light is detected by any change of its numbers. three.js compares them rounded to a few places.
 - The collector reads a texture's texels as they are. three.js first scales an image to 64 by 64 pixels on a canvas.
 - The normals are the frame's, or the ones `DepthView` reconstructs, as the other screen-space passes read them.

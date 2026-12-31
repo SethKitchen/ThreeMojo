@@ -221,7 +221,7 @@ def test_the_light_through_joins_the_direct_diffuse_light() raises:
 
 
 def test_the_outputs_are_three_js_s_properties() raises:
-    assert_equal(NODE_OUTPUT_COUNT, 27)
+    assert_equal(NODE_OUTPUT_COUNT, 29)
     assert_true(OFFSET_NODE.is_valid())
     assert_false(NodeOutput(NODE_OUTPUT_COUNT).is_valid())
     assert_true(THICKNESS_COLOR_NODE.value_type() == NODE_VEC3)

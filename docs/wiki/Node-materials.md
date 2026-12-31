@@ -255,7 +255,7 @@ each step, the light of the ray, and what the ray lets through.
 
 ## Outputs
 
-A graph sets one to twenty-seven outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
+A graph sets one to twenty-nine outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
 
 | Output | Type | three.js | What it replaces |
 |---|---|---|---|
@@ -286,8 +286,40 @@ A graph sets one to twenty-seven outputs. Each output replaces one part of the m
 | `OFFSET_NODE` | `float` | `offsetNode` | Nothing. It moves the start of a `VOLUME` surface's ray by a part of one step. |
 | `SCATTERING_EMISSIVE_NODE` | `vec3` | `scatteringEmissiveNode` | Nothing. It is the light that a `VOLUME` surface gives off at each step of its ray. |
 | `SCATTERING_ANISOTROPY_NODE` | `float` | `scatteringAnisotropyNode` | Nothing. It makes the light of a `VOLUME` surface scatter forward or backward. |
+| `INDIRECT_DIFFUSE_NODE` | `vec4` | `builtinIndirectDiffuseContext` | The irradiance that a lit surface gathered, by its coverage. See [Light from another pass](#light-from-another-pass). |
+| `INDIRECT_SPECULAR_NODE` | `vec4` | `builtinIndirectSpecularContext` | The radiance that a standard or physical surface reflects, by its coverage. |
 
 The alpha of the finished color stays what the fragment had. An output node changes only its color.
+
+### Light from another pass
+
+Two outputs put the light of another pass in the place of a surface's own indirect light. Use them for screen-space global illumination, voxel global illumination and screen-space reflections. They are three.js r188's `builtinIndirectDiffuseContext` and `builtinIndirectSpecularContext`.
+
+```mojo
+var light = assets.textures.add(vxgi_light_texture(gathered))
+var graph = NodeGraph()
+graph.set_output(
+    INDIRECT_DIFFUSE_NODE, graph.texture(light, graph.screen_uv())
+)
+var context = assets.programs.add(graph.compile())
+material.nodes = context
+```
+
+Each node is a `vec4`. The first three components are the light. The fourth is the coverage, from zero to one.
+
+1. The surface's own light is multiplied by one minus the coverage.
+2. The given light is added. It is not multiplied by the coverage.
+3. The material reflects the sum.
+
+`INDIRECT_DIFFUSE_NODE` is an irradiance. All lit surfaces read it. The ambient occlusion dims the surface's own irradiance and not the given one. A sheen reflects the sum too.
+
+`INDIRECT_SPECULAR_NODE` is a radiance. Only `STANDARD` and `PHYSICAL` surfaces read it. The specular occlusion dims the sum. A clear coat keeps its own reflection.
+
+A surface that blends reads neither, and an unlit surface reads neither. The direct lights do not change.
+
+three.js sets a context on a pass, a renderer or a material. Here it is an output of a material's graph. To light a whole pass, give one program to all the materials that have no graph. A material that has a graph sets the outputs in its own graph.
+
+To use only the occlusion of a pass, set `AO_NODE`. It replaces an ambient occlusion map. three.js's `builtinAOContext` multiplies the two.
 
 ## Nodes
 

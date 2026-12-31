@@ -115,6 +115,9 @@ from units.si import METER
 # factor in `BRDF_Lambert` and `D_BlinnPhong`. See the module docstring.
 comptime RECIPROCAL_PI = Float32(1) / Float32(pi)
 
+# No light from another pass: it covers nothing and adds nothing.
+comptime NO_GIVEN_LIGHT = FloatColor(0, 0, 0, 0)
+
 # Distance to the power of decay is never taken below this, so a surface
 # touching the bulb is very bright rather than infinitely so. three.js's
 # number.
@@ -915,6 +918,8 @@ def physical_outgoing(
     transmission: Float32 = 0,
     transmitted: Vector3 = Vector3(0, 0, 0),
     layers: PhysicalLayers = PhysicalLayers(),
+    given_irradiance: FloatColor = NO_GIVEN_LIGHT,
+    given_radiance: FloatColor = NO_GIVEN_LIGHT,
 ) -> Vector3:
     """Return the light a physical surface sends toward the camera, from
     its direct light and the light from every side: three.js's
@@ -976,6 +981,12 @@ def physical_outgoing(
             through `ibl_sheen`, dims the indirect light under it by
             `sheen_scaling` and adds its own light on top, before the clear
             coat. `PhysicalLayers()` has none of them.
+        given_irradiance: Light from another pass that takes the place of
+            the irradiance where its alpha covers it, scaled as the
+            irradiance is; see `covered_light`. No occlusion dims it.
+        given_radiance: The same for the radiance, three.js's indirect
+            specular context. The specular occlusion does dim it, and the
+            coat does not see it.
 
     Returns:
         The outgoing light, linear.
@@ -994,16 +1005,26 @@ def physical_outgoing(
         scatters = eon_albedo(
             surface.color, surface.diffuse_roughness, dot_nv
         ) * (1 - surface.metalness)
-    var around = irradiance * scatters * (white - from_matte)
-    var mirrored = radiance * mix_delta3(
+    # What the surface gathered itself, and what was given in its place,
+    # which the occlusion below leaves alone.
+    var own = irradiance * (1 - given_irradiance.a)
+    var given = Vector3(
+        given_irradiance.r, given_irradiance.g, given_irradiance.b
+    )
+    var around = own * scatters * (white - from_matte)
+    var given_around = given * scatters * (white - from_matte)
+    var mirrored = covered_light(radiance, given_radiance) * mix_delta3(
         from_matte, from_metal, surface.metalness
     )
     var sheen = Vector3(0, 0, 0)
+    var given_sheen = Vector3(0, 0, 0)
     if layers.sheen:
         var albedo = ibl_sheen(dot_nv, layers.sheen_roughness)
         var kept = sheen_scaling(layers.sheen_color, albedo)
-        sheen = irradiance * layers.sheen_color * albedo
+        sheen = own * layers.sheen_color * albedo
+        given_sheen = given * layers.sheen_color * albedo
         around = around * kept
+        given_around = given_around * kept
         mirrored = mirrored * kept
     var gloss = Vector3(0, 0, 0)
     if clearcoat > 0:
@@ -1017,19 +1038,55 @@ def physical_outgoing(
             dot_nv_coat, occlusion, clearcoat_roughness
         )
         sheen = sheen * occlusion
-    var diffuse = direct.diffuse + around
+    var diffuse = direct.diffuse + around + given_around
     if transmission > 0:
         # three.js's `transmission_fragment`: the diffuse light, direct and
         # indirect together, gives way to what the surface shows through
         # itself. The reflection and the glow are untouched.
         diffuse = mix_delta3(diffuse, transmitted, transmission)
     var outgoing = diffuse + direct.specular + mirrored + glow
-    outgoing = outgoing + direct.sheen + sheen
+    outgoing = outgoing + direct.sheen + sheen + given_sheen
     if clearcoat > 0:
         var fresnel = f_schlick(CLEARCOAT_F0, 1, dot_nv_coat)
         var open = white - fresnel * clearcoat
         outgoing = outgoing * open + (direct.clearcoat + gloss) * clearcoat
     return outgoing
+
+
+def covered_light(gathered: Vector3, given: FloatColor) -> Vector3:
+    """Return light a surface gathered with light from another pass in its
+    place, by how much that covers it: three.js r188's
+    `applyIndirectCoverage`, `gathered * (1 - given.a) + given.rgb`.
+
+    The given light is not scaled by its own coverage: a pass that covers a
+    half gives a half of its light. Shared by both rasterizers.
+
+    Args:
+        gathered: The irradiance or the radiance the surface gathered.
+        given: The other light, and its coverage in alpha.
+
+    Returns:
+        The light, linear.
+    """
+    return gathered * (1 - given.a) + Vector3(given.r, given.g, given.b)
+
+
+def given_light(value: SIMD[DType.float32, 4], scale: Float32) -> FloatColor:
+    """Return what an indirect light node made as a light and its coverage.
+    Shared by both rasterizers.
+
+    Args:
+        value: The node's `vec4`: the light, and its coverage in the last
+            component.
+        scale: What the light is multiplied by, and the coverage is not:
+            `Lighting.scale` for an irradiance, one for a radiance.
+
+    Returns:
+        The light, for `covered_light`.
+    """
+    return FloatColor(
+        value[0] * scale, value[1] * scale, value[2] * scale, value[3]
+    )
 
 
 def ambient_occlusion(texel: Float32, intensity: Float32) -> Float32:
@@ -1332,7 +1389,11 @@ def gouraud_light(direct: Vector3, indirect: Vector3, mask: Float32) -> Vector3:
 
 
 def occluded_light(
-    arriving: Vector3, indirect: Vector3, baked: Vector3, occlusion: Float32
+    arriving: Vector3,
+    indirect: Vector3,
+    baked: Vector3,
+    occlusion: Float32,
+    given: FloatColor = NO_GIVEN_LIGHT,
 ) -> Vector3:
     """Return a surface's arriving light with its indirect part occluded
     and a light map's baked light added: three.js's `lights_fragment_maps`
@@ -1351,11 +1412,17 @@ def occluded_light(
         indirect: The indirect part of it: `Lighting.indirect_at`.
         baked: The light map's light, already scaled, or zero for none.
         occlusion: What `ambient_occlusion` returned, or one for none.
+        given: Light from another pass that takes the place of the occluded
+            sum where its alpha covers it; see `covered_light`.
 
     Returns:
         The arriving light, linear.
     """
-    return arriving - indirect + (indirect + baked) * occlusion
+    return (
+        arriving
+        - indirect
+        + covered_light((indirect + baked) * occlusion, given)
+    )
 
 
 def _half_fresnel(

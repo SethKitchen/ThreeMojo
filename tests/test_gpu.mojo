@@ -7787,6 +7787,56 @@ def test_both_backends_take_a_graphs_roughness_and_metalness_alike() raises:
         assert_equal(count_mismatches(cpu, gpu, tolerance=1), 0)
 
 
+def test_both_backends_take_light_from_another_pass_alike() raises:
+    # An irradiance and a radiance that cover a part of the surface's own,
+    # from the coordinates, on a matte, a toon and a layered surface.
+    if skipped_for_lack_of_a_gpu("both backends take another pass's light"):
+        return
+    from materials.node_program import (
+        INDIRECT_DIFFUSE_NODE,
+        INDIRECT_SPECULAR_NODE,
+    )
+
+    var graph = NodeGraph()
+    var uv = graph.uv()
+    var u = graph.swizzle(uv, "x")
+    var v = graph.swizzle(uv, "y")
+    var half = graph.float(0.5)
+    graph.set_output(INDIRECT_DIFFUSE_NODE, graph.join([u, half, v, v]))
+    graph.set_output(INDIRECT_SPECULAR_NODE, graph.join([v, u, half, u]))
+    graph.set_output(NODES_AO, half)
+    var store = NodeProgramStore()
+    var id = store.add(graph.compile())
+    var lighting = phong_lighting()
+    var made = physical_pair(PHYSICAL, 0.5, 0.5, 1.0, 0.3)
+    for kind in [PHYSICAL, LAMBERT, TOON]:
+        var corners = List[RasterVertex]()
+        for here in made:
+            corners.append(of_kind(here, kind, here.normal))
+        corners = with_nodes(corners^, id.value)
+        var target = RenderTarget(36, 30, BACKGROUND)
+        rasterize_all(
+            corners,
+            target,
+            SHADE_TEXTURE,
+            TextureStore(),
+            lighting,
+            1,
+            programs=store,
+        )
+        var gpu = render_triangles(
+            corners,
+            36,
+            30,
+            BACKGROUND,
+            SHADE_TEXTURE,
+            TextureStore(),
+            lighting,
+            programs=store,
+        )
+        assert_equal(count_mismatches(target.resolve(), gpu, tolerance=1), 0)
+
+
 def test_both_backends_reflect_a_physical_environment_alike() raises:
     # The split sum, the multiple scattering and the rough reflection read
     # down the cube's chain, on a metal, a dielectric and a coated
