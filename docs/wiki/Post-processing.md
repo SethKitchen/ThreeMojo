@@ -648,7 +648,7 @@ composer.add_pass(god_rays_pass(Vector3(0, 1000, -1000)))
 | `lensflare_pass(threshold=0.5, ghost_samples=4)` | `lensflare` | Add ghosts of the bright light, mirrored through the center. |
 | `dof_pass(focus_distance=1 m, focal_length=1 m, bokeh_scale=1)` | `dof` | Blur the near field and the far field apart, with a bokeh. |
 | `denoise_pass(luma_phi=5, depth_phi=5, normal_phi=5, radius=5)` | `denoise` | Average each pixel with the taps around it that are like it. |
-| `ssr_node_pass(max_distance=1 m, thickness=0.1 m, intensity=1, quality=0.5, stochastic=False, denoise=False)` | `ssr` | Add what each metallic surface reflects. A stochastic pass reflects rough surfaces too. See [SSR node](#ssr-node). |
+| `ssr_node_pass(max_distance=1 m, thickness=0.1 m, intensity=1, quality=0.5, stochastic=False, denoise=False, multi_bounce=False)` | `ssr` | Add what each metallic surface reflects. A stochastic pass reflects rough surfaces too. See [SSR node](#ssr-node). |
 | `motion_blur_pass(amount=1, samples=16)` | `motionBlur` | Blur each pixel along its velocity. |
 
 Each pass keeps its settings in `display`, a `DisplaySettings`, with three.js's names.
@@ -747,9 +747,34 @@ The pass keeps the two nodes' settings in `temporal_denoise`, with `mode` set to
 
 `resolution_scale` draws the reflections smaller. The reprojection reads them by texel and the denoise reads them bilinear. The denoised result has the frame's size.
 
+#### More than one bounce
+
+`ssr_node_pass(multi_bounce=True)` lets a reflection hold the reflections of the frame before. The rays read the last finished frame, moved to where its surfaces are now. three.js's `webgpu_postprocessing_ssr_mirror` example does this with `reprojectedBeauty`. The composer draws its frame with a velocity attachment too.
+
+- The first frame has no last frame, so it has no reflections. Each frame after that adds one bounce.
+- A surface that was not in the last frame has no reflection of its own light until the next frame. The coverage there is zero, so an environment fills it.
+- The pass keeps the last frame in `beauty`, a `BeautyHistory`. Call `beauty.reset()` after a cut to another camera.
+
+#### Reprojected beauty
+
+`reprojected_beauty(frame, view, history)` in `postprocessing/reprojected_beauty.mojo` is three.js r188's `reprojectedBeauty`. It returns one color a pixel. The alpha is the support: the share of the last frame's light that is of the same surface.
+
+```mojo
+var history = BeautyHistory()
+# For each frame:
+var beauty = reprojected_beauty(frame, view, history)
+ssr_node_light(frame, view, camera_world, settings, beauty=beauty)
+history.keep(frame, view)
+```
+
+1. A pixel finds its place in the last frame by its velocity. The change of the camera's jitter is added, because the velocity does not hold it.
+2. The surface had a depth in the last frame: its depth now, less the [change of its view-space z](Render-target-and-framebuffer#velocity).
+3. Each of the four taps around the place counts only when the last frame's depth there agrees. So no color comes across an edge.
+
+three.js can sample the node at any place. This port computes it at the center of each pixel, as `rtt` does.
+
 #### How the SSR node differs from three.js
 
-- **A second bounce.** three.js r188's `setHistory` reads the last frame through `reprojectedBeauty`. This port does not have that function, so a reflection reads the frame's own light.
 - **A second draw.** three.js draws a stochastic ray again when it points into the surface. The sampler bounds its cap so that no ray does. This port draws once.
 - **A ray with no place.** A ray whose end has no finite place on the image hits nothing.
 - **The environment's kind.** three.js builds the distributions when `envImportanceSampling` is on. Here the `EquirectEnvironment` holds them, or does not.
@@ -959,7 +984,6 @@ The sharpen, CRT and radial blur passes run on the device in a `GpuComposer` fra
 - **The retro materials.** three.js swaps each material for a Phong one unless it is basic. It mixes a standard material's environment into its color, and can map textures without the perspective divide. This port draws each material as it is.
 - **The packed targets.** three.js packs the SSGI's light into 11, 11 and 10 bits and the OIT's revealage into eight. This port keeps both as floats.
 - **The diffuse color.** The SSGI's example reads a diffuse color attachment. The frame's own color stands in for it. A stochastic SSR node pass uses white.
-- **`reprojectedBeauty`.** It reads a last frame by the change of the view distance of each pixel. The port's velocity attachment does not hold that change.
 - **Output dithering.** `WebGPURenderer.dithering` adds noise to the image before it goes to eight bits. The port dithers a material, and not the output.
 
 ## Renderer effects

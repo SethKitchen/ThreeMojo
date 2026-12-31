@@ -216,9 +216,12 @@ comptime LANE_SCATTER = LANE_GOURAUD_INDIRECT + 3
 # velocity attachment reads.
 comptime LANE_CURRENT = LANE_SCATTER + 8
 comptime LANE_PREVIOUS = LANE_CURRENT + 3
+# How far the corner's view-space z changed between the two:
+# `RasterVertex.depth_motion`.
+comptime LANE_DEPTH_MOTION = LANE_PREVIOUS + 3
 # A `VOLUME` triangle's ray: its steps, bounding radius in world space,
 # and explicit scene-depth switch; see `RasterVertex.steps`.
-comptime LANE_VOLUME = LANE_PREVIOUS + 3
+comptime LANE_VOLUME = LANE_DEPTH_MOTION + 1
 comptime FLOATS_PER_VERTEX = LANE_VOLUME + 3
 comptime FLOATS_PER_TRIANGLE = FLOATS_PER_VERTEX * 3
 
@@ -416,9 +419,11 @@ comptime PLANE_DATA = PLANE_NORMAL + 3
 # The velocity of the nearest opaque surface, two floats a pixel, zero
 # where none was written.
 comptime PLANE_VELOCITY = PLANE_DATA + 1
+# How far that surface's view-space z changed, one float a pixel.
+comptime PLANE_DEPTH_MOTION = PLANE_VELOCITY + 2
 # The metalness and roughness of the nearest opaque surface, two floats a
 # pixel, zero where none was written.
-comptime PLANE_METAL_ROUGH = PLANE_VELOCITY + 2
+comptime PLANE_METAL_ROUGH = PLANE_DEPTH_MOTION + 1
 # How many floats a pixel takes across every plane.
 comptime PLANE_FLOATS = PLANE_METAL_ROUGH + 2
 # How many floats each kind of light takes in the buffer. A directional
@@ -952,6 +957,7 @@ def _write_corner(
     _put(dest, at, corner.previous.x)
     _put(dest, at, corner.previous.y)
     _put(dest, at, corner.previous.z)
+    _put(dest, at, corner.depth_motion)
     _put(dest, at, Float32(corner.steps))
     _put(dest, at, corner.model_radius)
     _put(dest, at, Float32(1) if corner.volume_scene_depth else Float32(0))

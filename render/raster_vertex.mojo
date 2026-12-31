@@ -1200,6 +1200,9 @@ struct RasterVertex(ImplicitlyCopyable):
     # `fragment_velocity`.
     var current: Vector3
     var previous: Vector3
+    # How far the corner's view-space z changed between the two, in the
+    # scene's units: three.js's `velocityViewZ`. See `RenderTarget`.
+    var depth_motion: Float32
     # Which of the frame's lightings lights the triangle, read from the
     # first corner: zero for the frame's own, every light the camera sees,
     # and one past that for each `LightMask` a material names, in
@@ -1391,6 +1394,7 @@ struct RasterVertex(ImplicitlyCopyable):
         self.scatter_scale = 10
         self.current = Vector3(0, 0, 0)
         self.previous = Vector3(0, 0, 0)
+        self.depth_motion = 0
         self.lights = 0
         self.steps = DEFAULT_STEPS
         self.volume_scene_depth = False
@@ -1493,6 +1497,9 @@ struct Corner(ImplicitlyCopyable):
     # `fragment_velocity`.
     var current: Vector3
     var previous: Vector3
+    # How far the corner's view-space z changed between the two, in the
+    # scene's units: three.js's `velocityViewZ`. See `RenderTarget`.
+    var depth_motion: Float32
     # How much light this surface sends toward the camera, linear: a
     # `PHONG` material's `specular`. Interpolated like the emissive, which
     # is also one color per material, and for the same reason -- a varying
@@ -1719,6 +1726,7 @@ def joined(corner: Corner, surface: Surface) -> RasterVertex:
     vertex.gouraud_back_indirect = corner.gouraud_back_indirect
     vertex.current = corner.current
     vertex.previous = corner.previous
+    vertex.depth_motion = corner.depth_motion
     vertex.blend = surface.blend
     vertex.texture = surface.texture
     vertex.kind = surface.kind
@@ -1818,6 +1826,7 @@ def corner_of(vertex: RasterVertex, surface: Int) -> Corner:
         vertex.gouraud_back_indirect,
         vertex.current,
         vertex.previous,
+        vertex.depth_motion,
         vertex.specular,
         surface,
     )

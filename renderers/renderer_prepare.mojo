@@ -1097,13 +1097,50 @@ struct _RendererState(Movable):
         """
         return self.current_projection * self.current_view * world
 
-    def previous_clip(
+    def current_eye(self, world: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where this frame has
+        it, in camera space, for the change of its depth.
+
+        Args:
+            world: The draw's world matrix this frame.
+
+        Returns:
+            The view and model, in one.
+        """
+        return self.current_view * world
+
+    def previous_clip(self, model: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where the last frame
+        had it, in clip space: three.js's `previousProjectionMatrix`,
+        `previousCameraViewMatrix` and `previousModelWorldMatrix`.
+
+        Args:
+            model: The draw's world matrix the frame before, from
+                `previous_model`.
+
+        Returns:
+            The last frame's projection, view and model, in one.
+        """
+        return self.previous_projection * self.previous_view * model
+
+    def previous_eye(self, model: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where the last frame
+        had it, in camera space.
+
+        Args:
+            model: The draw's world matrix the frame before, from
+                `previous_model`.
+
+        Returns:
+            The last frame's view and model, in one.
+        """
+        return self.previous_view * model
+
+    def previous_model(
         mut self, node: NodeId, node_world: Matrix4, world: Matrix4
     ) raises -> Matrix4:
-        """Return the matrix that puts a draw's vertex where the last frame
-        had it, in clip space, and note the object's world matrix for the
-        next frame: three.js's `previousProjectionMatrix`,
-        `previousCameraViewMatrix` and `previousModelWorldMatrix`.
+        """Return a draw's world matrix the frame before, and note the
+        object's for the next frame: three.js's `previousModelWorldMatrix`.
 
         An object first drawn now has not moved. One that moved carries
         what its node's matrix does not, an instance's own matrix, from
@@ -1115,7 +1152,7 @@ struct _RendererState(Movable):
             world: The draw's world matrix this frame.
 
         Returns:
-            The last frame's projection, view and model, in one.
+            The world matrix.
 
         Raises:
             Error: Never: the node is looked up after it is known.
@@ -1128,7 +1165,7 @@ struct _RendererState(Movable):
                 var undo = node_world
                 undo.invert()
                 model = then * undo * world
-        return self.previous_projection * self.previous_view * model
+        return model^
 
     def commit_worlds(mut self):
         """End a frame that keeps velocities: each object it drew keeps its
@@ -2037,6 +2074,13 @@ def _clip_of(matrix: Matrix4, point: Vector3) -> Vector3:
     )
 
 
+def _eye_z(matrix: Matrix4, point: Vector3) -> Float32:
+    """Return a point's z under `matrix`, an affine one, which takes it as
+    a position."""
+    ref e = matrix.elements
+    return e[2] * point.x + e[6] * point.y + e[10] * point.z + e[14]
+
+
 def light_masks(assets: Assets) raises -> List[LightMask]:
     """Return the light masks the materials name, three.js's `lightsNode`,
     each once, in the order of the first material to name it. A material
@@ -2696,6 +2740,7 @@ struct _Paint(ImplicitlyCopyable):
             corner.scatter_scale = scattering.scale
         corner.current = vertex.current
         corner.previous = vertex.previous
+        corner.depth_motion = vertex.depth_motion
         return corner^
 
     def emit_in_uv_space(
@@ -5183,6 +5228,7 @@ struct _TriangleJob(Movable):
     var tracks: Bool
     var current_points: List[Vector3]
     var previous_points: List[Vector3]
+    var depth_motions: List[Float32]
     var paint: _Paint
     var in_uv_space: Bool
     var viewport: Rect
@@ -5219,6 +5265,7 @@ struct _TriangleJob(Movable):
         tracks: Bool,
         var current_points: List[Vector3],
         var previous_points: List[Vector3],
+        var depth_motions: List[Float32],
         paint: _Paint,
         in_uv_space: Bool,
         viewport: Rect,
@@ -5255,6 +5302,7 @@ struct _TriangleJob(Movable):
             tracks: Whether the corners carry velocity.
             current_points: Each vertex in this frame's clip space.
             previous_points: Each vertex in the last frame's clip space.
+            depth_motions: How far each vertex's view-space z changed.
             paint: What every corner of the draw carries.
             in_uv_space: Whether the frame is a light map's.
             viewport: Where a light map's square is on the target.
@@ -5288,6 +5336,7 @@ struct _TriangleJob(Movable):
         self.tracks = tracks
         self.current_points = current_points^
         self.previous_points = previous_points^
+        self.depth_motions = depth_motions^
         self.paint = paint
         self.in_uv_space = in_uv_space
         self.viewport = viewport
@@ -5446,6 +5495,9 @@ struct _TriangleJob(Movable):
                 corner_a.previous = self.previous_points[first_corner]
                 corner_b.previous = self.previous_points[second]
                 corner_c.previous = self.previous_points[third]
+                corner_a.depth_motion = self.depth_motions[first_corner]
+                corner_b.depth_motion = self.depth_motions[second]
+                corner_c.depth_motion = self.depth_motions[third]
             # In texture space the triangle is placed by its second
             # coordinates, whole: nothing clips it and neither side
             # is culled.

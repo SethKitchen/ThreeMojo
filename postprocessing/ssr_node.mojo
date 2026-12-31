@@ -148,6 +148,11 @@ struct SsrNodeSettings(ImplicitlyCopyable):
     # `TemporalReprojectNode` and `RecurrentDenoiseNode` over the
     # stochastic reflections. See `postprocessing.temporal_denoise`.
     var denoise: Bool
+    # Whether the rays read the last finished frame, moved to where its
+    # surfaces are now, in the place of this frame: the mirror SSR example's
+    # `reprojectedBeauty`. A reflection then holds the reflections of the
+    # frame before. See `postprocessing.reprojected_beauty`.
+    var multi_bounce: Bool
     # The noise's frame, three.js's `_noiseIndex`. A composer pass moves it
     # on before each frame.
     var noise_index: Int
@@ -170,6 +175,7 @@ struct SsrNodeSettings(ImplicitlyCopyable):
         self.screen_edge_fade = 0.2
         self.environment_intensity = 1
         self.denoise = False
+        self.multi_bounce = False
         self.noise_index = 0
 
 
@@ -902,6 +908,7 @@ def ssr_node_light(
     camera_world: Matrix4,
     settings: SsrNodeSettings,
     environment: Optional[EquirectEnvironment] = None,
+    beauty: List[FloatColor] = List[FloatColor](),
 ) raises:
     """Add `SSRNode`'s reflections to the frame. Mirror reflections are
     read through their blur chain at each pixel's roughness where the
@@ -915,12 +922,15 @@ def ssr_node_light(
         settings: The pass's settings.
         environment: The map that fills the part of a stochastic ray that
             has no coverage, or none.
+        beauty: What the rays read, as `ssr_node_signal` takes it. Empty
+            for the frame itself.
 
     Raises:
-        Error: If the frame lacks either attachment.
+        Error: If the frame lacks either attachment, or the beauty does
+            not have one entry a pixel.
     """
     var signal = ssr_node_signal(
-        frame, view, camera_world, settings, environment
+        frame, view, camera_world, settings, environment, beauty
     )
     var w = frame.width
     var h = frame.height

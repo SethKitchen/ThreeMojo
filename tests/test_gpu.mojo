@@ -10298,6 +10298,11 @@ def test_both_backends_keep_the_same_velocities() raises:
                 abs(want.x - got.x) <= 1e-5 and abs(want.y - got.y) <= 1e-5,
                 "the backends' velocities differ",
             )
+            assert_almost_equal(
+                cpu.depth_motion_at(x, y),
+                device.depth_motion_at(x, y),
+                atol=1e-5,
+            )
             if want.length() > 0.01:
                 moved += 1
     assert_true(moved > 100, "too little of the square moved")

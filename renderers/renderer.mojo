@@ -410,6 +410,7 @@ from renderers.renderer_prepare import (
     _checked_scattering,
     _clip_draw,
     _clip_of,
+    _eye_z,
     _clip_sets,
     _coordinates,
     _customs,
@@ -1539,15 +1540,21 @@ struct Renderer(Movable):
             var tracks = self._state[].tracks_velocity and not in_uv_space
             var front = Matrix4()
             var back = Matrix4()
+            var front_eye = Matrix4()
+            var back_eye = Matrix4()
             if tracks:
                 front = self._state[].current_clip(world)
-                back = self._state[].previous_clip(
+                var model = self._state[].previous_model(
                     draws[slot].node,
                     scene.world_matrix(draws[slot].node),
                     world,
                 )
+                back = self._state[].previous_clip(model)
+                front_eye = self._state[].current_eye(world)
+                back_eye = self._state[].previous_eye(model)
             var current_points = List[Vector3]()
             var previous_points = List[Vector3]()
+            var depth_motions = List[Float32]()
             # An odd number of reflections in the world transform reverses
             # winding, which turns both the culling convention and the
             # geometric-normal fallback upside down. Asked once per draw, of
@@ -1826,6 +1833,9 @@ struct Renderer(Movable):
                 if tracks:
                     current_points.append(_clip_of(front, local))
                     previous_points.append(_clip_of(back, local))
+                    depth_motions.append(
+                        _eye_z(front_eye, local) - _eye_z(back_eye, local)
+                    )
 
             # Texture coordinates do not go through the world transform:
             # they name a place in an image, not a place in the world. Nor
@@ -2055,6 +2065,7 @@ struct Renderer(Movable):
                 tracks,
                 current_points^,
                 previous_points^,
+                depth_motions^,
                 paint,
                 in_uv_space,
                 self.viewport,

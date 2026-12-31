@@ -86,6 +86,10 @@ from postprocessing.denoise import (
     denoise_light,
 )
 from postprocessing.importance_sampled_environment import EquirectEnvironment
+from postprocessing.reprojected_beauty import (
+    BeautyHistory,
+    reprojected_beauty,
+)
 from postprocessing.ssr_node import (
     SsrNodeSettings,
     check_ssr_node,
@@ -640,6 +644,9 @@ struct Pass(Copyable, Movable):
     # nothing, three.js's `environmentNode`, or none.
     var ssr_node: SsrNodeSettings
     var ssr_environment: Optional[EquirectEnvironment]
+    # The last finished frame of an SSR node pass whose rays read it; see
+    # `postprocessing.reprojected_beauty`.
+    var beauty: BeautyHistory
     # What a sharpen, an FSR1, a TAAU, a filter, an SSGI, an SSS and a
     # retro pass read, and what the TAAU and the SSGI's denoiser keep. An
     # SSR node pass that denoises keeps its denoiser's state there too. See
@@ -717,6 +724,7 @@ struct Pass(Copyable, Movable):
         self.denoise = DenoiseSettings()
         self.ssr_node = SsrNodeSettings()
         self.ssr_environment = None
+        self.beauty = BeautyHistory()
         self.upscale = UpscaleSettings()
         self.taau = TaauSettings()
         self.filters = FilterSettings()
@@ -2142,11 +2150,12 @@ def ssr_node_pass(
     stochastic: Bool = False,
     denoise: Bool = False,
     environment: Optional[EquirectEnvironment] = None,
+    multi_bounce: Bool = False,
 ) raises -> Pass:
     """Return a pass of three.js's `ssr`, added over the frame as the SSR
     examples add it. The composer's frame gets a normal attachment and a
     metalness attachment while the pass is enabled, and a velocity
-    attachment too when it denoises.
+    attachment too when it denoises or has more than one bounce.
 
     A pass that denoises runs the loop of three.js's stochastic SSR
     examples. The raw reflections go through `TemporalReprojectNode` and
@@ -2170,6 +2179,10 @@ def ssr_node_pass(
             denoise nodes first.
         environment: The map that fills the part of a stochastic ray that
             has no coverage, or none.
+        multi_bounce: Whether the rays read the last finished frame with
+            its reflections, as the mirror SSR example's
+            `reprojectedBeauty` gives it. The first frame then has no
+            reflections. The pass keeps that frame in `beauty`.
 
     Returns:
         The pass.
@@ -2186,6 +2199,7 @@ def ssr_node_pass(
     step.ssr_node.use_roughness = use_roughness
     step.ssr_node.stochastic = stochastic
     step.ssr_node.denoise = denoise
+    step.ssr_node.multi_bounce = multi_bounce
     step.ssr_environment = environment.copy()
     # The stochastic SSR examples' nodes: specular, with the coverage in
     # alpha. Only a pass that denoises reads them.
@@ -3666,8 +3680,8 @@ def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
     """Return the outputs a composer's frame is drawn with: the color; a
     normal attachment when an enabled SSAO, SAO, SSR, GTAO, denoise, SSR
     node, SSGI or GTAO node pass reads normals; a velocity attachment when an enabled motion
-    blur pass, or an SSGI or SSR node pass that denoises, reads
-    velocities; and a metalness attachment when an enabled SSR node pass
+    blur pass, an SSGI or SSR node pass that denoises, or an SSR node
+    pass with more than one bounce reads velocities; and a metalness attachment when an enabled SSR node pass
     reads it.
 
     Args:
@@ -3697,7 +3711,8 @@ def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
             velocities = True
         if step.enabled and step.kind == SSR_NODE:
             surfaces = True
-        if step.enabled and step.kind == SSR_NODE and step.ssr_node.denoise:
+        var looks_back = step.ssr_node.denoise or step.ssr_node.multi_bounce
+        if step.enabled and step.kind == SSR_NODE and looks_back:
             velocities = True
         if step.enabled and step.kind == MOTION_BLUR:
             velocities = True
@@ -3715,7 +3730,31 @@ def _ssr_node[
     C: Camera
 ](mut frame: RenderTarget, mut step: Pass, scene: Scene, camera: C) raises:
     """Run an SSR node pass: the reflections, through the denoiser when
-    the pass asks, added to the frame."""
+    the pass asks, added to the frame. A pass of more than one bounce reads
+    the last finished frame, and keeps this one for the next."""
+    # The frame has velocities while the pass looks back; see
+    # `frame_outputs`.
+    var beauty = List[FloatColor]()
+    if step.ssr_node.multi_bounce:
+        beauty = reprojected_beauty(
+            frame, _depth_view(frame, camera), step.beauty
+        )
+    _ssr_node_with(frame, step, scene, camera, beauty)
+    if step.ssr_node.multi_bounce:
+        step.beauty.keep(frame, _depth_view(frame, camera))
+
+
+def _ssr_node_with[
+    C: Camera
+](
+    mut frame: RenderTarget,
+    mut step: Pass,
+    scene: Scene,
+    camera: C,
+    beauty: List[FloatColor],
+) raises:
+    """Add an SSR node pass's reflections of `beauty`, or of the frame
+    itself when that is empty."""
     var camera_view = camera.view_matrix_in(scene)
     var world = camera_view
     world.invert()
@@ -3728,6 +3767,7 @@ def _ssr_node[
             world,
             step.ssr_node,
             step.ssr_environment,
+            beauty,
         )
         return
     # The frame has velocities while the pass denoises; see
@@ -3738,6 +3778,7 @@ def _ssr_node[
         world,
         step.ssr_node,
         step.ssr_environment,
+        beauty,
     )
     var denoised = temporal_denoise(
         raw.light,

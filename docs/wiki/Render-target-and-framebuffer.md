@@ -74,7 +74,7 @@ A width or a height below one is refused. A pixel count that does not fit in an 
 | Member | Meaning |
 |---|---|
 | `RenderTarget(width, height, clear, type=UNSIGNED_BYTE_TARGET, outputs=color_only(), samples=0)` | A target cleared to a color. See [Float render targets](#float-render-targets), [Multiple render targets](#multiple-render-targets) and [Multisampled render targets](#multisampled-render-targets). |
-| `write(x, y, color, data=False, normal=Vector3(0, 0, 0), velocity=Vector2(0, 0))` | Replace a pixel. The normal attachment keeps `normal`, and the velocity attachment keeps `velocity`. |
+| `write(x, y, color, data=False, normal=Vector3(0, 0, 0), velocity=Vector2(0, 0), depth_motion=0)` | Replace a pixel. The normal attachment keeps `normal`, and the velocity attachment keeps `velocity` and `depth_motion`. |
 | `blend(x, y, color)` | Source-over in premultiplied linear light. |
 | `is_data(x, y) -> Bool` | Whether the pixel holds data rather than light. |
 | `test_depth(x, y, z) -> Bool` | Keep and record `z` when it is nearer. |
@@ -94,6 +94,7 @@ A width or a height below one is refused. A pixel count that does not fit in an 
 | `attachment_texture(index, wrap=CLAMP, filter=BILINEAR, mipmapped=False) -> Texture` | One color attachment as a float texture. three.js's `textures[index]`. |
 | `has_normals() -> Bool`, `normal_at(x, y) -> Vector3` | Whether the target has a normal attachment, and the normal at a pixel. |
 | `has_velocities() -> Bool`, `velocity_at(x, y) -> Vector2` | Whether the target has a velocity attachment, and the velocity at a pixel. |
+| `depth_motion_at(x, y) -> Float32` | How far the surface at a pixel came toward the camera since the frame before. |
 | `downsampled(factor) -> RenderTarget` | Each block of `factor` by `factor` pixels averaged into one, in linear light. |
 | `multisample_buffer() -> RenderTarget` | The buffer a draw takes its samples in. |
 | `resolve_samples(buffer, rect)` | Resolve a sample buffer into the pixels inside `rect`. |
@@ -202,6 +203,8 @@ A frame drawn into a target with the attachment keeps velocities. The renderer k
 - The world matrix of each object that the frame drew, by its node.
 
 Each corner of a mesh carries its clip-space place under the last frame's matrices. Both rasterizers interpolate it and divide it at each fragment, and `fragment_velocity` gives the difference. The first frame has not moved, so its velocities are zero. `prepare_frame(scene, assets, camera, keeps_velocity=True)` prepares such a frame for the GPU.
+
+The attachment also keeps the change of the view-space z of each pixel, three.js r188's `velocityViewZ`. `depth_motion_at(x, y)` reads it, in the scene's units. It is positive for a surface that came nearer. `depth_motions` holds the whole image. [`reprojected_beauty`](Post-processing#reprojected-beauty) reads it.
 
 `attachment(index)` holds the velocity in red and green, zero in blue and one in alpha. A byte target clamps a negative velocity to zero, as WebGL does. A resolve and a downsample average the velocities of a block.
 

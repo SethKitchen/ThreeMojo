@@ -233,6 +233,61 @@ def test_the_first_frame_has_not_moved() raises:
     assert_equal(target.velocity_at(8, 8).y, 0)
 
 
+def test_the_change_of_view_depth_is_kept_beside_the_velocity() raises:
+    # three.js's `velocityViewZ`: the view-space z now less the one of the
+    # frame before. A surface that comes nearer has a larger z.
+    var assets = Assets()
+    var scene = Scene()
+    a_square(assets, scene)
+    var renderer = Renderer(SIZE, SIZE)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_equal(target.depth_motion_at(8, 8), 0)
+    var id = scene.meshes[0].node
+    var held = scene.get(id)
+    held.set_position(0, 0, 0.75)
+    scene.set(id, held^)
+    scene.update()
+    target = drawn(renderer, scene, assets, a_camera())
+    # A parallel camera sees no motion on the screen, and the depth moved.
+    assert_almost_equal(target.velocity_at(8, 8).x, 0, atol=1e-6)
+    assert_almost_equal(target.depth_motion_at(8, 8), 0.75, atol=1e-5)
+    assert_equal(target.depth_motion_at(0, 0), 0)
+    # The square then turns about y by 30 degrees: its right
+    # half goes away by x times the sine, and its left half comes nearer.
+    held = scene.get(id)
+    held.set_euler(Angle(0.0, DEGREE), Angle(30.0, DEGREE), Angle(0.0, DEGREE))
+    scene.set(id, held^)
+    scene.update()
+    target = drawn(renderer, scene, assets, a_camera())
+    # Its edges are 3.464 pixels from the axis, which the rasterizer snaps
+    # to 3 7/16, and their z moved by 0.25. Pixel 10's center is 2.5 pixels
+    # from the axis, so z fell by 0.25 * 2.5 / 3.4375.
+    assert_almost_equal(target.depth_motion_at(10, 8), -0.1818182, atol=1e-5)
+    assert_almost_equal(target.depth_motion_at(5, 8), 0.1818182, atol=1e-5)
+
+
+def test_a_target_keeps_resolves_and_clears_the_depth_motion() raises:
+    var target = RenderTarget(4, 2, Color(0, 0, 0), FLOAT_TARGET, moving())
+    target.write(0, 0, FloatColor(1, 1, 1, 1), depth_motion=4)
+    target.write(1, 1, FloatColor(1, 1, 1, 1), depth_motion=-8)
+    assert_equal(target.depth_motion_at(0, 0), 4)
+    assert_equal(target.depth_motion_in(5), -8)
+    target.blend(0, 0, FloatColor(0, 0, 1, 0.5))
+    assert_equal(target.depth_motion_at(0, 0), 4)
+    assert_equal(target.downsampled(2).depth_motion_at(0, 0), -1)
+    var buffer = target.multisample_buffer()
+    assert_equal(buffer.depth_motion_at(0, 0), 4)
+    target.clear_inside(Rect(0, 0, 4, 2), Color(0, 0, 0))
+    assert_equal(target.depth_motion_at(0, 0), 0)
+    var plain = RenderTarget(1, 1, Color(0, 0, 0))
+    plain.write(0, 0, FloatColor(1, 0, 0, 1), depth_motion=1)
+    assert_equal(plain.depth_motion_in(0), 0)
+    with assert_raises(contains="no velocity attachment"):
+        _ = plain.depth_motion_at(0, 0)
+    with assert_raises(contains="out of bounds"):
+        _ = plain.depth_motion_at(1, 0)
+
+
 def test_an_object_that_moved_leaves_its_velocity() raises:
     var assets = Assets()
     var scene = Scene()
