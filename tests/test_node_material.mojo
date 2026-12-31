@@ -957,6 +957,42 @@ def test_a_custom_attribute_of_the_geometry_colors_the_mesh() raises:
     assert_equal(Int(seen.b), 255)
 
 
+def test_a_geometry_without_an_attribute_gives_the_default() raises:
+    var graph = NodeGraph()
+    var heat = graph.attribute(
+        "heat", NODE_FLOAT, SIMD[DType.float32, 4](0.25, 0, 0, 0)
+    )
+    # The geometry has this one, so its default is not read.
+    var tint = graph.attribute(
+        "tint", NODE_FLOAT, SIMD[DType.float32, 4](0.75, 0, 0, 0)
+    )
+    graph.set_output(COLOR_NODE, graph.join([heat, tint, graph.float(1)]))
+    with assert_raises(contains="The attribute heat has two defaults"):
+        _ = graph.attribute("heat", NODE_FLOAT)
+    var assets = Assets()
+    var id = assets.programs.add(graph.compile())
+    var geometry = plane(Length(2.0, METER), Length(2.0, METER), 1, 1)
+    geometry.set_attribute(
+        "tint",
+        BufferAttribute(List[Float32](length=4, fill=0.5), 1),
+    )
+    var scene = Scene()
+    var node = scene.add(Object3D())
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(geometry^),
+            assets.materials.add(shader_material(id)),
+            node,
+        )
+    )
+    scene.update()
+    var seen = middle(Renderer(SIZE, SIZE).render(scene, assets, a_camera()))
+    # 0.25 and 0.5 linear, as sRGB bytes.
+    assert_equal(Int(seen.r), 137)
+    assert_equal(Int(seen.g), 188)
+    assert_equal(Int(seen.b), 255)
+
+
 def a_cube() raises -> CubeTexture:
     """Return a cube of six flat faces, linear: red +x, green -x, blue
     +y, yellow -y, cyan +z, magenta -z."""
