@@ -3393,6 +3393,7 @@ def _emit_sprite(
     shading: ShadeMode,
     any_of: List[Plane] = List[Plane](),
     casters_only: Bool = False,
+    program: NodeProgramId = NO_NODES,
 ) raises:
     """Build a sprite's two triangles in camera space and append them.
 
@@ -3424,6 +3425,8 @@ def _emit_sprite(
         any_of: The clipping planes of which a kept point needs one.
         casters_only: Whether this is a light's view of the casters, which
             takes no depth, color or stencil state; see `_draw_state`.
+        program: The program the draw runs in place of its material's, for
+            a level in an LOD's crossfade, or `NO_NODES` for its own.
 
     Raises:
         Error: If the material is not `BASIC` or is a wireframe, names a
@@ -3451,6 +3454,8 @@ def _emit_sprite(
         )
     var physics = _Physics()
     physics.nodes = _checked_nodes(assets, material.nodes)
+    if program != NO_NODES:
+        physics.nodes = program
     if material.wireframe:
         raise Error(
             "A sprite cannot be a wireframe: it is a picture, and its"

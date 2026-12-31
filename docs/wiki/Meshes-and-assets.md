@@ -227,7 +227,25 @@ three.js's renderer calls `LOD.update(camera)` on every LOD while it draws. This
 
 A level's `hysteresis` is a fraction of its distance, from zero to one. Once the level is shown, it keeps showing until the camera comes that fraction nearer than its distance. That stops the level flipping every frame when the camera hovers at the distance. three.js's `addLevel` takes the same fraction.
 
-To crossfade adjacent levels, set `transition=True` on the `Lod`, as in three.js r188. The hysteresis of a level is then the band before its distance. In the band, both levels are visible and `transition_progress()` goes from zero to one. The renderers do not blend the two levels. Before a frame, set the opacity of each level's material to `lod_opacity(lod.level_state(index))`.
+To crossfade adjacent levels, set `transition=True` on the `Lod`, as in three.js r188. The hysteresis of a level is then the band before its distance. In the band, both levels are visible and `transition_progress()` goes from zero to one. A material shows the crossfade when it asks for it, with a node of `materials/lod_nodes.mojo`:
+
+```mojo
+var graph = NodeGraph()
+graph.set_output(MASK_NODE, lod_dither(graph))
+material.nodes = assets.programs.add(graph.compile())
+```
+
+| Function | Meaning |
+|---|---|
+| `lod_dither(graph, noise=None)` | Give it to `MASK_NODE`. Each pixel shows one of the two levels, with no blending. three.js's `lodDither`. |
+| `lod_transition(graph)` | Give it to `OPACITY_NODE` of a transparent material. The two opacities add up to one. three.js's `lodTransition`. |
+| `lod_transition_state(graph)` | The state that both read: one for a level drawn alone. three.js's `lodTransitionState`. |
+
+Give both levels a material with the node. The levels can share one material. Meshes, lines, points and sprites fade, and so do their shadows. The renderer gives each level in a crossfade its own copy of the program for the frame. So the CPU and the GPU need no other rule.
+
+`Renderer.prepare` returns the corners without the copies. Use `prepare_frame` for a crossfade. A `POSITION_NODE` or a `SIZE_NODE` that reads the state reads one.
+
+Without a node, both levels draw whole. `lod_opacity(state)` and `lod_dither(state, noise)` give the same numbers to a program of your own.
 
 A distance is a `Length`. A bare number does not compile. A negative distance raises. A hysteresis outside zero to one raises. A level that is the LOD's own node, a node that is a level already, or a node above the LOD's node raises.
 

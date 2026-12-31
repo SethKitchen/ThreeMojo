@@ -374,6 +374,7 @@ from std.sys import num_logical_cores
 from core.ordinal import require_valid, require_positive
 
 
+from renderers.lod_fades import LodFades
 from renderers.renderer_prepare import (
     CULL_SLACK,
     Frame,
@@ -1240,7 +1241,9 @@ struct Renderer(Movable):
 
         The filled surfaces only. A mesh whose material is a wireframe is
         drawn as lines by `prepare_lines`, and contributes no triangle
-        here; see `_prepared`.
+        here; see `_prepared`. The corners name the programs of `assets`,
+        so a level in an LOD's crossfade shows no crossfade:
+        `prepare_frame` gives it a program of its own.
 
         Args:
             scene: The transform hierarchy, and the meshes and lights in it.
@@ -1269,6 +1272,7 @@ struct Renderer(Movable):
         receivers_cast: Bool = False,
         transmissive_backs: Bool = False,
         distance_casters: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> List[RasterVertex]:
         """`_prepared_slim`, each corner whole: what `prepare` returns and
         what a pass that reads whole corners takes."""
@@ -1282,6 +1286,7 @@ struct Renderer(Movable):
             receivers_cast,
             transmissive_backs,
             distance_casters,
+            fades,
         ).whole()
 
     def _prepared_slim[
@@ -1297,6 +1302,7 @@ struct Renderer(Movable):
         receivers_cast: Bool = False,
         transmissive_backs: Bool = False,
         distance_casters: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> _Slim:
         """Turn a scene into the triangles a rasterizer can fill.
 
@@ -1355,6 +1361,8 @@ struct Renderer(Movable):
                 `material.side = BackSide` over its `transmissiveObjects`.
             distance_casters: Whether a light's view of the casters is a
                 point light's; see `_draws`.
+            fades: The crossfade state of each draw's node program; see
+                `renderers.lod_fades`. None by default.
 
         Returns:
             Raster vertices, three per triangle, in submission order, or
@@ -1520,6 +1528,11 @@ struct Renderer(Movable):
                     self.shading,
                     sprite_any,
                     casters_only,
+                    fades.program(
+                        scene,
+                        draws[slot].node,
+                        assets.materials.get(draws[slot].material).nodes,
+                    ),
                 )
                 _note_span(
                     spans,
@@ -1711,7 +1724,11 @@ struct Renderer(Movable):
                 material.dispersion,
                 material.ior,
                 _layer_factors(assets, material, self.shading),
-                _checked_nodes(assets, material.nodes),
+                fades.program(
+                    scene,
+                    draws[slot].node,
+                    _checked_nodes(assets, material.nodes),
+                ),
                 _checked_scattering(assets, material),
             )
             if self.shading != SHADE_TEXTURE:
@@ -2169,6 +2186,7 @@ struct Renderer(Movable):
         casters_only: Bool = False,
         receivers_cast: Bool = False,
         distance_casters: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> List[RasterVertex]:
         """Turn the lines and the wireframes in a scene into segments, in
         draw order, recording each one's run.
@@ -2196,6 +2214,8 @@ struct Renderer(Movable):
                 the wireframes that receive; see `_draws`.
             distance_casters: Whether that view is a point light's; see
                 `_draws`.
+            fades: The crossfade state of each draw's node program; see
+                `renderers.lod_fades`. None by default.
 
         Returns:
             Raster vertices, two per segment, in draw order.
@@ -2269,7 +2289,7 @@ struct Renderer(Movable):
             # runs it too, for its mask and its cast shadow node.
             var program = _checked_nodes(assets, material.nodes)
             var physics = _Physics()
-            physics.nodes = program
+            physics.nodes = fades.program(scene, line.node, program)
             # A dashed line is three.js's `dashed` shader, which does not
             # dither; a plain one is its `basic` shader, which does. A
             # light's view takes the default state; see `_draw_state`.
@@ -2534,6 +2554,7 @@ struct Renderer(Movable):
                     casters_only,
                     receivers_cast,
                     distance_casters=distance_casters,
+                    fades=fades,
                 )
                 var offset = len(corners) // 2
                 corners.extend(Span(wired))
@@ -2638,6 +2659,7 @@ struct Renderer(Movable):
         mut spans: List[_Span],
         casters_only: Bool = False,
         receivers_cast: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> List[RasterVertex]:
         """Turn the points in a scene into raster vertices, in draw order,
         recording each object's run.
@@ -2660,6 +2682,8 @@ struct Renderer(Movable):
                 shader sets no `gl_PointSize`, and WebGL draws one pixel.
             receivers_cast: Whether that view also holds the points that
                 receive; see `_draws`.
+            fades: The crossfade state of each draw's node program; see
+                `renderers.lod_fades`. None by default.
 
         Returns:
             Raster vertices, one per point, in draw order.
@@ -2734,7 +2758,7 @@ struct Renderer(Movable):
             # it does for a line.
             var program = _checked_nodes(assets, material.nodes)
             var physics = _Physics()
-            physics.nodes = program
+            physics.nodes = fades.program(scene, points.node, program)
             # three.js's `points` shader premultiplies and does not dither.
             # A light's view takes the default state; see `_draw_state`.
             var state = _draw_state(material, casters_only, False, False, True)
@@ -2998,10 +3022,13 @@ struct Renderer(Movable):
             self._state[].advance_camera(
                 camera.view_matrix_in(scene), camera.projection_matrix()
             )
+        # A draw in an LOD's crossfade runs a copy of its program; see
+        # `renderers.lod_fades`.
+        var fades = LodFades(scene, assets)
         var corners: _Slim
         try:
             corners = self._prepared_slim(
-                scene, assets, camera, False, corner_spans
+                scene, assets, camera, False, corner_spans, fades=fades
             )
         finally:
             # Each object drawn keeps its matrix for the next frame, even
@@ -3010,10 +3037,12 @@ struct Renderer(Movable):
             self._state[].commit_worlds()
         var segment_spans = List[_Span]()
         var segments = self._prepared_lines(
-            scene, assets, camera, segment_spans
+            scene, assets, camera, segment_spans, fades=fades
         )
         var point_spans = List[_Span]()
-        var points = self._prepared_points(scene, assets, camera, point_spans)
+        var points = self._prepared_points(
+            scene, assets, camera, point_spans, fades=fades
+        )
         var opaque = List[_Span]()
         for span in range(len(corner_spans)):
             ref run = corner_spans[span]
@@ -3103,6 +3132,7 @@ struct Renderer(Movable):
         # The node programs, with this frame's time and view written in, as
         # three.js updates its `time` and camera nodes before a frame.
         var programs = assets.programs.copy()
+        fades.extend(scene, programs)
         programs.set_frame(self.time, camera.view_matrix_in(scene))
         return Frame(
             corners.take_corners(),
@@ -4023,7 +4053,13 @@ struct Renderer(Movable):
             )
         var backs = List[_Span]()
         var turned = self._prepared(
-            scene, assets, camera, False, backs, transmissive_backs=True
+            scene,
+            assets,
+            camera,
+            False,
+            backs,
+            transmissive_backs=True,
+            fades=LodFades(scene, assets),
         )
         if len(backs) == 0:
             return seen^
@@ -4516,6 +4552,9 @@ struct Renderer(Movable):
         square.local_clipping_enabled = self.local_clipping_enabled
         # The slim corners, as the frame's pass takes them: a whole corner
         # is four times the size, and the map is only depth.
+        var fades = LodFades(scene, assets)
+        var programs = assets.programs.copy()
+        fades.extend(scene, programs)
         var frame = square._prepared_slim(
             scene,
             assets,
@@ -4525,6 +4564,7 @@ struct Renderer(Movable):
             True,
             receivers_cast,
             distance_casters=distance,
+            fades=fades,
         )
         var segments = square._prepared_lines(
             scene,
@@ -4534,9 +4574,10 @@ struct Renderer(Movable):
             True,
             receivers_cast,
             distance,
+            fades,
         )
         var points = square._prepared_points(
-            scene, assets, camera, spans, True, receivers_cast
+            scene, assets, camera, spans, True, receivers_cast, fades
         )
         ref state = self._state[]
         for index in range(len(spans)):
@@ -4572,7 +4613,7 @@ struct Renderer(Movable):
             cubes=assets.cube_textures,
             # A node material's mask and depth hold in the light's view
             # as in the camera's.
-            programs=assets.programs,
+            programs=programs,
             volumes=assets.data_3d_textures,
             arrays=assets.data_array_textures,
         )

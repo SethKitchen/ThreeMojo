@@ -37,9 +37,9 @@ hysteresis of a level is then the band before its distance. In the band
 the level and the one before it are both shown, and
 `transition_progress` goes from zero to one. `level_state` gives the state
 of one level, and `lod_opacity` and `lod_dither` turn it into an opacity
-and a screen-door mask, three.js's `lodTransition` and `lodDither`. No
-renderer here applies them on its own: set the material's opacity from
-`level_state` before a frame.
+and a screen-door mask, three.js's `lodTransition` and `lodDither`. A
+material shows the crossfade with a node of `materials.lod_nodes`. Without
+one, the renderers draw both levels whole.
 
 **Updating.** three.js's renderer calls `LOD.update(camera)` on every LOD
 whose `autoUpdate` is set, as it draws. This renderer does not change the
@@ -271,8 +271,8 @@ struct Lod(Copyable, Movable):
         Each level from the second is reached at its distance, or at its
         distance less its hysteresis's share of it while it is the one
         shown. With `transition`, the hysteresis is the crossfade's band,
-        and each level is reached at its distance. The level chosen is the last reached, and the first when
-        none is.
+        and each level is reached at its distance. The level chosen is the
+        last reached, and the first when none is.
 
         Args:
             distance: How far the camera is from the node.

@@ -926,13 +926,27 @@ struct NodeGraph(Copyable, Movable):
         """
         if name == "":
             raise Error("A uniform needs a name")
+        if self.find_uniform(name):
+            raise Error("A node graph already has a uniform named " + name)
+        return self._add(NODE_UNIFORM, type, value=value, name=name)
+
+    def find_uniform(self, name: String) -> Optional[NodeRef]:
+        """Return the uniform with a name, so that two functions can share
+        it.
+
+        Args:
+            name: The uniform's name.
+
+        Returns:
+            Its node, or none when the graph has no uniform of that name.
+        """
         for index in range(self.count()):
             if (
                 self._kinds[index] == NODE_UNIFORM
                 and self._names[index] == name
             ):
-                raise Error("A node graph already has a uniform named " + name)
-        return self._add(NODE_UNIFORM, type, value=value, name=name)
+                return NodeRef(index)
+        return None
 
     def uniform_uint(mut self, name: String, type: ValueType) raises -> NodeRef:
         """Return a zero-initialized exact unsigned uniform.
