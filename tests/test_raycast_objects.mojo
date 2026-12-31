@@ -184,6 +184,26 @@ def test_a_skinned_mesh_is_picked_where_its_bones_carry_it() raises:
         _ = _down(0, 0).intersect_skinned_mesh(scene, assets, -1)
 
 
+def test_a_skinned_hit_has_the_normal_its_bone_turned() raises:
+    var rig = _rigged()
+    ref scene = rig[0]
+    ref assets = rig[1]
+    var shape = scene.skinned_meshes[0].geometry
+    var geometry = assets.geometries.get(shape).clone()
+    geometry.set_attribute(
+        "normal", BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0], 3)
+    )
+    scene.skinned_meshes[0].geometry = assets.geometries.add(geometry^)
+    # The bone turns the triangle a quarter around z.
+    scene.node(NodeId(1)).rotate_z(Angle(90.0, DEGREE))
+    scene.update()
+    var hits = _down(4.8, 0.2).intersect_skinned_mesh(scene, assets, 0)
+    assert_equal(len(hits), 1)
+    var normal = hits[0].vertex_normal.value()
+    assert_almost_equal(normal.x, Float32(0), atol=TOLERANCE)
+    assert_almost_equal(normal.y, Float32(1), atol=TOLERANCE)
+
+
 def test_a_slot_with_no_weight_may_name_any_bone() raises:
     # An exporter can leave any number in an unused slot. three.js's
     # `applyBoneTransform` skips a slot of weight zero, so the triangle is

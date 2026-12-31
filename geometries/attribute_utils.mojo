@@ -206,7 +206,9 @@ def interleave_attributes(
     for index in range(len(attributes)):  # pragma: no branch
         # One attribute at least, so this runs.
         var size = attributes[index].item_size
-        out.append(BufferAttribute(buffer, size, offset))
+        var laid = BufferAttribute(buffer, size, offset)
+        laid.set_normalized(attributes[index].is_normalized())
+        out.append(laid^)
         offset += size
     return out^
 
@@ -239,20 +241,22 @@ def deinterleave_attribute(
         for axis in range(min(size, 4)):  # pragma: no branch
             # An item size is positive.
             data[item * size + axis] = attribute.component(item, axis)
+    var plain: BufferAttribute
     if attribute.is_instanced():
-        return BufferAttribute(
+        plain = BufferAttribute(
             data^, size, mesh_per_attribute=attribute.mesh_per_attribute()
         )
-    return BufferAttribute(data^, size)
+    else:
+        plain = BufferAttribute(data^, size)
+    plain.set_normalized(attribute.is_normalized())
+    return plain^
 
 
 def deinterleave_geometry(mut geometry: BufferGeometry) raises:
     """Give every interleaved attribute of a geometry an array of its own,
     three.js's `deinterleaveGeometry`.
 
-    The morph targets are deinterleaved too. three.js means to, but reads
-    `geometry.morphTargets`, which a geometry does not have, and so leaves
-    them.
+    The morph targets are deinterleaved too.
 
     Args:
         geometry: The geometry, changed in place.

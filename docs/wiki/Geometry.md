@@ -288,7 +288,7 @@ var bend = torus(Length(2.0, METER), Length(0.5, METER), 12, 48, Angle(90.0, DEG
 
 A tube bent around a circle in the xy plane, centered on the origin. The first radius runs from the center to the middle of the tube. The second is the tube's own. Vertices run in rows, one row per step around the tube, one vertex per step along it and one more for the seam. Each normal points away from the middle of the tube, so the shading is smooth. `u` runs along the tube and `v` around it.
 
-The arc runs from +x toward +y. A full turn is the default. A shorter arc makes a bent pipe with open ends. A grid of more than 16777216 cells is refused.
+The arc runs from +x toward +y. A full turn is the default. A shorter arc makes a bent pipe with open ends. `theta_start` and `theta_length` keep a part of the tube's circle. They start at the outside of the ring and run toward +z. A grid of more than 16777216 cells is refused.
 
 The arithmetic is three.js's, in doubles, and each number is rounded to `Float32` once when it is stored. So a thin tube keeps its normals. The default arc is a `Float32` full turn, which is 1.7e-7 more than three.js's `Math.PI * 2`. So a vertex of a full torus can be up to 1.7e-7 of its distance from the center away from three.js's.
 

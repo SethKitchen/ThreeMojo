@@ -1701,6 +1701,34 @@ def test_a_torus_arc_is_a_bent_pipe() raises:
     assert_faces_wind_with_their_normals(bend)
 
 
+def test_a_torus_tube_can_be_a_part_of_its_circle() raises:
+    # three.js 0.188's `new TorusGeometry(2, 0.5, 3, 3, Math.PI, 0.5, 1)`.
+    var part = torus(
+        Length(2.0, METER),
+        Length(0.5, METER),
+        3,
+        3,
+        Angle(180.0, DEGREE),
+        Angle(0.5, RADIAN),
+        Angle(1.0, RADIAN),
+    )
+    ref places = part.attribute_view(String(POSITION))
+    assert_xyz(places.vector3(0), 2.438791, 0, 0.239713)
+    assert_xyz(places.vector3(5), 1.168103, 2.023214, 0.370088)
+    assert_xyz(places.vector3(15), -2.035369, 0, 0.498747)
+    assert_faces_wind_with_their_normals(part)
+    var two = Length(2.0, METER)
+    var half = Length(0.5, METER)
+    var turn = Angle(1.0, TURN)
+    var none = Angle(0.0, RADIAN)
+    with assert_raises():
+        _ = torus(two, half, 8, 12, turn, none, none)
+    with assert_raises():
+        _ = torus(two, half, 8, 12, turn, none, Angle(2.0, TURN))
+    with assert_raises(contains="finite start"):
+        _ = torus(two, half, 8, 12, turn, Angle(nan[DType.float32](), RADIAN))
+
+
 def test_a_torus_can_be_measured_in_feet() raises:
     var ring = torus(Length(2.0, FOOT), Length(1.0, FOOT), 4, 4)
     assert_almost_equal(

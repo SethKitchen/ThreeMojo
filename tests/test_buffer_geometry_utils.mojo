@@ -204,6 +204,16 @@ def test_deinterleaving_matches_three() raises:
         _ = deinterleave_attribute(BufferAttribute([1, 2, 3], 3))
 
 
+def test_laying_out_an_attribute_keeps_normalized() raises:
+    var flagged = BufferAttribute([1, 2, 3, 4], 2)
+    flagged.set_normalized(True)
+    var laid = interleave_attributes([flagged^, BufferAttribute([5, 6], 1)])
+    assert_true(laid[0].is_normalized())
+    assert_false(laid[1].is_normalized())
+    assert_true(deinterleave_attribute(laid[0]).is_normalized())
+    assert_false(deinterleave_attribute(laid[1]).is_normalized())
+
+
 def test_deinterleaving_a_geometry_leaves_plain_attributes_alone() raises:
     var geometry = BufferGeometry()
     var laid = interleave_attributes(
