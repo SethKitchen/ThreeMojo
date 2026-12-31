@@ -146,7 +146,7 @@ Each object becomes a node. The triangles of a mesh object are put in groups by 
 
 All materials use flat shading. A component object puts its components under its own node, each at its `transform`. Each build item puts its object under `root`, at its `transform`. A mesh has its own node under its object's node. Clones share their geometry and material, as three.js clones do.
 
-The loader walks each dictionary in JavaScript key order, as three.js does. Keys that are array indices come first, in numeric order. Thus the meshes come out in three.js's order.
+The loader keeps resources, groups and material indices in the order that the file first names them, as three.js does. Thus the meshes come out in three.js's order.
 
 ### Differences from three.js
 
@@ -203,7 +203,7 @@ Alignment must be positive. The padding for each entry must fit its field; norma
 
 ## SVG
 
-`loaders/svg.mojo`. `read_svg(path)` reads a Scalable Vector Graphics file into shape paths, one for each element that draws. `loaders/svg_shapes.mojo` turns a shape path into filled shapes and into strokes. three.js: `SVGLoader`, `SVGLoader.createShapes` and `SVGLoader.pointsToStroke`.
+`loaders/svg.mojo`. `read_svg(path)` reads a Scalable Vector Graphics file into shape paths, one for each element that draws. `loaders/svg_shapes.mojo` turns a shape path into filled shapes and into strokes. three.js: `SVGLoader`, `ShapePath.toShapes` and `SVGLoader.pointsToStroke`.
 
 ```mojo
 var data = read_svg("assets/svg/fixture.svg")
@@ -221,11 +221,11 @@ for path in data.paths:
 | `parse_path_data(d) -> SvgShapePath` | Read the `d` attribute of a `path`. |
 | `parse_floats(text, flags, stride) -> List[Float64]` | Read a list of numbers, as three.js's `parseFloats` does. |
 | `parse_css_rules(text) -> List[CssRule]` | Read the rules of a `style` element. |
-| `create_shapes(path) -> List[SvgShape]` | Sort the outlines into shapes with holes, by the path's `fill-rule`. |
+| `create_shapes(path) -> List[SvgShape]` | Sort the outlines into shapes with holes, by the path's `fill-rule`. The largest shape is first. An outline with no area, or with the fill on both sides, makes no shape. |
 | `points_to_stroke(points, style, arc_divisions, min_distance) -> SvgStroke` | Make the triangles of a stroke. |
 | `transform_path(path, matrix)` | Move each curve of a shape path. |
 
-`SvgUnit`, `SvgFillRule`, `SvgLineJoin`, `SvgLineCap` and `PointLocation` are types. A bare integer does not compile. `svg_unit_scale`, `create_shapes_with_rule` and `points_to_stroke` refuse a value that is not valid.
+`SvgUnit`, `SvgFillRule`, `SvgLineJoin` and `SvgLineCap` are types. A bare integer does not compile. `svg_unit_scale`, `create_shapes_with_rule` and `points_to_stroke` refuse a value that is not valid.
 
 ### SvgData and SvgShapePath
 
@@ -235,7 +235,7 @@ for path in data.paths:
 |---|---|
 | `sub_paths` | The outlines. Each `SvgSubPath` has its curves and its `auto_close` flag. |
 | `color` | The fill as a linear color. It is white when there is no fill, as in three.js. |
-| `style` | The `SvgStyle`: fill, fill opacity, fill rule, opacity, stroke, stroke opacity, stroke width, joins, caps, miter limit and visibility. |
+| `style` | The `SvgStyle`: color, display, fill, fill opacity, fill rule, opacity, stroke, stroke opacity, stroke width, joins, caps, miter limit and visibility. |
 | `node` | The element, as an index into `document`. |
 
 An `SvgCurve` is a line, a quadratic Bezier curve, a cubic Bezier curve or an arc of an ellipse. Its numbers are `Float64`, as in three.js. `SvgSubPath.get_points(divisions)` samples it as three.js's `getPoints` does. `SvgShape.to_shape()` gives a `math.path.Shape` for `shape_geometry`. A run count above 16777216 is refused. A straight line still uses one run.
@@ -243,12 +243,17 @@ An `SvgCurve` is a line, a quadratic Bezier curve, a cubic Bezier curve or an ar
 ### What is read
 
 - The elements `path`, `rect`, `polygon`, `polyline`, `circle`, `ellipse` and `line` draw.
-- `svg` and `g` give their style to their children.
-- `style` holds CSS rules. A rule applies to an element by its class or its id.
-- `defs` hides its children, except `style` and `defs`.
-- `use` draws the element that its `xlink:href` names, at its `x` and `y`.
+- A `rect` with no width or no height draws nothing. A `circle` or an `ellipse` with no radius draws nothing.
+- The corner radius of a `rect` is at most half its side.
+- `style` holds CSS rules. A rule applies to an element by its class or its id. The rules apply to the whole file, wherever the `style` element is.
+- `defs`, `clipPath`, `mask`, `pattern` and `marker` hide their children. A `symbol` draws only through a `use`.
+- `use` draws the element that its `xlink:href` or its `href` names, at its `x` and `y`.
 - The `transform` attribute: `translate`, `rotate`, `scale`, `skewX`, `skewY` and `matrix`.
-- The loader reads each other element's children with the parent's style.
+- Each element gives its style to its children. An element with `display` of `none` draws nothing, and its children draw nothing.
+- A fill or a stroke of `currentColor` is the `color` of the element.
+- A draw command after `Z` starts a new outline at the start of the closed outline.
+- A stroke of no length is a dot when its cap is round or square.
+- The transform of an element scales its stroke width, by the square root of the determinant of the transform.
 
 A style property comes from the parent, then the attribute, then a CSS rule, then the `style` attribute. A length can have the unit `mm`, `cm`, `in`, `pt`, `pc` or `px`. The loader converts it to `default_unit` with `default_dpi` pixels for each inch.
 
@@ -274,13 +279,12 @@ The loader refuses these, with a message that names the problem:
 - A `use` that names no element, or that draws itself.
 - A transform with no parenthesis.
 - A `fill-rule` other than `nonzero` and `evenodd`, in `create_shapes`.
-- An outline that the scan line of `create_shapes` does not cross. This happens only with a coordinate that is not a number.
 
-three.js throws for most of these, or continues with `NaN`. A fill that three.js cannot read, such as `url(#gradient)`, keeps the path white, as in three.js.
+three.js throws for most of these, or continues with `NaN`. This port does not read gradients, so a `url(#gradient)` fill keeps the path white.
 
 ### Example
 
-`assets/svg/fixture.svg` has each element, each path command, styles from CSS, transforms, `use` and `defs`. `assets/svg/fixture.json` has what three.js 0.180 gives for it: colors, styles, curves, points, shapes and strokes. `assets/svg/strokes.json` has three.js's strokes for each join and cap. `tests/test_svg.mojo` compares all of them.
+`assets/svg/fixture.svg` has each element, each path command, styles from CSS, transforms, `use` and `defs`. `assets/svg/elements.svg` has the special cases of these. `assets/svg/three_svg.mjs` writes `fixture.json` and `elements.json`, what three.js 0.188 gives for the two files: colors, styles, curves, points, shapes and strokes. `assets/svg/strokes.json` has three.js's strokes for each join and cap. `tests/test_svg.mojo` compares all of them.
 
 ## BVH
 
@@ -371,7 +375,7 @@ var model = read_3ds("assets/3ds/fixture.3ds", scene, assets)
 - The matrix places the node. The inverse of the matrix moves the points, as in three.js.
 - The loader computes the vertex normals, as three.js does.
 
-three.js reads the bytes of a color over 255 as linear light. The material keeps the sRGB bytes of that light.
+A color in the file is sRGB. A material with a color map has a white color, so the map gives the color alone. three.js does the same, because 3ds Max does.
 
 A mesh takes the materials that its groups name, in order. It skips a name that no material entry has had before it. Each group starts where the group before it ends, and it has three index entries for each face. three.js makes the same assumption.
 
@@ -379,7 +383,7 @@ A mesh takes the materials that its groups name, in order. It skips a name that 
 
 - A mesh here draws one material. A mesh with more than one material becomes one mesh for each group that has a material.
 - A `Material` draws a wireframe only when it is `BASIC`. The wireframe flag and width stay in `TdsMaterial`, and the material draws the surface.
-- three.js loads a map with `TextureLoader`. This port reads the file with `decode_image`, as a linear texture, because three.js does not set the color space. A map whose file is missing has no texture.
+- three.js loads a map with `TextureLoader`. This port reads the file with `decode_image`. The color map is sRGB and the others are linear, as in three.js. A map whose file is missing has no texture.
 
 ### Errors
 
@@ -394,7 +398,7 @@ The loader refuses these, with a message that names the problem:
 
 ### Example
 
-`assets/3ds/fixture.3ds` has two materials with every property and four maps, and four meshes. One mesh has a matrix, and the meshes have material groups in the orders that three.js reads in its own way. `assets/3ds/fixture.json` has what three.js 0.180 gives for it. `tests/test_tds.mojo` compares each node, attribute, group and material.
+`assets/3ds/fixture.3ds` has two materials with every property and four maps, and four meshes. One mesh has a matrix, and the meshes have material groups in the orders that three.js reads in its own way. `assets/3ds/fixture.json` has what three.js 0.188 gives for it. `tests/test_tds.mojo` compares each node, attribute, group and material.
 
 ## XYZ
 
@@ -448,7 +452,7 @@ var model = read_amf("assets/amf/fixture.amf", scene, assets)
 |---|---|
 | `root`, `name`, `author` | The node that three.js returns as its `Group`, and the `name` and `author` metadata. |
 | `scale` | The millimeters in one unit of the file. |
-| `objects`, `object_names`, `object_ids` | One node for each object, in the order in which a JavaScript object walks their ids. |
+| `objects`, `object_names`, `object_ids` | One node for each object, in the order of the file. |
 | `geometries`, `materials`, `material_names` | One entry for each mesh, with its geometry, its material and the three.js name of the material. |
 | `first_mesh`, `mesh_count` | Where the meshes of the file start in `scene.meshes`, and how many there are. |
 
@@ -456,9 +460,7 @@ var model = read_amf("assets/amf/fixture.amf", scene, assets)
 
 Each volume of a mesh becomes one mesh on the node of its object. The mesh has the vertices and normals of its `<mesh>` and the triangles of its `<volume>`. The unit scales the vertices. three.js scales the normals too, and makes them unit length again.
 
-The material is flat-shaded `PHONG`. It comes from the volume's `materialid`, or from the object's `<color>`, or it is three.js's default, `0xaaaaff`. three.js reads the text of `<r>`, `<g>` and `<b>` as linear light. The material keeps the sRGB bytes of that light.
-
-three.js compares the text of an `<a>` with the number 1, and the two are never equal. Thus a color with an `<a>` gives a transparent material, whatever the alpha is. This port does the same.
+The material is flat-shaded `PHONG`. It comes from the volume's `materialid`, or from the object's `<color>`, or it is three.js's default, `0xaaaaff`. `<r>`, `<g>` and `<b>` are sRGB values. The material keeps their bytes. An `<a>` that is not one gives a transparent material.
 
 In an archive, the loader reads the first file whose name ends in `.amf`. When there is no such file, it reads the last file, as three.js does.
 
@@ -476,7 +478,7 @@ three.js logs a root that is not `<amf>` and returns nothing. It throws a `TypeE
 
 ### Example
 
-`assets/amf/fixture.amf` has metadata, two materials, and three objects whose ids are not in order. It has object colors, normals, a volume with a material that is not there, and an empty volume. `assets/amf/fixture.zip` has the same model in an archive, in microns. `tests/test_amf.mojo` compares both with three.js 0.180.
+`assets/amf/fixture.amf` has metadata, two materials, and three objects whose ids are not in order. It has object colors, normals, a volume with a material that is not there, and an empty volume. `assets/amf/fixture.zip` has the same model in an archive, in microns. `tests/test_amf.mojo` compares both with three.js 0.188.
 
 ## VOX
 
@@ -605,16 +607,15 @@ var profile = assets.textures.add(ies_texture(lamp))
 
 The loader reads the lines up to the one with `TILT`. With `TILT=INCLUDE`, it reads the tilt data. Then it reads the ten lamp values, the three factors, the vertical and horizontal angles, and the candela values. Numbers can go over many lines, with spaces or commas between them.
 
-three.js multiplies each candela value by itself and by the multiplier. Then it divides each value by the largest one, so that the brightest value is one. This port does the same.
+three.js multiplies each candela value by the multiplier, the ballast factor and the ballast lamp factor. Then it divides each value by the largest one, so that the brightest value is one. This port does the same.
 
-`ies_values` gives 360 rows of 180 values. There is one row for each whole horizontal degree, and one value for each whole vertical degree. A profile of one quadrant or one half fills only the rows that its angles reach, as in three.js. The other rows are NaN.
+`ies_values` gives 360 rows of 180 values. There is one row for each whole horizontal degree. The values of a row go from zero to 180 vertical degrees. A profile of one quadrant or one half is mirrored around the circle, as in three.js. A profile of one horizontal angle is the same all around, and gives one row.
+
+The loader moves the horizontal angles to start at zero. A range wider than 180 degrees that ends before 360 degrees gets its first angle again at 360, as in three.js.
 
 A byte texture stores each value times 255, cut toward zero and wrapped modulo 256. A product at or past 2^63 is zero.
 
-### Differences from three.js
-
-- three.js gives its `DataTexture` a width of 180 and a height of one, but 64800 values. The texture here is 180 wide and 360 high.
-- An empty row is zero in each type. three.js has NaN in an empty row of a float texture.
+The texture repeats down, so the last degree filters into the first.
 
 ### Errors
 
@@ -627,7 +628,7 @@ The loader refuses these, with a message that names the problem:
 
 ### Example
 
-`assets/ies/` has four profiles. They are a quadrant with tilt data, a full circle, one whose horizontal angles go backward, and one with a fractional last angle. `assets/ies/fixture.json` has a digest of three.js 0.180's texture data for each, in each type. `tests/test_ies.mojo` compares them.
+`assets/ies/` has six profiles. They are a quadrant with tilt data, a full circle, and one whose horizontal angles go backward. The others have a fractional last angle, no entry at 360 degrees, and one row for all directions. `assets/ies/fixture.json` has a digest of three.js 0.188's texture data for each, in each type. `tests/test_ies.mojo` compares them.
 
 ## 3DL
 
@@ -648,14 +649,16 @@ var floats = read_lut_3dl("assets/lut/table.3dl", FLOAT_TYPE)
 |---|---|
 | `size` | The number of entries on one side. |
 | `grid` | The input values of the grid line. |
-| `max_bit_value` | The power of two that divides each number. |
+| `max_bit_value` | The number that divides each entry. |
 | `texture` | The table: red across, green up and blue deep. It is clamped, bilinear and linear. |
 
 ### What is read
 
 The first line of only digits and spaces is the grid. Each line of exactly three numbers is an entry. Blue changes fastest, then green, then red. A grid of three values is an entry too, as in three.js.
 
-The loader finds the largest number. It divides each number by the power of two at or above it. `UNSIGNED_BYTE_TYPE` is the default. It stores each value times 255, cut to a whole number, and a magnitude at or past 2^63 wraps to zero. `FLOAT_TYPE` stores the value. Alpha is one.
+The loader finds the largest number. It divides each number by the largest value of the bits that hold it. So a 10-bit table is divided by 1023. The divisor is one or more.
+
+`UNSIGNED_BYTE_TYPE` is the default. It stores each value times 255, cut to a whole number, and a magnitude at or past 2^63 wraps to zero. `FLOAT_TYPE` stores the value. Alpha is one.
 
 Entries past `size` cubed wrap around and write over the first ones, as in three.js. Missing entries are zero.
 
@@ -664,14 +667,13 @@ Entries past `size` cubed wrap around and write over the first ones, as in three
 The loader refuses these, with a message that names the problem:
 
 - A texel type that is not valid.
-- A file with no grid, and a grid that is not evenly spaced. three.js throws for these too.
+- A file with no grid. three.js throws for this too.
 - A number that is not one. three.js reads it as `NaN`.
-- A table whose largest number is not above zero. three.js divides by zero.
 - A grid whose RGBA element count or temporary Float64 byte count does not fit in `Int`. These counts are checked before allocation.
 
 ### Example
 
-`assets/lut/table.3dl` is a 10-bit table of size three. `assets/lut/small.3dl` has a grid of three values and one entry past its size. `assets/lut/fixture.json` has three.js 0.180's texture data for each, in each type. `tests/test_lut_3dl.mojo` compares them.
+`assets/lut/table.3dl` is a 10-bit table of size three. `assets/lut/small.3dl` has a grid of three values and one entry past its size. `assets/lut/uneven.3dl` has a grid that is not evenly spaced. `assets/lut/fixture.json` has three.js 0.188's texture data for each, in each type. `tests/test_lut_3dl.mojo` compares them.
 
 ## LUT image
 
@@ -736,14 +738,18 @@ print(world.count(VRML_MESH))
 
 The loader cuts each face into a fan of triangles. It gives colors and normals to each vertex or to each face, as the file says. When a face set has no normals, the loader finds them from the crease angle. An extrusion's caps are cut by earcut.
 
-The other nodes are read but not built, as in three.js. These are the lights, the sensors, the interpolators and `Text`. A `DEF` name names what the node builds. A `USE` of a group or a shape adds a copy of it. A `USE` of an appearance copies its material.
+The other nodes are read but not built, as in three.js. These are the lights, the sensors, the interpolators and `Text`. A `DEF` name names what the node builds. A `USE` of a group or a shape adds a copy of it. A `USE` of an appearance copies its material. A `USE` of an image or pixel texture copies the texture, so each appearance has its own texture transform.
 
 ### Same as three.js
 
 - The values of a field are grouped by kind, so `children [ USE A Shape { } ]` adds the shape first.
 - A shape with no appearance is black, in a `BASIC` material named `__DEFAULT`.
-- A `texture` field that holds a `USE` is not read.
-- A texture transform with no `scale` gives a repeat of zero.
+- A `Background` with one ground color has a ground of that color. It needs no `groundAngle`.
+- A `TextureTransform` moves, turns and scales a texture coordinate as VRML says. With no fields, it changes nothing.
+- An `IndexedLineSet` with colors and no `colorIndex` uses one color for each point, or one for each line.
+- One `scale` or one `orientation` of an `Extrusion` applies at every spine point.
+- Row `i` and column `j` of an `ElevationGrid` give the point `x = xSpacing * j`, `z = zSpacing * i`.
+- The texture seam of a `Cone`, a `Cylinder` or a `Sphere` is at the back.
 - A `PixelTexture` of one or three components has an alpha of one, not 255.
 - A pixel value at 2^63 is stored as byte zero. That magnitude is a multiple of 2048.
 
@@ -751,7 +757,6 @@ The other nodes are read but not built, as in three.js. These are the lights, th
 
 - three.js builds a geometry with `NaN` in it from a missing number. This port refuses it.
 - A field of the wrong kind is refused. So is a `USE` of a name that no `DEF` gives, and a node that uses itself.
-- A texture transform with no `rotation` turns by zero.
 - An `ImageTexture` is decoded at once, when its file is there.
 - A number too big for a double is refused.
 - A pixel image of more than 2^28 pixels is refused. The image takes four bytes for each pixel that it names, whatever pixels the file gives.
@@ -760,7 +765,9 @@ The other nodes are read but not built, as in three.js. These are the lights, th
 
 ### Example
 
-`assets/vrml/` has six worlds. They hold groups and shapes, face sets, line sets and point sets, primitives and grids and extrusions, pixel textures, and empty nodes. Each `.json` file beside them holds what three.js 0.180 builds, in node. `tests/test_vrml.mojo` compares them. `assets/vrml/earcut.json` holds earcut's triangles for `tests/test_earcut.mojo`.
+`assets/vrml/` has seven worlds. They hold groups, shapes, face sets, line sets, point sets, primitives, grids and extrusions. They also hold pixel textures, empty nodes and the changes of r188.
+
+Each `.json` file beside them holds what three.js 0.188 builds. `assets/vrml/three_vrml.mjs` writes them in node. `tests/test_vrml.mojo` compares them. `assets/vrml/earcut.json` holds earcut's triangles for `tests/test_earcut.mojo`.
 
 ## Draco
 
@@ -886,7 +893,7 @@ The loader refuses these, with a message that names the problem. three.js throws
 
 ### Example
 
-`assets/pdb/fixture.pdb` has atoms, hetero atoms, bonds that repeat, and an element in the name columns. `tests/test_pdb.mojo` compares the geometries and the atoms with three.js 0.180.
+`assets/pdb/fixture.pdb` has atoms, hetero atoms, bonds that repeat, and an element in the name columns. `tests/test_pdb.mojo` compares the geometries and the atoms with three.js 0.188.
 
 ## MDD
 
@@ -953,8 +960,9 @@ var layers = len(toolpath.layers)
 
 | Command | What it does |
 |---|---|
-| `G0`, `G1` | Move to the `X`, `Y` and `Z` it gives. A move that raises `E` extrudes. |
-| `G90`, `G91` | Set absolute or relative positions. |
+| `G0`, `G1` | Move to the `X`, `Y` and `Z` it gives. A move that raises `E` extrudes, in absolute and in relative positions. |
+| `G90`, `G91` | Set absolute or relative positions, of `E` too. |
+| `M82`, `M83` | Set absolute or relative positions of `E` alone. |
 | `G92` | Set the position without a move. |
 
 The loader steps over other commands, and over `G2` and `G3` arcs, as three.js does. A `;` and the text after it on its line is a comment. A move that extrudes at a new height starts a layer.
@@ -969,14 +977,13 @@ The extruded lines are green. The travel lines are red.
 
 The loader keeps these three.js behaviors:
 
-- The loader compares a command with its letters made capital, but it keeps a carriage return. So `G90` at the end of a CRLF line does nothing.
-- Each move starts a new state. So `G91` holds for the next move only.
+- White space around a line, and more than one space between words, have no effect. The loader compares a command with its letters made capital.
 - A comment needs a character after its `;`. A lone `;` stays in its word.
 - A letter with no number gives NaN.
 
 ### Example
 
-`assets/gcode/fixture.gcode` has comments, relative moves, a reset of `E`, an arc and three layers. `tests/test_gcode.mojo` compares both kinds of group with three.js 0.180.
+`assets/gcode/fixture.gcode` has comments, relative moves, a reset of `E`, an arc and three layers. `tests/test_gcode.mojo` compares both kinds of group with three.js 0.188.
 
 ## KMZ
 
@@ -1091,7 +1098,7 @@ var value = volume.get_data(1, 0, 1)
 | `x_length`, `y_length`, `z_length`, `dimensions` | The lengths of the grid. |
 | `spacing`, `axis_order` | The distance between voxels, and the axis that each index runs along. |
 | `matrix`, `inverse_matrix` | From voxel indices to RAS space, and back. |
-| `ras_dimensions` | The lengths times the spacings. |
+| `ras_dimensions` | The lengths times the spacings, for x, y and z. An axis that no direction has is NaN. |
 | `min`, `max`, `window_low`, `window_high`, `lower_threshold`, `upper_threshold` | The range of the values. |
 | `get_data(i, j, k)`, `access(i, j, k)`, `reverse_access(index)` | Read a voxel, and change between indices and places in `data`. |
 | `Volume(x, y, z, type, bytes)` | Make a volume from a buffer, as three.js's constructor does. |
@@ -1104,7 +1111,6 @@ The loader reads the header fields that three.js reads, and keeps the others in 
 
 The loader keeps these three.js behaviors:
 
-- three.js cuts the header one character short. So the last line before the blank line loses its last character. `encoding: raw` on that line reads as `ra`.
 - An encoding that three.js does not know reads the whole file, with the header, as the data.
 - The `endian` field is read but not applied. The data is little-endian.
 - gzip data is cut or filled with zeros to the length in its trailer.
@@ -1125,11 +1131,11 @@ The loader refuses these, with a message that names the problem. three.js throws
 
 ### Example
 
-`assets/nrrd/` holds raw, gzip, text and hexadecimal volumes, and a file whose data is the whole file. `tests/test_nrrd.mojo` compares each one with three.js 0.180.
+`assets/nrrd/` holds raw, gzip, text and hexadecimal volumes, and a file whose data is the whole file. `tests/test_nrrd.mojo` compares each one with three.js 0.188.
 
 ## USD
 
-`loaders/usd.mojo` reads a USD file into a scene: USDA text, a USDC crate or a USDZ archive. It builds meshes, transforms, `UsdPreviewSurface` materials and textures. three.js r186: `USDLoader`, and `USDZLoader`, its old name.
+`loaders/usd.mojo` reads a USD file into a scene: USDA text, a USDC crate or a USDZ archive. It builds meshes, transforms, `UsdPreviewSurface` materials and textures. three.js r188: `USDLoader`, and `USDZLoader`, its old name.
 
 ```mojo
 var model = read_usd("assets/usd/package.usdz", scene, assets)
@@ -1193,8 +1199,11 @@ Arrays of integers and of floats use the same compression. `CrateType` names the
 The loader keeps these three.js behaviors:
 
 - A mesh with no binding wears the first material under the root's `Looks` or `Materials`.
-- A mesh with a white material wears its `displayColor` and `displayOpacity`.
-- A diffuse color is read as sRGB. A color that `USDZExporter` writes in linear reads back darker.
+- A mesh or a primitive, such as a `Cube`, with a white material wears its `displayColor` and `displayOpacity`.
+- A color is read as linear.
+- A `UsdPreviewSurface` with no `inputs:roughness` has a roughness of 0.5.
+- The normal scale is half the `inputs:scale` of the normal map. USD's own scale of 2 gives a normal scale of 1.
+- A mesh with no normals is smooth. When its `subdivisionScheme` is `none` or `bilinear`, it is flat.
 - Two maps that share a texture share its color space: the color space of the last map.
 - A texture whose image is not found is one black texel, as a three.js texture with no image draws.
 - In a crate, an inlined `int` is read as unsigned, a dictionary is empty, and a reference or a payload is `null`. So the references of a crate do not compose.
@@ -1210,12 +1219,6 @@ These parts of `USDLoader` are not ported:
 - Cameras and lights. They are nodes with nothing to draw.
 - The `LoadingManager` URL modifier. A texture is found in the archive, then on the disk beside the file.
 - AVIF images. An AVIF texture is kept in the archive but is not decoded, so it is one black texel.
-
-The loader corrects one three.js behavior:
-
-- A normal map that has USD's own scale and bias has half its scale as its normal scale. A `UsdUVTexture` gives a texel times `inputs:scale`, plus `inputs:bias`. For a normal map of bytes, the `UsdPreviewSurface` specification asks for a scale of `(2, 2, 2, 1)` and a bias of `(-1, -1, -1, 0)`. That pair is a normal scale of 1. three.js 0.186 takes the scale itself as the normal scale, and draws the bumps twice as strong. `assets/usd/roundtrip.usdz` is written from a normal scale of 1, and three.js reads 2 from it.
-
-The correction applies when the bias of x and of y is minus half the scale. A scale with no bias, or with any other bias, is the normal scale, as in three.js. A file with the usual pair read with a normal scale of 2 before this correction. It now reads with 1.
 
 ### Errors
 
@@ -1243,7 +1246,7 @@ The loader also refuses these, where the port holds less than three.js:
 
 ### Example
 
-`assets/usd/` has the fixtures. `make_usd.py` writes the `.usda` and `.usdc` layers and the archives with OpenUSD's `usd-core`. `three_usd.mjs` reads each file with three.js 0.186.0 and writes `usd.json`. `tests/test_usd.mojo` compares each layer and each scene with `usd.json`. It also writes a scene with `export_usdz` and reads the archive back: `roundtrip.usdz` is that archive.
+`assets/usd/` has the fixtures. `make_usd.py` writes the `.usda` and `.usdc` layers and the archives with OpenUSD's `usd-core`. `three_usd.mjs` reads each file with three.js 0.188.0 and writes `usd.json`. `tests/test_usd.mojo` compares each layer and each scene with `usd.json`. It also writes a scene with `export_usdz` and reads the archive back: `roundtrip.usdz` is that archive.
 
 ## LWO
 
@@ -1370,8 +1373,13 @@ In the scene, each color group of edges becomes one `Line`, because a line draws
 - A number where a color directive expects a keyword sets the luminance.
 - `parseInt` reads a leading `0x` as hexadecimal. A color style that is not `#RGB` or `#RRGGBB` leaves the color white.
 - The colors of a file's own faces are not counted when the loader decides to split normals at the ends of lines. three.js's loop over them never runs.
-- The conditional edges of a missing color have no material, because three.js caches that material before it makes it. They are not drawn.
+- A missing color is magenta, on faces, edges and conditional edges.
+- A face with no culling is drawn from both sides. The back has the normals of the front, turned around.
 - A part that fails is left out, and the rest of the model is built.
+
+### Differences from three.js
+
+- three.js 0.188 loses the back sides when it copies a parsed file, and leaves zeros in their place. This port draws them.
 
 ### Errors
 
@@ -1384,4 +1392,4 @@ The loader refuses these, as three.js throws on them:
 
 ### Example
 
-`assets/ldraw/scene.mpd` embeds a model and a submodel. It places a brick, a mirrored brick, a plate in several colors, and the submodel. The parts in `assets/ldraw/library/` use a primitive, a high-resolution primitive, a subpart and BFC directives. `assets/ldraw/ldraw.json` has what three.js 0.180 builds: loaded, loaded without smoothing, parsed, and loaded with a file map. `tests/test_ldraw.mojo` compares each group, object, attribute, material group and material.
+`assets/ldraw/scene.mpd` embeds a model and a submodel. It places a brick, a mirrored brick, a plate in several colors, and the submodel. The parts in `assets/ldraw/library/` use a primitive, a high-resolution primitive, a subpart and BFC directives. `assets/ldraw/ldraw.json` has what three.js 0.188 builds: loaded, loaded without smoothing, parsed, and loaded with a file map. `tests/test_ldraw.mojo` compares each group, object, attribute, material group and material.

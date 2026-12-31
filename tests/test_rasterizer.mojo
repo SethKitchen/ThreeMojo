@@ -58,12 +58,15 @@ from render.cube_texture_store import (
     CubeTextureStore,
 )
 from lights.light import ambient_light, directional_light
+from lights.physical_layers import ibl_sheen
+from lights.dfg import dfg_lookup, environment_brdf
 from lights.lighting import (
+    DIELECTRIC_F0,
+    multi_bounce_occlusion,
     ROUGHNESS_FLOOR,
     Lighting,
     floored_roughness,
     specular_occlusion,
-    environment_brdf,
 )
 from lights.shadow import ShadowMap
 from core.fog import LINEAR_FOG, FogKind, FogView, exp2_fog, linear_fog
@@ -4450,18 +4453,27 @@ def test_a_corner_is_a_rough_dielectric_with_no_map_unless_asked() raises:
     assert_equal(corner.bump_scale, Float32(1))
 
 
+def _lobe_head_on(f0: Float32) -> Float32:
+    """Return what a fully rough lobe sends straight back of a light head
+    on: a quarter of its reflectance, and what bounces more than once
+    between its facets."""
+    var fab = dfg_lookup(1, 1)
+    return 0.25 * f0 * (1 + f0 * (1 / (fab.x + fab.y) - 1))
+
+
 def test_a_standard_surface_scatters_like_lambert_plus_a_lobe() raises:
-    # A white dielectric under one white light head on scatters one, and
-    # its lobe adds a quarter of four percent on top.
+    # A white dielectric under one white light head on scatters all but
+    # the four percent it reflects, and its lobe adds a quarter of that.
     var lighting = lit_along_z_from(400)
     var chalk = physical_pixel(physical_quad(), lighting)
-    assert_almost_equal(chalk.r, Float32(1.01), atol=1e-3)
+    var white = 0.96 + _lobe_head_on(0.04)
+    assert_almost_equal(chalk.r, white, atol=1e-3)
     assert_equal(chalk.a, Float32(1))
     # A red metal scatters nothing and reflects a quarter of red.
     var metal = physical_pixel(
         physical_quad(metalness=1, color=FloatColor(1, 0, 0)), lighting
     )
-    assert_almost_equal(metal.r, Float32(0.25), atol=1e-3)
+    assert_almost_equal(metal.r, _lobe_head_on(1), atol=1e-3)
     assert_almost_equal(metal.g, Float32(0), atol=1e-3)
     # A smoother metal is brighter at the center of its lobe.
     var polished = physical_pixel(
@@ -4480,8 +4492,8 @@ def test_a_standard_surface_scatters_like_lambert_plus_a_lobe() raises:
     var glowing = physical_pixel(
         physical_quad(glow=FloatColor(0.5, 0.0, 0.0)), lighting
     )
-    assert_almost_equal(glowing.r, Float32(1.51), atol=1e-3)
-    assert_almost_equal(glowing.g, Float32(1.01), atol=1e-3)
+    assert_almost_equal(glowing.r, 0.5 + white, atol=1e-3)
+    assert_almost_equal(glowing.g, white, atol=1e-3)
     # A physical material is lit; the two kinds are the same shader with
     # the physical one's extra terms at their defaults.
     var physical = physical_pixel(physical_quad(kind=PHYSICAL), lighting)
@@ -4509,7 +4521,7 @@ def test_a_map_multiplies_the_base_color_before_the_lobe_is_tinted() raises:
     var dielectric = physical_pixel(
         physical_quad(metalness=1, metalness_map=no_blue), lighting, textures
     )
-    assert_almost_equal(dielectric.r, Float32(1.01), atol=1e-3)
+    assert_almost_equal(dielectric.r, 0.96 + _lobe_head_on(0.04), atol=1e-3)
     var no_green = textures.add(a_data_texel(255, 0, 255))
     var smooth = physical_pixel(
         physical_quad(
@@ -4531,7 +4543,7 @@ def test_a_map_multiplies_the_base_color_before_the_lobe_is_tinted() raises:
         textures,
         mode=SHADE_LIT,
     )
-    assert_almost_equal(ignored.r, Float32(0.25), atol=1e-3)
+    assert_almost_equal(ignored.r, _lobe_head_on(1), atol=1e-3)
 
 
 def test_a_physical_surface_reflects_its_environment_by_its_roughness() raises:
@@ -5626,18 +5638,41 @@ def test_the_baked_maps_read_the_second_coordinates() raises:
     assert_equal(banded.r, gray.r)
 
 
+def _white_reflectance() -> Float32:
+    """Return what a fully rough dielectric reflects head on of a uniform
+    light, with every bounce: three.js's `computeMultiscattering`."""
+    var fab = dfg_lookup(1, 1)
+    var single = environment_brdf(fab, DIELECTRIC_F0, 1).x
+    var ems = 1 - fab.x - fab.y
+    var average = Float32(0.04 + 0.96 * 0.047619)
+    return single + single * average / (1 - ems * average) * ems
+
+
 def test_a_physical_surface_occludes_its_indirect_light() raises:
     var textures = TextureStore()
     var gray = textures.add(a_data_texel(128, 128, 128))
     var white = textures.add(a_data_texel(255, 255, 255))
-    # A white dielectric under the ambient light alone scatters a half.
+    # A white dielectric under the ambient light alone sends back all of a
+    # half: what it does not scatter, it reflects.
     var bare = physical_pixel(baked_quad(kind=STANDARD), filled(), textures)
     assert_almost_equal(bare.r, Float32(0.5), atol=1e-4)
     var dimmed = physical_pixel(
         baked_quad(kind=STANDARD, ao_map=gray), filled(), textures
     )
-    assert_almost_equal(dimmed.r, 0.5 * HALF_GRAY, atol=1e-4)
-    # A light map joins the ambient light before the ao map dims both.
+    # The scattered part is dimmed by the occlusion of its color, and the
+    # reflected part by the specular occlusion.
+    var shared = _white_reflectance()
+    var scattered = multi_bounce_occlusion(HALF_GRAY, Vector3(1, 1, 1)).x
+    var mirrored = multi_bounce_occlusion(
+        specular_occlusion(1, HALF_GRAY, 1), DIELECTRIC_F0
+    ).x
+    assert_almost_equal(
+        dimmed.r,
+        0.5 * ((1 - shared) * scattered + shared * mirrored),
+        atol=1e-4,
+    )
+    # A light map joins the light that scatters before the ao map dims it,
+    # and is not reflected.
     var baked = physical_pixel(
         baked_quad(
             kind=PHYSICAL,
@@ -5648,9 +5683,14 @@ def test_a_physical_surface_occludes_its_indirect_light() raises:
         filled(),
         textures,
     )
-    assert_almost_equal(baked.r, 1.5 * HALF_GRAY, atol=1e-4)
+    assert_almost_equal(
+        baked.r,
+        1.5 * (1 - shared) * scattered + 0.5 * shared * mirrored,
+        atol=1e-4,
+    )
     # A mirror's reflection is dimmed by the specular occlusion, which
-    # keeps more of it than the gray alone would.
+    # keeps more of it than the gray alone would, and by the light that
+    # bounces from the occluder.
     var mirror = physical_pixel(
         baked_quad(
             kind=STANDARD, roughness=0, metalness=1, env=CubeTextureId(0)
@@ -5669,6 +5709,7 @@ def test_a_physical_surface_occludes_its_indirect_light() raises:
     )
     var kept = specular_occlusion(1, HALF_GRAY, floored_roughness(0))
     assert_true(kept > HALF_GRAY)
+    kept = multi_bounce_occlusion(kept, Vector3(1, 1, 1)).x
     assert_almost_equal(occluded.g, mirror.g * kept, atol=1e-2)
 
 
@@ -6147,9 +6188,7 @@ def glass_pixel(
 def glass_reflectance() -> Vector3:
     """Return what a white dielectric at roughness 0.5 reflects head on
     from an environment, three.js's `EnvironmentBRDF`."""
-    return environment_brdf(
-        1, Vector3(0.04, 0.04, 0.04), 1, floored_roughness(0.5)
-    )
+    return environment_brdf(dfg_lookup(1, 0.5), Vector3(0.04, 0.04, 0.04), 1)
 
 
 def test_a_corner_holds_no_volume_unless_asked() raises:
@@ -6482,8 +6521,10 @@ def test_a_sheen_dims_what_is_under_it_and_adds_its_own_lobe() raises:
     var cloth = physical_pixel(
         with_layers(physical_quad(kind=PHYSICAL), layers), lighting
     )
-    # Green has no sheen: only the albedo scaling reaches it.
-    assert_almost_equal(cloth.g, chalk.g * 0.843, atol=1e-4)
+    # Green has no sheen: only what the sheen leaves reaches it, by the
+    # larger of what it takes toward the eye and toward the light.
+    var taken = max(ibl_sheen(1, 0.5), ibl_sheen(sqrt(Float32(0.5)), 0.5))
+    assert_almost_equal(cloth.g, chalk.g * (1 - taken), atol=1e-4)
     # Red has both, so it is brighter than green.
     assert_true(cloth.r > cloth.g, "the sheen added no light")
     # The same under lit shading and on four workers.
@@ -6748,9 +6789,15 @@ def test_layer_factors_carry_the_specular_and_coat_maps() raises:
     assert_equal(plain.specular_color.x, Float32(1))
     assert_equal(plain.clearcoat_normal_scale.y, Float32(1))
     assert_false(plain.is_specular_mapped())
-    for field in range(7):
+    for field in range(10):
         var other = LayerFactors()
-        if field == 0:
+        if field == 7:
+            other.diffuse_roughness = 0.5
+        elif field == 8:
+            other.retroreflectivity = 0.5
+        elif field == 9:
+            other.diffuse_roughness_map = TextureId(0)
+        elif field == 0:
             other.specular_color = Vector3(1, 0.5, 1)
         elif field == 1:
             other.clearcoat_normal_scale = Vector2(1, -1)
@@ -6787,9 +6834,17 @@ def test_specular_and_coat_factors_no_material_can_hold_are_refused() raises:
     var tall = LayerFactors()
     tall.clearcoat_normal_scale = Vector2(1, nan32)
     cases.append(tall)
-    for field in range(5):
+    var chalk = LayerFactors()
+    chalk.diffuse_roughness = 1.5
+    cases.append(chalk)
+    var sign = LayerFactors()
+    sign.retroreflectivity = nan32
+    cases.append(sign)
+    for field in range(6):
         var mapped = LayerFactors()
-        if field == 0:
+        if field == 5:
+            mapped.diffuse_roughness_map = TextureId(-2)
+        elif field == 0:
             mapped.specular_intensity_map = TextureId(-2)
         elif field == 1:
             mapped.specular_color_map = TextureId(-2)
@@ -6804,7 +6859,7 @@ def test_specular_and_coat_factors_no_material_can_hold_are_refused() raises:
         with assert_raises():
             cases[index].check()
     with assert_raises(contains="specular or clearcoat map id"):
-        cases[len(cases) - 1].check()
+        cases[len(cases) - 2].check()
     # A standard triangle names none of them.
     var coat = LayerFactors()
     coat.clearcoat_map = TextureId(0)
@@ -7187,6 +7242,7 @@ def test_a_curved_surface_is_rougher_by_its_curve() raises:
     # alike; a flat surface keeps them apart, and a curved 0.5 stays
     # below one.
     var lighting = lit_obliquely()
+    var apart = Float32(0)
     for pixel in range(3):
         var rough = physical_pixel(bent_quad(1, True), lighting, x=pixel + 2)
         var nearly = physical_pixel(
@@ -7195,7 +7251,9 @@ def test_a_curved_surface_is_rougher_by_its_curve() raises:
         assert_equal(nearly.r, rough.r)
         assert_equal(nearly.g, rough.g)
         var half = physical_pixel(bent_quad(0.5, True), lighting, x=pixel + 2)
-        assert_true(abs(half.r - rough.r) > 1e-4, "a curve reached one")
+        apart = max(apart, abs(half.r - rough.r))
+    # The two lobes cross at one angle, so the furthest pixel counts.
+    assert_true(apart > 1e-3, "a curve reached one")
     var flat_rough = physical_pixel(bent_quad(1, False), lighting)
     var flat_nearly = physical_pixel(bent_quad(0.95, False), lighting)
     assert_true(

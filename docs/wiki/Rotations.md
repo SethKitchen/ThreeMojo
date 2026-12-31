@@ -99,6 +99,16 @@ node.look_at(Vector3(4, 6, 3))
 
 three.js lets a program change `Object3D.DEFAULT_UP` for every object made after the change. A Mojo module has no mutable global, so `DEFAULT_UP` is fixed. Set `up` on each node instead.
 
+A node turns and scales about its own origin. Set `pivot` to turn and scale it about another point, three.js's `Object3D.pivot`. The point is in the node's own frame. The node's matrix takes it to `position + pivot`. The default is `None`.
+
+```mojo
+var door = Object3D()
+door.pivot = Vector3(-0.5, 0, 0)   # the hinge, on the door's left edge
+door.rotate_y(Angle(90.0, DEGREE))
+```
+
+`apply_matrix4`, `set_from_matrix` and `Scene.attach` keep the pivot, and set the position so that the matrix stays the same. The scene JSON holds the pivot. glTF and USDZ files do too: see [Exporters](Exporters).
+
 Both `look_at` methods require finite positions. They use the shared `Matrix4.look_at` basis, so a finite nonzero `up` works at any size. A target at the node's own position uses a +z basis direction. With the default `up`, this gives the identity rotation. A target straight along `up` moves the line of sight off `up` by 0.0001 first.
 
 ## Example

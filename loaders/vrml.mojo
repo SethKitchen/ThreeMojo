@@ -30,20 +30,20 @@ read and not built, as in three.js. A field three.js does not read is
 skipped. A `DEF` name names what the node builds: a node, a material, a
 texture or a geometry. A `USE` of a group or a shape is a copy of it, and
 a `USE` of an appearance is a copy of its material, as three.js clones
-them. A `USE` of anything else is the same thing.
+them. A `USE` of an image or pixel texture is a copy of the texture, so
+each appearance has its own texture transform. A `USE` of anything else is
+the same thing.
 
 **What three.js does that this keeps.** A field's values are grouped by
 kind, so `children [ USE A Shape { } ]` adds the shape first. A shape
 that has no appearance is drawn in black by a `BASIC` material named
 `__DEFAULT`. A shape that uses an appearance copies its material as
-the first shape left it, with that shape's side and vertex colors. A
-`texture` field that holds a `USE` is not read. A texture transform
-with no `scale` gives a repeat of zero. The background's group has the
-lowest render order. The primitives are three.js's `BoxGeometry`,
+the first shape left it, with that shape's side and vertex colors. The
+background's group has the lowest render order. The primitives are three.js's `BoxGeometry`,
 `ConeGeometry`, `CylinderGeometry` and `SphereGeometry`, with the
-segments `VRMLLoader` gives them. A `PixelTexture` of one or three components has
-an alpha of one, not 255, as three.js stores it. An elevation grid puts
-its rows along x and its columns along z.
+segments `VRMLLoader` gives them, turned so that a texture's seam is at the
+back. A `PixelTexture` of one or three components has
+an alpha of one, not 255, as three.js stores it.
 
 **Where this port differs.** three.js reads a missing number as `NaN`
 and builds a geometry of it; this refuses a geometry with a `NaN` in
@@ -53,9 +53,7 @@ points than heights is refused before it is built, and so is a
 such as a `coord` that holds no node, is refused where three.js throws
 a `TypeError` or reads nonsense, and so is a `USE` of a name that no
 `DEF` gives, and a node that uses itself. A cross section of odd length
-and a spine that is not whole points are refused. A texture transform
-with no `rotation` turns by zero; three.js sets a `Vector2` as the
-rotation. A `PixelTexture`'s rows are stored from the top,
+and a spine that is not whole points are refused. A `PixelTexture`'s rows are stored from the top,
 reversed, so that it samples as three.js's `DataTexture` samples.
 three.js loads an `ImageTexture` later; this decodes the file at once
 when it is there, and keeps no image when it is not. A `PointSet`
@@ -423,10 +421,10 @@ struct _TextureTransform(Copyable, Movable):
     var translation: Vector2
 
     def __init__(out self):
-        """Hold three.js's zero vectors."""
+        """Hold the values of a node with no fields: no change."""
         self.center = Vector2(0, 0)
         self.rotation = 0
-        self.scale = Vector2(0, 0)
+        self.scale = Vector2(1, 1)
         self.translation = Vector2(0, 0)
 
 
@@ -527,6 +525,11 @@ def _is_geometry(name: String) -> Bool:
         or name == "ElevationGrid"
         or name == "Extrusion"
     )
+
+
+def _is_texture(name: String) -> Bool:
+    """Return True for a node that builds a texture."""
+    return name == "ImageTexture" or name == "PixelTexture"
 
 
 def _is_property(name: String) -> Bool:
@@ -748,8 +751,8 @@ struct _Builder(Movable):
     def resolve(
         mut self, name: String, mut scene: Scene, mut assets: Assets
     ) raises -> Tuple[Int, Int]:
-        """Return a copy of a group or a shape, or of an appearance's
-        material, or else the build itself, three.js's `resolveUSE`."""
+        """Return a copy of a group, a shape, an appearance's material or a
+        texture, or else the build itself, three.js's `resolveUSE`."""
         var found = self.defs.get(name)
         if not Bool(found):
             raise Error("VRML: USE of `" + name + "`, which no DEF names")
@@ -763,7 +766,23 @@ struct _Builder(Movable):
             copy.id = MaterialId(-1)
             self.model.materials.append(copy^)
             return (node, len(self.model.materials) - 1)
+        var image = _is_texture(kind) and result >= 0
+        if image:
+            return (node, self.copy_texture(result, assets))
         return (node, result)
+
+    def copy_texture(mut self, texture: Int, mut assets: Assets) raises -> Int:
+        """Copy a texture, three.js's `Texture.clone`. The copy holds no
+        pending type: only the first appearance reads it."""
+        var record = self.model.textures[texture].copy()
+        record.pending_type = 0
+        if record.id != NO_TEXTURE:
+            var image = Texture(
+                copy=assets.textures.get(record.id), share_data=True
+            )
+            record.id = assets.textures.add(image^)
+        self.model.textures.append(record^)
+        return len(self.model.textures) - 1
 
     def clone(mut self, object: Int, mut scene: Scene) raises -> Int:
         """Copy an object and each object under it, with what each draws,
@@ -964,18 +983,25 @@ struct _Builder(Movable):
         if Bool(ground_color):
             var colors = ground_color.value().copy()
             if len(colors) > 0:
-                if len(colors) <= 3:
-                    raise Error("VRML: a ground needs two colors or more")
-                if not Bool(ground_angle):
-                    raise Error("VRML: a ground needs groundAngle")
+                if len(colors) < 3:
+                    raise Error("VRML: field `groundColor` needs 3 numbers")
                 var sphere = sphere_data(
                     radius, 32, 16, 0, 2 * pi, 0.5 * pi, 1.5 * pi
                 )
                 var material = VrmlMaterial(BASIC, FloatColor(1, 1, 1, 1))
-                material.vertex_colors = True
-                var painted = paint_faces(
-                    sphere, radius, ground_angle.value(), colors, False
-                )
+                var painted = List[Float64]()
+                if len(colors) > 3:
+                    if not Bool(ground_angle):
+                        raise Error(
+                            "VRML: a ground of more than one color needs"
+                            " groundAngle"
+                        )
+                    painted = paint_faces(
+                        sphere, radius, ground_angle.value(), colors, False
+                    )
+                    material.vertex_colors = True
+                else:
+                    material.color = _linear(colors[0], colors[1], colors[2])
                 self.sphere_mesh(
                     sphere, painted, material^, group, scene, assets
                 )
@@ -1144,13 +1170,13 @@ struct _Builder(Movable):
             elif field.name == "texture":
                 if _is_null(field):
                     continue
-                var value = _first(field)
-                if value.kind != VRML_NODE_VALUE:
-                    continue
-                ref kind = self.model.tree.nodes[value.node].name
-                var image = kind == "ImageTexture" or kind == "PixelTexture"
+                # A `MovieTexture` and a texture with no image build nothing.
+                # The material keeps the map that it has.
+                var built = self.get(_first(field), scene, assets)
+                ref kind = self.model.tree.nodes[built[0]].name
+                var image = _is_texture(kind) and built[1] >= 0
                 if image:
-                    look.map = self.get(value, scene, assets)[1]
+                    look.map = built[1]
             elif field.name == "textureTransform":
                 if _is_null(field):
                     continue
@@ -1172,8 +1198,13 @@ struct _Builder(Movable):
             self.model.textures[look.map].pending_type = 0
             if transform >= 0:
                 var data = self.transforms[transform].copy()
-                self.model.textures[look.map].center = data.center
-                self.model.textures[look.map].rotation = data.rotation
+                # VRML moves, turns and scales a texture coordinate in the
+                # order opposite to `Texture`'s matrix.
+                self.model.textures[look.map].center = Vector2(
+                    -(data.center.x + data.translation.x),
+                    -(data.center.y + data.translation.y),
+                )
+                self.model.textures[look.map].rotation = -data.rotation
                 self.model.textures[look.map].repeat = data.scale
                 self.model.textures[look.map].offset = data.translation
         look.name = name if name.byte_length() > 0 else look.name
@@ -1525,11 +1556,9 @@ struct _Builder(Movable):
             POSITION, _attribute(to_non_indexed(segments, coord, 3), 3)
         )
         if Bool(color):
-            if not Bool(color_index):
-                raise Error(
-                    "VRML: an IndexedLineSet with colors and no colorIndex"
-                )
-            var picks = color_index.take()
+            # No `colorIndex` is an empty one: a color for each point, or for
+            # each line.
+            var picks = color_index^.or_else(List[Float64]())
             var colors: List[Float64]
             if color_per_vertex:
                 if len(picks) > 0:
@@ -1700,8 +1729,8 @@ struct _Builder(Movable):
         """Build an `Extrusion`, three.js's `buildExtrusionNode`."""
         var cross_section: List[Float64] = [1, 1, 1, -1, -1, -1, -1, 1, 1, 1]
         var spine: List[Float64] = [0, 0, 0, 0, 1, 0]
-        var scale: Optional[List[Float64]] = None
-        var orientation: Optional[List[Float64]] = None
+        var scale: List[Float64] = [1, 1]
+        var orientation: List[Float64] = [0, 0, 1, 0]
         var begin_cap = True
         var ccw = True
         var crease = Float64(0)
@@ -1731,14 +1760,7 @@ struct _Builder(Movable):
         if len(spine) % 3 != 0:
             raise Error("VRML: a spine that is not whole points")
         var vertices = extrusion_points(
-            cross_section,
-            spine,
-            scale.value().copy() if Bool(scale) else List[Float64](),
-            Bool(scale),
-            orientation.value().copy() if Bool(orientation) else List[
-                Float64
-            ](),
-            Bool(orientation),
+            cross_section, spine, scale, orientation
         )
         var indices = extrusion_indices(
             cross_section, len(spine) // 3, begin_cap, end_cap, ccw
@@ -1787,11 +1809,13 @@ struct _Builder(Movable):
         if name == "Box":
             surface = box_data(size[0], size[1], size[2])
         elif name == "Cone":
-            surface = cylinder_data(0, radius, height, 16, open_ended)
+            surface = cylinder_data(0, radius, height, 16, open_ended, pi / 2)
+            surface.turn_quarter()
         elif name == "Cylinder":
-            surface = cylinder_data(radius, radius, height, 16, False)
+            surface = cylinder_data(radius, radius, height, 16, False, pi / 2)
+            surface.turn_quarter()
         else:
-            surface = sphere_data(radius, 16, 16)
+            surface = sphere_data(radius, 16, 16, -pi / 2)
         return VrmlGeometry(
             assets.geometries.add(_surface(surface, List[Float64]())), VRML_MESH
         )
@@ -1950,8 +1974,8 @@ def vrml_scene(
             builder.model.title = builder.titles[result]
             builder.model.info = builder.infos[result].copy()
     var model = builder^.result()
-    # A texture's transform is its last appearance's, as three.js's
-    # appearances share the texture.
+    # A texture that a `USE` of an appearance shares has the transform of
+    # that appearance.
     for texture in model.textures:
         if texture.id != NO_TEXTURE:
             ref image = assets.textures.textures[texture.id.value]

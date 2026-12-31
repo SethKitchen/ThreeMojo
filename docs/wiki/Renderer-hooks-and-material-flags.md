@@ -128,6 +128,14 @@ renderer.set_tone_mapping(CUSTOM_TONE_MAPPING)
 
 With no program, the curve returns the light as it is, as three.js's default `CustomToneMapping` does. The exposure is not applied. `curve_program(assets)` returns the program's floats for a caller that resolves a target itself. `GpuRenderer.draw` takes the id as `custom_tone_mapping`.
 
+## Output dithering
+
+Set `renderer.dithering = True` to add noise of up to half a byte to the finished image. The noise hides the bands of a smooth gradient. This is `WebGPURenderer.dithering` of three.js r188. It is off by default.
+
+The noise is added to the encoded color, after the tone mapping curve and the output color space. It also applies to the background and to the image of an `EffectComposer`. A pixel that holds data keeps its bytes. `renderer.output_encoding()` carries the setting for a caller that resolves a target itself. `GpuRenderer.draw` takes it as `dithering`.
+
+A material's own `dithering` is another flag. See the table below.
+
 ## Material flags
 
 | Field | three.js | Default | Effect |

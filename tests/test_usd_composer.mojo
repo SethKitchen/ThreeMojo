@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Tests for `loaders.usd_composer`: layers composed as three.js r186's
+"""Tests for `loaders.usd_composer`: layers composed as three.js r188's
 `USDComposer` composes them, one rule and one quirk at a time.
 `tests/test_usd.mojo` compares whole files with three.js."""
 
@@ -18,7 +18,6 @@ from loaders.usd_composer import (
     UsdAssets,
     UsdModel,
     compose_usd,
-    decodes_signed_normal,
     moved,
     reference_matches,
     resolve_url,
@@ -863,12 +862,12 @@ def test_surface_values() raises:
         + "}\n"
     )
     var full = out.material("Full")
-    assert_equal(full.color.r, 128)
-    assert_equal(full.emissive.b, 77)
+    assert_equal(full.color.r, 188)
+    assert_equal(full.emissive.b, 149)
     _near(full.roughness, 0.25)
     _near(full.metalness, 0.75)
     _near(full.ior, 1.3)
-    assert_equal(full.specular_color.r, 51)
+    assert_equal(full.specular_color.r, 124)
     _near(full.clearcoat, 0.5)
     _near(full.clearcoat_roughness, 0.1)
     _near(full.opacity, 0.5)
@@ -1079,22 +1078,24 @@ def test_texture_maps() raises:
     _near(color.repeat.y, 3)
     _near(color.offset.x, 0.25)
     _near(color.rotation.value, 0.7853982)
-    # The texture's scale is the color, sRGB.
-    assert_equal(a.color.r, 128)
+    # The texture's scale is the color, linear.
+    assert_equal(a.color.r, 188)
     ref emissive = out.store.textures.get(a.emissive_map)
     assert_true(emissive.wrap_s == REPEAT)
     assert_true(emissive.wrap_t == REPEAT)
     assert_equal(emissive.channel.value, 0)
     assert_equal(a.emissive.r, 255)
-    _near(a.normal_scale.x, 2)
-    _near(a.normal_scale.y, 3)
+    _near(a.normal_scale.x, 1)
+    _near(a.normal_scale.y, 1.5)
     ref normal = out.store.textures.get(a.normal_map)
     _near(normal.repeat.x, 1)
     _near(normal.rotation.value, 0)
-    assert_true(a.ao_map == NO_TEXTURE)
+    # A file that is nowhere is a texture with no image.
+    assert_true(a.ao_map != NO_TEXTURE)
     _near(a.metalness, 1)
-    _near(a.roughness, 1)
-    assert_equal(a.specular_color.r, 64)
+    # Its second surface, with no roughness, sets it back to the default.
+    _near(a.roughness, 0.5)
+    assert_equal(a.specular_color.r, 137)
     _near(a.alpha_test, 0.5)
     assert_false(a.transparent)
     var b = out.material("B")
@@ -1104,11 +1105,11 @@ def test_texture_maps() raises:
     assert_true(isnan(Float64(b.normal_scale.y)))
     assert_true(b.transparent)
     var c = out.material("C")
-    _near(c.normal_scale.x, 2)
+    _near(c.normal_scale.x, 1)
     assert_true(isnan(Float64(c.normal_scale.y)))
     # An emissive map's scale of three numbers is the emissive color. A
     # specular map's of two is not a color, and leaves it alone.
-    assert_equal(c.emissive.r, 128)
+    assert_equal(c.emissive.r, 188)
     assert_true(c.specular_color_map != NO_TEXTURE)
     assert_equal(c.specular_color.r, 255)
     assert_true(c.ao_map == NO_TEXTURE)
@@ -1207,7 +1208,7 @@ def _bumps(extra: String) raises -> Material:
 
 def test_a_normal_map_of_usd_has_half_its_scale() raises:
     # USD's normal is the texel times the scale, plus the bias. The usual
-    # pair for bytes is a normal scale of one. three.js r186 reads two.
+    # pair for bytes is a normal scale of one.
     var usual = _bumps(
         "            float4 inputs:scale = (2, 2, 2, 1)\n"
         + "            float4 inputs:bias = (-1, -1, -1, 0)\n"
@@ -1221,45 +1222,20 @@ def test_a_normal_map_of_usd_has_half_its_scale() raises:
     )
     _near(soft.normal_scale.x, 0.25)
     _near(soft.normal_scale.y, 1.5)
-    # No bias, and a bias that is not half the scale: the scale itself, as
-    # in three.js.
+    # The bias has no part in it, as in three.js.
     var bare = _bumps("            float4 inputs:scale = (2, 2, 2, 1)\n")
-    _near(bare.normal_scale.x, 2)
-    _near(bare.normal_scale.y, 2)
+    _near(bare.normal_scale.x, 1)
+    _near(bare.normal_scale.y, 1)
     var odd = _bumps(
         "            float4 inputs:scale = (2, 2, 2, 1)\n"
         + "            float4 inputs:bias = (-1, 0, -1, 0)\n"
     )
-    _near(odd.normal_scale.x, 2)
-    _near(odd.normal_scale.y, 2)
+    _near(odd.normal_scale.x, 1)
+    _near(odd.normal_scale.y, 1)
     # No scale: the material's own normal scale, whatever the bias is.
     var plain = _bumps("            float4 inputs:bias = (-1, -1, -1, 0)\n")
     _near(plain.normal_scale.x, 1)
     _near(plain.normal_scale.y, 1)
-
-
-def _signed(scale: List[Float64], bias: List[Float64]) -> Bool:
-    """Return `decodes_signed_normal` of a scale and a bias."""
-    return decodes_signed_normal(scale, Optional(bias.copy()))
-
-
-def test_decodes_signed_normal() raises:
-    var scale: List[Float64] = [2, 2, 2, 1]
-    assert_true(_signed(scale, [-1, -1, -1, 0]))
-    assert_false(decodes_signed_normal(scale, None))
-    # Fewer than two numbers in either.
-    assert_false(_signed([2], [-1, -1, -1, 0]))
-    assert_false(_signed(scale, [-1]))
-    # A bias of x or of y that is not minus half the scale.
-    assert_false(_signed(scale, [0, -1]))
-    assert_false(_signed(scale, [-1, 0]))
-    # Only x and y are read, and a float's rounding is not a difference.
-    assert_true(_signed([0.2, 0.6], [-0.1, -0.3000001]))
-    assert_true(_signed([2e6, 2e6], [-1e6, -1e6 - 0.5]))
-    assert_false(_signed([2e6, 2e6], [-1e6, -1e6 - 5]))
-    # No strength is a pair too. A scale that is not a number is not.
-    assert_true(_signed([0, 0], [0, 0]))
-    assert_false(_signed([nan[DType.float64](), 2], [-1, -1]))
 
 
 def _one_texture(
@@ -1315,9 +1291,10 @@ def test_finding_textures() raises:
     assert_equal(out.model.missing_textures[0], "assets/none.png")
     out = _one_texture("usd/geo.usda", none, "assets/")
     assert_false(out.model.textures[0].loaded)
-    # With no folder a file that is nowhere is no texture.
+    # With no folder a file that is nowhere is a texture with no image.
     out = _one_texture("brick.png", none)
-    assert_true(out.material("M").map == NO_TEXTURE)
+    assert_true(out.material("M").map != NO_TEXTURE)
+    assert_false(out.model.textures[0].loaded)
     # A file of no name is no texture.
     out = _one_texture("", assets)
     assert_true(out.material("M").map == NO_TEXTURE)
@@ -1501,7 +1478,7 @@ def test_display_colors() raises:
         + "}\n"
     )
     var tint = out.material("Tint")
-    assert_equal(tint.color.r, 51)
+    assert_equal(tint.color.r, 124)
     _near(tint.opacity, 0.5)
     assert_true(tint.transparent)
     assert_equal(out.material("Short").color.r, 255)

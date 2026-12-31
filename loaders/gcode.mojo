@@ -10,12 +10,13 @@ as three.js's `parse` reads them, and `gcode_scene` adds three.js's
 objects to a scene.
 
 **What is read.** A `;` and the rest of its line is a comment. A line is
-cut at each space: the first word is the command, and each other word is
+cut at white space: the first word is the command, and each other word is
 a letter and a number. These commands are read:
 
 - `G0` and `G1` move to the `X`, `Y` and `Z` they give. A move that
   raises `E` extrudes; the others are travel.
-- `G90` and `G91` set absolute and relative positions.
+- `G90` and `G91` set absolute and relative positions, of `E` too.
+- `M82` and `M83` set absolute and relative positions of `E` alone.
 - `G92` sets the position without a move.
 
 Other commands, and `G2` and `G3` arcs, are stepped over, as three.js
@@ -26,10 +27,8 @@ A word with no number gives NaN, as it does in three.js.
 layer keeps its extruded segments and its travel segments apart.
 
 **Where three.js's quirks are kept.** A command is compared with its
-case raised but with any carriage return kept, so `G1\\r` is not a move.
-Each move starts a new state, so `G91` holds for the next move only. A
-comment needs a character after its `;`, so a lone `;` is kept in its
-word.
+case raised. A comment needs a character after its `;`, so a lone `;` is
+kept in its word.
 
 **The objects.** `gcode_scene` adds a node named `gcode`, turned a
 quarter turn back about x so that z is up. Under it go line segments
@@ -45,6 +44,7 @@ from core.geometry_store import GeometryId
 from core.object3d import NO_PARENT, NodeId, Object3D
 from core.scene import Scene
 from loaders.js_number import js_parse_float
+from loaders.js_text import split_fields
 from materials.material import BASIC, Material, MaterialId
 from math.vector3 import Vector3
 from objects.line import SEGMENTS, Line
@@ -85,6 +85,9 @@ struct _State(Copyable, Movable):
     var e: Float64
     var f: Float64
     var relative: Bool
+    # Whether `E` is relative: `M82` and `M83` set it alone, and `G90` and
+    # `G91` set it with the positions.
+    var relative_extrusion: Bool
 
 
 def _is_terminator(bytes: Span[UInt8, _], at: Int) -> Bool:
@@ -138,19 +141,19 @@ def _uncommented(text: String) -> String:
     return String(unsafe_from_utf8=kept)
 
 
-def _absolute(state: _State, current: Float64, given: Float64) -> Float64:
+def _absolute(relative: Bool, current: Float64, given: Float64) -> Float64:
     """Return three.js's `absolute`: the given value, or the current one
-    plus it when the positions are relative.
+    plus it when the values are relative.
 
     Args:
-        state: The state, for its `relative`.
+        relative: Whether the values are relative.
         current: The current value.
         given: The value the command gives.
 
     Returns:
         The new value.
     """
-    return current + given if state.relative else given
+    return current + given if relative else given
 
 
 def gcode_layers(text: String) -> List[GCodeLayer]:
@@ -163,17 +166,15 @@ def gcode_layers(text: String) -> List[GCodeLayer]:
     Returns:
         The layers, in the order they started.
     """
-    var state = _State(0, 0, 0, 0, 0, False)
+    var state = _State(0, 0, 0, 0, 0, False, False)
     var layers = List[GCodeLayer]()
     for raw in _uncommented(text).split("\n"):  # pragma: no branch
-        var tokens = String(raw).split(" ")
-        var command = String(tokens[0]).upper()
+        var tokens = split_fields(String(raw))
+        var command = tokens[0].upper() if len(tokens) > 0 else String()
         var has = List[Bool](length=5, fill=False)
         var given = List[Float64](length=5, fill=0)
         for t in range(1, len(tokens)):
-            var token = String(tokens[t])
-            if token.byte_length() == 0:
-                continue
+            var token = tokens[t]
             # Only an ASCII letter lowers to one of the five keys.
             var key = Int(token.as_bytes()[0]) | 32
             var slot = -1
@@ -193,10 +194,20 @@ def gcode_layers(text: String) -> List[GCodeLayer]:
             ]
             for k in range(5):  # pragma: no branch
                 if has[k]:
-                    now[k] = _absolute(state, now[k], given[k])
-            var line = _State(now[0], now[1], now[2], now[3], now[4], False)
-            var raised = line.e if state.relative else line.e - state.e
-            var extruding = raised > 0
+                    var relative = (
+                        state.relative_extrusion if k == 3 else state.relative
+                    )
+                    now[k] = _absolute(relative, now[k], given[k])
+            var line = _State(
+                now[0],
+                now[1],
+                now[2],
+                now[3],
+                now[4],
+                state.relative,
+                state.relative_extrusion,
+            )
+            var extruding = line.e > state.e
             if extruding:
                 var new = (
                     len(layers) == 0 or line.z != layers[len(layers) - 1].z
@@ -222,8 +233,14 @@ def gcode_layers(text: String) -> List[GCodeLayer]:
             state = line^
         elif command == "G90":
             state.relative = False
+            state.relative_extrusion = False
         elif command == "G91":
             state.relative = True
+            state.relative_extrusion = True
+        elif command == "M82":
+            state.relative_extrusion = False
+        elif command == "M83":
+            state.relative_extrusion = True
         elif command == "G92":
             if has[0]:
                 state.x = given[0]

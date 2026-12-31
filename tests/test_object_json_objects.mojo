@@ -250,6 +250,9 @@ def _scene(mut assets: Assets) raises -> Scene:
         iridescence_map=data,
         iridescence_thickness_map=data,
         dispersion=0.25,
+        diffuse_roughness=0.75,
+        diffuse_roughness_map=data,
+        retroreflectivity=0.5,
         attenuation_color=Color(250, 200, 150),
         attenuation_distance=Length(2, METER),
         thickness=Length(0.5, METER),
@@ -512,6 +515,9 @@ def test_the_newer_material_fields_round_trip() raises:
     assert_true(physical.iridescence_map != NO_TEXTURE)
     assert_true(physical.iridescence_thickness_map != NO_TEXTURE)
     assert_equal(physical.dispersion, 0.25)
+    assert_equal(physical.diffuse_roughness, 0.75)
+    assert_true(physical.diffuse_roughness_map != NO_TEXTURE)
+    assert_equal(physical.retroreflectivity, 0.5)
     assert_equal(physical.attenuation_color.hex(), Color(250, 200, 150).hex())
     assert_equal(physical.attenuation_distance.to(METER), 2)
     assert_equal(physical.thickness.to(METER), 0.5)
@@ -554,7 +560,31 @@ def test_the_newer_material_fields_round_trip() raises:
     # And a scale with no map to scale is left out.
     assert_equal(text.find("clearcoatNormalScale").or_else(-1), -1)
     assert_equal(text.find("clearcoatNormalMap").or_else(-1), -1)
-    assert_true('"iridescenceThicknessRange":[' in text)
+    # Two numbers since three.js r187. A thickness is held in meters, so it
+    # is not always a whole number of nanometers.
+    var least = text.find('"iridescenceThicknessMinimum":').value()
+    var most = text.find('"iridescenceThicknessMaximum":').value()
+    var after = text.find('"anisotropy":').value()
+    assert_true(least < most and most < after)
+    # A range, as three.js wrote before r187, and a null distance, as JSON
+    # writes an infinite one.
+    var older = _read(
+        String(text[byte=:least])
+        + '"iridescenceThicknessRange":[50,60],"attenuationDistance":null,'
+        + String(text[byte=after:])
+    )
+    ref film = older[1].materials.get(MaterialId(0))
+    assert_almost_equal(
+        film.iridescence_thickness_minimum.to(NANOMETER), 50, atol=1e-3
+    )
+    assert_almost_equal(
+        film.iridescence_thickness_maximum.to(NANOMETER), 60, atol=1e-3
+    )
+    assert_equal(film.attenuation_distance.to(METER), inf[DType.float32]())
+    # r188 writes the thicknesses as two members, not as a range.
+    assert_true('"iridescenceThicknessMinimum":' in text)
+    assert_true('"iridescenceThicknessMaximum":' in text)
+    assert_false('"iridescenceThicknessRange"' in text)
     var again = _read(text)
     assert_equal(
         again[1].materials.get(MaterialId(0)).attenuation_distance.to(METER),
@@ -841,7 +871,7 @@ def test_an_lod_round_trips_its_levels() raises:
     var cube = assets.geometries.add(_cube(1))
     var material = assets.materials.add(Material(WHITE))
     var node = scene.add(Object3D())
-    var lod = Lod(node, auto_update=False)
+    var lod = Lod(node, auto_update=False, transition=True)
     var first = scene.add(Object3D())
     scene.add_mesh(Mesh(cube, material, first))
     # A level can be any object: this one is a group.
@@ -873,6 +903,8 @@ def test_an_lod_round_trips_its_levels() raises:
     assert_equal(levels[1].hysteresis, 0.5)
     assert_false(again.lods[0].auto_update)
     assert_true(again.lods[1].auto_update)
+    assert_true(again.lods[0].transition)
+    assert_false(again.lods[1].transition)
     assert_equal(again.lods[1].levels[0].distance.to(METER), 5)
     assert_equal(
         again.get(again.lods[1].levels[0].object).parent, again.lods[1].node

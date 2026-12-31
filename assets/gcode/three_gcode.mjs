@@ -1,4 +1,4 @@
-// Reads assets/gcode/fixture.gcode with three.js 0.180's GCodeLoader, as one
+// Reads assets/gcode/fixture.gcode with three.js 0.188's GCodeLoader, as one
 // pair of objects and split into layers, into assets/gcode/gcode.json. Run it
 // where `three` is installed.
 import { readFileSync, writeFileSync } from 'node:fs';

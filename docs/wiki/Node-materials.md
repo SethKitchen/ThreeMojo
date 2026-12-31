@@ -130,7 +130,7 @@ graph.set_output(
 renderer.shadow_map_transmitted = True
 ```
 
-The map's alpha and the alpha map's green multiply the alpha. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
+The alpha map's green multiplies the alpha. The map's alpha multiplies it only for a material that uses its alpha. Such a material is transparent, or has an alpha test or alpha hash. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
 
 A surface in the shadow then gets `mix( 1, mix( color, 1, shadow ), intensity * alpha )` of the light, per channel. The color is the texel's, read with a linear filter. So an opaque red caster lets red through, and a caster with no alpha casts no shadow. An opaque black caster casts the shadow that the depths alone cast. See `lights.shadow.transmitted_shadow`.
 
@@ -182,30 +182,34 @@ var fog = assets.materials.add(
 )
 ```
 
-The material is drawn from its back faces, blended, with no depth test and no depth write, as three.js's is. `steps` is three.js's `steps`, 25 by default. Change it with `set_steps`. A step count above 4096 is refused. A fragment's ray works like this:
+The material is drawn from its back faces, blended, with no depth test and no depth write, as three.js's is. `steps` is three.js's `steps`, 25 by default. Change it with `set_steps`. A step count above 4096 is refused. A fragment's ray works as three.js r188's `VolumetricLightingModel` does:
 
-1. The ray runs from the camera to the fragment when the camera is more than twice the mesh's bounding radius from it. Otherwise the ray runs from the fragment to the camera. The radius is the geometry's bounding sphere in world space, three.js's `modelRadius`.
-2. The ray takes `steps` equal steps. The first step is `OFFSET_NODE` of a step from the start, or at the start.
-3. At each step, each point light and each spot light adds its color, times its falloff, beam, and map. Its shadow multiplies it twice. A rectangle adds the r186 volume LTC form factor times radiance, raised to the power 1.5 per channel. The form factor uses camera-space corners and the emitting side only. A directional light adds nothing.
-4. `SCATTERING_NODE` multiplies that density. In this output, `position_world()` is the position of the step. three.js hands the same position to `scatteringNode` as `positionRay`.
-5. What the ray lets through is multiplied by `exp(-density * 0.01 * step)` at each step, which is Beer's law.
+1. The ray starts where it enters the box around the geometry. When the camera is inside the box, the ray starts at the camera. The ray ends at the fragment, or at the [opaque scene](#opaque-scene-depth).
+2. The length of a step is the diagonal of the box, in world space, divided by `steps`. A short ray takes fewer steps. The first step is `OFFSET_NODE` of a step from the start, or at the start. A step past the end of the ray adds nothing.
+3. At each step, each point light and each spot light adds its color, times its falloff, beam, and map. Its shadow multiplies it twice. One sample of the shadow map answers, because the steps make the shadow smooth. A `VSM_SHADOW_MAP` reads its variance. A rectangle adds the volume LTC form factor times radiance, raised to the power 1.5 per channel. The form factor uses camera-space corners and the emitting side only. A directional light adds nothing.
+4. `SCATTERING_ANISOTROPY_NODE` weighs each point light and each spot light by the Henyey-Greenstein phase function. Zero scatters alike in each direction. A value above zero scatters forward, and a value below zero scatters backward. The port holds the value from -0.99 to 0.99.
+5. The density is 0.01 per meter. `SCATTERING_NODE` multiplies it. In this output, `position_world()` is the position of the step. three.js hands the same position to `scatteringNode` as `positionRay`.
+6. The step gathers its light times its density. `SCATTERING_EMISSIVE_NODE` adds the light that the volume gives off, times 0.01 per meter. It reads the position of the step too.
+7. What the ray lets through is multiplied by `exp(-density * step)` at each step, which is Beer's law. The density absorbs, with light or with no light. The ray stops when less than 0.0001 gets through.
+
+The color is the light that the ray gathers, plus `EMISSIVE_NODE`. The alpha is one minus what the ray lets through, times the material's alpha. So a dense volume hides what is behind it.
+
+The light has the alpha in it already, and `premultiplied_alpha` is on. A volume with no density can thus give off light and hide nothing. A volume refuses an emissive color and an emissive map, because three.js's material has neither. The functions are in `materials.volume_node_material`.
 
 An exactly zero-width or zero-height rectangle contributes no volume light.
 Its area is zero. The shared CPU and GPU helper returns zero before evaluating
 its edges, so rounding cannot leave a spurious contribution. This correction
-uses no near-zero cutoff. Nondegenerate rectangles retain the r186 formula.
+uses no near-zero cutoff. Nondegenerate rectangles keep three.js's formula.
 
 An IES profile or projector frame shapes the beam at each ray step, as it does on a surface. An IES light with no profile uses its cone. See [Lighting addons](Lighting-addons#ies-spot-light).
-
-The surface's color is one minus what the ray lets through, plus `EMISSIVE_NODE`. Its alpha is the material's. A volume refuses an emissive color and an emissive map, because three.js's material has neither. The functions are in `materials.volume_node_material`.
 
 #### Opaque scene depth
 
 Set `scene_depth=True` in `volume_node_material`, or call
-`material.set_volume_scene_depth(True)`, to gate scattering against opaque
-scene depth. The default is `False`, which keeps the existing ungated ray.
+`material.set_volume_scene_depth(True)`, to end each ray at the opaque
+scene. The default is `False`, and each ray then reaches its fragment.
 Only a `VOLUME` material can enable this input. `DEPTH_NODE` keeps its generic
-fragment-depth contract on every material. It does not enable this gate.
+fragment-depth contract on every material. It does not enable this input.
 
 The renderer captures depth after opaque draws survive their depth, stencil,
 mask, and alpha tests. The capture excludes all volumes, all blended draws,
@@ -225,23 +229,14 @@ Standard NDC depth, reversed depth, and logarithmic depth reconstruct the
 same camera-axis distance. Perspective and orthographic cameras are supported.
 A clear pixel uses the camera's far distance.
 
-Each original ray sample at or
-before the captured distance contributes. The gate preserves step size,
-offset, and direction. It does not move the ray start to the near plane.
-Camera clipping still removes geometry outside the view.
+A ray ends at the captured distance when that is nearer than its fragment.
+The length of a step stays the same. When the captured distance is before the
+box around the geometry, the volume does not draw the fragment.
 
-The orthographic gate corrects a mixed-space comparison in r186. With near
-1 meter and far 9 meters, a sample at distance 2 is before an opaque surface
-at distance 3. r186 compares perspective sample depth 0.5625 with orthographic
-scene depth 0.25 and rejects that sample. This port compares axial distances
-and admits it.
-
-The same r186 expression also mixes depth spaces for reversed perspective
-cameras. With near 1 meter and far 9 meters, a sample at distance 3 has
-forward window depth 0.75. Reversed inversion reads that as distance 9/7,
-so r186 can admit it through an opaque surface at distance 2. This port
-rejects it. Independent projection and ordering tests cover both corrections.
-The source equations are in r186 [VolumetricLightingModel](https://github.com/mrdoob/three.js/blob/r186/src/nodes/functions/VolumetricLightingModel.js) and [ViewportDepthNode](https://github.com/mrdoob/three.js/blob/r186/src/nodes/display/ViewportDepthNode.js).
+The port compares distances along the camera's axis for each camera and each
+depth mode. three.js reads its scene depth as a perspective depth. So an
+orthographic camera or a reversed depth can end a ray at a wrong distance
+there. The independent projection tests hold this correction.
 
 Low-level rasterizer callers must pass a matching `TransmissionTarget` with
 `capture_volume_depth(opaque_target, to_screen, far)` applied before drawing
@@ -249,21 +244,18 @@ volumes. `to_screen` maps camera space to raster pixels. Missing, nonfinite,
 or wrong-sized snapshots raise an error before drawing. A reused GPU target
 uploads the new snapshot on each draw.
 
-CPU and GPU use one ray gate and one rectangle-light calculation. The
-source-bound numerical fixtures target three.js r186. They check per-step
-light and depth decisions independently. They do not establish complete
-rendered r186 parity. This port retains one minus transmittance plus
-`EMISSIVE_NODE`; r186 separately accumulates outgoing ray light and supports
-ray emission. Those differences remain outside this feature.
+CPU and GPU use one ray and one rectangle-light calculation. The numerical
+fixtures come from the equations of three.js r188. They check the light at
+each step, the light of the ray, and what the ray lets through.
 
 `tools/reference_volume_lighting.mojo` writes the fixture
-`assets/volume_lighting/r186.json` with `--write` and verifies it with
+`assets/volume_lighting/r188.json` with `--write` and verifies it with
 `--check`.
 
 
 ## Outputs
 
-A graph sets one to twenty-five outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
+A graph sets one to twenty-seven outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
 
 | Output | Type | three.js | What it replaces |
 |---|---|---|---|
@@ -292,6 +284,8 @@ A graph sets one to twenty-five outputs. Each output replaces one part of the ma
 | `THICKNESS_SCALE_NODE` | `float` | `thicknessScaleNode` | The default 10. |
 | `SCATTERING_NODE` | `float` | `scatteringNode` | Nothing. It multiplies the density at each step of a `VOLUME` surface's ray. See [Volumetric light](#volumetric-light). |
 | `OFFSET_NODE` | `float` | `offsetNode` | Nothing. It moves the start of a `VOLUME` surface's ray by a part of one step. |
+| `SCATTERING_EMISSIVE_NODE` | `vec3` | `scatteringEmissiveNode` | Nothing. It is the light that a `VOLUME` surface gives off at each step of its ray. |
+| `SCATTERING_ANISOTROPY_NODE` | `float` | `scatteringAnisotropyNode` | Nothing. It makes the light of a `VOLUME` surface scatter forward or backward. |
 
 The alpha of the finished color stays what the fragment had. An output node changes only its color.
 
@@ -406,7 +400,7 @@ Each gives one or zero per component. `select` gives `a` where the condition is 
 
 The noise is MaterialX's gradient noise, with the same hash and the same order of operations as three.js. The point is a `vec2` or a `vec3`. The fractal noise adds a zero to a `vec2`, as three.js converts it.
 
-- `perlin_noise_vec3` grades each component by one byte of each corner's hash. `mx_noise_vec4` adds the Perlin noise of one component at the point moved by (19, 73). A `vec3` point moves by (19, 73, 0).
+- `perlin_noise_vec3` grades each component by one byte of each corner's hash. `mx_noise_vec4` adds the Perlin noise of one component at the point moved by (19, 73). A `vec3` point moves by (19, 73, 29).
 - Cell noise gives one value from zero to one for each cell of whole numbers. The point is a `float` to a `vec4`.
 - Worley noise gives the squared distances to the nearest points that jitter each cell, nearest first. `MaterialXNodes` always asks for this metric, so the others are not ported.
 
@@ -614,7 +608,7 @@ The reference is three.js r180, which passes shader source to WebGL, and the [GL
 
 A custom attribute is a geometry attribute that a program reads by its name. A graph declares one with `attribute(name, type)`, and a vertex shader with `attribute` or `in`. Each corner carries 8 floats for the custom attributes, so all of them together can hold at most 8 floats.
 
-The renderer reads each attribute from the geometry for each vertex. A missing component is zero, and a missing fourth component is one. A geometry without the attribute gives zeros and one. WebGL fills a missing attribute in the same way.
+The renderer reads each attribute from the geometry for each vertex. A missing component is zero, and a missing fourth component is one. A geometry without the attribute gives zeros and one. WebGL fills a missing attribute in the same way. `attribute(name, type, default)` gives `default` for such a geometry instead.
 
 A custom attribute is carried through a cut at the near plane, as the other attributes are. A position node cannot read one: the host moves each vertex before the corners are made.
 
@@ -693,34 +687,70 @@ The program reads the target's texel at `gl_FragCoord.xy * aoPassMapScale`. With
 
 ## MaterialX
 
-`loaders.materialx` is three.js's `MaterialXLoader`. It reads a MaterialX document's materials into the store as node materials.
+`loaders.materialx` is three.js's `MaterialXLoader`, as r188 has it. It reads a MaterialX document's materials into the store as node materials.
 
 ```mojo
 var read = load_materialx("standard_surface_brass_tiled.mtlx", assets)
 var brass = read.ids[0]
 ```
 
-- A `surfacematerial` whose shader is a `standard_surface` becomes a `PHYSICAL` material. A document with no surface material makes a `BASIC` material of each `nodegraph`, with its `out` output as the color.
-- An image path is read after the document's folder and the element's `fileprefix`. An image in the `srgb_texture` color space is decoded from sRGB. Each image repeats, as three.js sets it.
+- A `surfacematerial` whose shader is a `standard_surface`, a `gltf_pbr` or an `open_pbr_surface` becomes a `PHYSICAL` material.
+- A `surface_unlit` shader becomes a `BASIC` material.
+- A `displacementshader` moves the vertices along the normal.
+- A document with no surface material makes a `BASIC` material of each `nodegraph`, with its `out` output as the color.
 - `read.names[i]` is the name of material `read.ids[i]`.
 
-A surface input that is a value sets the material's own number. An input that a graph drives becomes a node output: the color, the opacity, the roughness, the metalness, the glow or the normal. The loader refuses a graph that drives any other input, because this port has no node output for it.
+A surface input that is a value sets the material's own number. An input that a graph drives becomes a node output: the color, the opacity, the roughness, the metalness, the occlusion, the glow or the normal. The loader refuses a graph that drives any other input, because this port has no node output for it.
 
-The library is three.js's: the math, the adjustments, the mix, the channels, the ramps, the splits and the noises. It also has `place2d`, `rotate2d`, `rotate3d`, the geometry nodes, `image` and `tiledimage`. The loader differs from three.js here:
+An input that a node leaves out takes the default of the MaterialX standard library. An output with the name `outx`, `outr` and so on picks one component of any node.
 
-- `position` and `normal` in object space read the world ones. A fragment here has no object space, and for a mesh at the origin the two are the same.
-- `smoothstep`, `splitlr` and `splittb` take their inputs as the MaterialX specification names them. three.js passes them in another order.
-- `emission_color` multiplies `emission`, as the specification says. three.js reads `emissionColor`, which no document names.
-- A `gltf_pbr` surface is left as a plain physical material, as three.js leaves it.
-- `normalmap`, `heighttonormal`, `tangent`, `frame`, the unified noises and the matrix nodes are refused. The program has no tangents, no frame count and no matrices of those types.
+### Images
+
+- An image path is read after the document's folder and the element's `fileprefix`. An image in the `srgb_texture` color space is decoded from sRGB.
+- The coordinate starts at the bottom left of the image.
+- `uaddressmode` and `vaddressmode` set how an image wraps: `periodic`, `mirror`, `clamp` or `constant`. `constant` gives the node's `default` outside the image.
+- A node with no file gives its `default`.
+
+### Nodes that the document declares
+
+A document can declare a node with a `nodedef`, and implement it with a `nodegraph` or an `implementation`. The loader reads such a node as its graph, with the node's own inputs. A shader can be such a node too.
+
+### Which nodes are read
+
+The library is three.js's:
+
+- the math, the adjustments, the blends, the channels, the ramps and the splits
+- the noises, one for each component of the node's type, and `randomfloat` and `randomcolor`
+- `place2d`, `rotate2d`, `rotate3d`, `checkerboard`, `circle`, `blackbody` and `artistic_ior`
+- the geometry nodes, `facingratio`, `viewdirection` and `geompropvalue`
+- `image`, `tiledimage` and `triplanarprojection`
+- `normalmap`, `bump`, `heighttonormal`, `tangent` and `bitangent`
+- `ramp` and `ramp_gradient`
+- `transformmatrix`, `creatematrix`, `transpose`, `determinant` and `invertmatrix`
+- `transformnormal`, `transformpoint` and `transformvector` inside one space
+
+A `geompropvalue` that names an attribute gives the node's `default` for a geometry without that attribute.
+
+The loader differs from three.js here:
+
+- `position` and `normal` in object space read the world ones in a surface. A fragment here has no object space, and for a mesh at the origin the two are the same. In a displacement they read the object ones.
+- A displacement that is a vector moves along the normal only.
+- The `default` of a `geompropvalue` that names an attribute must be a value. The loader refuses a graph that drives it. It also refuses two different defaults for one attribute.
+- The tangent and the bitangent come from the texture coordinates, as in three.js for a geometry with no tangents. The loader does not read a geometry's own tangents. It refuses both in object space.
+- A transform from one space to another is refused, because a graph has no model matrix.
+- The `type`, the `interpolation` and the interval counts of a ramp must be values.
+- `frame`, the unified noises, the hexagon tiles and the `gltf_` images are refused. A Worley noise whose `style` is not zero is refused.
+- The normal of a coat is refused.
+- three.js warns about a node that it does not know, and reads it as zero. This port refuses it.
 - An extract index that is not a whole number from zero to three is refused.
 - A fractal octave count that is not a whole number from zero to 1024 is refused.
+- There is no `setNodeResolver`.
 
 ## In a file
 
 `object_to_json` writes a node material's program in the material's `nodes` field, and `read_object_json` reads it back into `assets.programs`. three.js's loaders read the other fields of the material and ignore this one.
 
-three.js writes each node of the graph with its type and its inputs. This port writes the compiled program instead: its words, its uniforms and its custom attributes. It also writes where the program keeps the id of each texture and cube that it reads. Each texture and cube goes to the file's `textures` or `images` list, and the program names it by its uuid. So the loader gives the program the ids that the textures get in its own store. A texture uniform that names no texture is written as `null`.
+three.js writes each node of the graph with its type and its inputs. This port writes the compiled program instead: its words, its uniforms and its custom attributes with their defaults. It also writes where the program keeps the id of each texture and cube that it reads. Each texture and cube goes to the file's `textures` or `images` list, and the program names it by its uuid. So the loader gives the program the ids that the textures get in its own store. A texture uniform that names no texture is written as `null`.
 
 Programs with exact integer data use `codeBits`, an array of unsigned 32-bit JSON integers. This preserves subnormal, infinity-shaped and NaN-shaped integer payloads. Float-only programs retain the `code` array. The reader accepts either form and rejects a file that supplies both. Integer constant instructions carry a checked type tag in their unused B word. This tag is separate from operand registers.
 
@@ -839,7 +869,7 @@ The shader is three.js's, with these differences:
 
 `compile` lays out each output as a list of instructions. A node is one instruction in each context it runs in. The contexts are the fragment, the pixel beside it for a derivative, and a corner for a varying. Each instruction writes one of `MAX_REGISTERS` registers of four floats. The compiler gives a register back when the last reader of its value has run.
 
-The compiler lays out each node's inputs in their order. When that needs more than `MAX_REGISTERS` registers, it tries the input that needs the most registers first, and then the oldest input first. A chain of selects, as `Break` and `Return` make, can need either.
+The compiler lays out each node's inputs in their order. When that needs more than `MAX_REGISTERS` registers, it tries the input that needs the most registers first, and then the oldest input first. A chain of selects, as `Break` and `Return` make, can need either. When all three orders need too many registers, the compiler loads each constant and each uniform again near its readers. Such a number then holds no register between them. The sky's clouds need this.
 
 The uniforms, and the constants that an instruction reads, follow the instructions, each stored once. A header holds where each output starts, the frame's time and the camera's view matrix. `Renderer.prepare_frame` copies `assets.programs` and writes the time and the view into the copy.
 
@@ -927,13 +957,12 @@ classes with an explicit error.
 | TSL function bodies | Not stored in three.js node JSON; the loader rejects them. |
 | `ModelNode`, `MaterialNode`, `PropertyNode`, `StorageBufferNode` | Rejected. Use explicit graph inputs, textures, or attributes where available. |
 | Post-processing nodes | Use the corresponding composer passes. |
-| Volume scene depth and rectangle lights | Native explicit depth capture and r186 volume LTC are supported. Serialized TSL depth expressions are not loaded. |
+| Volume scene depth and rectangle lights | Native explicit depth capture and the volume LTC are supported. Serialized TSL depth expressions are not loaded. |
 | Volume ray `receivedShadowNode` | Not supported; see the limits below. |
 
 ## What is not ported
 
 - Arbitrary TSL expressions for a volume's `depthNode`. Use the explicit [opaque scene depth](#opaque-scene-depth) input. `DEPTH_NODE` still sets fragment depth.
-- r186's separate outgoing-ray-light accumulation and `scatteringEmissiveNode`. The accepted outgoing transmittance model remains unchanged.
 - `receivedShadowNode` on a volume's ray. The shadows at each step are not shaped by the graph.
 - three.js's node JSON does not keep the name of a uniform, the update of a uniform or the type of an attribute. So `time` is a plain uniform named by its uuid. Set it with `set_uniform` before each frame.
 - The node classes of three.js that are TSL functions, and the classes that have no node here, such as `ModelNode`, `MaterialNode` and `PropertyNode`. A material that uses them cannot load.

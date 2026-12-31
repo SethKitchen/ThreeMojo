@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Tests for `objects.sky`, `objects.lensflare`, `objects.grounded_skybox`
+"""Tests for `objects.clear_sky`, `objects.lensflare`, `objects.grounded_skybox`
 and `objects.shadow_mesh`.
 
 The skybox's vertices and the shadow's matrices come from three.js 0.180
@@ -30,7 +30,7 @@ from objects.grounded_skybox import GroundedSkybox, grounded_skybox
 from objects.lensflare import Lensflare, LensflareElement, lensflare_geometry
 from objects.mesh import Mesh
 from objects.shadow_mesh import ShadowMesh, shadow_matrix, without_normals
-from objects.sky import Sky
+from objects.clear_sky import ClearSky
 from render.framebuffer import Color, FloatColor
 from render.raster_state import REVERSED_DEPTH
 from render.rect import Rect
@@ -144,11 +144,13 @@ def sky_color(direction: Triple, sun: Triple) -> Triple:
     return _pow(tex, 1.0 / (1.2 + 1.2 * sunfade))
 
 
-def sky_scene(mut assets: Assets, mut scene: Scene, sun: Vector3) raises -> Sky:
+def sky_scene(
+    mut assets: Assets, mut scene: Scene, sun: Vector3
+) raises -> ClearSky:
     """Return a sky ten meters across with the sun at `sun`."""
     var held = Object3D()
     held.set_scale(10, 10, 10)
-    var sky = Sky(assets, scene.add(held^))
+    var sky = ClearSky(assets, scene.add(held^))
     scene.add_mesh(sky.mesh)
     scene.update()
     assets.programs.get(sky.program).set_uniform("sunPosition", sun)
@@ -158,7 +160,7 @@ def sky_scene(mut assets: Assets, mut scene: Scene, sun: Vector3) raises -> Sky:
 def test_a_sky_starts_at_three_js_uniforms() raises:
     var assets = Assets()
     var scene = Scene()
-    var sky = Sky(assets, scene.add(Object3D()))
+    var sky = ClearSky(assets, scene.add(Object3D()))
     ref program = assets.programs.get(sky.program)
     assert_equal(program.uniform("turbidity")[0], 2)
     assert_equal(program.uniform("rayleigh")[0], 1)

@@ -64,7 +64,7 @@ image hits nothing. three.js draws a stochastic ray that points into the
 surface again. The sampler gives no such ray, so this port draws once.
 """
 
-from lights.lighting import environment_brdf
+from lights.dfg import dfg_lookup, environment_brdf
 from math.matrix4 import Matrix4
 from math.cross import cross_vectors
 from math.smoothstep import smoothstep
@@ -673,7 +673,9 @@ def specular_albedo(
     """
     var n_dot_v = min(max(normal.dot(view_dir), Float32(0)), Float32(1))
     var f0 = mix_delta(Float32(0.04), 1, metalness)
-    return environment_brdf(n_dot_v, Vector3(f0, f0, f0), 1, roughness)
+    return environment_brdf(
+        dfg_lookup(n_dot_v, roughness), Vector3(f0, f0, f0), 1
+    )
 
 
 def _surface_share(frame: RenderTarget, view: DepthView, slot: Int) -> Vector3:

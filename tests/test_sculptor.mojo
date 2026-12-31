@@ -37,6 +37,11 @@ from geometries.plane import plane
 from geometries.sculptor import (
     _compact_dirty_vertices,
     MIN_WORLD_SCALE,
+    MIRROR_NONE,
+    MIRROR_X,
+    MIRROR_Y,
+    MIRROR_Z,
+    MirrorAxis,
     SCULPT_BRUSH,
     SCULPT_CHANGE,
     SCULPT_CLAY,
@@ -2827,6 +2832,127 @@ def test_a_point_matches_when_every_component_matches() raises:
     assert_true(origin != Point3(1, 0, 0))
     assert_false(Point3(0, 1, 0) == origin)
     assert_false(Point3(0, 0, 1) == origin)
+
+
+def test_a_mirrored_stamp_works_both_sides() raises:
+    """Each axis with one tool, against three.js r188's `mirrorAxis`. The
+    hit is the pointer's own again after the mirrored stamp."""
+    var axes: List[MirrorAxis] = [MIRROR_X, MIRROR_Y, MIRROR_Z]
+    var tools: List[SculptTool] = [SCULPT_INFLATE, SCULPT_CLAY, SCULPT_BRUSH]
+    var expected = List[Expected]()
+    expected.append(
+        Expected(
+            786,
+            1488,
+            555561983,
+            22.65402674872894,
+            146.18678917766738,
+            20.275160686933305,
+            464.07589546182527,
+            2271.4864047352385,
+            0.5,
+            0.25,
+            0.07008910847652494,
+            -0.18380612988586248,
+            -0.09210958205676321,
+            0.9786373850971104,
+            0.375,
+            40,
+            0.0,
+            0.0,
+            0.0,
+        )
+    )
+    expected.append(
+        Expected(
+            660,
+            1246,
+            390985669,
+            201.4097915928736,
+            15.719083152853273,
+            13.281909097244352,
+            394.65019648685774,
+            1774.133846866258,
+            0.5,
+            0.25,
+            0.07878029609096915,
+            -0.1833701754588343,
+            -0.09166367061294055,
+            0.9787610281585382,
+            0.375,
+            40,
+            0.0,
+            0.0,
+            0.0,
+        )
+    )
+    expected.append(
+        Expected(
+            550,
+            1036,
+            261481313,
+            160.83436398289632,
+            90.68122071492326,
+            20.367463573751593,
+            313.3243275354385,
+            1481.3009240312313,
+            0.5,
+            0.25,
+            0.09683829808684274,
+            -0.18046763305293526,
+            -0.09135714158825259,
+            0.9793290080974296,
+            0.375,
+            40,
+            0.0,
+            0.0,
+            0.0,
+        )
+    )
+    for at in range(3):
+        var assets = Assets()
+        var scene = _scene(_bumpy(), assets, Object3D())
+        var sculptor = Sculptor(scene, assets, 0)
+        assert_true(sculptor.get_mirror_axis() == MIRROR_NONE)
+        sculptor.set_tool(tools[at])
+        sculptor.set_mirror_axis(axes[at])
+        assert_true(sculptor.get_mirror_axis() == axes[at])
+        _ = sculptor.stroke_from_ray(
+            scene, assets, _ray(0.5, 0.25, 3, 0, 0, -1), Length(0.375, METER)
+        )
+        _expect(sculptor, expected[at], 1e-5)
+
+
+def test_a_mirrored_ray_that_misses_stamps_once() raises:
+    """The plane stops at x = -0.5, and the mirrored ray is at -1.25. The
+    mesh is the one a sculptor that does not mirror gives."""
+    var meshes = List[List[Float32]]()
+    for axis in [MIRROR_NONE, MIRROR_X]:
+        var assets = Assets()
+        var moved = _bumpy()
+        moved.translate(Length(0.5, METER), Length(0, METER), Length(0, METER))
+        var scene = _scene(moved^, assets, Object3D())
+        var sculptor = Sculptor(scene, assets, 0)
+        sculptor.set_mirror_axis(axis)
+        assert_true(
+            sculptor.stroke_from_ray(
+                scene, assets, _ray(1.25, 0, 3, 0, 0, -1), Length(0.25, METER)
+            )
+        )
+        assert_true(sculptor.has_hit())
+        meshes.append(sculptor.sculpt_mesh().vertices.copy())
+    assert_equal(len(meshes[0]), len(meshes[1]))
+    for at in range(len(meshes[0])):
+        assert_equal(meshes[0][at], meshes[1][at])
+
+
+def test_an_unknown_mirror_axis_is_refused() raises:
+    var assets = Assets()
+    var scene = _scene(_bumpy(), assets, Object3D())
+    var sculptor = Sculptor(scene, assets, 0)
+    with assert_raises(contains="Unknown mirror axis"):
+        sculptor.set_mirror_axis(MirrorAxis(4))
+    assert_false(MirrorAxis(-1).is_valid())
 
 
 def main() raises:

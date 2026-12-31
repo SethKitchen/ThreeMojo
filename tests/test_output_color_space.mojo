@@ -34,8 +34,8 @@ from render.color_spaces import (
     SRGB_COLOR_SPACE,
     output_encoding,
     output_from,
+    output_noise,
 )
-from render.fragment_flags import dither_output
 from render.framebuffer import Color, FloatColor
 from render.target import RenderTarget
 from renderers.renderer import Renderer
@@ -108,7 +108,7 @@ def test_the_default_output_is_srgb_and_skips_the_matrix() raises:
     assert_true(default.identity and srgb.identity)
     assert_false(output_encoding(DISPLAY_P3_COLOR_SPACE).identity)
     var flat = output_encoding(DISPLAY_P3_COLOR_SPACE).flatten()
-    assert_equal(len(flat), 11)
+    assert_equal(len(flat), 12)
     assert_equal(flat[9], Float32(1))
     assert_equal(flat[10], Float32(0))
     # The device reads the floats back as the encoding they came from.
@@ -208,64 +208,72 @@ def test_data_is_written_as_it_is_in_any_space() raises:
         assert_equal(Int(other.b), Int(srgb.b))
 
 
-def test_the_output_noise_is_three_js_s() raises:
-    # `fract( dot( ( 171, 231 ), fragCoord ) / ( 103, 71, 97 ) ) - 0.5`,
-    # over 255, worked out in Node from r188's `dither`.
-    var places: List[Tuple[Int, Int]] = [(0, 0), (1, 0), (7, 3), (31, 20)]
-    var want: List[Vector3] = [
-        Vector3(0.00177042, 0.00129798, -0.00167778),
-        Vector3(0.00043785, -0.00102182, 0.00131393),
-        Vector3(-0.00078051, -0.00019332, 0.00022236),
-        Vector3(-0.00089473, 0.00024855, -0.00058621),
-    ]
-    for at in range(4):
-        var x = places[at][0]
-        var y = places[at][1]
-        var seen = dither_output(FloatColor(0.5, 0.5, 0.5, 1), x, y)
-        assert_almost_equal(seen.r - 0.5, want[at].x, atol=2e-6)
-        assert_almost_equal(seen.g - 0.5, want[at].y, atol=2e-6)
-        assert_almost_equal(seen.b - 0.5, want[at].z, atol=2e-6)
-        # Straight color takes twice the noise at half the alpha, as the
-        # premultiplied color takes it once.
-        seen = dither_output(FloatColor(0.5, 0.5, 0.5, 0.5), x, y)
-        assert_almost_equal(seen.r - 0.5, want[at].x * 2, atol=2e-6)
-        assert_equal(seen.a, 0.5)
-    # The premultiplied color stays at or below its alpha, and a pixel of
-    # no alpha keeps its color.
-    assert_equal(dither_output(FloatColor(1, 1, 1, 0.5), 0, 0).r, 1)
-    assert_equal(dither_output(FloatColor(0.25, 0, 0, 0), 0, 0).r, 0.25)
-
-
-def test_dithering_keeps_a_level_between_two_bytes() raises:
-    # A level of 100.4 bytes is 100 everywhere without the noise. With it,
-    # four pixels in ten are 101, so the eye sees the level.
-    var linear = output_encoding(LINEAR_SRGB_COLOR_SPACE)
-    var level = Float32(100.4 / 255)
+def test_a_dithered_output_adds_half_a_byte_of_noise() raises:
+    # three.js r188's `dither`, worked out in Python from its formula:
+    # fract( ( 171 x + 231 y ) / ( 103, 71, 97 ) ) - 0.5, over 255.
+    var noise = output_noise(0, 3, 4)
+    assert_almost_equal(noise.r * 255, 0.4514563, atol=1e-4)
+    assert_almost_equal(noise.g * 255, 0.3309859, atol=1e-4)
+    assert_almost_equal(noise.b * 255, -0.4278351, atol=1e-4)
+    assert_equal(noise.a, 0)
+    # The row counts up from the bottom.
+    var above = output_noise(1, 0, 4)
+    assert_almost_equal(above.r * 255, -0.1601942, atol=1e-4)
+    # A level a quarter of a byte above 100 rounds up where the noise is
+    # over a quarter, and the average over many pixels keeps the level.
     var target = RenderTarget(64, 64, Color(0, 0, 0))
-    for slot in range(64 * 64):
-        target.colors[slot] = FloatColor(level, level, level, 1)
-    var flat = target.resolve(output=linear)
-    var noisy = target.resolve(output=linear, dithering=True)
-    var bands = target.resolve(3, output=linear, dithering=True)
+    var level = Float32(100.25) / 255
+    for y in range(64):
+        for x in range(64):
+            target.write(x, y, FloatColor(level, level, level, 1))
+    var output = output_encoding(LINEAR_SRGB_COLOR_SPACE)
+    var plain = target.resolve(output=output)
+    output.dithers = True
+    var dithered = target.resolve(output=output)
     var total = 0
-    for slot in range(64 * 64):
-        var x = slot % 64
-        var y = slot // 64
-        assert_equal(flat.get_pixel(x, y).g, 100)
-        var byte = noisy.get_pixel(x, y).g
-        assert_true(byte == 100 or byte == 101)
-        assert_equal(bands.get_pixel(x, y).g, byte)
-        total += Int(byte)
-    assert_almost_equal(Float64(total) / 4096, 100.4, atol=0.05)
-    # An sRGB output takes the noise after the curve, and so does a data
-    # pixel, which always goes through the curve.
-    var encoded = OutputEncoding().texel(FloatColor(level, level, level, 1))
-    target.data[9] = True
-    var data = target.resolve(output=linear, dithering=True).get_pixel(9, 0)
-    var light = target.resolve(dithering=True).get_pixel(9, 0)
-    var shown = dither_output(encoded, 9, 0).quantize()
-    assert_equal(data.r, shown.r)
-    assert_equal(light.b, shown.b)
+    for y in range(64):
+        for x in range(64):
+            assert_equal(Int(plain.get_pixel(x, y).r), 100)
+            var red = Int(dithered.get_pixel(x, y).r)
+            assert_true(red == 100 or red == 101)
+            assert_equal(Int(target.shown(x, y, output=output).r), red)
+            total += red
+    assert_almost_equal(Float32(total) / 4096, 100.25, atol=0.02)
+    # On two workers the bands agree, and the clear color is dithered.
+    var banded = target.resolve(2, output=output)
+    assert_equal(banded.get_pixel(63, 40).r, dithered.get_pixel(63, 40).r)
+    var empty = RenderTarget(16, 16, Color(90, 90, 90))
+    empty.clear = FloatColor(level, level, level, 1)
+    for slot in range(256):
+        empty.colors[slot] = empty.clear
+    var sky = empty.resolve(output=output)
+    var levels = 0
+    for slot in range(256):
+        levels += Int(sky.get_pixel(slot % 16, slot // 16).g)
+    assert_true(levels > 25600 and levels < 25856)
+
+
+def test_the_renderer_dithers_its_image_and_not_its_data() raises:
+    var renderer = Renderer(8, 8)
+    assert_false(renderer.dithering)
+    assert_false(renderer.output_encoding().dithers)
+    renderer.dithering = True
+    assert_true(renderer.output_encoding().dithers)
+    assert_true(renderer.resized(4, 4).dithering)
+    # An sRGB output dithers the encoded color, and data keeps its bytes.
+    var output = renderer.output_encoding()
+    var light = FloatColor(0.2158605, 0.2158605, 0.2158605, 0.5)
+    var seen = output.encode_at(light, 0, 3, 4)
+    assert_true(abs(Int(seen.r) - 128) <= 1)
+    assert_equal(Int(seen.a), 128)
+    var target = RenderTarget(8, 8, Color(0, 0, 0))
+    for slot in range(64):
+        target.write(slot % 8, slot // 8, light, data=True)
+    var image = target.resolve(output=output)
+    for slot in range(64):
+        assert_equal(
+            image.get_pixel(slot % 8, slot // 8).r, image.get_pixel(0, 0).r
+        )
 
 
 def test_a_renderer_dithers_its_image_when_asked() raises:

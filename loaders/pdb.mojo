@@ -41,6 +41,7 @@ def _cpk_names() -> List[String]:
     """Return three.js's CPK element names, in its order."""
     return [
         "h",
+        "d",
         "he",
         "li",
         "be",
@@ -158,6 +159,7 @@ def _cpk_names() -> List[String]:
         "uuh",
         "uus",
         "uuo",
+        "x",
     ]
 
 
@@ -167,6 +169,9 @@ def _cpk_colors() -> List[Int]:
         255,
         255,
         255,
+        255,
+        255,
+        192,
         217,
         255,
         255,
@@ -518,6 +523,9 @@ def _cpk_colors() -> List[Int]:
         235,
         0,
         38,
+        255,
+        20,
+        147,
     ]
 
 
@@ -634,9 +642,9 @@ def parse_pdb(text: String) raises -> PdbModel:
                 )
             atoms.append(
                 PdbAtom(
-                    js_parse_float(_slice(line, 30, 37)),
-                    js_parse_float(_slice(line, 38, 45)),
-                    js_parse_float(_slice(line, 46, 53)),
+                    js_parse_float(_slice(line, 30, 38)),
+                    js_parse_float(_slice(line, 38, 46)),
+                    js_parse_float(_slice(line, 46, 54)),
                     color[0],
                     color[1],
                     color[2],

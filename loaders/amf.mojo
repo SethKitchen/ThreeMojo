@@ -13,7 +13,7 @@ reads what three.js reads into a scene and its assets.
 
 **What is built.** A root node, three.js's `Group`, named by the `name`
 metadata. One node under it for each object, named by the object's
-`name` metadata, in the order a JavaScript object walks their ids. One
+`name` metadata, in the order of the file. One
 mesh for each volume, on its object's node: the mesh's vertices and
 normals, the volume's triangles, all scaled by the file's unit, in a
 flat-shaded `PHONG` material. The material is the volume's, or the
@@ -23,11 +23,8 @@ object's color, or three.js's default of `0xaaaaff`.
 304.8, a meter 1000 and a micron 0.001. A unit that is not known is one.
 three.js scales the normals too, and makes them unit length again.
 
-**Colors.** three.js hands the text of `<r>`, `<g>` and `<b>` to `Color`
-as linear light, and the material keeps the sRGB bytes that give it.
-When a color has an `<a>`, three.js compares the text with the number
-1 and finds them different, so the material is transparent whatever the
-alpha is. This port does the same.
+**Colors.** `<r>`, `<g>` and `<b>` are sRGB, and the material keeps their
+bytes. A color whose `<a>` is not one makes the material transparent.
 
 **Where this port differs.** three.js logs and returns nothing for a
 file whose root is not `<amf>`, and throws a `TypeError` when an object
@@ -53,11 +50,11 @@ from core.geometry_store import GeometryId
 from core.object3d import NO_PARENT, NodeId, Object3D
 from core.scene import Scene
 from core.search import first_match, last_match
-from loaders.js_object import js_key_order
 from loaders.xml import NO_ELEMENT, XmlDocument, parse_xml
 from loaders.zip import unzip
 from materials.material import PHONG, Material, MaterialId
 from objects.mesh import Mesh
+from render.color_spaces import srgb_to_linear_three
 from render.framebuffer import Color, opaque_from_linear
 from math.vector3 import append_float64_xyz
 from std.math import floor, isfinite
@@ -105,22 +102,19 @@ def _number(text: String, what: String) raises -> Float64:
 
 
 struct AmfColor(Copyable, Movable):
-    """A `<color>`: linear red, green and blue, and an alpha when one is
-    given."""
+    """A `<color>`: sRGB red, green and blue, and an alpha."""
 
     var r: Float64
     var g: Float64
     var b: Float64
     var a: Float64
-    var has_alpha: Bool
 
     def __init__(out self):
-        """Start white and opaque, with no alpha given."""
+        """Start white and opaque."""
         self.r = 1
         self.g = 1
         self.b = 1
         self.a = 1
-        self.has_alpha = False
 
 
 def _first(doc: XmlDocument, element: Int, name: String) raises -> Int:
@@ -173,7 +167,6 @@ def _color(doc: XmlDocument, element: Int) raises -> AmfColor:
             color.b = _number(doc.text_content(child), "a color")
         elif name == "a":
             color.a = _number(doc.text_content(child), "a color")
-            color.has_alpha = True
     return color^
 
 
@@ -182,7 +175,8 @@ def amf_material(color: AmfColor) raises -> Material:
     makes one.
 
     Args:
-        color: The color; with an alpha, the material is transparent.
+        color: The color. An alpha that is not one makes the material
+            transparent.
 
     Returns:
         The material.
@@ -191,12 +185,16 @@ def amf_material(color: AmfColor) raises -> Material:
         Error: If `Material` refuses the opacity, such as one above one.
     """
     return Material(
-        opaque_from_linear(color.r, color.g, color.b),
-        opacity=Float32(color.a) if color.has_alpha else 1,
+        opaque_from_linear(
+            srgb_to_linear_three(color.r),
+            srgb_to_linear_three(color.g),
+            srgb_to_linear_three(color.b),
+        ),
+        opacity=Float32(color.a),
         kind=PHONG,
         specular=Color(17, 17, 17),
         shininess=30,
-        transparent=color.has_alpha,
+        transparent=color.a != 1,
         flat_shading=True,
     )
 
@@ -379,18 +377,14 @@ def parse_amf(
     group.parent = parent
     model.root = scene.add(group^)
     model.first_mesh = len(scene.meshes)
-    var walked = js_key_order(object_order)
-    for id in walked:
-        var slot = 0
-        while object_order[slot] != id:
-            slot += 1
+    for slot in range(len(object_order)):
         var node = Object3D()
         node.name = object_names[slot]
         node.parent = model.root
         var at = scene.add(node^)
         model.objects.append(at)
         model.object_names.append(object_names[slot])
-        model.object_ids.append(id)
+        model.object_ids.append(object_order[slot])
         for mesh in object_meshes[slot]:
             _place_mesh(
                 mesh,

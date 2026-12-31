@@ -2137,6 +2137,13 @@ struct AnimationAction(Copyable, Movable):
         )
         self._move(seconds * self.time_scale)
 
+    def _rewind(mut self):
+        """Go back to the start with no loop played. three.js's `setTime`
+        sets `time` to zero and, since r188, `_loopCount` to minus one."""
+        self.phase = 0
+        self.loop_count = -1
+        self.started = False
+
     def _set_endings(mut self, at_start: Bool, at_end: Bool, ping_pong: Bool):
         """Set the ending modes a `SMOOTH` track is read with, three.js's
         `_setEndings`.
@@ -2937,17 +2944,18 @@ struct AnimationMixer(Movable):
         self._update(scene, assets, True, cameras, True, delta)
 
     def _zero_time(mut self):
-        """Set the mixer's clock and every action's time to zero, the first
-        half of three.js's `setTime`."""
+        """Set the mixer's clock and every action's time to zero and forget
+        its loops, the first half of three.js's `setTime`."""
         self.elapsed = 0
         for index in range(len(self.actions)):
-            self.actions[index].phase = 0
+            self.actions[index]._rewind()
 
     def set_time(mut self, mut scene: Scene, time: Duration) raises:
         """Play every action from its start to `time`, three.js's `setTime`.
 
-        The mixer's clock and each action's time go to zero, and one update
-        then moves them on by `time`. Fades, warps and start times are
+        The mixer's clock and each action's time go to zero, its loops are
+        counted from the start, and one update then moves them on by
+        `time`. Fades, warps and start times are
         read on the new clock.
 
         Args:
@@ -3026,8 +3034,15 @@ struct AnimationMixer(Movable):
                 continue
             if not self.actions[index].blend_mode.is_valid():
                 raise Error("An action needs a blend mode that exists")
-            var phase = Float32(0) if rewind else self.actions[index].phase
-            var tick = self.actions[index]._plan_tick(elapsed, seconds, phase)
+            var tick: _ActionTick
+            if rewind:
+                var fresh = self.actions[index].copy()
+                fresh._rewind()
+                tick = fresh._plan_tick(elapsed, seconds, 0)
+            else:
+                tick = self.actions[index]._plan_tick(
+                    elapsed, seconds, self.actions[index].phase
+                )
             if count == 0:
                 first = tick
             else:

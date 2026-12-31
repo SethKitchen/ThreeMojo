@@ -13,6 +13,7 @@ from core.buffer_attribute import BufferAttribute
 from core.buffer_geometry import BufferGeometry, POSITION
 from core.object3d import NodeId, Object3D
 from core.scene import Scene
+from geometries.box import box
 from lights.light import (
     ambient_light,
     directional_light,
@@ -28,6 +29,7 @@ from lights.vxgi_cone_tracer import (
     unorm8,
 )
 from lights.vxgi_volume import (
+    HALF_DIAGONAL,
     _grid_index,
     _padded,
     VXGIVolume,
@@ -545,6 +547,46 @@ def test_the_host_walk_and_the_voxel_query_agree() raises:
     assert_equal(none[0], 0)
     assert_equal(none[1], 0)
     _ = volume^
+
+
+def test_the_triangle_nearest_the_center_gives_the_surface() raises:
+    # Two floors cross one layer of voxels, at 0.1 and at 0.45 of a voxel
+    # above its low face. The second is nearer to the center, and it stays
+    # the voxel's triangle in either order.
+    var grid = _small_grid()
+    var low = Float32(0.125 * 3.1)
+    var near = Float32(0.125 * 3.45)
+    for flipped in [False, True]:
+        var first = near if flipped else low
+        var second = low if flipped else near
+        var values = _record(0, first, 0, 0, first, 2, 2, first, 0)
+        values.extend(_record(0, second, 0, 0, second, 2, 2, second, 0))
+        var found = voxel_bits(floats_of(values), 2, grid, 2, 3, 2)
+        assert_true(found[0] != 0)
+        assert_equal(found[1], 1 if flipped else 2)
+        # A step is a sixty-third of the way to the voxel's corner.
+        var setup = VoxelTriangle(floats_of(values), 0, grid)
+        var off = Float32(0.1) if flipped else Float32(0.8)
+        assert_equal(
+            setup.closeness(2, 3, 2), Int32((1 - off / HALF_DIAGONAL) * 63)
+        )
+        _ = values^
+
+
+def test_the_inside_of_a_closed_mesh_is_opaque() raises:
+    # A box around the origin, lit from above. The voxel in its middle
+    # holds no surface, and thus no light, but no cone passes it.
+    var assets = Assets()
+    var scene = Scene()
+    var side = Length(1.0, METER)
+    add_mesh(assets, scene, box(side, side, side), Material(WHITE))
+    a_sun(scene)
+    var volume = lit(scene, assets, resolution=8)
+    var middle = volume.grid.size_x // 2
+    assert_equal(bits(volume, middle, middle, middle), 0)
+    assert_equal(volume.opacity_at(0, middle, middle, middle)[0], 1)
+    assert_equal(volume.opacity_at(0, middle, middle, middle)[3], 1)
+    assert_equal(volume.radiance_at(0, middle, middle, middle)[3], 0)
 
 
 def test_a_triangle_touching_the_far_faces_fills_nothing() raises:

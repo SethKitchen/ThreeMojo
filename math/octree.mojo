@@ -20,9 +20,9 @@ a cut goes into every box it touches, and a query gives it once.
 are nodes in one list, and each holds the indices of its triangles in
 `triangles`, which keeps every triangle added, in order. Node 0 is the
 root. Searches and pushes keep three.js's order. Contact distances use
-corrected geometric minima. Collision outputs can differ from three.js
-0.180.0, including in a port of its first-person game. There is no legacy
-contact mode.
+corrected geometric minima. Collision outputs can differ from three.js,
+including in a port of its first-person game. There is no legacy contact
+mode.
 
 Like `Box3`, an octree holds bare `Float32` meters.
 
@@ -32,14 +32,11 @@ Like `Box3`, an octree holds bare `Float32` meters.
   `Scene.meshes`.
   three.js also reads the geometry of a skinned mesh in its bind pose, and
   of an instanced mesh once, where its instances are not.
-- `triangles_per_leaf` and `max_level` hold at every level. three.js reads
-  them only on the root: each box below is a new `Octree` with the
-  defaults.
 - A triangle edge of no length meets nothing. A collinear triangle meets
   spheres and capsules through its nonzero edges.
 - Sphere edge contacts use the full squared radius and the nearest edge.
   Segment contacts recompute the minimum when an endpoint constrains it.
-  These correct the inherited missed contacts and independent clamps.
+  three.js 0.188 does the same, and finds the edges in another order.
 - Front-face, edge and vertex tangency gives zero contact depth. The
   inherited strict edge test rejects tangency. Capsule face tangency
   avoids the inherited zero-over-zero interpolation.

@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.usd`: the fixtures of `assets/usd/` read as three.js
-r186's `USDLoader`, `USDAParser` and `USDCParser` read them, from
+r188's `USDLoader`, `USDAParser` and `USDCParser` read them, from
 `assets/usd/three_usd.mjs`, and a scene written by `exporters.usdz` read
 back."""
 
@@ -392,25 +392,6 @@ def _numbers_are(
     return True
 
 
-def _usual_normal_map(doc: JsonDocument, map: Int) raises -> Bool:
-    """Return whether three.js read a normal map with the scale and the
-    bias that USD asks of a normal map of bytes.
-
-    Args:
-        doc: The reference.
-        map: The material's `normalMap` entry.
-
-    Returns:
-        `True` for a scale of `[2, 2, 2, 1]` and a bias of
-        `[-1, -1, -1, 0]`.
-    """
-    if doc.kind(map) == NULL:
-        return False
-    return _numbers_are(
-        doc, doc.get(map, "scale"), [2, 2, 2, 1]
-    ) and _numbers_are(doc, doc.get(map, "bias"), [-1, -1, -1, 0])
-
-
 def _same_material(
     assets: Assets,
     model: UsdModel,
@@ -465,15 +446,12 @@ def _same_material(
             atol=1e-5,
             msg=what + " " + keys[k],
         )
-    # three.js takes the scale of USD's own normal map as the normal
-    # scale, which is twice as strong as the file says. This port does
-    # not; see `loaders.usd_composer`.
-    var by = 1.0
-    if _usual_normal_map(doc, doc.get(node, "normalMap")):
-        by = 0.5
     var scale = doc.get(node, "normalScale")
-    assert_almost_equal(Float64(numbers[7]), doc.number(doc.at(scale, 0)) * by)
-    assert_almost_equal(Float64(numbers[8]), doc.number(doc.at(scale, 1)) * by)
+    assert_almost_equal(Float64(numbers[7]), doc.number(doc.at(scale, 0)))
+    assert_almost_equal(Float64(numbers[8]), doc.number(doc.at(scale, 1)))
+    assert_equal(
+        m.flat_shading, doc.boolean(doc.get(node, "flatShading")), what
+    )
     assert_equal(m.transparent, doc.boolean(doc.get(node, "transparent")), what)
     var maps: List[TextureId] = [
         m.map,
@@ -641,6 +619,7 @@ def test_scenes_match_three_js() raises:
     var doc = _reference()
     for name in [  # pragma: no branch
         "scene.usda",
+        "rules.usda",
         "scene.usdc",
         "variants.usdc",
         "values.usdc",
@@ -660,7 +639,8 @@ def test_text_matches_three_js() raises:
     var assets = Assets()
     var model = parse_usda(Path(_DIR + "scene.usda").read_text(), scene, assets)
     _same_scene(scene, assets, model, doc, "scene.usda text")
-    assert_equal(len(model.textures), 0)
+    # A file that is nowhere is a texture with no image.
+    assert_equal(len(model.textures), len(model.missing_textures))
 
 
 def _roundtrip_scene() raises -> Tuple[Scene, Assets]:
@@ -732,8 +712,7 @@ def test_round_trip_through_the_exporter() raises:
     var assets = Assets()
     var model = parse_usd(archive, scene, assets)
     _same_scene(scene, assets, model, _reference(), "roundtrip.usdz")
-    # The normal map reads back as strong as it was written. three.js
-    # reads it twice as strong, and the reference holds that.
+    # The normal map reads back as strong as it was written.
     var written = world[1].materials.get(MaterialId(1)).normal_scale
     assert_equal(written.x, 1)
     var bumpy = 0

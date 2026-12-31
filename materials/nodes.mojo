@@ -15,7 +15,7 @@ reads it out of a device buffer, through the `NodeSource` trait, so the two
 backends run the same arithmetic in the same order. `materials.glsl`
 compiles GLSL source to the same graphs.
 
-A graph sets up to twenty-five outputs, each three.js's property of the same name:
+A graph sets up to twenty-seven outputs, each three.js's property of the same name:
 
 - `COLOR_NODE`, a `vec3`: the surface's diffuse color, three.js's
   `colorNode`. It replaces the material's color, its vertex colors and its
@@ -69,10 +69,13 @@ A graph sets up to twenty-five outputs, each three.js's property of the same nam
   `MeshSSSNodeMaterial`. A `PHYSICAL` surface whose graph sets the color
   lets each light with a direction through from behind. See
   `materials.mesh_sss_node_material`.
-- `SCATTERING_NODE` and `OFFSET_NODE`, `float`s: three.js's
-  `VolumeNodeMaterial`'s `scatteringNode` and `offsetNode`. A `VOLUME`
-  surface runs the scattering node once at each step of its ray, with the
-  world position at that step, and moves the ray's start by the offset.
+- `SCATTERING_NODE`, `OFFSET_NODE` and `SCATTERING_ANISOTROPY_NODE`,
+  `float`s, and `SCATTERING_EMISSIVE_NODE`, a `vec3`: three.js's
+  `VolumeNodeMaterial`'s `scatteringNode`, `offsetNode`,
+  `scatteringAnisotropyNode` and `scatteringEmissiveNode`. A `VOLUME`
+  surface runs the scattering and the emissive node once at each step of its
+  ray, with the world position at that step. It moves the ray's start by the
+  offset, and scatters forward or backward by the anisotropy.
   See `materials.volume_node_material`.
 
 A graph refuses a type error as it is built: a `vec3` added to a `vec2`, a
@@ -168,6 +171,8 @@ from materials.node_program import (
     MAX_INSTRUCTIONS,
     MAX_REGISTERS,
     ROUGHNESS_NODE,
+    SCATTERING_ANISOTROPY_NODE,
+    SCATTERING_EMISSIVE_NODE,
     SCATTERING_NODE,
     SIZE_NODE,
     THICKNESS_AMBIENT_NODE,
@@ -666,6 +671,7 @@ struct NodeGraph(Copyable, Movable):
     var _attribute_names: List[String]
     var _attribute_offsets: List[Int]
     var _attribute_widths: List[Int]
+    var _attribute_defaults: SIMD[DType.float32, 8]
 
     def __init__(out self):
         """Create an empty graph with no outputs."""
@@ -685,6 +691,7 @@ struct NodeGraph(Copyable, Movable):
         self._attribute_names = List[String]()
         self._attribute_offsets = List[Int]()
         self._attribute_widths = List[Int]()
+        self._attribute_defaults = SIMD[DType.float32, 8](0)
 
     def count(self) -> Int:
         """Return how many nodes the graph holds.
@@ -713,13 +720,13 @@ struct NodeGraph(Copyable, Movable):
         """Return the node that feeds an output, or `NodeRef(-1)` for none.
 
         Args:
-            output: One of the twenty-five outputs.
+            output: One of the twenty-seven outputs.
 
         Returns:
             The node's ref.
 
         Raises:
-            Error: If the output is none of the twenty-five.
+            Error: If the output is none of the twenty-seven.
         """
         require_node_output(output)
         return NodeRef(self._outputs[output.value])
@@ -926,13 +933,27 @@ struct NodeGraph(Copyable, Movable):
         """
         if name == "":
             raise Error("A uniform needs a name")
+        if self.find_uniform(name):
+            raise Error("A node graph already has a uniform named " + name)
+        return self._add(NODE_UNIFORM, type, value=value, name=name)
+
+    def find_uniform(self, name: String) -> Optional[NodeRef]:
+        """Return the uniform with a name, so that two functions can share
+        it.
+
+        Args:
+            name: The uniform's name.
+
+        Returns:
+            Its node, or none when the graph has no uniform of that name.
+        """
         for index in range(self.count()):
             if (
                 self._kinds[index] == NODE_UNIFORM
                 and self._names[index] == name
             ):
-                raise Error("A node graph already has a uniform named " + name)
-        return self._add(NODE_UNIFORM, type, value=value, name=name)
+                return NodeRef(index)
+        return None
 
     def uniform_uint(mut self, name: String, type: ValueType) raises -> NodeRef:
         """Return a zero-initialized exact unsigned uniform.
@@ -1581,6 +1602,33 @@ struct NodeGraph(Copyable, Movable):
                 or the attributes would hold more than `MAX_ATTRIBUTE_FLOATS`
                 floats.
         """
+        return self.attribute(name, type, SIMD[DType.float32, 4](0, 0, 0, 1))
+
+    def attribute(
+        mut self,
+        name: String,
+        type: ValueType,
+        default: SIMD[DType.float32, 4],
+    ) raises -> NodeRef:
+        """Return a custom attribute of the geometry, or a value for a
+        geometry that does not have it, three.js's `attribute(name)` after
+        `builder.hasGeometryAttribute(name)`.
+
+        Args:
+            name: The geometry attribute's name.
+            type: A `float`, `vec2`, `vec3` or `vec4`.
+            default: What a geometry without the attribute gives, as many
+                components as the type has.
+
+        Returns:
+            The node.
+
+        Raises:
+            Error: If the name is a built-in attribute's, the type is not a
+                float or a vector, the name was declared with another type
+                or another default, or the attributes would hold more than
+                `MAX_ATTRIBUTE_FLOATS` floats.
+        """
         if (
             name == "position"
             or name == "normal"
@@ -1607,6 +1655,13 @@ struct NodeGraph(Copyable, Movable):
                         + ", not a "
                         + type.name()
                     )
+                for lane in range(type.value):  # pragma: no branch
+                    if self._attribute_defaults[used + lane] != default[lane]:
+                        raise Error(
+                            "The attribute "
+                            + name
+                            + " has two defaults for a geometry without it"
+                        )
                 return self._add_attribute(index)
             used += self._attribute_widths[index]
         if used + type.value > MAX_ATTRIBUTE_FLOATS:
@@ -1618,6 +1673,8 @@ struct NodeGraph(Copyable, Movable):
         self._attribute_names.append(name)
         self._attribute_offsets.append(used)
         self._attribute_widths.append(type.value)
+        for lane in range(type.value):  # pragma: no branch
+            self._attribute_defaults[used + lane] = default[lane]
         return self._add_attribute(len(self._attribute_names) - 1)
 
     def _add_attribute(mut self, index: Int) -> NodeRef:
@@ -4100,7 +4157,7 @@ struct NodeGraph(Copyable, Movable):
 
         Args:
             texcoord: The point, a `vec2` or a `vec3`. A `vec3` is moved by
-                (19, 73, 0).
+                (19, 73, 29).
             amplitude: What the noise is multiplied by.
             pivot: What is added after.
 
@@ -4112,7 +4169,7 @@ struct NodeGraph(Copyable, Movable):
         """
         var type = self._noise_point(texcoord, 2, 3, "Perlin noise")
         var moved = self.vec2(19, 73) if type == NODE_VEC2 else self.vec3(
-            19, 73, 0
+            19, 73, 29
         )
         var noise = self.join(
             [
@@ -4942,13 +4999,13 @@ struct NodeGraph(Copyable, Movable):
         does.
 
         Args:
-            output: Which output: one of the twenty-five.
+            output: Which output: one of the twenty-seven.
             node: The node, of the type the output takes: a `float` for the
                 opacity, the mask, the ambient occlusion and the depth, and
                 a `vec3` for the rest.
 
         Raises:
-            Error: If the output is none of the twenty-five, the node is not in
+            Error: If the output is none of the twenty-seven, the node is not in
                 this graph, or its type is not the output's.
         """
         require_node_output(output)
@@ -5250,7 +5307,15 @@ struct NodeGraph(Copyable, Movable):
             try:
                 return _lay_out(self, order, root, zero, pool, _NEEDIEST)
             except:
+                pass
+            try:
                 return _lay_out(self, order, root, zero, pool, _OLDEST)
+            except:
+                # A long shader reads the same numbers from its first line to
+                # its last. Load them again where they are read.
+                return _lay_out(
+                    self, order, root, zero, pool, _NEEDIEST, reload=True
+                )
 
     def _assemble(
         self, layouts: List[_Layout], pool: _Pool, mut program: NodeProgram
@@ -5298,6 +5363,7 @@ struct NodeGraph(Copyable, Movable):
         program.attribute_names = self._attribute_names.copy()
         program.attribute_offsets = self._attribute_offsets.copy()
         program.attribute_widths = self._attribute_widths.copy()
+        program.attribute_defaults = self._attribute_defaults
         return starts^
 
 
@@ -5479,6 +5545,8 @@ def _canonical(
 comptime _SLOT_ORDER = 0
 comptime _NEEDIEST = 1
 comptime _OLDEST = 2
+# How many instructions a reloaded constant can wait for its next reader.
+comptime _RELOAD_WINDOW = 8
 
 
 def _lay_out(
@@ -5488,10 +5556,14 @@ def _lay_out(
     zero: Int,
     mut pool: _Pool,
     mode: Int,
+    reload: Bool = False,
 ) raises -> _Layout:
     """Return one output's instructions, each node in each context it is
     needed in once, inputs first, with registers given back as soon as the
     last reader of a value has run.
+
+    With `reload`, a constant or a uniform is loaded again near each of its
+    readers, so it holds no register between them. See `_reloaded`.
 
     Raises:
         Error: If a varying or a derivative reads what it cannot, or the
@@ -5532,6 +5604,8 @@ def _lay_out(
         _ = stack.pop()
         _emit(graph, node, context, children, made, reads, layout, pool)
         made[key] = len(layout.ops) - 1
+    if reload:
+        layout = _reloaded(layout, reads)
     if len(layout.ops) > MAX_INSTRUCTIONS:
         raise Error(
             "A node output needs at most "
@@ -5540,6 +5614,65 @@ def _lay_out(
         )
     _allocate(reads, layout)
     return layout^
+
+
+def _reloaded(layout: _Layout, mut reads: List[Int]) -> _Layout:
+    """Return a layout whose constants and uniforms are loaded where they are
+    read.
+
+    An instruction that reads a load gets a copy of it just before itself. A
+    copy that was made less than `_RELOAD_WINDOW` instructions before serves
+    again. The other instructions keep their order. `reads` becomes the
+    operands of the new instructions.
+    """
+    var count = len(layout.ops)
+    var out = _Layout()
+    var operands = List[Int]()
+    # Where each old instruction stands now: for a load, its newest copy.
+    var place = List[Int](length=count, fill=-_RELOAD_WINDOW)
+    for index in range(count):  # pragma: no branch
+        # Only an output of many values gets here, and it ends in a sum of
+        # them, not in a load.
+        if _is_load(layout.ops[index]):
+            continue
+        for slot in range(3):  # pragma: no branch
+            var operand = reads[index * 3 + slot]
+            if operand < 0 or not _is_load(layout.ops[operand]):
+                continue
+            if len(out.ops) - place[operand] >= _RELOAD_WINDOW:
+                _copy_instruction(layout, operand, place, reads, out, operands)
+        _copy_instruction(layout, index, place, reads, out, operands)
+    reads = operands^
+    return out^
+
+
+def _is_load(op: Int) -> Bool:
+    """Return whether an instruction only loads a constant or a uniform."""
+    return op == NODE_CONSTANT.value or op == NODE_UNIFORM.value
+
+
+def _copy_instruction(
+    layout: _Layout,
+    index: Int,
+    mut place: List[Int],
+    reads: List[Int],
+    mut out: _Layout,
+    mut operands: List[Int],
+):
+    """Append one instruction of a layout to another, with its operands
+    where they stand there, and note its place."""
+    for slot in range(3):  # pragma: no branch
+        var operand = reads[index * 3 + slot]
+        operands.append(place[operand] if operand >= 0 else -1)
+    place[index] = len(out.ops)
+    out.ops.append(layout.ops[index])
+    out.a.append(layout.a[index])
+    out.b.append(layout.b[index])
+    out.c.append(layout.c[index])
+    out.immediates.append(layout.immediates[index])
+    out.pooled.append(layout.pooled[index])
+    out.scale.append(layout.scale[index])
+    out.dest.append(layout.dest[index])
 
 
 def _visit(children: List[Int], mode: Int, need: List[Int]) -> List[Int]:

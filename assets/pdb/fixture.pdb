@@ -6,7 +6,10 @@ ATOM      3  O1  LIG A   1      -1.200   0.800   0.300  1.00  0.00           O
 HETATM    4  H1  LIG A   1       0.100  -1.100   0.400  1.00  0.00           H
 HETATM    5  S1  LIG A   1       2.500   1.200  -1.000  1.00  0.00           S
 HETATM    6  CA  LIG A   1      -2.100  -0.900   1.700  1.00  0.00            
+HETATM    7  D1  LIG A   1    -100.2345678.1231234.567  1.00  0.00           D
+HETATM    8  X1  LIG A   1       3.500   0.000   0.250  1.00  0.00           X
 CONECT    1    2    3
+CONECT    7    8
 CONECT    2    1    5
 CONECT    3    1    4    0
 CONECT    6    1

@@ -145,11 +145,8 @@ struct TrackballControls(Copyable, Movable):
     # even with a key held.
     var _pressed: Bool
     # The fingers down, in the order they came: three.js's `_pointers`.
-    # Where each one went down, and where each one is now: the events
-    # three.js keeps in `_pointers`, and its `_pointerPositions`.
+    # Where each one is now: three.js's `_pointerPositions`.
     var _touches: List[Int]
-    var _touch_down_xs: List[Float64]
-    var _touch_down_ys: List[Float64]
     var _touch_xs: List[Float64]
     var _touch_ys: List[Float64]
     # True while two fingers zoom and pan: three.js's `TOUCH_ZOOM_PAN`
@@ -244,8 +241,6 @@ struct TrackballControls(Copyable, Movable):
         self._listening = True
         self._pressed = False
         self._touches = List[Int]()
-        self._touch_down_xs = List[Float64]()
-        self._touch_down_ys = List[Float64]()
         self._touch_xs = List[Float64]()
         self._touch_ys = List[Float64]()
         self._touch_zoom_pan = False
@@ -302,8 +297,8 @@ struct TrackballControls(Copyable, Movable):
         """Record what one input event asks for.
 
         One finger down rotates. A second finger starts a zoom and a pan.
-        A finger that the window cancels is let go also while `enabled`
-        is False, as three.js's `onPointerCancel` lets it go.
+        A pointer that the window cancels is a pointer released, as in
+        three.js.
 
         Args:
             event: The event, with its position in pixels.
@@ -316,10 +311,6 @@ struct TrackballControls(Copyable, Movable):
         """
         require_input(event)
         require_viewport_size(viewport_width, viewport_height)
-        if event.kind == POINTER_CANCEL:
-            if event.is_touch():
-                self._forget(event.pointer_id.value)
-            return
         if not self.enabled:
             return
         self._width = viewport_width
@@ -344,7 +335,7 @@ struct TrackballControls(Copyable, Movable):
                 self._touch_move(event)
             elif self._pressed:
                 self._move(event)
-        elif event.kind == POINTER_UP:
+        elif event.kind == POINTER_UP or event.kind == POINTER_CANCEL:
             if event.is_touch():
                 self._touch_end(event)
             else:
@@ -365,8 +356,6 @@ struct TrackballControls(Copyable, Movable):
         for index in range(len(self._touches)):
             if self._touches[index] == id:
                 _ = self._touches.pop(index)
-                _ = self._touch_down_xs.pop(index)
-                _ = self._touch_down_ys.pop(index)
                 _ = self._touch_xs.pop(index)
                 _ = self._touch_ys.pop(index)
                 return
@@ -403,8 +392,8 @@ struct TrackballControls(Copyable, Movable):
         """Follow a new finger. One finger starts a rotation, and more
         start a zoom and a pan. three.js: `onTouchStart`.
 
-        The zoom and the pan start from where the first two fingers went
-        down, as three.js reads them.
+        The zoom and the pan start from where the new finger and the first
+        finger are now, as in three.js.
 
         Args:
             event: The finger's press.
@@ -412,22 +401,19 @@ struct TrackballControls(Copyable, Movable):
         var x = Float64(event.x)
         var y = Float64(event.y)
         self._touches.append(event.pointer_id.value)
-        self._touch_down_xs.append(x)
-        self._touch_down_ys.append(y)
         self._touch_xs.append(x)
         self._touch_ys.append(y)
         if len(self._touches) == 1:
             self._touch_zoom_pan = False
-            self._rotate_from(self._touch_down_xs[0], self._touch_down_ys[0])
+            self._rotate_from(x, y)
             return
         self._touch_zoom_pan = True
-        var dx = self._touch_down_xs[0] - self._touch_down_xs[1]
-        var dy = self._touch_down_ys[0] - self._touch_down_ys[1]
+        var dx = x - self._touch_xs[0]
+        var dy = y - self._touch_ys[0]
         self._touch_zoom_start = sqrt(dx * dx + dy * dy)
         self._touch_zoom_end = self._touch_zoom_start
         var at = self._screen_at(
-            (self._touch_down_xs[0] + self._touch_down_xs[1]) / 2,
-            (self._touch_down_ys[0] + self._touch_down_ys[1]) / 2,
+            (x + self._touch_xs[0]) / 2, (y + self._touch_ys[0]) / 2
         )
         self._pan_start_x = at.x
         self._pan_start_y = at.y

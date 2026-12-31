@@ -220,7 +220,6 @@ struct AnaglyphEffect(Movable):
             renderer.tone_curve(),
             renderer.tone_mapping_exposure,
             output=renderer.output_encoding(),
-            dithering=renderer.dithering,
         )
 
 
@@ -280,7 +279,6 @@ struct ParallaxBarrierEffect(Movable):
             renderer.tone_curve(),
             renderer.tone_mapping_exposure,
             output=renderer.output_encoding(),
-            dithering=renderer.dithering,
         )
 
 

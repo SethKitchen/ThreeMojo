@@ -56,13 +56,21 @@ A triangle is cut to the bounds before it is split, so an edge past the volume d
 
 ## Voxelization
 
-Each voxel has two by two by two sub-voxels. A triangle is projected along its dominant axis and rasterized conservatively. A sub-voxel column is covered when its center is within half a sub-voxel of each edge. The triangle's plane then fills the column's depth range. A voxel keeps a bit for each covered sub-voxel, and the last triangle that covers it. A coordinate that does not fit in an integer lies past the grid.
+Each voxel has two by two by two sub-voxels. A triangle is projected along its dominant axis and rasterized conservatively. A sub-voxel column is covered when its center is within half a sub-voxel of each edge. The triangle's plane then fills the column's depth range.
+
+A voxel keeps a bit for each covered sub-voxel. It also keeps the triangle whose plane is nearest to its center. A coordinate that does not fit in an integer lies past the grid.
+
+The inside of a closed mesh is opaque too. Thus a cone that starts inside an object, near a place where two objects touch, is blocked. `compute_solid_voxels` in `lights/vxgi_solid_voxels.mojo` marks the sub-voxels inside, as three.js r188 does. These conditions make a mesh solid:
+
+- Each of its materials is visible, opaque and `FRONT_SIDE`, with no alpha test.
+- Each edge of its geometry belongs to an even number of triangles.
+- Its triangles face outwards.
 
 The opacity along an axis is a quarter for each of the four sub-voxel columns on that axis that has a bit. The occupancy is an eighth for each bit. A coarser level combines two children along each axis, `1 - (1 - a)(1 - b)`, and averages the pairs across it. The opacity is stored in eight-bit texels, as three.js stores it.
 
 ## Light
 
-Each occupied voxel reads the plane of its last triangle. Each directional, point or spot light gives it irradiance, times the visibility along a cone traced toward the light. The voxel's radiance is its albedo times the irradiance over pi, plus its emissive color, times its occupancy.
+Each occupied voxel reads the plane of its triangle. Each directional, point or spot light gives it irradiance, times the visibility along a cone traced toward the light. The voxel's radiance is its albedo times the irradiance over pi, plus its emissive color, times its occupancy.
 
 Each bounce traces eight cosine-weighted cones from every occupied voxel through the radiance of the pass before. A hash of the voxel turns the cones. The voxel adds its albedo times the mean of the cones. The radiance is stored in half floats, as three.js stores it.
 

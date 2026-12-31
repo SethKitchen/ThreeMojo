@@ -21,6 +21,7 @@ from generators.city import (
     car_color_thresholds,
     car_colors,
     city_layout,
+    pick_tower_color,
 )
 from generators.utils import generator_random
 from math.matrix4 import Matrix4
@@ -305,6 +306,38 @@ def test_a_one_lot_city_is_built() raises:
         proxy.matrices[0].elements[13], 19.003166824519926, atol=1e-4
     )
     assert_equal(generator.build_proxy(CityPlan(plan.layout)).count(), 0)
+
+
+def test_each_tower_has_three_js_box_color() raises:
+    """The colors of r188's `towers[ i ].color`, for seed 7 and one block of two by two
+    lots."""
+    var p = CityParameters()
+    p.seed = 7
+    p.blocks_x = 1
+    p.blocks_z = 1
+    p.lots_x = 2
+    p.lots_z = 2
+    var towers = CityGenerator(p^).plan().towers.copy()
+    var expected: List[Float32] = [
+        0.31155811900937114,
+        0.21004308591644852,
+        0.1033245427830031,
+        0.35066166785219366,
+        0.28577716299015593,
+        0.147527817774601,
+        0.36706247870275666,
+        0.3426248317029952,
+        0.28938077642914267,
+        0.2966671650609329,
+        0.27864882279252956,
+        0.23166009368799548,
+    ]
+    for i in range(4):
+        assert_almost_equal(towers[i].color.r, expected[i * 3], atol=1e-6)
+        assert_almost_equal(towers[i].color.g, expected[i * 3 + 1], atol=1e-6)
+        assert_almost_equal(towers[i].color.b, expected[i * 3 + 2], atol=1e-6)
+    # A lot of the next block is a lot of its own.
+    assert_true(pick_tower_color(0, 0, 7).r != pick_tower_color(1, 1, 7).r)
 
 
 def test_a_curbed_city_is_built_on_slabs() raises:

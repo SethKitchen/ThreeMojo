@@ -1354,6 +1354,28 @@ def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
 
 
+def test_a_diffuse_roughness_makes_a_physical_surface() raises:
+    var assets = Assets()
+    var chalk = assets.materials.get(
+        first_material(
+            '{"extensions":{"KHR_materials_diffuse_roughness":'
+            + '{"diffuseRoughnessFactor":0.75}}}',
+            assets,
+        )
+    )
+    assert_equal(chalk.kind, PHYSICAL)
+    assert_almost_equal(chalk.diffuse_roughness, 0.75, atol=TOLERANCE)
+    assert_equal(chalk.diffuse_roughness_map, NO_TEXTURE)
+    # Empty, the factor is zero, and the surface is physical still.
+    var bare = assets.materials.get(
+        first_material(
+            '{"extensions":{"KHR_materials_diffuse_roughness":{}}}', assets
+        )
+    )
+    assert_equal(bare.kind, PHYSICAL)
+    assert_equal(bare.diffuse_roughness, Float32(0))
+
+
 # --- transmission, volume and dispersion ------------------------------------
 
 

@@ -37,9 +37,8 @@ volume methods can raise, including their Float32 narrowing boundaries.
 Knot arithmetic avoids overflow in finite, wide spans without changing
 stored knots. Binomial coefficients use a symmetric product recurrence.
 
-Weighted derivatives above the polynomial degree are zero in every component.
-three.js fills the extra rows with a weight of one. This port uses zero,
-so constant curves have zero tangents and higher derivatives stay correct.
+Weighted derivatives above the polynomial degree are zero in every component,
+as in three.js 0.188. So constant curves have zero tangents.
 
 three.js's `NURBSCurve` maps `t` onto the knots from `startKnot` to
 `endKnot` for a point, and onto all of the knots for a tangent. So a

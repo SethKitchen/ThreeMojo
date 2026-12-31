@@ -23,6 +23,7 @@ from materials.nodes import NODE_FLOAT, NODE_VEC2, NodeRef
 from render.gpgpu_sort import (
     BitonicSort,
     CountingSort,
+    PrefixSum,
     bitonic_disperse_indices,
     bitonic_flip_indices,
 )
@@ -176,8 +177,8 @@ def test_a_counting_sort_orders_places_as_compute_cpu_does() raises:
     for at in range(10):
         assert_equal(initial[at], Float32(at))
     sort.set_bin_node(_key_bin)
-    assert_equal(len(sort.nodes), 4)
-    assert_equal(sort.nodes[2].name, "CountingSortPrefix")
+    assert_equal(len(sort.nodes), 3)
+    assert_equal(sort.nodes[2].name, "Counting Sort / Scatter")
     var runner = HostCompute()
     sort.compute(runner, store)
     var got = store.array(sort.order)
@@ -196,6 +197,49 @@ def test_a_counting_sort_orders_places_as_compute_cpu_does() raises:
     for at in range(10):
         assert_equal(got[at], want[at])
         assert_equal(cpu[at], want[at])
+
+
+def test_a_prefix_sum_adds_what_comes_before() raises:
+    var runner = HostCompute()
+    # Odd and even numbers of passes, and a sum that needs none.
+    for count in [1, 2, 3, 5, 9, 70]:
+        for inclusive in [True, False]:
+            var store = StorageBufferStore()
+            var numbers = List[Float32]()
+            for at in range(count):
+                numbers.append(Float32((at * 7) % 5 - 1))
+            var input = store.instanced_array(numbers.copy(), NODE_FLOAT)
+            var sum = PrefixSum(store, input, is_inclusive=inclusive)
+            sum.compute(runner, store)
+            var got = store.array(sum.output)
+            var kept = store.array(input)
+            var total = Float32(0)
+            for at in range(count):
+                if inclusive:
+                    total += numbers[at]
+                assert_equal(got[at], total)
+                assert_equal(kept[at], numbers[at])
+                if not inclusive:
+                    total += numbers[at]
+
+
+def test_a_prefix_sum_refuses_what_it_cannot_add() raises:
+    var store = StorageBufferStore()
+    var input = store.instanced_array(4, NODE_FLOAT)
+    var pairs = store.instanced_array(4, NODE_VEC2)
+    var short = store.instanced_array(3, NODE_FLOAT)
+    with assert_raises(contains="needs a workgroup"):
+        _ = PrefixSum(store, input, workgroup_size=0)
+    with assert_raises(contains="a buffer of floats"):
+        _ = PrefixSum(store, pairs)
+    for output in [pairs, short]:
+        with assert_raises(contains="the input's size"):
+            _ = PrefixSum(store, input, output)
+    with assert_raises(contains="of its own"):
+        _ = PrefixSum(store, input, input)
+    var huge = StorageBufferNode(StorageBufferId(0), NODE_FLOAT, 16777217)
+    with assert_raises(contains="larger than this port"):
+        _ = PrefixSum(store, huge)
 
 
 def test_a_counting_sort_refuses_what_it_cannot_sort() raises:

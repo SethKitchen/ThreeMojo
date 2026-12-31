@@ -221,8 +221,8 @@ def _parse_binary(bytes: List[UInt8]) raises -> StlModel:
     var default_g = Float32(0)
     var default_b = Float32(0)
     var alpha = Float32(1)
-    # Seventy places: the loop always runs.
-    for at in range(_HEADER - 10):  # pragma: no branch
+    # Seventy-one places: the loop always runs.
+    for at in range(_HEADER - 9):  # pragma: no branch
         if bytes_match(Span(bytes), at, len(bytes), "COLOR="):
             colored = True
             default_r = srgb_to_linear(Float32(bytes[at + 6]) / Float32(255))

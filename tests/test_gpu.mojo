@@ -371,6 +371,8 @@ from materials.nodes import (
     NO_NODES as _NO_NODES,
     OUTPUT_NODE as _OUTPUT_NODE,
     OFFSET_NODE,
+    SCATTERING_ANISOTROPY_NODE,
+    SCATTERING_EMISSIVE_NODE,
     SCATTERING_NODE,
     THICKNESS_COLOR_NODE,
     THICKNESS_POWER_NODE,
@@ -9571,7 +9573,7 @@ def a_pmrem_store() raises -> CubeTextureStore:
     """Return a store holding `a_gpu_cube` prefiltered, then the same cube
     plain."""
     var store = CubeTextureStore()
-    _ = store.add(pmrem_from_cube(a_gpu_cube()))
+    _ = store.add(pmrem_from_cube(a_gpu_cube(), minimum=16))
     _ = store.add(a_gpu_cube())
     return store^
 
@@ -13926,6 +13928,7 @@ def _flags_on_both(
         programs=frame.programs,
         custom_tone_mapping=renderer.custom_tone_mapping,
         output_color_space=renderer.output_color_space,
+        dithering=renderer.dithering,
     )
     return (cpu^, device.read_back())
 
@@ -13948,6 +13951,9 @@ def test_both_backends_write_every_output_color_space_alike() raises:
         var both = _flags_on_both(renderer, scene, assets)
         # The matrix and the curve are `OutputEncoding`'s on both sides.
         assert_equal(count_mismatches(both[0], both[1], tolerance=1), 0)
+        renderer.dithering = True
+        var dithered = _flags_on_both(renderer, scene, assets)
+        assert_equal(count_mismatches(dithered[0], dithered[1], tolerance=1), 0)
 
 
 def test_both_backends_agree_on_the_material_flags() raises:
@@ -14179,7 +14185,7 @@ def a_ramp_profile() raises -> Texture:
     """Return an IES profile 180 texels wide and two high, as
     `loaders.ies.ies_texture` lays one out: the first row rises from zero
     on the axis to one straight back, and the second row is a half, so a
-    read of the wrong row shows."""
+    read of the wrong row shows. It repeats down."""
     var data = List[Float32]()
     for row in range(2):
         for column in range(180):
@@ -14188,7 +14194,9 @@ def a_ramp_profile() raises -> Texture:
             data.append(0)
             data.append(0)
             data.append(1)
-    return float_texture(180, 2, data^)
+    var profile = float_texture(180, 2, data^)
+    profile.wrap_t = REPEAT
+    return profile^
 
 
 def a_wide_slide() raises -> Texture:
@@ -14362,7 +14370,6 @@ def a_probe_grid() raises -> LightProbeGrid:
         Vector3(0, 1.5, 0),
     )
     grid.intensity = 1.5
-    grid.falloff = Length(1.0, METER)
     for index in range(grid.count()):
         var sh = SphericalHarmonics3()
         var shade = Float32(index) / 8
@@ -14370,6 +14377,21 @@ def a_probe_grid() raises -> LightProbeGrid:
         sh.set_coefficient(1, Vector3(0.1, 0.05 * shade, 0.0))
         sh.set_coefficient(3, Vector3(0.0, 0.1, 0.05))
         grid.probes[index] = sh
+    return grid^
+
+
+def a_corner_grid() raises -> LightProbeGrid:
+    """Return a grid of one probe over a corner of `a_probe_grid`."""
+    var grid = LightProbeGrid(
+        Length(3.0, METER),
+        Length(3.0, METER),
+        Length(6.0, METER),
+        1,
+        1,
+        1,
+        Vector3(1.5, 1.5, 0),
+    )
+    grid.probes[0].set_coefficient(0, Vector3(0.1, 0.9, 0.2))
     return grid^
 
 
@@ -14384,6 +14406,8 @@ def test_both_backends_agree_on_a_light_probe_grid() raises:
     var renderer = Renderer(48, 36)
     renderer.set_background(BACKGROUND)
     renderer.set_light_probe_grid(a_probe_grid())
+    # A second grid over a corner of the first, and it wins there.
+    renderer.add_light_probe_grid(a_corner_grid())
     var camera = shaped_camera()
     var corners = renderer.prepare(scene, assets, camera)
     var lighting = Lighting(
@@ -14396,7 +14420,7 @@ def test_both_backends_agree_on_a_light_probe_grid() raises:
         shadows=renderer.shadow_maps(scene, assets),
         spot_maps=renderer.spot_light_maps(scene, assets),
         profiles=renderer.spot_profiles(scene, assets),
-        probe_grid=a_probe_grid(),
+        probe_grids=[a_probe_grid(), a_corner_grid()],
     )
     var cpu = renderer.render(scene, assets, camera)
     var gpu = render_triangles(
@@ -14631,8 +14655,9 @@ def test_both_backends_let_light_through_a_sss_node_material_alike() raises:
 
 def test_both_backends_march_a_volume_node_material_alike() raises:
     # A box of light around a bulb and under a spot, with a scattering
-    # node that reads each step's position and an offset: from outside,
-    # and from inside, where the ray starts at the surface.
+    # node that reads each step's position, light of its own, scattering
+    # that leans forward, and an offset: from outside, and from inside,
+    # where the ray starts at the camera.
     if skipped_for_lack_of_a_gpu("both backends march a volume alike"):
         return
     var assets = Assets()
@@ -14653,6 +14678,11 @@ def test_both_backends_march_a_volume_node_material_alike() raises:
         ),
     )
     graph.set_output(OFFSET_NODE, graph.float(0.3))
+    graph.set_output(
+        SCATTERING_EMISSIVE_NODE,
+        graph.mul(graph.abs(graph.position_world()), graph.vec3(4, 2, 1)),
+    )
+    graph.set_output(SCATTERING_ANISOTROPY_NODE, graph.float(0.4))
     var program = assets.programs.add(graph.compile())
     var scene = Scene()
     var node = scene.add(Object3D())

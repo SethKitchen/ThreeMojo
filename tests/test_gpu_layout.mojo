@@ -19,6 +19,7 @@ The fixtures are the device suite's own, imported from it, so the two
 suites build the same corners.
 """
 
+from lights.dfg import DFG_FLOATS, append_dfg_table
 from cameras.perspective_camera import (
     PerspectiveCamera,
 )
@@ -101,6 +102,7 @@ from materials.nodes import (
     NodeProgramStore,
     OPACITY_NODE as NODES_OPACITY,
 )
+from materials.volume_node_material import VolumeBounds
 from math.vector2 import (
     Vector2,
 )
@@ -167,6 +169,8 @@ from render.gpu import (
     LANE_CLEARCOAT,
     LANE_CLEARCOAT_NORMAL_SCALE_X,
     LANE_CLEARCOAT_NORMAL_SCALE_Y,
+    LANE_DIFFUSE_ROUGHNESS,
+    LANE_RETROREFLECTIVITY,
     LANE_CLEARCOAT_ROUGHNESS,
     LANE_DASH,
     LANE_ENV_ROTATION,
@@ -209,6 +213,7 @@ from render.gpu import (
     LIGHTS_BACK,
     LIGHTS_EYE,
     LIGHTS_COUNTS,
+    LIGHTS_DFG,
     LIGHTS_GRID,
     LIGHTS_FIRST,
     LIGHTS_PROBE,
@@ -248,6 +253,7 @@ from render.gpu import (
     STATE_BUMP_MAP,
     STATE_CLEARCOAT_MAP,
     STATE_CLEARCOAT_NORMAL_MAP,
+    STATE_DIFFUSE_ROUGHNESS_MAP,
     STATE_CLEARCOAT_ROUGHNESS_MAP,
     STATE_COMBINE,
     STATE_DEPTH_PACKING,
@@ -414,19 +420,28 @@ def test_flattening_lays_out_a_lane_per_varying() raises:
     )
     corners[0].depth_motion = -0.5
     var flat = flatten(corners)
-    assert_equal(len(flat), 129)
+    assert_equal(len(flat), 146)
     assert_equal(flat[LANE_DEPTH_MOTION], -0.5)
     assert_equal(len(flat), FLOATS_PER_VERTEX)
-    # A volume's ray rides last: its steps, then the mesh's radius.
+    # A volume's ray rides last: its steps, its depth flag, then the box
+    # around its mesh.
     var marched = corners.copy()
     marched[0].steps = 25
-    marched[0].model_radius = 1.5
+    marched[0].volume_bounds = VolumeBounds(
+        Vector3(1, 2, 3),
+        Vector3(4, 5, 6),
+        Vector3(7, 8, 9),
+        Vector3(10, 11, 12),
+        Vector3(13, 14, 15),
+        16,
+    )
     marched[0].volume_scene_depth = True
     var volume = flatten(marched)
     assert_equal(volume[LANE_VOLUME], Float32(25))
-    assert_equal(volume[LANE_VOLUME + 1], Float32(1.5))
-    assert_equal(volume[LANE_VOLUME + 2], Float32(1))
-    assert_equal(flat[LANE_VOLUME + 2], Float32(0))
+    assert_equal(volume[LANE_VOLUME + 1], Float32(1))
+    assert_equal(flat[LANE_VOLUME + 1], Float32(0))
+    for lane in range(16):
+        assert_equal(volume[LANE_VOLUME + 2 + lane], Float32(lane + 1))
     assert_equal(flat[0], Float32(1))
     assert_equal(flat[1], Float32(2))
     assert_equal(flat[2], Float32(3))
@@ -900,12 +915,13 @@ def test_flattening_fog_lays_out_six_floats() raises:
         linear_fog(Color(128, 0, 255), Length(2.0, METER), Length(9.0, METER))
     )
     var flat = flatten_fog(view)
-    assert_equal(len(flat), 18)
+    assert_equal(len(flat), 19)
     assert_equal(len(flat), FOG_FLOATS)
     # Then the output encoding: sRGB by default, the matrix skipped.
     assert_equal(flat[FOG_OUTPUT], Float32(1))
     assert_equal(flat[FOG_OUTPUT + 9], Float32(1))
     assert_equal(flat[FOG_OUTPUT + 10], Float32(1))
+    assert_equal(flat[FOG_OUTPUT + 11], Float32(0))
     # No custom tone mapping curve: its start is -1.
     assert_equal(flat[6], Float32(-1))
     assert_equal(flatten_fog(view, 12)[6], Float32(12))
@@ -1496,10 +1512,10 @@ def test_flattening_lays_a_pmrem_row_after_the_faces() raises:
     ref table = flat[1]
     # Two cubes of eight rows.
     assert_equal(len(table), 16 * TABLE_COLUMNS)
-    # The first cube's seventh row is its PMREM: floats, 336 by 64.
+    # The first cube's seventh row is its PMREM: floats, 54 by 56.
     var layout = 6 * TABLE_COLUMNS
-    assert_equal(table[layout + 1], Int32(336))
-    assert_equal(table[layout + 2], Int32(64))
+    assert_equal(table[layout + 1], Int32(54))
+    assert_equal(table[layout + 2], Int32(56))
     assert_equal(table[layout + 9], Int32(FLOAT_TYPE.value))
     assert_equal(
         table[layout + TABLE_MAPPING], Int32(CUBE_UV_REFLECTION_MAPPING.value)
@@ -1522,7 +1538,13 @@ def test_flattening_the_lights_carries_the_probes() raises:
     assert_equal(LIGHTS_BACK, LIGHTS_PROBE + 27)
     assert_equal(LIGHTS_COUNTS, LIGHTS_BACK + 3)
     assert_equal(LIGHTS_GRID, LIGHTS_COUNTS + 4)
-    assert_equal(LIGHTS_FIRST, LIGHTS_GRID + 1)
+    assert_equal(LIGHTS_DFG, LIGHTS_GRID + 1)
+    assert_equal(LIGHTS_FIRST, LIGHTS_DFG + DFG_FLOATS)
+    # The split-sum table rides before the lights, as the host reads it.
+    var table = List[Float32]()
+    append_dfg_table(table)
+    for at in range(DFG_FLOATS):
+        assert_equal(flat[LIGHTS_DFG + at], table[at])
     for lane in range(27):
         assert_equal(flat[LIGHTS_PROBE + lane], lighting.probe.lanes[lane])
     # Band zero is the average light, which is not black.
@@ -1765,6 +1787,9 @@ def test_the_specular_and_coat_lanes_and_columns_ride_last() raises:
     layers.clearcoat_map = TextureId(3)
     layers.clearcoat_roughness_map = TextureId(4)
     layers.clearcoat_normal_map = TextureId(5)
+    layers.diffuse_roughness = 0.375
+    layers.retroreflectivity = 0.625
+    layers.diffuse_roughness_map = TextureId(6)
     var corners = with_gpu_layers(physical_pair(PHYSICAL, 0.5, 0.5), layers)
     var flat = flatten(corners)
     assert_equal(len(flat), FLOATS_PER_VERTEX * 6)
@@ -1774,7 +1799,10 @@ def test_the_specular_and_coat_lanes_and_columns_ride_last() raises:
     assert_equal(flat[LANE_CLEARCOAT_NORMAL_SCALE_X], Float32(1.5))
     assert_equal(flat[LANE_CLEARCOAT_NORMAL_SCALE_Y], Float32(-0.75))
     assert_equal(LANE_SPECULAR_COLOR_R, LANE_ANISOTROPY_Y + 1)
-    assert_equal(LANE_CLEARCOAT_NORMAL_SCALE_Y, LANE_ENV_ROTATION - 1)
+    assert_equal(LANE_DIFFUSE_ROUGHNESS, LANE_CLEARCOAT_NORMAL_SCALE_Y + 1)
+    assert_equal(LANE_RETROREFLECTIVITY, LANE_ENV_ROTATION - 1)
+    assert_equal(flat[LANE_DIFFUSE_ROUGHNESS], Float32(0.375))
+    assert_equal(flat[LANE_RETROREFLECTIVITY], Float32(0.625))
     var state = triangle_state(corners)
     assert_equal(len(state), 2 * STATE_PER_TRIANGLE)
     assert_equal(state[STATE_SPECULAR_INTENSITY_MAP], Int32(1))
@@ -1782,6 +1810,7 @@ def test_the_specular_and_coat_lanes_and_columns_ride_last() raises:
     assert_equal(state[STATE_CLEARCOAT_MAP], Int32(3))
     assert_equal(state[STATE_CLEARCOAT_ROUGHNESS_MAP], Int32(4))
     assert_equal(state[STATE_CLEARCOAT_NORMAL_MAP], Int32(5))
+    assert_equal(state[STATE_DIFFUSE_ROUGHNESS_MAP], Int32(6))
     assert_equal(
         state[STATE_PER_TRIANGLE + STATE_CLEARCOAT_NORMAL_MAP], Int32(5)
     )
@@ -1916,7 +1945,7 @@ def test_the_light_buffer_carries_the_spot_profiles_and_the_grid() raises:
         shadows=shadows^,
         spot_maps=slides^,
         profiles=profiles^,
-        probe_grid=grid,
+        probe_grids=[grid.copy()],
     )
     var flat = flatten_lights(lighting)
     assert_equal(SPOT_FLOATS, 16)
@@ -1942,9 +1971,16 @@ def test_the_light_buffer_carries_the_spot_profiles_and_the_grid() raises:
     assert_equal(flat[projector_at + 17], lighting.spot_profiles[1].frame[15])
     assert_equal(flat[LIGHTS_GRID], Float32(grid_at))
     assert_equal(len(flat), grid_at + GRID_HEADER + 27 * 8)
+    # No grid follows this one.
+    assert_equal(flat[grid_at + 9], Float32(0))
+    var two = flatten_lights(
+        Lighting(scene=Scene(), probe_grids=[grid.copy(), grid.copy()])
+    )
+    var at = Int(two[LIGHTS_GRID])
+    assert_equal(two[at + 9], Float32(1))
+    assert_equal(two[at + GRID_HEADER + 27 * 8 + 9], Float32(0))
     assert_equal(flat[grid_at], Float32(-3))
     assert_equal(flat[grid_at + 6], Float32(2))
-    assert_equal(flat[grid_at + 9], Float32(1))
     # The grid rides with its intensity multiplied in.
     assert_almost_equal(
         flat[grid_at + GRID_HEADER],

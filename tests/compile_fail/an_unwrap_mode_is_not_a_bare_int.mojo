@@ -3,11 +3,10 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""A bare integer must not stand in for where a point lies on an edge."""
+"""A bare integer must not stand in for an unwrap mode."""
 
-from loaders.svg_shapes import PointLocation
+from core.unwrap_uvs import UnwrapOptions
 
 
-def main() raises:
-    var location: PointLocation = 3
-    print(location.value)
+def main():
+    _ = UnwrapOptions(1)

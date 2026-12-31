@@ -570,9 +570,8 @@ def elevation_grid(
     """Return the points and the triangles of an elevation grid, as
     three.js's `buildElevationGridNode` makes them.
 
-    three.js walks `zDimension` rows of `xDimension` points, and puts
-    point `( i, j )` at `x = xSpacing * i`, `z = zSpacing * j`: the row
-    along x and the column along z. This does the same.
+    The heights are `zDimension` rows of `xDimension` points. Point `j` of
+    row `i` is at `x = xSpacing * j`, `z = zSpacing * i`.
 
     Args:
         height: One height a point.
@@ -601,9 +600,9 @@ def elevation_grid(
     var vertices = List[Float64]()
     for i in range(z_dimension):
         for j in range(x_dimension):
-            vertices.append(product(x_spacing, Float64(i)))
+            vertices.append(product(x_spacing, Float64(j)))
             vertices.append(at(height, i * x_dimension + j))
-            vertices.append(product(z_spacing, Float64(j)))
+            vertices.append(product(z_spacing, Float64(i)))
     var indices = List[Float64]()
     for i in range(x_dimension - 1):
         for j in range(z_dimension - 1):
@@ -613,9 +612,9 @@ def elevation_grid(
             var d = Float64((i + 1) + j * x_dimension)
             var order: List[Float64]
             if ccw:
-                order = [a, c, b, c, a, d]
-            else:
                 order = [a, b, c, c, d, a]
+            else:
+                order = [a, c, b, c, a, d]
             indices.extend(order^)
     return (vertices^, indices^)
 
@@ -669,7 +668,7 @@ def grid_uvs(
     """Return an elevation grid's texture coordinates, one pair a point.
 
     Without a `TextureCoordinate` node three.js makes
-    `( i / ( xDimension - 1 ), j / ( zDimension - 1 ) )`, with `i` the
+    `( j / ( xDimension - 1 ), i / ( zDimension - 1 ) )`, with `i` the
     row and `j` the column, and so does this.
 
     Args:
@@ -693,8 +692,8 @@ def grid_uvs(
                 out.append(at(tex_coord, index * 2))
                 out.append(at(tex_coord, index * 2 + 1))
             else:
-                out.append(Float64(i) / Float64(x_dimension - 1))
-                out.append(Float64(j) / Float64(z_dimension - 1))
+                out.append(Float64(j) / Float64(x_dimension - 1))
+                out.append(Float64(i) / Float64(z_dimension - 1))
     return out^
 
 
@@ -702,9 +701,7 @@ def extrusion_points(
     cross_section: List[Float64],
     spine: List[Float64],
     scale: List[Float64],
-    has_scale: Bool,
     orientation: List[Float64],
-    has_orientation: Bool,
 ) -> List[Float64]:
     """Place the cross section at each spine point, three.js's
     `buildExtrusionNode`: scaled in x and z, turned about the orientation
@@ -713,10 +710,9 @@ def extrusion_points(
     Args:
         cross_section: Two numbers a point.
         spine: Three numbers a point.
-        scale: Two numbers a spine point.
-        has_scale: False for a scale of one.
-        orientation: An axis and an angle a spine point.
-        has_orientation: False for no turn.
+        scale: Two numbers a spine point, or two for every spine point.
+        orientation: An axis and an angle a spine point, or one axis and
+            one angle for every spine point.
 
     Returns:
         Three numbers a point.
@@ -724,14 +720,14 @@ def extrusion_points(
     var vertices = List[Float64]()
     var s = 0
     while s * 3 < len(spine):
-        var sx = at(scale, s * 2) if has_scale else Float64(1)
-        var sz = at(scale, s * 2 + 1) if has_scale else Float64(1)
-        var ax = at(orientation, s * 4) if has_orientation else Float64(0)
-        var ay = at(orientation, s * 4 + 1) if has_orientation else Float64(0)
-        var az = at(orientation, s * 4 + 2) if has_orientation else Float64(1)
-        var angle = at(orientation, s * 4 + 3) if has_orientation else Float64(
-            0
-        )
+        var from_scale = 0 if len(scale) == 2 else s * 2
+        var from_turn = 0 if len(orientation) == 4 else s * 4
+        var sx = at(scale, from_scale)
+        var sz = at(scale, from_scale + 1)
+        var ax = at(orientation, from_turn)
+        var ay = at(orientation, from_turn + 1)
+        var az = at(orientation, from_turn + 2)
+        var angle = at(orientation, from_turn + 3)
         var half = angle / 2
         var sine = sin(half)
         var qx = product(ax, sine)
@@ -849,6 +845,18 @@ struct SurfaceData(Movable):
         self.uvs = List[Float64]()
         self.index = List[Int]()
 
+    def turn_quarter(mut self):
+        """Turn the points and the normals by a quarter turn about y,
+        three.js's `rotateY( Math.PI / 2 )`."""
+        # A surface has points. The loop always runs.
+        for i in range(0, len(self.positions), 3):  # pragma: no branch
+            var x = self.positions[i]
+            self.positions[i] = self.positions[i + 2]
+            self.positions[i + 2] = -x
+            var nx = self.normals[i]
+            self.normals[i] = self.normals[i + 2]
+            self.normals[i + 2] = -nx
+
 
 def sphere_data(
     radius: Float64,
@@ -887,15 +895,16 @@ def sphere_data(
             u_offset = 0.5 / Float64(width_segments)
         elif bottom:
             u_offset = -0.5 / Float64(width_segments)
+        # The ring's radius comes from its height, as in three.js: a sweep
+        # that goes past the bottom comes back on the same side.
+        var y = product(radius, cos(theta_start + product(v, theta_length)))
+        var ring = sqrt(product(radius, radius) - product(y, y))
         # At least three columns. The loop always runs.
         for ix in range(width_segments + 1):  # pragma: no branch
             var u = Float64(ix) / Float64(width_segments)
             var phi = phi_start + product(u, phi_length)
-            var theta = theta_start + product(v, theta_length)
             var vertex = _Vector(
-                product(product(-radius, cos(phi)), sin(theta)),
-                product(radius, cos(theta)),
-                product(product(radius, sin(phi)), sin(theta)),
+                product(-ring, cos(phi)), y, product(ring, sin(phi))
             )
             var normal = vertex.normalized()
             out.positions.extend(
@@ -1083,6 +1092,7 @@ def cylinder_data(
     height: Float64,
     radial_segments: Int,
     open_ended: Bool,
+    theta_start: Float64 = 0,
 ) -> SurfaceData:
     """Return three.js's `CylinderGeometry` of one row, each value rounded
     to a `Float32`. A cone is a cylinder whose top radius is zero.
@@ -1093,6 +1103,7 @@ def cylinder_data(
         height: The height.
         radial_segments: Divisions around.
         open_ended: True for no caps.
+        theta_start: Where the sweep around starts.
 
     Returns:
         The points, normals, texture coordinates and index.
@@ -1108,7 +1119,7 @@ def cylinder_data(
         # Sixteen segments. The loop always runs.
         for x in range(row):  # pragma: no branch
             var u = Float64(x) / Float64(radial_segments)
-            var theta = product(u, 2 * pi)
+            var theta = product(u, 2 * pi) + theta_start
             var sine = sin(theta)
             var cosine = cos(theta)
             out.positions.append(stored_float32(radius * sine))
@@ -1133,9 +1144,9 @@ def cylinder_data(
     if open_ended:
         return out^
     if radius_top > 0:
-        _cap(out, radius_top, half, radial_segments, True)
+        _cap(out, radius_top, half, radial_segments, True, theta_start)
     if radius_bottom > 0:
-        _cap(out, radius_bottom, half, radial_segments, False)
+        _cap(out, radius_bottom, half, radial_segments, False, theta_start)
     return out^
 
 
@@ -1145,6 +1156,7 @@ def _cap(
     half: Float64,
     radial_segments: Int,
     top: Bool,
+    theta_start: Float64,
 ):
     """Add a cylinder's cap, three.js's `generateCap`."""
     var sign = Float64(1) if top else Float64(-1)
@@ -1158,7 +1170,7 @@ def _cap(
     # Sixteen segments. The loop always runs.
     for x in range(radial_segments + 1):  # pragma: no branch
         var u = Float64(x) / Float64(radial_segments)
-        var theta = product(u, 2 * pi)
+        var theta = product(u, 2 * pi) + theta_start
         var cosine = cos(theta)
         var sine = sin(theta)
         out.positions.append(stored_float32(radius * sine))

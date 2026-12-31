@@ -5,11 +5,10 @@
 
 """`exporters.usdz` against three.js's `USDZExporter`.
 
-`assets/usdz/three.json` holds the `.usda` texts that three.js 0.180
+`assets/usdz/three.json` holds the `.usda` texts that three.js 0.188
 writes for one scene with two sets of options. The scene here is the
-same scene. three.js makes a few objects of its own when it loads, so
-its first ids are not zero: the scene here starts with as many unused
-geometries, materials, textures and nodes.
+same scene. The files hold ids, so both scenes start from the same ones.
+`assets/usdz/three_usdz.mjs` writes the fixture.
 """
 
 from std.testing import (
@@ -29,12 +28,15 @@ from core.buffer_geometry import (
     NORMAL,
     POSITION,
     UV,
+    TO_STREAM_END,
     UV1,
     BufferGeometry,
+    MaterialIndex,
 )
 from core.object3d import NodeId, Object3D
 from core.scene import Scene
 from exporters.usdz import (
+    UsdzFiles,
     UsdzOptions,
     export_usdz,
     usd_name,
@@ -48,6 +50,7 @@ from materials.material import BASIC, PHYSICAL, STANDARD, Material
 from math.matrix4 import translation
 from math.quaternion import Quaternion
 from math.vector2 import Vector2
+from math.vector3 import Vector3
 from objects.mesh import Mesh
 from render.framebuffer import Color
 from render.png import decode as decode_png
@@ -79,6 +82,18 @@ def _texture(
     return texture^
 
 
+def _advance(mut scene: Scene, mut assets: Assets, first: Int) raises:
+    """Take the ids below `first`, as the fixture's script does: three.js
+    makes a few things of its own when it loads."""
+    for _ in range(first):
+        _ = assets.geometries.add(BufferGeometry())
+        _ = assets.materials.add(Material(Color(0, 0, 0)))
+        _ = assets.textures.add(
+            _texture(REPEAT, 0, True, Vector2(1, 1), Vector2(0, 0), 0)
+        )
+        scene.remove(scene.add(Object3D()))
+
+
 struct _World(Movable):
     """The scene of the fixture's script, with its assets and cameras."""
 
@@ -91,16 +106,7 @@ struct _World(Movable):
         self.scene = Scene()
         self.assets = Assets()
         self.cameras = ObjectCameras()
-        # Unused ids, as three.js has made its own by the time it starts.
-        for _ in range(2):
-            _ = self.assets.geometries.add(BufferGeometry())
-            _ = self.assets.materials.add(Material(Color(0, 0, 0)))
-        for _ in range(5):
-            _ = self.assets.textures.add(
-                _texture(REPEAT, 0, True, Vector2(1, 1), Vector2(0, 0), 0)
-            )
-            var unused = self.scene.add(Object3D())
-            self.scene.remove(unused)
+        _advance(self.scene, self.assets, 10)
         var t0 = self.assets.textures.add(
             _texture(REPEAT, 0, True, Vector2(2, 1), Vector2(0.5, 0.25), 0)
         )
@@ -253,32 +259,13 @@ struct _World(Movable):
         self.cameras.orthographic.append(flat^)
 
 
-def _as_usd_asks(text: String) -> String:
-    """Return a file of three.js 0.180 with the three texture inputs that
-    this port writes as the `UsdPreviewSurface` specification asks: the
-    type of a reader's `varname`, the type of a transform's `in`, and the
-    scale and the bias of a normal map."""
-    var fixed = text.replace("token inputs:varname", "string inputs:varname")
-    fixed = fixed.replace("token inputs:in.connect", "float2 inputs:in.connect")
-    var st = "Transform2d_normal.outputs:result>\n"
-    return fixed.replace(
-        st,
-        st
-        + "\t\t\tfloat4 inputs:scale = (2, 2, 2, 1)\n"
-        + "\t\t\tfloat4 inputs:bias = (-1, -1, -1, 0)\n",
-    )
-
-
-def _check(key: String, options: UsdzOptions) raises:
-    """Assert that the files of the scene are three.js's, but for what
-    `_as_usd_asks` changes."""
+def _check(key: String, files: UsdzFiles) raises:
+    """Assert that the files of the scene are three.js's."""
     var text = String(
         unsafe_from_utf8=open("assets/usdz/three.json", "r").read_bytes()
     )
     var doc = parse_json(text)
     var expected = doc.get(doc.root(), key)
-    var world = _World()
-    var files = usdz_files(world.scene, world.assets, world.cameras, options)
     var names = doc.get(expected, "names")
     assert_equal(len(files.names), doc.length(names))
     for i in range(len(files.names)):
@@ -287,19 +274,76 @@ def _check(key: String, options: UsdzOptions) raises:
         if name.endswith(".usda"):
             assert_equal(
                 files.text(name),
-                _as_usd_asks(doc.string(doc.get(expected, name))),
+                doc.string(doc.get(expected, name)),
             )
 
 
 def test_files_match_three_js() raises:
-    _check("default", UsdzOptions())
+    var world = _World()
+    _check("default", usdz_files(world.scene, world.assets, world.cameras))
     var options = UsdzOptions()
     options.quick_look_compatible = True
     options.include_anchoring_properties = False
     options.only_visible = False
     options.anchoring_type = "image"
     options.plane_alignment = "vertical"
-    _check("quick_look", options)
+    _check(
+        "quick_look",
+        usdz_files(world.scene, world.assets, world.cameras, options),
+    )
+
+
+def test_a_mesh_with_a_list_of_materials_matches_three_js() raises:
+    # `groups` of the fixture's script: a group of one face, one that runs
+    # to the end, one whose material is not there and one of a part of a
+    # face. Then a list of two flat materials, a list of one, and a pivot.
+    var scene = Scene()
+    var assets = Assets()
+    _advance(scene, assets, 40)
+    var red = assets.materials.add(
+        Material(Color(hex=0xFF0000), kind=STANDARD, flat_shading=True)
+    )
+    var green = assets.materials.add(
+        Material(Color(hex=0x00FF00), kind=STANDARD)
+    )
+    var blue = assets.materials.add(Material(Color(hex=0x0000FF), kind=BASIC))
+    var shape = BufferGeometry()
+    shape.set_attribute(
+        String(POSITION),
+        BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 1, 1, 0, 0, 1, 0], 3),
+    )
+    shape.set_attribute(
+        String(NORMAL),
+        BufferAttribute([Float32(0), 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1], 3),
+    )
+    shape.set_index([0, 1, 2, 0, 2, 3, 0, 1, 3])
+    shape.add_group(0, 3, MaterialIndex(1))
+    shape.add_group(3, TO_STREAM_END, MaterialIndex(0))
+    shape.add_group(0, 3, MaterialIndex(5))
+    shape.add_group(2, 5, MaterialIndex(2))
+    var bare = BufferGeometry()
+    bare.set_attribute(
+        String(POSITION),
+        BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 0, 1, 0], 3),
+    )
+    bare.add_group(0, 3, MaterialIndex(0))
+    var whole = assets.geometries.add(shape^)
+    var half = assets.geometries.add(bare^)
+    var nodes = List[NodeId]()
+    for name in ["All", "Flat", "One"]:
+        var node = Object3D()
+        node.name = String(name)
+        nodes.append(scene.add(node^))
+    var hinge = Object3D()
+    hinge.name = "Hinge"
+    hinge.set_position(1, 2, 3)
+    hinge.set_scale(2, 2, 2)
+    hinge.pivot = Vector3(1, -2, 0.5)
+    _ = scene.add(hinge^)
+    scene.add_mesh(Mesh(whole, [red, green, blue], nodes[0]))
+    scene.add_mesh(Mesh(half, [red, red], nodes[1]))
+    scene.add_mesh(Mesh(half, [green], nodes[2]))
+    _check("groups", usdz_files(scene, assets))
 
 
 def test_texture_inputs_are_typed_as_usd_asks() raises:
@@ -311,7 +355,7 @@ def test_texture_inputs_are_typed_as_usd_asks() raises:
     assert_true('string inputs:varname = "st"' in text)
     assert_true(
         "float2 inputs:in.connect = "
-        + "</Materials/Material_3/PrimvarReader_diffuse.outputs:result>"
+        + "</Materials/Material_11/PrimvarReader_diffuse.outputs:result>"
         in text
     )
 
@@ -324,7 +368,7 @@ def _normal_inputs(strength: Float32) raises -> String:
         world.assets.materials.materials[id].normal_scale = Vector2(strength, 7)
     var text = usdz_files(world.scene, world.assets).text("model.usda")
     var start = text.find(
-        "float4 inputs:scale", text.find("Texture_7_normal").or_else(-1)
+        "float4 inputs:scale", text.find("Texture_12_normal").or_else(-1)
     ).or_else(-1)
     var end = text.find("token inputs:sourceColorSpace", start).or_else(-1)
     return String(text[byte=start:end])
@@ -463,14 +507,15 @@ def test_a_node_of_several_things() raises:
     assert_true("inputs:diffuseColor.connect" in text)
     assert_false("opacityThreshold" in text)
     assert_false("outputs:a" in text)
-    # The node is an Xform, with a mesh and two cameras under it; the
-    # basic material's mesh is left out.
+    # The node is an Xform, with two meshes and two cameras under it. The
+    # basic material's mesh is written too, as three.js r188 writes it.
     assert_true('def Xform "Object"' in text)
     assert_true('def Xform "Object_0"' in text)
+    assert_true('def Xform "Object_0_1"' in text)
     assert_true('def Camera "Camera"' in text)
     assert_true('def Camera "Camera_0"' in text)
     assert_true("float horizontalAperture = 17.50000" in text)
-    assert_false("Material_1" in text)
+    assert_true('def Material "Material_1"' in text)
     # A hidden node's mesh is written when `only_visible` is off, and an
     # anchoring of no properties.
     var options = UsdzOptions()
@@ -479,6 +524,61 @@ def test_a_node_of_several_things() raises:
         "anchoring"
         in usdz_files(scene, assets, cameras, options).text("model.usda")
     )
+
+
+def test_a_zoom_an_offset_and_a_flat_material_are_written() raises:
+    """What three.js r188's `buildCamera` and `buildMesh` write."""
+    var scene = Scene()
+    var assets = Assets()
+    var cameras = ObjectCameras()
+    var geometry = BufferGeometry()
+    geometry.set_attribute(
+        String(POSITION),
+        BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 0, 1, 0], 3),
+    )
+    geometry.set_attribute(
+        String(NORMAL),
+        BufferAttribute([Float32(0), 0, 1, 0, 0, 1, 0, 0, 1], 3),
+    )
+    var shape = assets.geometries.add(geometry^)
+    var smooth = Material(Color(hex=0xFFFFFF), kind=STANDARD)
+    smooth.emissive = Color(hex=0xFF0000)
+    smooth.emissive_intensity = 2
+    var faceted = Material(
+        Color(hex=0xFFFFFF), kind=STANDARD, flat_shading=True
+    )
+    for id in [assets.materials.add(smooth), assets.materials.add(faceted)]:
+        scene.add_mesh(Mesh(shape, id, scene.add(Object3D())))
+    var eye = PerspectiveCamera(
+        Angle(90.0, DEGREE), 1, Length(1, METER), Length(10, METER)
+    )
+    eye.zoom = 2
+    eye.focus = Length(4, METER)
+    eye.attach(scene.add(Object3D()))
+    cameras.perspective.append(eye)
+    var box = OrthographicCamera(
+        Length(-1, METER),
+        Length(3, METER),
+        Length(4, METER),
+        Length(-2, METER),
+        Length(1, METER),
+        Length(2, METER),
+    )
+    box.zoom = 2
+    box.attach(scene.add(Object3D()))
+    cameras.orthographic.append(box^)
+    var files = usdz_files(scene, assets, cameras)
+    var text = files.text("model.usda")
+    assert_true("inputs:emissiveColor = (2, 0, 0)" in text)
+    assert_true("float focalLength = 35.00000" in text)
+    assert_true("float focusDistance = 4.000000" in text)
+    assert_true("float horizontalAperture = 20.00000" in text)
+    assert_true("float verticalAperture = 30.00000" in text)
+    assert_true("float horizontalApertureOffset = 10.00000" in text)
+    assert_true("float verticalApertureOffset = 10.00000" in text)
+    assert_true("@./geometries/Geometry_0_flat.usda@</Geometry>" in text)
+    assert_true("normal3f[]" in files.text("geometries/Geometry_0.usda"))
+    assert_false("normal3f[]" in files.text("geometries/Geometry_0_flat.usda"))
 
 
 def test_sibling_prims_keep_different_names() raises:

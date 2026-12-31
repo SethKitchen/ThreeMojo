@@ -12,7 +12,12 @@ of view of 90 degrees: at the origin, the view is ten meters across.
 from cameras.perspective_camera import PerspectiveCamera
 from core.assets import Assets
 from core.buffer_attribute import BufferAttribute
-from core.buffer_geometry import BufferGeometry, COLOR, MaterialIndex
+from core.buffer_geometry import (
+    BufferGeometry,
+    COLOR,
+    MaterialIndex,
+    TO_STREAM_END,
+)
 from core.morph import MorphInfluences
 from core.object3d import NodeId, Object3D
 from core.scene import Scene
@@ -117,7 +122,8 @@ def test_a_material_list_is_projected_whatever_its_first_says() raises:
         ]
     )
     geometry.add_group(0, 3, MaterialIndex(0))
-    geometry.add_group(3, 3, MaterialIndex(1))
+    # To the end of the stream: three.js's `Infinity`.
+    geometry.add_group(3, TO_STREAM_END, MaterialIndex(1))
     var shape = assets.geometries.add(geometry^)
     var hidden = Material(Color(255, 0, 0), kind=BASIC)
     hidden.visible = False

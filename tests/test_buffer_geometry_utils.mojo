@@ -9,7 +9,13 @@ The expected numbers are what three.js 0.180's `BufferGeometryUtils` gives
 under node, for the same input built the same way."""
 
 from core.buffer_attribute import BufferAttribute
-from core.buffer_geometry import BufferGeometry, MaterialIndex, NORMAL, POSITION
+from core.buffer_geometry import (
+    BufferGeometry,
+    MaterialIndex,
+    NORMAL,
+    POSITION,
+    TO_STREAM_END,
+)
 from core.interleaved_buffer import InterleavedBuffer
 from core.morph import MorphInfluences
 from geometries.attribute_utils import (
@@ -198,6 +204,16 @@ def test_deinterleaving_matches_three() raises:
         _ = deinterleave_attribute(BufferAttribute([1, 2, 3], 3))
 
 
+def test_laying_out_an_attribute_keeps_normalized() raises:
+    var flagged = BufferAttribute([1, 2, 3, 4], 2)
+    flagged.set_normalized(True)
+    var laid = interleave_attributes([flagged^, BufferAttribute([5, 6], 1)])
+    assert_true(laid[0].is_normalized())
+    assert_false(laid[1].is_normalized())
+    assert_true(deinterleave_attribute(laid[0]).is_normalized())
+    assert_false(deinterleave_attribute(laid[1]).is_normalized())
+
+
 def test_deinterleaving_a_geometry_leaves_plain_attributes_alone() raises:
     var geometry = BufferGeometry()
     var laid = interleave_attributes(
@@ -352,6 +368,21 @@ def test_merging_groups_leaves_a_geometry_without_groups() raises:
     geometry.clear_groups()
     merge_groups(geometry)
     assert_false(geometry.is_indexed())
+    # A group that runs to the end gets the count it stands for: three.js
+    # r187.
+    var open = BufferGeometry()
+    open.set_attribute(
+        String(POSITION), BufferAttribute(List[Float32](length=27, fill=0), 3)
+    )
+    open.add_group(3, TO_STREAM_END, MaterialIndex(1))
+    open.add_group(0, 3, MaterialIndex(0))
+    merge_groups(open)
+    check_ints(open.index, [0, 1, 2, 3, 4, 5, 6, 7, 8])
+    check_groups(open, [[0, 3, 0], [3, 6, 1]])
+    var beyond = open.clone()
+    beyond.add_group(12, TO_STREAM_END, MaterialIndex(2))
+    with assert_raises(contains="past the end"):
+        merge_groups(beyond)
     var past = strip_geometry()
     past.add_group(3, 6, MaterialIndex(0))
     with assert_raises():
@@ -398,18 +429,18 @@ def test_morphed_attributes_match_three() raises:
         [0.25, 0, 0.25, 1.25, 0.125, 0.25, 0, 1, -0.25, 0, 0, 0],
     )
     check(
-        absolute.morphed_normal.data,
+        absolute.morphed_normal.value().data,
         [0.5, 0.25, 0.25, 0.5, 0.25, 0.25, 0.5, 0.25, 0.25, 0, 0, 0],
     )
     check(absolute.position.data, [0, 0, 0, 1, 0, 0, 0, 1, 0, 5, 5, 5])
-    check(absolute.normal.data, [0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0])
+    check(absolute.normal.value().data, [0, 0, 1, 0, 0, 1, 0, 0, 1, 1, 0, 0])
     var relative = compute_morphed_attributes(morph_geometry(True), weights())
     check(
         relative.morphed_position.data,
         [0.25, 0, 0.25, 2, 0.125, 0.25, 0, 1.75, -0.25, 0, 0, 0],
     )
     check(
-        relative.morphed_normal.data,
+        relative.morphed_normal.value().data,
         [0.5, 0.25, 1, 0.5, 0.25, 1, 0.5, 0.25, 1, 0, 0, 0],
     )
 
@@ -427,7 +458,9 @@ def test_morphed_attributes_carry_a_skinned_mesh() raises:
     )
     # Positions turn a quarter and then move; normals only turn.
     check(worn.morphed_position.data, [0, 0, 0, 1, 1, 0, 1, 0, 0, 0, 0, 0])
-    check(worn.morphed_normal.data, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0])
+    check(
+        worn.morphed_normal.value().data, [0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 0]
+    )
     with assert_raises():
         _ = compute_morphed_attributes(
             morph_geometry(False), weights(), List[Matrix4]()
@@ -436,9 +469,14 @@ def test_morphed_attributes_carry_a_skinned_mesh() raises:
 
 def test_morphed_attributes_need_normals_that_fit() raises:
     var bare = BufferGeometry()
-    bare.set_attribute(String(POSITION), BufferAttribute([0, 0, 0], 3))
-    with assert_raises():
-        _ = compute_morphed_attributes(bare, weights())
+    bare.set_attribute(
+        String(POSITION), BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+    )
+    # No normals give none, as in three.js r188.
+    var plain = compute_morphed_attributes(bare, weights())
+    assert_false(Bool(plain.normal))
+    assert_false(Bool(plain.morphed_normal))
+    check(plain.morphed_position.data, [0, 0, 0, 1, 0, 0, 0, 1, 0])
     var flat = BufferGeometry()
     flat.set_attribute(String(POSITION), BufferAttribute([0, 0, 1, 1], 2))
     flat.set_attribute(String(NORMAL), BufferAttribute([0, 0, 1, 0, 0, 1], 3))

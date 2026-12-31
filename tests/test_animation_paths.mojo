@@ -494,6 +494,26 @@ def test_set_time_plays_from_the_start() raises:
         assert_almost_equal(mixer.time().to(SECOND), 2.5, atol=1e-6)
 
 
+def test_set_time_counts_the_loops_from_the_start() raises:
+    """Two loops are played, then the clock goes back to the second: the
+    third is still to come. three.js r188."""
+    var scene = Scene()
+    var id = scene.add(Object3D())
+    var tracks: List[KeyframeTrack] = [
+        KeyframeTrack(id, POSITION, _seconds([0, 1]), [0, 0, 0, 1, 0, 0])
+    ]
+    var action = AnimationAction(AnimationClip("s", tracks^))
+    action.set_loop(REPEAT, 3)
+    var mixer = AnimationMixer()
+    var which = mixer.add(action^)
+    mixer.action(which).play()
+    mixer.update(scene, Duration(2.5, SECOND))
+    mixer.set_time(scene, Duration(1.5, SECOND))
+    assert_true(mixer.action(which).is_playing())
+    assert_equal(mixer.action(which).loop_count, 1)
+    assert_almost_equal(scene.get(id).position.x, 0.5, atol=1e-6)
+
+
 def test_set_time_with_no_action_moves_the_clock() raises:
     var scene = Scene()
     var mixer = AnimationMixer()

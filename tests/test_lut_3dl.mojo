@@ -5,7 +5,7 @@
 
 """Tests for `loaders.lut_3dl` and `loaders.lut_image`.
 
-`assets/lut/fixture.json` is the texture data three.js 0.180's
+`assets/lut/fixture.json` is the texture data three.js 0.188's
 `LUT3dlLoader` gives for `assets/lut/table.3dl` and `assets/lut/small.3dl`
 in node, as bytes and as floats. `small.3dl` has a grid of three values,
 which three.js reads as an entry too, and one entry past its size, which
@@ -59,15 +59,16 @@ def check(file: String) raises:
 def test_the_tables_match_three_js() raises:
     check("table.3dl")
     check("small.3dl")
+    check("uneven.3dl")
 
 
 def test_3dl_edges_and_refusals() raises:
-    # A grid of spaces is one entry of zero; the largest value, a half,
-    # scales up to one.
+    # A grid of spaces is one entry of zero. The largest value is a half,
+    # and r188 divides by one or more, so the half stays.
     var single = parse_lut_3dl("   \n0.5 0.25 0\n")
     assert_equal(single.size, 1)
-    assert_equal(single.max_bit_value, 0.5)
-    assert_equal(Int(single.texture.image.pixels[0]), 255)
+    assert_equal(single.max_bit_value, 1)
+    assert_equal(Int(single.texture.image.pixels[0]), 127)
     assert_equal(lut_3dl_byte(-1.5), 255)
     assert_equal(lut_3dl_byte(256.7), 0)
     # A magnitude at or past 2^63 is a multiple of 2048, so the byte is
@@ -83,8 +84,6 @@ def test_3dl_edges_and_refusals() raises:
         _ = parse_lut_3dl("0 1\n", TexelType(5))
     with assert_raises(contains="missing grid"):
         _ = parse_lut_3dl("# none\n1.5 2 3\n")
-    with assert_raises(contains="inconsistent grid"):
-        _ = parse_lut_3dl("0 1 3\n")
     with assert_raises(contains="is not a number"):
         _ = parse_lut_3dl("0 1\n1e 2 3\n")
     with assert_raises(contains="is not a number"):
@@ -92,10 +91,10 @@ def test_3dl_edges_and_refusals() raises:
     # A number of many digits is read and rounded, as JavaScript reads it.
     var digits = parse_lut_3dl("0 1\n" + "9" * 30 + " 0 0\n")
     assert_equal(digits.max_bit_value, 2.0**100)
-    with assert_raises(contains="not above zero"):
-        _ = parse_lut_3dl("99999999999999999999999 1\n")
-    with assert_raises(contains="not above zero"):
-        _ = parse_lut_3dl("0 1\n0 0 0\n")
+    # A table with no number above zero is black, as in r188.
+    var black = parse_lut_3dl("0 1\n0 0 0\n")
+    assert_equal(black.max_bit_value, 1)
+    assert_equal(Int(black.texture.image.pixels[0]), 0)
     with assert_raises():
         _ = read_lut_3dl("assets/lut/missing.3dl")
 
@@ -168,13 +167,13 @@ def test_3dl_entries_use_whole_string_number() raises:
         with assert_raises(contains="is not a number"):
             _ = parse_lut_3dl("0 1\n" + token + " 2 3\n")
     var table = parse_lut_3dl("0 1\n+.5e1 2. -0\n", FLOAT_TYPE)
-    assert_equal(table.max_bit_value, 8)
-    near(Float64(table.texture.image.data[0]), 5.0 / 8)
-    near(Float64(table.texture.image.data[1]), 2.0 / 8)
+    assert_equal(table.max_bit_value, 7)
+    near(Float64(table.texture.image.data[0]), 5.0 / 7)
+    near(Float64(table.texture.image.data[1]), 2.0 / 7)
     # The existing entry matcher ignores suffixes and radix spellings.
     var ignored = parse_lut_3dl("0 1\n0f 2 3\n0x5 2 3\n4 2 0\n", FLOAT_TYPE)
-    assert_equal(ignored.max_bit_value, 4)
-    near(Float64(ignored.texture.image.data[0]), 1)
+    assert_equal(ignored.max_bit_value, 3)
+    near(Float64(ignored.texture.image.data[0]), 4.0 / 3)
 
 
 def main() raises:

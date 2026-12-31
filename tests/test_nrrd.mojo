@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.nrrd` and `objects.volume`: the files in
-`assets/nrrd/` read as three.js 0.180's `NRRDLoader` reads them, from
+`assets/nrrd/` read as three.js 0.188's `NRRDLoader` reads them, from
 `assets/nrrd/three_nrrd.mjs`."""
 
 from loaders.json import JsonDocument, STRING, parse_json
@@ -64,6 +64,7 @@ def test_each_file_is_read_as_three_js_reads_it() raises:
         "ascii.nrrd",
         "hex.nrrd",
         "whole.nrrd",
+        "last.nrrd",
     ]:
         var volume = read_nrrd("assets/nrrd/" + name)
         var want = doc.get(doc.root(), name)

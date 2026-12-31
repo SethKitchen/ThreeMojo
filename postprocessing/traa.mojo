@@ -39,6 +39,7 @@ limits, and explicit zero and nonfinite rules.
 """
 
 from render.color_math import safe_half_float
+from math.halton import halton
 from math.norm import length2
 from math.utils import edge_index, max3, rec709_luminance
 from math.sine import fraction
@@ -66,27 +67,6 @@ from std.math import isfinite, max, min, sqrt
 # How many offsets the jitter walks through, three.js's
 # `computeHaltonOffsets( 32 )`.
 comptime TRAA_JITTERS = 32
-
-
-def halton(index: Int, base: Int) -> Float32:
-    """Return the Halton sequence's number at an index in a base, three.js's
-    `halton`.
-
-    Args:
-        index: The index, from one.
-        base: The base, two or three here.
-
-    Returns:
-        The number, from zero to one.
-    """
-    var fraction = Float64(1)
-    var result = Float64(0)
-    var at = index
-    while at > 0:
-        fraction /= Float64(base)
-        result += fraction * Float64(at % base)
-        at = at // base
-    return Float32(result)
 
 
 def traa_jitter(index: Int) -> Vector2:

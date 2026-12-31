@@ -3228,7 +3228,6 @@ struct EffectComposer(Movable):
             NO_TONE_MAPPING,
             1.0,
             output=renderer.output_encoding(),
-            dithering=renderer.dithering,
         )
 
     def run_step[
@@ -4315,7 +4314,6 @@ def render_transition[
         renderer.tone_curve(),
         renderer.tone_mapping_exposure,
         output=renderer.output_encoding(),
-        dithering=renderer.dithering,
     )
 
 

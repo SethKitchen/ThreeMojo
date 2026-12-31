@@ -35,8 +35,7 @@ to the body.
 ## The order three.js builds it in
 
 `ExtrudeGeometry.addShape` turns the outline clockwise when it runs the
-other way, and only then turns every clockwise hole around. An outline
-drawn clockwise keeps its holes as they were drawn. It then merges each
+other way, and turns every clockwise hole around. It then merges each
 point that sits on the one before it, the closing point included, which
 takes the *first* point of the list out rather than the last. The
 vertices of a layer are the outline's points and then each hole's. This
@@ -377,9 +376,9 @@ def _extrusion_contours(shape: Shape, curve_segments: Int) raises -> Contours:
     var holes = sampled.holes.copy()
     if not is_clockwise(outline):
         outline.reverse()
-        for at in range(len(holes)):
-            if is_clockwise(holes[at]):
-                holes[at].reverse()
+    for at in range(len(holes)):
+        if is_clockwise(holes[at]):
+            holes[at].reverse()
     merge_overlapping_points(outline)
     for at in range(len(holes)):
         merge_overlapping_points(holes[at])

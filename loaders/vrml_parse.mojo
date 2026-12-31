@@ -14,8 +14,7 @@ end of the line. A keyword or a node name that an identifier continues,
 such as `DEFAULT` or `Boxes`, is an identifier, as chevrotain's
 `longer_alt` makes it. An identifier with a dot in it is a route
 identifier. A node name is the first of three.js's list that the text
-starts with, so `ColorInterpolator` is an identifier: `Color` comes
-first in the list.
+starts with, so `ColorInterpolator` comes before `Color` in the list.
 
 `parse_vrml_tree` reads the tokens by three.js's grammar: a version
 line, one or more nodes, then routes. A node is an optional `DEF` name,
@@ -149,6 +148,12 @@ comptime _NODE_TYPES: List[String] = [
     "IndexedLineSet",
     "PointSet",
     "Sphere",
+    "ColorInterpolator",
+    "CoordinateInterpolator",
+    "NormalInterpolator",
+    "OrientationInterpolator",
+    "PositionInterpolator",
+    "ScalarInterpolator",
     "Color",
     "Coordinate",
     "Normal",
@@ -160,12 +165,6 @@ comptime _NODE_TYPES: List[String] = [
     "MovieTexture",
     "PixelTexture",
     "TextureTransform",
-    "ColorInterpolator",
-    "CoordinateInterpolator",
-    "NormalInterpolator",
-    "OrientationInterpolator",
-    "PositionInterpolator",
-    "ScalarInterpolator",
     "Background",
     "Fog",
     "NavigationInfo",

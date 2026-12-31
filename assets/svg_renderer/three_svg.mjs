@@ -1,4 +1,4 @@
-// Renders a scene with three.js 0.180's SVGRenderer, and writes the SVG it
+// Renders a scene with three.js 0.188's SVGRenderer, and writes the SVG it
 // builds, attribute by attribute, into svg.json. Node has no DOM, so a stub
 // records what the renderer sets. Run it where `three` is installed.
 import { writeFileSync } from 'node:fs';

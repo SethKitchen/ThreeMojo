@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """A scene's triangles as flat world-space records for voxelization:
-three.js r186's `examples/jsm/lighting/vxgi/VXGISceneCollector.js`.
+three.js r188's `examples/jsm/lighting/vxgi/VXGISceneCollector.js`.
 
 **What is collected.** Every mesh, instanced mesh and skinned mesh on a
 visible node whose layers pass the volume's `layers`. A mesh of a batch is
@@ -107,6 +107,10 @@ struct _MaterialInfo(ImplicitlyCopyable):
     var side: Float32
     var opacity: Float32
     var alpha_test: Float32
+    # The metalness, zero when a map gives it.
+    var metalness: Float32
+    # Whether the renderer reads the map's alpha at all.
+    var reads_alpha: Bool
     var color: Vector3
     var emissive: Vector3
     var map: TextureId
@@ -124,6 +128,12 @@ struct _MaterialInfo(ImplicitlyCopyable):
         if material.transparent:
             self.opacity = material.opacity
         self.alpha_test = material.alpha_test
+        self.metalness = 0
+        if (
+            material.kind == STANDARD or material.kind == PHYSICAL
+        ) and material.metalness_map == NO_TEXTURE:
+            self.metalness = material.metalness
+        self.reads_alpha = material.transparent or material.alpha_test > 0
         # A normal, depth or distance material has no color, and reads as
         # white, as three.js's `color` is missing there.
         var colorless = (
@@ -278,6 +288,8 @@ struct _Collector(Movable):
     var edge_limit: Float32
     var max_edge_sq: Float32
     var min_opacity: Float32
+    var metal_loss: Float32
+    var opaque_maps: Bool
 
     def __init__(
         out self,
@@ -285,6 +297,8 @@ struct _Collector(Movable):
         sub_voxel_size: Float32,
         max_edge: Int,
         min_opacity: Float32,
+        metal_loss: Float32,
+        opaque_maps: Bool,
     ):
         """Start with no records."""
         self.records = List[Float32]()
@@ -293,6 +307,8 @@ struct _Collector(Movable):
         self.edge_limit = edge
         self.max_edge_sq = edge * edge
         self.min_opacity = min_opacity
+        self.metal_loss = metal_loss
+        self.opaque_maps = opaque_maps
 
     def emit(
         mut self,
@@ -414,13 +430,15 @@ def _add_run(
             var texel = sample_texture(
                 assets.textures.get(info.map), at[0], at[1]
             )
-            alpha *= texel.a
+            if info.reads_alpha or not collector.opaque_maps:
+                alpha *= texel.a
             albedo = albedo * Vector3(texel.r, texel.g, texel.b)
         if info.alpha_test > 0 and alpha < info.alpha_test:
             continue
         if alpha < collector.min_opacity:
             continue
         var emissive = info.emissive
+        var diffuse = 1 - info.metalness * collector.metal_loss
         if info.unlit:
             emissive = albedo
             albedo = Vector3(0, 0, 0)
@@ -430,7 +448,7 @@ def _add_run(
                 assets.textures.get(info.emissive_map), at[0], at[1]
             )
             emissive = emissive * Vector3(texel.r, texel.g, texel.b)
-        collector.emit(a, b, c, albedo, emissive, info.side)
+        collector.emit(a, b, c, albedo * diffuse, emissive, info.side)
 
 
 def _stream_length(geometry: BufferGeometry) raises -> Int:
@@ -465,7 +483,7 @@ def _add_geometry(
         var group_end = count
         if not whole:
             group_start = geometry.groups[run].start
-            group_end = group_start + geometry.groups[run].count
+            group_end = geometry.groups[run].end(count)
         var worn = materials[0] if whole else materials[run]
         if not Bool(worn):
             continue
@@ -620,6 +638,8 @@ def collect_scene_triangles(
     sub_voxel_size: Float32,
     max_edge: Int,
     min_opacity: Float32,
+    metal_loss: Float32 = 0,
+    opaque_maps: Bool = False,
 ) raises -> List[Float32]:
     """Return the triangle records of every mesh the collector reads:
     three.js's `collectSceneTriangles`. See the module docstring.
@@ -632,6 +652,10 @@ def collect_scene_triangles(
         sub_voxel_size: The edge of a sub-voxel, in meters.
         max_edge: The longest edge a record keeps, in sub-voxels.
         min_opacity: A triangle less opaque than this is skipped.
+        metal_loss: How much of a metal's color is taken away. The volume
+            takes none, and `LightProbeGridVoxelBaker` takes 0.7.
+        opaque_maps: Whether an opaque material's map is read as opaque,
+            as the renderer reads it, and as the voxel baker does.
 
     Returns:
         `TRIANGLE_STRIDE` floats a triangle.
@@ -641,7 +665,9 @@ def collect_scene_triangles(
             material or a texture that is not there, or an index past its
             positions.
     """
-    var collector = _Collector(bounds, sub_voxel_size, max_edge, min_opacity)
+    var collector = _Collector(
+        bounds, sub_voxel_size, max_edge, min_opacity, metal_loss, opaque_maps
+    )
     var placed = _Placed(scene)
     for id in _voxelizable(scene, placed, layers):
         var matrix = scene.world_matrix(id)

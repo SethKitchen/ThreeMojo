@@ -64,10 +64,9 @@ comptime EPSILON = Float64(2.220446049250313e-16)
 # holds it. In `Float32` it is a little wider, and the sides of a
 # hexagonal prism, which turn by sixty degrees, come out smooth.
 comptime DEFAULT_CREASE = Angle64(60.0, DEGREE64)
-# What `to_creased_normals` scales a position by before it truncates it:
-# three.js's `(1 + 1e-10) * 1e2`. Points closer than a centimeter or so
-# share a key, whatever the scale of the geometry.
-comptime CREASE_HASH = Float64((1 + 1e-10) * 1e2)
+# What `to_creased_normals` divides by its tolerance to scale a position
+# before it truncates it: three.js's `1 + 1e-10`.
+comptime CREASE_HASH = Float64(1 + 1e-10)
 # The largest magnitude a key is clamped to, so that a scaled number
 # beyond what an `Int` holds still makes a key rather than an undefined
 # conversion. JavaScript's `~~` wraps at two to the thirty-first instead.
@@ -300,7 +299,13 @@ def merge_vertices(
             # An item size is positive: `BufferAttribute` refuses others.
             for offset in range(attribute.item_size):  # pragma: no branch
                 var number = Float64(attribute.component(vertex, offset))
-                words.append(truncated(number * multiplier + additive))
+                # Not a number is a key of its own, as in three.js since
+                # r188, and not zero's.
+                words.append(
+                    Int.min if isnan(number) else truncated(
+                        number * multiplier + additive
+                    )
+                )
         var key = _VertexKey(words^)
         var found = seen.find(key)
         if found:
@@ -367,17 +372,19 @@ def _crease_normal(a: Vector3, b: Vector3, c: Vector3) -> _Vector:
     )
 
 
-def _crease_point(point: Vector3) -> _CreasePoint:
+def _crease_point(point: Vector3, multiplier: Float64) -> _CreasePoint:
     """Return the integer position key for `to_creased_normals`."""
     return _CreasePoint(
-        truncated(Float64(point.x) * CREASE_HASH),
-        truncated(Float64(point.y) * CREASE_HASH),
-        truncated(Float64(point.z) * CREASE_HASH),
+        truncated(Float64(point.x) * multiplier),
+        truncated(Float64(point.y) * multiplier),
+        truncated(Float64(point.z) * multiplier),
     )
 
 
 def to_creased_normals(
-    geometry: BufferGeometry, crease_angle: Angle64 = DEFAULT_CREASE
+    geometry: BufferGeometry,
+    crease_angle: Angle64 = DEFAULT_CREASE,
+    tolerance: Float64 = DEFAULT_TOLERANCE,
 ) raises -> BufferGeometry:
     """Return a geometry with normals smooth across gentle edges and sharp
     across creases, three.js's `toCreasedNormals`.
@@ -388,7 +395,8 @@ def to_creased_normals(
     by less than the crease angle, made unit length. A cube keeps its flat
     faces; a sphere shades smoothly; a cylinder does both.
 
-    Positions are matched by key, not by distance: see `CREASE_HASH`.
+    Positions are matched by key, not by distance. The key is each number
+    over the tolerance, truncated: see `CREASE_HASH`.
     The angle, its cosine and the normals are in doubles, as in three.js.
     Each normal is rounded to `Float32` once, when it is stored. So two
     faces that turn by about the crease angle are joined or kept apart as
@@ -402,12 +410,16 @@ def to_creased_normals(
         crease_angle: The turn at and past which an edge is a crease.
             `DEFAULT_CREASE`, sixty degrees, unless said otherwise, as
             three.js defaults it.
+        tolerance: How close two positions are to be one, in meters, about.
+            One ten thousandth, as three.js takes since r188. Zero is
+            raised to `EPSILON`.
 
     Returns:
         A geometry without an index, with a `normal` for every corner.
 
     Raises:
-        Error: If the angle is negative or not finite, if the geometry has
+        Error: If the angle or the tolerance is negative or not finite, if
+            the geometry has
             no positions or they hold fewer than three numbers a vertex, or
             if an index entry points past an attribute's last item.
     """
@@ -415,6 +427,10 @@ def to_creased_normals(
         crease_angle.value,
         "A crease angle must be a finite angle, zero or more",
     )
+    require_non_negative_finite(
+        tolerance, "A crease tolerance must be a finite number, zero or more"
+    )
+    var multiplier = CREASE_HASH / max(tolerance, EPSILON)
     var crease = cos(crease_angle.value)
     var result = geometry.to_non_indexed()
     var count = result.vertex_count()
@@ -432,7 +448,7 @@ def to_creased_normals(
         var normal = _crease_normal(a, b, c)
         normals.append(normal)
         for corner in [a, b, c]:  # pragma: no branch
-            var key = _crease_point(corner)
+            var key = _crease_point(corner, multiplier)
             if key not in sharing:
                 sharing[key] = List[Int]()
             sharing[key].append(face)
@@ -463,7 +479,9 @@ def to_creased_normals(
 
 
 def to_creased_normals(
-    geometry: BufferGeometry, crease_angle: Angle
+    geometry: BufferGeometry,
+    crease_angle: Angle,
+    tolerance: Float64 = DEFAULT_TOLERANCE,
 ) raises -> BufferGeometry:
     """Return a geometry with normals smooth across gentle edges and sharp
     across creases, for a crease angle in `Float32`.
@@ -474,6 +492,7 @@ def to_creased_normals(
     Args:
         geometry: The surface, which must carry positions.
         crease_angle: The turn at and past which an edge is a crease.
+        tolerance: How close two positions are to be one.
 
     Returns:
         A geometry without an index, with a `normal` for every corner.
@@ -481,4 +500,6 @@ def to_creased_normals(
     Raises:
         Error: As the `Angle64` form raises.
     """
-    return to_creased_normals(geometry, crease_angle.cast[DType.float64]())
+    return to_creased_normals(
+        geometry, crease_angle.cast[DType.float64](), tolerance
+    )

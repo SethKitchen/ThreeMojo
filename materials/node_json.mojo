@@ -24,7 +24,10 @@ from exporters.json_writer import JsonWriter
 from loaders.json import ARRAY, JsonDocument
 from materials import nodes
 from materials.nodes import NodeProgram, ValueType, require_program_code
-from materials.node_validation import validate_surface_program
+from materials.node_validation import (
+    require_finite_node_code,
+    validate_surface_program,
+)
 from std.memory import bitcast
 
 
@@ -108,6 +111,12 @@ def write_node_program(
         writer.key("width")
         writer.integer(program.attribute_widths[index])
         writer.end_object()
+    writer.end_array()
+    # What a geometry without an attribute gives, for every float of them.
+    writer.key("attributeDefaults")
+    writer.begin_array()
+    for lane in range(nodes.MAX_ATTRIBUTE_FLOATS):  # pragma: no branch
+        writer.number(program.attribute_defaults[lane])
     writer.end_array()
     writer.key("readsScene")
     writer.boolean(program.reads_scene)
@@ -230,6 +239,23 @@ def read_node_program(
         )
     program.reads_scene = document.boolean(document.get(item, "readsScene"))
     validate_surface_program(program)
+    # A file from before the defaults has zeros, and one for a fourth.
+    if document.has(item, "attributeDefaults"):
+        var defaults = document.get(item, "attributeDefaults")
+        if document.length(defaults) != nodes.MAX_ATTRIBUTE_FLOATS:
+            raise Error(
+                "Object JSON: a node program has eight attribute defaults"
+            )
+        for lane in range(nodes.MAX_ATTRIBUTE_FLOATS):  # pragma: no branch
+            var value = Float32(document.number(document.at(defaults, lane)))
+            require_finite_node_code(value)
+            program.attribute_defaults[lane] = value
+    else:
+        for index in range(len(program.attribute_names)):
+            if program.attribute_widths[index] == 4:
+                program.attribute_defaults[
+                    program.attribute_offsets[index] + 3
+                ] = 1
     # Every read names nothing until the loader says which texture it is.
     for index in range(len(program.texture_offsets)):
         program.code[program.texture_offsets[index]] = -1

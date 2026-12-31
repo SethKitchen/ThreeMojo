@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes three.json and coaster.json: what three.js 0.180's geometry tools
-// make, for `tests/test_geometry_tools.mojo`. Run it with three 0.180
+// Writes three.json and coaster.json: what three.js 0.188's geometry tools
+// make, for `tests/test_geometry_tools.mojo`. Run it with three 0.188
 // installed beside it: `node three_tools.mjs > three.json` and
 // `node three_tools.mjs coaster > coaster.json`. The roller coaster is in a
 // file of its own, as it is most of the numbers.

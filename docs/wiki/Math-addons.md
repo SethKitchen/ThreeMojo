@@ -12,6 +12,7 @@ These are the math addons of three.js's `examples/jsm/math/`. They are noise, an
 | `math/obb.mojo` | `OBB` |
 | `math/capsule.mojo` | `Capsule` |
 | `math/octree.mojo` | `Octree`, and `Box3.intersectsTriangle` |
+| `math/halton.mojo` | `Halton` |
 | `math/sort_utils.mojo` | `SortUtils.radixSort` |
 | `geometries/surface_sampler.mojo` | `MeshSurfaceSampler` |
 | `render/lut.mojo` | `Lut` |
@@ -25,6 +26,10 @@ The shapes hold bare `Float32` meters, as `Box3` and `Ray` do. See [Math](Math).
 `radix_sort(items, keys, reversed)` sorts items by a 32-bit unsigned key each. It is three.js's `radixSort`. It sorts eight bits at a time from the top, and finishes a run of 32 items or fewer by insertion. The sort is stable, and it gives three.js's order.
 
 three.js takes a `get` that reads each item's key. Here the items are indices into `keys`, so `get` is `keys[item]`. `radix_sort_keys(keys, reversed)` sorts the keys themselves. An item that names no key raises.
+
+## Halton sequence
+
+`halton(index, base)` is an element of the Halton low-discrepancy sequence. The index starts at one, and the base is a prime. `halton_sequence(base_x, base_y, length)` gives the first elements of a sequence of two dimensions, as `Vector2`s from zero up to one. Bases 2 and 3 give sub-pixel jitter offsets. Both are from three.js r188.
 
 ## Noise
 
@@ -57,10 +62,9 @@ Both give the value that three.js gives, bit for bit. The arithmetic is in `Floa
 | `apply_matrix4(m)` | Carry the box through a finite affine transform that preserves perpendicular box axes. |
 | `a == b` | three.js's `equals`, exact. |
 
-The port differs from three.js in three places:
+The port differs from three.js 0.188 in two places:
 
-- `intersects_plane` adds the plane's constant. three.js subtracts it, and so it tests the plane mirrored through the origin.
-- `apply_matrix4` moves the center by the whole matrix and turns the old rotation. three.js adds only the translation. The two agree for a box at the origin with no rotation, which is the use in three.js's example.
+- `apply_matrix4` widens the half sizes by the rounding error. three.js 0.188 moves the box the same way, and leaves the rounding error out.
 - `from_box3` refuses an empty box, and `intersects_box3` says that an empty box meets nothing.
 
 A half size that is negative or not finite is refused.
@@ -111,17 +115,16 @@ A collinear triangle uses its nonzero edges. An edge of zero length is ignored. 
 
 The port corrects proven upstream defects, as stated in the
 [contribution rules](https://github.com/SethKitchen/ThreeMojo/blob/main/CONTRIBUTING.md#upstream-behavior-and-correctness).
-It does not reproduce every collision output of three.js 0.180.0. A port of
+It does not reproduce every collision output of three.js. A port of
 three.js's first-person game can therefore move a player differently near
 an edge or tangent contact. There is no legacy contact mode.
 
 The port differs from three.js in these places:
 
-- Sphere edge tests compare the full squared distance with the full squared radius. They select the nearest edge. This corrects missed coplanar and behind-plane contacts.
+- Sphere edge tests compare the full squared distance with the full squared radius. They select the nearest edge.
 - Segment tests recompute the other parameter after an endpoint limits the minimum. The solver is shared with `Line3`. Octree keeps every nonzero segment; `Line3` keeps its documented short-segment threshold.
 - Edge and vertex tangency counts as a zero-depth contact instead of being rejected by the inherited strict edge test. Capsule face tangency avoids zero-over-zero interpolation.
 - Thin-triangle containment uses the stable barycentric kernel from `Triangle`.
-- `triangles_per_leaf` and `max_level` hold at every level. three.js reads them only on the root.
 - `from_graph_node` reads the plain meshes, `Scene.meshes`. three.js also reads a skinned mesh in its bind pose, and an instanced mesh once.
 
 ## Surface sampler

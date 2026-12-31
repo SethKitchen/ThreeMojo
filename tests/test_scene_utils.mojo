@@ -38,7 +38,12 @@ from objects.line import Line
 from objects.mesh import Mesh
 from objects.points import Points
 from objects.skeleton import Bone, Skeleton
-from objects.skinned_mesh import SKIN_INDEX, SKIN_WEIGHT, SkinnedMesh
+from objects.skinned_mesh import (
+    DETACHED,
+    SKIN_INDEX,
+    SKIN_WEIGHT,
+    SkinnedMesh,
+)
 from render.framebuffer import Color as PixelColor
 from std.testing import TestSuite, assert_equal, assert_raises, assert_true
 from units.si import Angle, DEGREE
@@ -507,6 +512,20 @@ def test_a_skinned_mesh_gives_its_carried_vertices() raises:
     var vertices = node_vertices(scene, assets, holder)
     assert_equal(len(vertices), 3)
     near_vector(vertices[1], [3, 0, 0])
+    # The node carries what the bones give, as in three.js r187: up five.
+    var detached = SkinnedMesh(
+        id,
+        MaterialId(0),
+        holder,
+        Skeleton([Bone(bone, Matrix4())]),
+        bind_mode=DETACHED,
+    )
+    var placed = scene.get(holder)
+    placed.set_position(0, 5, 0)
+    scene.set(holder, placed)
+    scene.skinned_meshes[0] = detached^
+    scene.update()
+    near_vector(node_vertices(scene, assets, holder)[1], [3, 5, 0])
     var worn = compute_skinned_morphed_attributes(scene, assets, 0)
     near(worn.morphed_position.component(2, 0), 2)
     near(worn.morphed_position.component(2, 1), 1)

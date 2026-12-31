@@ -521,15 +521,16 @@ struct Vector4(Equatable, ImplicitlyCopyable, PolylineVertex):
 
         The axis goes into `x`, `y` and `z` and the angle, in radians from
         zero to a whole turn, into `w`. A turn too small to have an axis
-        gets +x, as in three.js.
+        gets +x, as in three.js. A `w` that rounding took past one is
+        clamped, as in three.js r188.
 
         Args:
             quaternion: The rotation. It must be unit length, as three.js
-                assumes: a `w` past one gives an angle that is not a number,
-                there and here.
+                assumes.
         """
-        self.w = 2 * acos(quaternion.w)
-        var s = sqrt(1 - quaternion.w * quaternion.w)
+        var w = clamp(quaternion.w, -1, 1)
+        self.w = 2 * acos(w)
+        var s = sqrt(1 - w * w)
         if s < 0.0001:
             self.x = 1
             self.y = 0

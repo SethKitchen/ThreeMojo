@@ -95,8 +95,8 @@ A directional, point or spot light is a `KHR_lights_punctual` light, as
 three.js's `GLTFLightExtension` writes it; glTF aims it down its node's
 -z axis, and the target is not written. A camera of the `CameraList`
 handed in is a perspective or an orthographic camera, named by its
-node; `xmag` and `ymag` are half the box, as the specification and
-`read_gltf` have them, where three.js writes twice `right` and `top`. A
+node; `xmag` and `ymag` are half the box over the zoom, and `yfov` is the
+field the zoom leaves, as three.js writes them since r188. A
 skinned mesh writes `JOINTS_0` and `WEIGHTS_0`, and its node a skin of
 its bones' nodes, each inverse bind times the bind matrix, as three.js's
 `processSkin` writes it. An instanced mesh writes
@@ -208,6 +208,7 @@ from loaders.gltf_format import (
     MATERIALS_BUMP,
     MATERIALS_ANISOTROPY,
     MATERIALS_CLEARCOAT,
+    MATERIALS_DIFFUSE_ROUGHNESS,
     MATERIALS_DISPERSION,
     MATERIALS_IOR,
     MATERIALS_IRIDESCENCE,
@@ -1589,6 +1590,18 @@ struct _Exporter(Movable):
             )
             writer.end_object()
             written += 1
+        if material.diffuse_roughness != 0:
+            self.open_extension(writer, MATERIALS_DIFFUSE_ROUGHNESS)
+            writer.key("diffuseRoughnessFactor")
+            writer.number(material.diffuse_roughness)
+            self.optional_map(
+                writer,
+                "diffuseRoughnessTexture",
+                material.diffuse_roughness_map,
+                assets,
+            )
+            writer.end_object()
+            written += 1
         return written
 
     def mesh(
@@ -1961,7 +1974,8 @@ struct _Exporter(Movable):
         mut self, camera: PerspectiveCamera, name: String
     ) raises -> Int:
         """Write a perspective camera and return its index, as three.js's
-        `processCamera` writes one."""
+        `processCamera` writes one. glTF has no zoom, so the angle is the
+        one the zoom leaves."""
         camera.validate()
         var writer = JsonWriter()
         writer.begin_object()
@@ -1975,7 +1989,7 @@ struct _Exporter(Movable):
         writer.key("aspectRatio")
         writer.number(camera.aspect)
         writer.key("yfov")
-        writer.number(camera.fov.to(RADIAN))
+        writer.number(camera.get_effective_fov().to(RADIAN))
         writer.key("zfar")
         writer.number(camera.far.to(METER))
         writer.key("znear")
@@ -1989,10 +2003,9 @@ struct _Exporter(Movable):
         mut self, camera: OrthographicCamera, name: String
     ) raises -> Int:
         """Write an orthographic camera and return its index. `xmag` and
-        `ymag` are half the width and half the height, as the
-        specification and `read_gltf` read them; three.js writes twice
-        `right` and twice `top`. glTF's box is centered on the camera's
-        axis, so a box that is not is refused."""
+        `ymag` are half the width and half the height, over the zoom, as
+        three.js's `processCamera` writes them. glTF's box is centered on
+        the camera's axis, so a box that is not is refused."""
         var right = camera.right.to(METER)
         var top = camera.top.to(METER)
         if camera.left.to(METER) != -right or camera.bottom.to(METER) != -top:
@@ -2010,9 +2023,9 @@ struct _Exporter(Movable):
         writer.key("orthographic")
         writer.begin_object()
         writer.key("xmag")
-        writer.number(right)
+        writer.number(right / camera.zoom)
         writer.key("ymag")
-        writer.number(top)
+        writer.number(top / camera.zoom)
         writer.key("zfar")
         writer.number(camera.far.to(METER))
         writer.key("znear")
@@ -3043,10 +3056,21 @@ def export_gltf(
         meshes.append(exporter.mesh(scene, carried[at], assets))
         instancing.append(exporter.instancing(scene, carried[at]))
         morphs.append(_morph_count(_geometries(scene, carried[at]), assets))
+    # A node with a pivot is written as two, as three.js's exporter writes
+    # it: one with its place, and one under it, moved back by the pivot,
+    # with what it carries and its children. `inner` is that second node,
+    # after all the first ones, and a bone's joint is the inner one.
+    var inner = written.copy()
+    var total = len(kept)
+    for index in kept:
+        if scene.get(NodeId(index)).pivot:
+            inner[index] = total
+            total += 1
     var skins = List[Int]()
     for at in range(len(kept)):
-        skins.append(exporter.skin(scene, carried[at], written))
+        skins.append(exporter.skin(scene, carried[at], inner))
     var nodes = List[String]()
+    var held = List[String]()
     for at in range(len(kept)):
         var node = scene.get(NodeId(kept[at]))
         var camera = -1
@@ -3058,7 +3082,13 @@ def export_gltf(
             camera = exporter.orthographic(
                 cameras.orthographic[carried[at].orthographic], node.name
             )
-        var parts = exporter.user_parts(node.user_data)
+        var data = node.user_data.copy()
+        if node.pivot:
+            var pivot = JsonWriter()
+            var point = node.pivot.value()
+            pivot.numbers([point.x, point.y, point.z])
+            data.set_json("pivot", pivot.finish())
+        var parts = exporter.user_parts(data)
         var extensions = JsonWriter()
         extensions.begin_object()
         if carried[at].light >= 0:
@@ -3074,6 +3104,40 @@ def export_gltf(
             extensions.raw(instancing[at])
         extensions.end_object()
         var extended = carried[at].light >= 0 or instancing[at] != ""
+        if node.pivot:
+            var point = node.pivot.value()
+            var parts_of = node.copy()
+            if not node.matrix_auto_update:
+                parts_of.set_from_matrix(node.matrix)
+                parts_of.matrix_auto_update = True
+            parts_of.position = parts_of.position + point
+            var back = Object3D()
+            back.position = -point
+            nodes.append(
+                _node_json(
+                    parts_of,
+                    -1,
+                    [inner[kept[at]]],
+                    -1,
+                    -1,
+                    parts.extras,
+                    _with_custom(parts, ""),
+                    True,
+                )
+            )
+            held.append(
+                _node_json(
+                    back,
+                    meshes[at],
+                    children[at],
+                    camera,
+                    skins[at],
+                    "",
+                    extensions.finish() if extended else "",
+                    True,
+                )
+            )
+            continue
         nodes.append(
             _node_json(
                 node,
@@ -3086,6 +3150,7 @@ def export_gltf(
                 len(animations) > 0,
             )
         )
+    nodes.extend(held^)
     for clip in animations:
         exporter.animation(clip, scene, written, morphs)
     var top = exporter.user_parts(options.scene_user_data)

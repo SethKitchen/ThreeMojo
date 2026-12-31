@@ -595,7 +595,10 @@ def test_refused_animation() raises:
         '\tC: "OP",9000000000008,8000000000005, "d|X"\n',
         '\tC: "OP",9000000000008,8000000000006, "d|X"\n',
     )
-    refused(
+    # A curve on a node that is not read is skipped, as in three.js.
+    var scene = Scene()
+    var assets = Assets()
+    var model = load(
         swap(
             visible,
             "\tAnimationStack: 7000000000003",
@@ -605,8 +608,11 @@ def test_refused_animation() raises:
                 " 7000000000003"
             ),
         ),
-        "drives no curve node",
+        scene,
+        assets,
     )
+    assert_equal(len(model.animations), 1)
+    assert_equal(model.animations[0].track_count(), 4)
     refused(
         swap(
             text,

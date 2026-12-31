@@ -219,6 +219,7 @@ from units.si import (
     RADIAN,
     SECOND,
 )
+from materials.volume_node_material import volume_bounds
 from materials.nodes import (
     NO_NODES,
     POSITION_NODE,
@@ -597,6 +598,7 @@ def _named_maps(material: Material) -> List[TextureId]:
         material.clearcoat_map,
         material.clearcoat_roughness_map,
         material.clearcoat_normal_map,
+        material.diffuse_roughness_map,
         material.ao_map,
         material.light_map,
     ]
@@ -684,8 +686,7 @@ def _march_volume(
     scene_depth: Bool = False,
 ) raises:
     """Give a `VOLUME` draw's corners their ray: the material's steps, and
-    the mesh's bounding radius carried to world space, three.js's
-    `modelRadius`.
+    the box around its geometry.
 
     Args:
         corners: The frame's raster vertices.
@@ -699,8 +700,7 @@ def _march_volume(
         Error: If `steps` is below one, or the geometry has no positions.
     """
     check_steps(steps)
-    var bound = geometry.bounding_sphere()
-    bound.apply_matrix4(world)
+    var bounds = volume_bounds(geometry.bounding_box(), world)
     # On the surfaces of the corners the draw added: the draw's own.
     if begin < len(corners):
         for surface in range(  # pragma: no branch
@@ -708,7 +708,7 @@ def _march_volume(
         ):
             corners.surfaces[surface].steps = steps
             corners.surfaces[surface].volume_scene_depth = scene_depth
-            corners.surfaces[surface].model_radius = bound.radius
+            corners.surfaces[surface].volume_bounds = bounds
 
 
 def _customs(
@@ -719,8 +719,8 @@ def _customs(
 ) raises -> List[SIMD[DType.float32, 8]]:
     """Return every vertex's custom attributes, as the material's node
     program lays them out: each attribute the geometry has, its missing
-    components from zeros and one, and one the geometry lacks all zeros and
-    one, as WebGL fills an attribute.
+    components from zeros and one, as WebGL fills an attribute, and one the
+    geometry lacks from the program's defaults.
 
     Args:
         assets: Where the program is.
@@ -745,13 +745,16 @@ def _customs(
         var first = program.attribute_offsets[index]
         var width = program.attribute_widths[index]
         var size = 0
-        if geometry.has_attribute(name):
+        var missing = not geometry.has_attribute(name)
+        if not missing:
             size = geometry.attribute_view(name).item_size
         # A drawn geometry has vertices.
         for vertex in range(count):  # pragma: no branch
             for lane in range(width):  # pragma: no branch
                 var value = Float32(1) if lane == 3 else Float32(0)
-                if lane < size:
+                if missing:
+                    value = program.attribute_defaults[first + lane]
+                elif lane < size:
                     value = geometry.attribute_view(name).component(
                         vertex, lane
                     )
@@ -3170,6 +3173,11 @@ def _layer_factors(
     factors.clearcoat_normal_map = _checked_data_map(
         assets, material.clearcoat_normal_map, "A clearcoat normal map"
     )
+    factors.diffuse_roughness = material.diffuse_roughness
+    factors.retroreflectivity = material.retroreflectivity
+    factors.diffuse_roughness_map = _checked_data_map(
+        assets, material.diffuse_roughness_map, "A diffuse roughness map"
+    )
     if shading == SHADE_TEXTURE:
         factors.sheen_color_map = material.sheen_color_map
         factors.sheen_roughness_map = material.sheen_roughness_map
@@ -3182,6 +3190,7 @@ def _layer_factors(
         factors.clearcoat_map = NO_TEXTURE
         factors.clearcoat_roughness_map = NO_TEXTURE
         factors.clearcoat_normal_map = NO_TEXTURE
+        factors.diffuse_roughness_map = NO_TEXTURE
     return factors
 
 
@@ -3488,6 +3497,7 @@ def _emit_sprite(
     shading: ShadeMode,
     any_of: List[Plane] = List[Plane](),
     casters_only: Bool = False,
+    program: NodeProgramId = NO_NODES,
 ) raises:
     """Build a sprite's two triangles in camera space and append them.
 
@@ -3519,6 +3529,8 @@ def _emit_sprite(
         any_of: The clipping planes of which a kept point needs one.
         casters_only: Whether this is a light's view of the casters, which
             takes no depth, color or stencil state; see `_draw_state`.
+        program: The program the draw runs in place of its material's, for
+            a level in an LOD's crossfade, or `NO_NODES` for its own.
 
     Raises:
         Error: If the material is not `BASIC` or is a wireframe, names a
@@ -3546,6 +3558,8 @@ def _emit_sprite(
         )
     var physics = _Physics()
     physics.nodes = _checked_nodes(assets, material.nodes)
+    if program != NO_NODES:
+        physics.nodes = program
     if material.wireframe:
         raise Error(
             "A sprite cannot be a wireframe: it is a picture, and its"
@@ -3812,7 +3826,8 @@ struct _Ribbon(ImplicitlyCopyable):
     at its end's own depth: three.js moves the clip-space corner by an
     offset times `w`, which is the same move. With the width in the world,
     a corner is its end moved in camera space, across the segment and
-    square to the direction of its middle, three.js's `worldUp`. The caps
+    square to the direction of its middle, three.js's `worldUp`, or to the
+    view direction under an orthographic camera. The caps
     lie square to that direction too; three.js traces a capsule per
     fragment instead, whose outline this matches.
     """
@@ -3875,9 +3890,13 @@ struct _Ribbon(ImplicitlyCopyable):
         if along.length() == 0:
             along = Vector3(1, 0, 0)
         along.normalize()
-        # three.js's `tmpFwd`: toward the segment's middle from the eye.
-        var forward = (a.position + b.position) * 0.5
-        forward.normalize()
+        # three.js's `tmpFwd`: toward the segment's middle from the eye, or
+        # straight ahead under a parallel projection, whose rays all run
+        # that way.
+        var forward = Vector3(0, 0, -1)
+        if not to_screen.is_affine():
+            forward = (a.position + b.position) * 0.5
+            forward.normalize()
         var across = along
         across.cross(forward)
         if across.length() == 0:
@@ -5046,11 +5065,10 @@ def _sky_seen(
     sky: CubeTexture, direction: Vector3, blurriness: Float32
 ) -> FloatColor:
     """Return what a cube background shows in a direction: its faces, or
-    above a blurriness of zero the environment read at that roughness,
-    from its PMREM when it has one, as three.js's `backgroundCube` shader
-    reads `textureCubeUV` at `backgroundBlurriness`."""
+    above a blurriness of zero the image blurred for it, as three.js's
+    `backgroundCube` shader does."""
     if blurriness > 0:
-        return sky.sample_rough(direction, blurriness)
+        return sky.sample_blurred(direction, blurriness)
     return sky.sample(direction)
 
 

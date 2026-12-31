@@ -58,7 +58,7 @@ three.js gives each thing a random uuid. The writer makes each uuid from the kin
 
 ## Objects
 
-Each object becomes one scene node. The node gets the `name`, `visible`, `layers`, `renderOrder`, `userData`, `up` and `matrix` of the object. The writer writes each node's `up`, as three.js writes it for every object. A child object that the writer makes for a second thing on a node gets three.js's default `[0, 1, 0]`. See [User data](Scene-graph#user-data).
+Each object becomes one scene node. The node gets the `name`, `visible`, `layers`, `renderOrder`, `userData`, `up`, `pivot` and `matrix` of the object. The writer writes each node's `up`, as three.js writes it for every object. It writes `pivot` only for a node that has one. A child object that the writer makes for a second thing on a node gets three.js's default `[0, 1, 0]`. See [User data](Scene-graph#user-data).
 
 The reader decomposes the matrix as three.js's `Matrix4.decompose` does. Without a matrix, the reader reads `position`, `rotation`, `quaternion` and `scale`. An object with `matrixAutoUpdate` false keeps its matrix as it is.
 
@@ -106,7 +106,7 @@ An LOD, a skinned mesh and a batched mesh have more parts than a mesh. The write
 
 | Object | Keys |
 |---|---|
-| `LOD` | `levels`: one entry for each level, with the `object` uuid, the `distance` and the `hysteresis`, and `autoUpdate`. Each level is a child object of any type. |
+| `LOD` | `levels`: one entry for each level, with the `object` uuid, the `distance` and the `hysteresis`, `autoUpdate`, and `transition` when it is on. Each level is a child object of any type. |
 | `SkinnedMesh` | `bindMode` (`attached` or `detached`), `bindMatrix` and `skeleton`. The `skeleton` names an entry of the `skeletons` library. |
 | `BatchedMesh` | One joined `geometry`, `geometryInfo`, `instanceInfo`, `perObjectFrustumCulled` and three data textures. |
 
@@ -204,7 +204,7 @@ These fields use three.js's keys and three.js's defaults:
 | Volume | `transmission`, `transmissionMap`, `thickness`, `thicknessMap`, `attenuationColor`, `attenuationDistance`, `dispersion` |
 | Specular and clear coat maps | `specularIntensityMap`, `specularColorMap`, `clearcoatMap`, `clearcoatRoughnessMap`, `clearcoatNormalMap`, `clearcoatNormalScale` |
 | Sheen | `sheen`, `sheenColor`, `sheenColorMap`, `sheenRoughness`, `sheenRoughnessMap` |
-| Thin film | `iridescence`, `iridescenceIOR`, `iridescenceThicknessRange` in nanometers, `iridescenceMap`, `iridescenceThicknessMap` |
+| Thin film | `iridescence`, `iridescenceIOR`, `iridescenceThicknessMinimum` and `iridescenceThicknessMaximum` in nanometers, `iridescenceMap`, `iridescenceThicknessMap` |
 | Stretch | `anisotropy`, `anisotropyRotation` in radians, `anisotropyMap` |
 | Depth and stencil | `depthFunc`, `depthTest`, `depthWrite`, `colorWrite`, `stencilWrite`, `stencilWriteMask`, `stencilFunc`, `stencilRef`, `stencilFuncMask`, `stencilFail`, `stencilZFail`, `stencilZPass` |
 | Polygon offset | `polygonOffset`, `polygonOffsetFactor`, `polygonOffsetUnits` |
@@ -218,7 +218,9 @@ These fields use three.js's keys and three.js's defaults:
 
 Each clipping plane is an object with a `normal` of three numbers and a `constant`. This is the shape that `JSON.stringify` gives a three.js `Plane`. three.js's `Material.toJSON` does not write the clipping, distance and `dashOffset` keys, and its `MaterialLoader` ignores them. This port writes them, so that a scene that it reads back renders the same. Each key is the name of the three.js property: `Material.clippingPlanes`, `clipIntersection` and `clipShadows`, `MeshDistanceMaterial.referencePosition`, `nearDistance` and `farDistance`, and `LineMaterial.dashOffset`. three.js's `ShaderMaterial.toJSON` writes a `LineMaterial`'s `dashOffset` in its `uniforms`, but this port does not write wide lines.
 
-The writer writes a map intensity, a displacement scale and a displacement bias only with their map, as `Material.toJSON` does. The reader reads them only with their map. The writer writes `normalScale` and `clearcoatNormalScale` only with their map too, but the reader always reads them. The writer does not write an infinite `attenuationDistance`, because that is the default. The stencil functions and operations use three.js's numbers: `stencilFunc` 519 is `ALWAYS_STENCIL_FUNC`, and `stencilFail` 7680 is `KEEP_STENCIL_OP`.
+The writer writes a map intensity, a displacement scale and a displacement bias only with their map, as `Material.toJSON` does. The reader reads them only with their map. The writer writes `normalScale` and `clearcoatNormalScale` only with their map too, but the reader always reads them. The writer does not write an infinite `attenuationDistance`, because that is the default. The reader reads a `null` one as infinite, as three.js does since r188. The reader also reads `iridescenceThicknessRange`, the key that three.js used before r187.
+
+The stencil functions and operations use three.js's numbers: `stencilFunc` 519 is `ALWAYS_STENCIL_FUNC`, and `stencilFail` 7680 is `KEEP_STENCIL_OP`.
 
 three.js's `blending` is a number. `NormalBlending`, the default, follows `transparent`. `NoBlending` is `OPAQUE`. `AdditiveBlending`, `SubtractiveBlending` and `MultiplyBlending` are `ADDITIVE`, `SUBTRACTIVE` and `MULTIPLY`.
 
@@ -258,7 +260,7 @@ A cube texture or a panorama is one of these:
 
 three.js reads the scene's `environment` only on a standard or physical material without an `envMap`. The reader does the same. A standard or physical material without an `envMap` gets `SCENE_ENVIRONMENT`. Every other class without an `envMap` reflects nothing. A basic, lambert or phong material that reflects the environment here gets the uuid of that cube in its `envMap`.
 
-three.js's renderer prefilters the environment, each cube that a standard or physical material reflects, and a blurred background. Thus the reader builds the PMREM of each of these with `pmrem_from_cube`. A blurred panorama background becomes a cube background, to hold its PMREM.
+three.js's renderer prefilters the environment and each cube that a standard or physical material reflects. Thus the reader builds the PMREM of each of these with `pmrem_from_cube`. three.js also blurs a blurred background, and the reader does this with `blur_background`. A blurred panorama background becomes a cube background, to hold its blurred image.
 
 The scene's `backgroundBlurriness`, `backgroundIntensity`, `backgroundRotation`, `environmentIntensity` and `environmentRotation` are read and written as `Scene.toJSON` writes them. The writer writes the blurriness and the two intensities only when they are not the default, and the two rotations always. The writer does not write the PMREM, because three.js has no key for it. For the same reason, the writer refuses a cube that these surfaces reflect without its PMREM.
 
@@ -270,7 +272,7 @@ The scene's `backgroundBlurriness`, `backgroundIntensity`, `backgroundRotation`,
 - The uuids are not random. The same scene gives the same text.
 - One material can be a mesh material and a line material here. The writer writes one entry for each three.js class that uses it.
 - The writer writes `transparent` false on a `SpriteMaterial`. three.js leaves it out, and then its loader reads a transparent sprite.
-- The writer writes a sprite's `center` when it is not the middle. three.js does not write it, and ignores it.
+- The writer writes a sprite's `center`, a shadow's `autoUpdate` and a shadow's `blurSamples` only when they are not the default. three.js always writes them.
 - The reader finds an LOD level anywhere in the document, and makes it a child of the LOD. three.js finds it among the LOD's descendants.
 - A skeleton can leave out `boneInverses`, or give an empty list. Then the reader calculates the inverses. three.js's `Skeleton.fromJSON` reads one entry for each bone and fails without them.
 - The writer writes a material's clipping planes, a distance material's range and a `dashOffset`. three.js does not write them.
@@ -299,10 +301,9 @@ The writer does not write these things, and the reader refuses them:
 The writer does not write these things, and the reader ignores them:
 
 - An `envMap` on a class that does not reflect, for example a `MeshToonMaterial` or a `LineBasicMaterial`.
-- An `up` other than the default. The writer writes `up` as `[0, 1, 0]` on each object, and the reader ignores it.
 - The material keys that have no field here.
 - A batched mesh's sorting, reserved ranges and bounds.
-- An instanced mesh's `morphTexture` and `morphTargetInfluences`. An `InstancedMesh` here wears no morph targets. See [Meshes and assets](Meshes-and-assets#instance-colors).
+- An object's `matrixWorldAutoUpdate`, `static`, `frustumCulled` on a light or a camera, and the `count` of a mesh or a sprite. They have no field here.
 - A texture's `format`, `type` and `premultiplyAlpha`.
 
 ## Errors

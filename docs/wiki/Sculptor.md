@@ -77,6 +77,12 @@ The pointer's ray starts on the near plane. The brush radius is `size` pixels at
 
 The weight of each move is `3d^4 - 4d^3 + 1`, where `d` is the distance from the center as a share of the radius. `set_negative(True)` turns a tool around. The drag and scale tools need a pointer. `stroke_from_ray` raises for them.
 
+## Mirror a stroke
+
+`set_mirror_axis` repeats each stamp on the other side of the mesh, as three.js r188's `mirrorAxis` does. The mirror plane goes through the mesh's local origin. `MIRROR_X`, `MIRROR_Y` and `MIRROR_Z` name the local axis that the plane is perpendicular to. `MIRROR_NONE` is the default, and there is no mirrored stamp.
+
+A mirrored ray that misses the mesh stamps nothing. The drag and scale tools follow the pointer and are not mirrored.
+
 ## Adaptive topology
 
 `set_detail` sets how fine the mesh gets under the brush, from 0 to 1. The default is 0.75. Before each stamp, the sculptor splits each edge in the brush whose squared length is more than `radius^2 * (1.1 - detail) * 0.2`. It then collapses each edge whose squared length is less than that limit divided by `2.05^2`. A detail of 0 keeps the vertices and faces as they are.
@@ -102,6 +108,7 @@ A strength of 0 stops the tool, but not the adaptive topology.
 | `set_size` | 5 to 500 | The pointer brush radius, in pixels |
 | `set_strength` | 0 to 1 | How far the tool moves the surface |
 | `set_negative` | | Whether the tool works the other way |
+| `set_mirror_axis` | | The axis of the mirror plane |
 | `set_detail` | 0 to 1 | How fine the adaptive topology gets |
 | `enabled` | | Whether pointer events sculpt |
 

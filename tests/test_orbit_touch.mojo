@@ -590,6 +590,23 @@ def test_actions_that_are_not_for_that_many_fingers_do_nothing() raises:
     assert_false(controls.update(camera, _frame()))
 
 
+def test_a_disabled_one_finger_action_ends_the_two_finger_state() raises:
+    # three.js r187: the finger left has no action, so the wheel zooms.
+    for one in [TOUCH_ROTATE, TOUCH_PAN]:
+        var camera = _camera()
+        var controls = OrbitControls()
+        controls.touch_one = one
+        controls.touch_two = (
+            TOUCH_DOLLY_PAN if one == TOUCH_ROTATE else TOUCH_DOLLY_ROTATE
+        )
+        controls.enable_rotate = one == TOUCH_PAN
+        controls.enable_pan = one == TOUCH_ROTATE
+        _pinch(controls, camera)
+        _touch(controls, camera, POINTER_UP, 2, 60, 50)
+        controls.handle(InputEvent(WHEEL, wheel=1), camera, SIZE)
+        assert_true(controls.update(camera, _frame()))
+
+
 def test_a_reset_ends_a_touch() raises:
     var camera = _camera()
     var controls = OrbitControls()
