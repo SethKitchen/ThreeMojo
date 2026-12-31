@@ -84,4 +84,4 @@ var map = assets.textures.add(fill_gutters(stitched, mipmapped=True))
 - The sums are 64-bit floats. three.js can have half floats, and then it stops at 1024 samples.
 - three.js's `lights` option is not here. Use `analytic_lights`.
 - The sky is read from its own texels. three.js reads the first level of its PMREM.
-- three.js makes `uv1` with `unwrapUVs`, which uses the `xatlas` package. That function is not here.
+- `add_object` does not make `uv1`. three.js makes it with `unwrapUVs`. The port of that function is `core/unwrap_uvs.mojo`.

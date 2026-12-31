@@ -113,7 +113,9 @@ bake_light_probe_grid(grid, renderer, scene, assets)
 renderer.set_light_probe_grid(grid^)
 ```
 
-three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, depthProbes )`. A count left at `AUTO_PROBES` is `max( 1, round( size ) )`, as in three.js. The box is split into one cell for each probe. `get_probe_position(x, y, z)` gives where a probe stands: in the middle of its cell. So the outermost probes are half a cell inside the box, and not in the walls that the box follows. This changed in r187. `index(x, y, z)` gives the place of a probe in `probes`, with x fastest.
+three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, depthProbes )`. A count left at `AUTO_PROBES` is `max( 1, round( size ) )`, as in three.js. The box is split into one cell for each probe. `get_probe_position(x, y, z)` gives where a probe stands: in the middle of its cell.
+
+So the outermost probes are half a cell inside the box, and not in the walls that the box follows. This changed in r187. `index(x, y, z)` gives the place of a probe in `probes`, with x fastest.
 
 | Member | three.js | Meaning |
 |---|---|---|
@@ -209,7 +211,7 @@ A spot light takes sixteen floats in the light buffer. The sixteenth is where it
 
 The kernel reads an IES profile from the texture buffer that it already has, through the same filter as the host. `GpuRenderer.draw` refuses a profile that names a texture it did not upload.
 
-The grids follow the profiles, as `LightProbeGrid.flatten` lays each out: the two corners, the three counts, a flag that tells if another grid follows, and 27 floats for each probe. The winner of an overlap is first. The header float `LIGHTS_GRID` says where the first grid begins, or holds `NO_SHADOW`. Nothing is added to the kernel's arguments. See [GPU backend](GPU-backend).
+The grids follow the profiles, as `LightProbeGrid.flatten` lays each out. Each has the two corners, the three counts, a flag that tells if another grid follows, and 27 floats for each probe. The winner of an overlap is first. The header float `LIGHTS_GRID` says where the first grid begins, or holds `NO_SHADOW`. Nothing is added to the kernel's arguments. See [GPU backend](GPU-backend).
 
 A directional light takes fifteen floats. The last three of its cascade are its `CascadeBlend`, its fade start and where the cascade before it ends. A `NODE_BLEND` cascade has no fade start, so that float holds its near plane as a fraction of its span.
 
