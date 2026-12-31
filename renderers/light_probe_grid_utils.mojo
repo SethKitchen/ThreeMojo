@@ -104,6 +104,7 @@ def project_sh(cube: CubeTexture) raises -> SphericalHarmonics3:
             for x in range(cube.size):  # pragma: no branch
                 var direction = face_direction(face, x, y, cube.size)
                 var radiance = cube.sample(direction)
+                direction.normalize()
                 var share = texel_solid_angle(x, y, cube.size)
                 for index in range(SH_COUNT):  # pragma: no branch
                     var basis = sh_basis(index, direction) * share
@@ -265,14 +266,16 @@ def bake_light_probe_grid(
     bounces: Int = 0,
     start: Int = 0,
     count: Int = ALL_PROBES,
+    lit_by: LightProbeGrid = LightProbeGrid.none(),
 ) raises:
     """Measure the light at the probes of a grid, three.js's
     `LightProbeGrid.bake`.
 
     Args:
         grid: The grid. The probes from `start` on are replaced.
-        renderer: What to take the drawing settings from. Its own grid is
-            not used.
+        renderer: What to take the drawing settings from. Its grids light
+            what is outside this grid's box, or inside a box of a higher
+            priority. An earlier copy of this grid does no harm.
         scene: The scene to measure, updated. Its suns are replaced for
             the bake and put back after it.
         assets: The geometry, materials and textures it names.
@@ -281,15 +284,20 @@ def bake_light_probe_grid(
         far: Each cube's far plane.
         bounces: How many more passes to draw, each lit by the grid the
             pass before left.
-        start: The first probe to bake.
+        start: The first step of the bake. The steps go along x, then z,
+            then y, so they fill level layers from the bottom to the top.
         count: How many probes to bake, or `ALL_PROBES` for every probe
             from `start` on.
+        lit_by: What the first pass is lit by, three.js's `pass` above zero.
+            To bounce light over ranges, bake the whole grid, copy it, and
+            give the copy to each range of the next pass. Empty, the
+            default, takes direct light alone.
 
     Raises:
         Error: If the grid is refused by `LightProbeGrid.validate`; the
             range is outside the grid; `bounces` is negative, above
             16777216, or above zero for a range that is not the whole
-            grid; or
+            grid; `lit_by` holds another number of probes than the grid; or
             `scene_cube` refuses a probe's cube.
     """
     grid.validate()
@@ -312,15 +320,26 @@ def bake_light_probe_grid(
         raise Error(
             "A light probe grid bakes every probe when the light bounces"
         )
+    if not lit_by.is_empty():
+        lit_by.validate()
+        if lit_by.count() != total:
+            raise Error("The light of a bake must have the grid's probes")
     if amount == 0:
         return
     var saved = replace_sun_lights(scene, assets)
     try:
         for bounce in range(bounces + 1):  # pragma: no branch
-            var lit = LightProbeGrid.none()
-            if bounce > 0:
-                lit = LightProbeGrid(copy=grid)
-            for index in range(start, end):  # pragma: no branch
+            # The grid's own light, the last to win: dark in the first
+            # pass, and what the pass before left after it.
+            var own = LightProbeGrid(copy=grid)
+            if bounce == 0 and lit_by.is_empty():
+                own.intensity = 0
+            elif bounce == 0:
+                own.probes = lit_by.probes.copy()
+            var lit = renderer.probe_grids.copy()
+            lit.append(own^)
+            for step in range(start, end):  # pragma: no branch
+                var index = grid.bake_order(step)
                 var cube = scene_cube(
                     renderer,
                     scene,

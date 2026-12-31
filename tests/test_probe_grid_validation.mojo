@@ -26,13 +26,13 @@ def test_a_short_or_long_probe_array_is_rejected_before_lighting() raises:
     with assert_raises(contains="one stored probe"):
         grid.validate()
     with assert_raises(contains="one stored probe"):
-        _ = Lighting(Scene(), probe_grid=grid)
+        _ = Lighting(Scene(), probe_grids=[grid.copy()])
     grid.probes.append(SphericalHarmonics3())
     grid.probes.append(SphericalHarmonics3())
     with assert_raises(contains="one stored probe"):
         grid.validate()
     with assert_raises(contains="one stored probe"):
-        _ = Lighting(Scene(), probe_grid=grid)
+        _ = Lighting(Scene(), probe_grids=[grid.copy()])
 
 
 def test_changed_resolution_must_match_the_stored_probe_count() raises:
@@ -86,15 +86,15 @@ def test_large_probe_counts_fail_before_allocation_or_multiplication() raises:
 
 def test_empty_sentinel_and_valid_interpolation_keep_their_behavior() raises:
     var empty = LightProbeGrid.none()
-    var lighting = Lighting(Scene(), probe_grid=empty)
-    assert_equal(len(lighting.grid.flatten()), 0)
+    var lighting = Lighting(Scene(), probe_grids=[empty.copy()])
+    assert_equal(len(lighting.grids), 0)
     var grid = LightProbeGrid(width_probes=2, height_probes=1, depth_probes=1)
     grid.probes[0].lanes[0] = 2
     grid.probes[1].lanes[0] = 6
     grid.validate()
     var sh = grid.sh_at(Vector3(0, 0, 0), Vector3(0, 0, 0))
     assert_equal(sh.lanes[0], Float32(4))
-    _ = Lighting(Scene(), probe_grid=grid)
+    _ = Lighting(Scene(), probe_grids=[grid.copy()])
 
 
 def test_exact_count_boundaries_are_accepted_without_allocating() raises:
@@ -114,11 +114,11 @@ def test_intensity_overflow_is_rejected_before_lighting_adopts_the_grid() raises
     with assert_raises(contains="scaled coefficients"):
         grid.validate()
     with assert_raises(contains="scaled coefficients"):
-        _ = Lighting(Scene(), probe_grid=grid)
+        _ = Lighting(Scene(), probe_grids=[grid.copy()])
     # Large but representable products remain valid.
     grid.intensity = 1e-10
     grid.validate()
-    _ = Lighting(Scene(), probe_grid=grid)
+    _ = Lighting(Scene(), probe_grids=[grid.copy()])
 
 
 def main() raises:

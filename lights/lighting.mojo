@@ -83,7 +83,7 @@ from lights.light import (
     LightMask,
     require_shadow_light,
 )
-from lights.light_probe_grid import LightProbeGrid
+from lights.light_probe_grid import LightProbeGrid, ordered_grids
 from lights.dfg import environment_brdf
 from lights.eon import eon_albedo, eon_brdf
 from lights.ltc import (
@@ -1718,10 +1718,10 @@ struct Lighting(Movable):
     # `lights.spot_profile`.
     var spot_profiles: List[SpotProfile]
     var spot_profile_slots: List[Int]
-    # The box of light probes that adds to the ambient term, its
-    # intensity already multiplied in, or an empty grid. See
-    # `lights.light_probe_grid`.
-    var grid: LightProbeGrid
+    # The boxes of light probes that add to the ambient term, their
+    # intensities already multiplied in. The first box that holds a surface
+    # lights it. See `lights.light_probe_grid.ordered_grids`.
+    var grids: List[LightProbeGrid]
     # One entry per rect area light, parallel lists: where its center is,
     # from the center to the middle of a side and of the other side, in
     # world space, and what it carries. Read only by a physical surface;
@@ -1747,7 +1747,7 @@ struct Lighting(Movable):
         back: Vector3 = Vector3(0, 0, 1),
         chosen: LightMask = ALL_LIGHTS,
         var profiles: List[SpotProfile] = List[SpotProfile](),
-        probe_grid: LightProbeGrid = LightProbeGrid.none(),
+        probe_grids: List[LightProbeGrid] = List[LightProbeGrid](),
     ) raises:
         """Resolve a scene's lights against the world transforms it holds.
 
@@ -1798,9 +1798,9 @@ struct Lighting(Movable):
                 projectors, each naming its light;
                 `Renderer.spot_profiles` builds them. None by default,
                 which is refused only when the scene holds such a light.
-            probe_grid: A box of light probes, three.js's
-                `LightProbeGrid`, added to the ambient term at each
-                surface. Empty by default, which adds nothing.
+            probe_grids: Boxes of light probes, three.js's
+                `LightProbeGrid`. One of them adds to the ambient term at
+                each surface. None by default.
 
         Raises:
             Error: If a light's numbers are refused by `Light.validate`,
@@ -1868,9 +1868,7 @@ struct Lighting(Movable):
         self.ltc = ltc^
         self.spot_profiles = profiles^
         self.spot_profile_slots = List[Int]()
-        if not probe_grid.is_empty():
-            probe_grid.validate()
-        self.grid = probe_grid.scaled()
+        self.grids = ordered_grids(probe_grids)
         for slot in range(len(self.spot_profiles)):
             var owner = self.spot_profiles[slot].light
             require_index_in_count(
@@ -2070,7 +2068,7 @@ struct Lighting(Movable):
         self.ltc = LtcTables()
         self.spot_profiles = List[SpotProfile]()
         self.spot_profile_slots = List[Int]()
-        self.grid = LightProbeGrid.none()
+        self.grids = List[LightProbeGrid]()
 
     def rect_count(self) -> Int:
         """Return how many rect area lights there are."""
@@ -2821,10 +2819,11 @@ struct Lighting(Movable):
         """
         var lift = self.probe.get_irradiance_at(normal)
         var total = _add_rgb(self.ambient, lift)
-        if self.grid.is_empty():
-            return total
-        var grid = self.grid.irradiance_at(position, normal)
-        return _add_rgb(total, grid)
+        for index in range(len(self.grids)):
+            if self.grids[index].holds(position, normal):
+                var grid = self.grids[index].irradiance_at(position, normal)
+                return _add_rgb(total, grid)
+        return total
 
     def scattered_at[
         R: ShadowShape = Unshaped

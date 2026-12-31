@@ -34,6 +34,7 @@ from lights.light_probe_grid import (
     LightProbeGrid,
     grid_holds,
     grid_taps,
+    ordered_grids,
 )
 from lights.lighting import Lighting
 from lights.shadow import SUN_BLEND
@@ -390,7 +391,7 @@ def test_the_grid_adds_to_the_ambient_term() raises:
     grid.intensity = 2
     grid.probes[0] = uniform_sh(1, 0, 0)
     grid.probes[1] = uniform_sh(0, 0, 1)
-    var lighting = Lighting(scene, probe_grid=grid)
+    var lighting = Lighting(scene, probe_grids=[grid.copy()])
     # At the left probe, red at twice its irradiance; at the right, blue.
     var left = lighting.ambient_at(UP, Vector3(-0.5, 0, 0))
     assert_almost_equal(left.r, 2 * 0.886227, atol=1e-5)
@@ -408,12 +409,109 @@ def test_the_lighting_refuses_a_wrong_grid() raises:
     var grid = LightProbeGrid()
     grid.probes[0].lanes[0] = nan[DType.float32]()
     with assert_raises(contains="coefficients"):
-        _ = Lighting(Scene(), probe_grid=grid)
+        _ = Lighting(Scene(), probe_grids=[grid.copy()])
     var renderer = Renderer(8, 8)
     with assert_raises(contains="coefficients"):
         renderer.set_light_probe_grid(grid^)
     renderer.set_light_probe_grid(LightProbeGrid.none())
-    assert_true(renderer.probe_grid.is_empty())
+    assert_equal(len(renderer.probe_grids), 0)
+
+
+def a_room(red: Float32, priority: Float32 = 0) raises -> LightProbeGrid:
+    """Return a grid of one probe, a meter wide, of one red."""
+    var grid = LightProbeGrid()
+    assert_equal(grid.count(), 1)
+    grid.probes[0] = uniform_sh(red, 0, 0)
+    grid.priority = priority
+    return grid^
+
+
+def test_one_grid_lights_a_surface_where_boxes_overlap() raises:
+    # three.js r188: the highest priority wins, and on a tie the last grid.
+    var here = Vector3(0, 0, 0)
+    var tied: List[LightProbeGrid] = [a_room(1), a_room(2)]
+    var got = Lighting(Scene(), probe_grids=tied).ambient_at(UP, here).r
+    assert_almost_equal(got, 2 * 0.886227, atol=1e-5)
+    var ranked: List[LightProbeGrid] = [
+        a_room(1, 1),
+        LightProbeGrid.none(),
+        a_room(2, 5),
+        a_room(3, 1),
+        a_room(4),
+    ]
+    var order = ordered_grids(ranked)
+    assert_equal(len(order), 4)
+    assert_equal(order[0].probes[0].lanes[0], 2)
+    assert_equal(order[1].probes[0].lanes[0], 3)
+    assert_equal(order[2].probes[0].lanes[0], 1)
+    assert_equal(order[3].probes[0].lanes[0], 4)
+    # A surface outside the winner takes the next grid, or none.
+    var far = a_room(9, 7)
+    far.position = Vector3(5, 0, 0)
+    ranked.append(far^)
+    var lighting = Lighting(Scene(), probe_grids=ranked)
+    assert_almost_equal(
+        lighting.ambient_at(UP, here).r, 2 * 0.886227, atol=1e-5
+    )
+    assert_equal(lighting.ambient_at(UP, Vector3(0, 9, 0)).r, 0)
+    var wrong = a_room(1, nan[DType.float32]())
+    with assert_raises(contains="priority"):
+        wrong.validate()
+    var renderer = Renderer(8, 8)
+    renderer.set_light_probe_grid(a_room(1))
+    renderer.add_light_probe_grid(a_room(2))
+    assert_equal(len(renderer.probe_grids), 2)
+    with assert_raises(contains="priority"):
+        renderer.add_light_probe_grid(wrong^)
+
+
+def test_a_bake_goes_along_x_then_z_then_y() raises:
+    # three.js: `ix = i % nx`, `iz = floor( i / nx ) % nz` and
+    # `iy = floor( i / ( nx * nz ) )`.
+    var grid = LightProbeGrid(meters(3), meters(2), meters(2))
+    assert_equal(grid.count(), 12)
+    assert_equal(grid.bake_order(2), grid.index(2, 0, 0))
+    assert_equal(grid.bake_order(3), grid.index(0, 0, 1))
+    assert_equal(grid.bake_order(6), grid.index(0, 1, 0))
+    assert_equal(grid.bake_order(11), 11)
+    with assert_raises(contains="no probe there"):
+        _ = grid.bake_order(12)
+
+
+def test_a_bounce_can_be_baked_in_ranges() raises:
+    # A second pass over ranges, each lit by a copy of the first pass, is
+    # the bounce that one bake of the whole grid makes.
+    var assets = Assets()
+    var scene = a_lit_floor(assets)
+    var renderer = Renderer(4, 4)
+    renderer.set_background(Color(255, 255, 255))
+    var grid = LightProbeGrid(
+        meters(4), meters(2), meters(4), 2, 1, 1, Vector3(0, 1, 0)
+    )
+    var whole = LightProbeGrid(copy=grid)
+    bake_light_probe_grid(whole, renderer, scene, assets, 4, bounces=1)
+    bake_light_probe_grid(grid, renderer, scene, assets, 4)
+    var first = LightProbeGrid(copy=grid)
+    assert_true(whole.probes[0].lanes[0] > first.probes[0].lanes[0] + 0.01)
+    for step in range(2):
+        bake_light_probe_grid(
+            grid, renderer, scene, assets, 4, start=step, count=1, lit_by=first
+        )
+    assert_equal(grid.probes[0], whole.probes[0])
+    assert_equal(grid.probes[1], whole.probes[1])
+    # The renderer's own grids light a bake only outside its box.
+    var bright = LightProbeGrid(
+        meters(4), meters(2), meters(4), 1, 1, 1, Vector3(0, 1, 0)
+    )
+    bright.probes[0] = uniform_sh(50, 50, 50)
+    renderer.set_light_probe_grid(bright^)
+    var again = LightProbeGrid(copy=first)
+    bake_light_probe_grid(again, renderer, scene, assets, 4)
+    assert_equal(again.probes[0], first.probes[0])
+    with assert_raises(contains="must have the grid's probes"):
+        bake_light_probe_grid(
+            grid, renderer, scene, assets, 4, lit_by=LightProbeGrid()
+        )
 
 
 def a_lit_floor(mut assets: Assets) raises -> Scene:
@@ -520,7 +618,9 @@ def test_a_lit_face_is_projected_by_its_solid_angle() raises:
             data_texture(
                 16,
                 16,
-                List[Float32](length=16 * 16 * 3, fill=Float32(1) if face == 0 else 0),
+                List[Float32](
+                    length=16 * 16 * 3, fill=Float32(1) if face == 0 else 0
+                ),
                 3,
                 CLAMP,
                 NEAREST,

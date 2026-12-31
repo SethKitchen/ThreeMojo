@@ -14367,6 +14367,21 @@ def a_probe_grid() raises -> LightProbeGrid:
     return grid^
 
 
+def a_corner_grid() raises -> LightProbeGrid:
+    """Return a grid of one probe over a corner of `a_probe_grid`."""
+    var grid = LightProbeGrid(
+        Length(3.0, METER),
+        Length(3.0, METER),
+        Length(6.0, METER),
+        1,
+        1,
+        1,
+        Vector3(1.5, 1.5, 0),
+    )
+    grid.probes[0].set_coefficient(0, Vector3(0.1, 0.9, 0.2))
+    return grid^
+
+
 def test_both_backends_agree_on_a_light_probe_grid() raises:
     # The eight probes from `grid_taps`, blended lane by lane, and their
     # irradiance in index order, on every lit kind: the kernel reads the
@@ -14378,6 +14393,8 @@ def test_both_backends_agree_on_a_light_probe_grid() raises:
     var renderer = Renderer(48, 36)
     renderer.set_background(BACKGROUND)
     renderer.set_light_probe_grid(a_probe_grid())
+    # A second grid over a corner of the first, and it wins there.
+    renderer.add_light_probe_grid(a_corner_grid())
     var camera = shaped_camera()
     var corners = renderer.prepare(scene, assets, camera)
     var lighting = Lighting(
@@ -14390,7 +14407,7 @@ def test_both_backends_agree_on_a_light_probe_grid() raises:
         shadows=renderer.shadow_maps(scene, assets),
         spot_maps=renderer.spot_light_maps(scene, assets),
         profiles=renderer.spot_profiles(scene, assets),
-        probe_grid=a_probe_grid(),
+        probe_grids=[a_probe_grid(), a_corner_grid()],
     )
     var cpu = renderer.render(scene, assets, camera)
     var gpu = render_triangles(

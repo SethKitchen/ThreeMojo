@@ -1060,9 +1060,9 @@ def flatten_lights(lighting: Lighting) -> List[Float32]:
     carries a sixteenth float: where its `SpotProfile` begins, or
     `NO_SHADOW` for a cone. The profiles follow the spot light maps, each
     its shape, the IES profile's slot and the frame; see
-    `lights.spot_profile`. The probe grid follows them, as
+    `lights.spot_profile`. The probe grids follow them, each as
     `LightProbeGrid.flatten` lays it out, and the header's `LIGHTS_GRID`
-    says where it begins.
+    says where the first begins.
 
     Returns:
         `LIGHTS_FIRST + 15 * count + 9 * point_count + 9 * hemisphere_count
@@ -1101,7 +1101,7 @@ def flatten_lights(lighting: Lighting) -> List[Float32]:
         profile_starts.append(next)
         next += SPOT_PROFILE_FLOATS
     var grid_start = NO_SHADOW
-    if not lighting.grid.is_empty():
+    if len(lighting.grids) > 0:
         grid_start = Float32(next)
     flat.append(lighting.eye.x)
     flat.append(lighting.eye.y)
@@ -1259,7 +1259,9 @@ def flatten_lights(lighting: Lighting) -> List[Float32]:
         flat.append(Float32(profile.texture.value))
         for element in range(16):  # pragma: no branch
             flat.append(profile.frame[element])
-    flat.extend(lighting.grid.flatten())
+    var grids = len(lighting.grids)
+    for slot in range(grids):
+        flat.extend(lighting.grids[slot].flatten(slot + 1 < grids))
     return flat^
 
 

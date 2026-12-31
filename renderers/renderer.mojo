@@ -570,7 +570,7 @@ struct Renderer(Movable):
     var ltc: LtcTables
     # The box of light probes every lit surface adds, three.js's
     # `LightProbeGrid`, or an empty grid until `set_light_probe_grid`.
-    var probe_grid: LightProbeGrid
+    var probe_grids: List[LightProbeGrid]
     # Planes in world space that cut away what lies behind any of them,
     # from every mesh, line, point and sprite, three.js's
     # `clippingPlanes`. None by default. They do not cut shadows, as
@@ -667,7 +667,7 @@ struct Renderer(Movable):
         self.antialias = False
         self.render_scale = 1
         self.ltc = LtcTables()
-        self.probe_grid = LightProbeGrid.none()
+        self.probe_grids = List[LightProbeGrid]()
         self.clipping_planes = List[Plane]()
         self.local_clipping_enabled = False
         self.shadow_map_type = PCF_SHADOW_MAP
@@ -838,7 +838,7 @@ struct Renderer(Movable):
         # Counted into this renderer's info, not a copy of it.
         other._state = self._state
         other.ltc = self.ltc.copy()
-        other.probe_grid = self.probe_grid.copy()
+        other.probe_grids = self.probe_grids.copy()
 
     def scaled(self, factor: Int) raises -> Renderer:
         """Return a renderer `factor` times this one's size each way, with
@@ -1850,7 +1850,7 @@ struct Renderer(Movable):
                     profiles=self.spot_profiles(
                         scene, assets, camera.visible_layers()
                     ),
-                    probe_grid=self.probe_grid,
+                    probe_grids=self.probe_grids,
                 )
                 gouraud_ready = True
 
@@ -3818,7 +3818,7 @@ struct Renderer(Movable):
                     back=camera_back(scene, camera),
                     chosen=masks[index],
                     profiles=lighting.spot_profiles.copy(),
-                    probe_grid=self.probe_grid,
+                    probe_grids=self.probe_grids,
                 )
             )
         return lightings^
@@ -3851,7 +3851,7 @@ struct Renderer(Movable):
             spot_maps=self._projected(scene, assets, camera.visible_layers()),
             back=camera_back(scene, camera),
             profiles=self.spot_profiles(scene, assets, camera.visible_layers()),
-            probe_grid=self.probe_grid,
+            probe_grids=self.probe_grids,
         )
 
     def to_target[C: Camera](self, scene: Scene, camera: C) raises -> Matrix4:
@@ -4455,10 +4455,10 @@ struct Renderer(Movable):
 
         Bake it first, with
         `renderers.light_probe_grid_utils.bake_light_probe_grid`. An empty
-        grid, `LightProbeGrid.none()`, takes it away.
+        grid, `LightProbeGrid.none()`, takes every grid away.
 
         Args:
-            grid: The grid.
+            grid: The grid. It takes the place of each grid held before.
 
         Raises:
             Error: If the grid is not empty and is refused by
@@ -4466,7 +4466,25 @@ struct Renderer(Movable):
         """
         if not grid.is_empty():
             grid.validate()
-        self.probe_grid = grid^
+        self.probe_grids.clear()
+        if not grid.is_empty():
+            self.probe_grids.append(grid^)
+
+    def add_light_probe_grid(mut self, var grid: LightProbeGrid) raises:
+        """Hold one more box of light probes.
+
+        Where boxes overlap, the grid with the highest `priority` lights a
+        surface. On a tie, the last grid that was added lights it, as in
+        three.js.
+
+        Args:
+            grid: The grid.
+
+        Raises:
+            Error: If `LightProbeGrid.validate` refuses the grid.
+        """
+        grid.validate()
+        self.probe_grids.append(grid^)
 
     def _casters[
         C: Camera
@@ -4781,7 +4799,7 @@ struct Renderer(Movable):
         side.shadow_map_transmitted = self.shadow_map_transmitted
         side.ltc = self.ltc.copy()
         if copy_probe_grid:
-            side.probe_grid = self.probe_grid.copy()
+            side.probe_grids = self.probe_grids.copy()
         side.time = self.time
         side.override_material = self.override_material
         return side^

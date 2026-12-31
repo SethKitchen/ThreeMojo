@@ -1570,30 +1570,40 @@ def _ambient_at(
 
 def _grid_irradiance(
     lights: DevicePointer[Float32],
-    start: Int,
+    begin: Int,
     normal: Vector3,
     position: Vector3,
 ) -> Vector3:
-    """Return the probe grid's irradiance at a surface: the device
-    counterpart of `LightProbeGrid.irradiance_at`: the eight probes from
-    `grid_taps`, each lane blended over the corners in their order, the
-    nine terms summed in index order and held at zero or above. Zero for a
-    surface that `grid_holds` leaves out."""
-    var low = Vector3(
-        lights[unsafe_offset=start],
-        lights[unsafe_offset=start + 1],
-        lights[unsafe_offset=start + 2],
-    )
-    var high = Vector3(
-        lights[unsafe_offset=start + 3],
-        lights[unsafe_offset=start + 4],
-        lights[unsafe_offset=start + 5],
-    )
-    var count_x = Int(lights[unsafe_offset=start + 6])
-    var count_y = Int(lights[unsafe_offset=start + 7])
-    var count_z = Int(lights[unsafe_offset=start + 8])
-    if not grid_holds(position, normal, low, high, count_x, count_y, count_z):
-        return Vector3(0, 0, 0)
+    """Return the probe grids' irradiance at a surface: the device
+    counterpart of `LightProbeGrid.irradiance_at` for the first grid that
+    holds the surface: the eight probes from `grid_taps`, each lane blended
+    over the corners in their order, the nine terms summed in index order
+    and held at zero or above. Zero for a surface that no grid holds."""
+    var start = begin
+    var low = Vector3(0, 0, 0)
+    var high = Vector3(0, 0, 0)
+    var count_x = 0
+    var count_y = 0
+    var count_z = 0
+    while True:
+        low = Vector3(
+            lights[unsafe_offset=start],
+            lights[unsafe_offset=start + 1],
+            lights[unsafe_offset=start + 2],
+        )
+        high = Vector3(
+            lights[unsafe_offset=start + 3],
+            lights[unsafe_offset=start + 4],
+            lights[unsafe_offset=start + 5],
+        )
+        count_x = Int(lights[unsafe_offset=start + 6])
+        count_y = Int(lights[unsafe_offset=start + 7])
+        count_z = Int(lights[unsafe_offset=start + 8])
+        if grid_holds(position, normal, low, high, count_x, count_y, count_z):
+            break
+        if lights[unsafe_offset=start + 9] == 0:
+            return Vector3(0, 0, 0)
+        start += GRID_HEADER + count_x * count_y * count_z * SH_COUNT * 3
     var taps = grid_taps(position, normal, low, high, count_x, count_y, count_z)
     var first = start + GRID_HEADER
     var red = Float32(0)
