@@ -909,6 +909,24 @@
       }
     },
     {
+      "family": "unwrap_uvs",
+      "generator": "assets/unwrap_uvs/three_unwrap.mjs",
+      "generator_sha256": "7c6c2b331e7413f8010a3834761720979d01562461b26e2c35badf22c183688c",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/unwrap_uvs",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_unwrap.mjs > atlases.json"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/unwrap_uvs/atlases.json": "0e6c87f0b636c17bda377da7244d6c145f33a7bd682947ae06312df8fb0ccdfc"
+      }
+    },
+    {
       "family": "usd",
       "generator": "assets/usd/three_usd.mjs",
       "generator_sha256": "be728911a2af43ec6fc8a76ca6a264de40f7533975e81a5daf66eaef0d208aea",
