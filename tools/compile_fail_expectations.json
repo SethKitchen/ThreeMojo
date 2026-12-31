@@ -7374,16 +7374,6 @@
       "candidate not viable: value passed to 'join' cannot be converted from 'IntLiteral[2]' to 'SvgLineJoin'"
     ]
   },
-  "tests/compile_fail/an_svg_point_location_is_not_a_bare_int.mojo": {
-    "errors": [
-      {
-        "column": 35,
-        "line": 12,
-        "message": "cannot implicitly convert 'IntLiteral[3]' value to 'PointLocation'"
-      }
-    ],
-    "notes": []
-  },
   "tests/compile_fail/an_svg_quality_is_not_a_bare_int.mojo": {
     "errors": [
       {

@@ -203,7 +203,7 @@ Alignment must be positive. The padding for each entry must fit its field; norma
 
 ## SVG
 
-`loaders/svg.mojo`. `read_svg(path)` reads a Scalable Vector Graphics file into shape paths, one for each element that draws. `loaders/svg_shapes.mojo` turns a shape path into filled shapes and into strokes. three.js: `SVGLoader`, `SVGLoader.createShapes` and `SVGLoader.pointsToStroke`.
+`loaders/svg.mojo`. `read_svg(path)` reads a Scalable Vector Graphics file into shape paths, one for each element that draws. `loaders/svg_shapes.mojo` turns a shape path into filled shapes and into strokes. three.js: `SVGLoader`, `ShapePath.toShapes` and `SVGLoader.pointsToStroke`.
 
 ```mojo
 var data = read_svg("assets/svg/fixture.svg")
@@ -221,11 +221,11 @@ for path in data.paths:
 | `parse_path_data(d) -> SvgShapePath` | Read the `d` attribute of a `path`. |
 | `parse_floats(text, flags, stride) -> List[Float64]` | Read a list of numbers, as three.js's `parseFloats` does. |
 | `parse_css_rules(text) -> List[CssRule]` | Read the rules of a `style` element. |
-| `create_shapes(path) -> List[SvgShape]` | Sort the outlines into shapes with holes, by the path's `fill-rule`. |
+| `create_shapes(path) -> List[SvgShape]` | Sort the outlines into shapes with holes, by the path's `fill-rule`. The largest shape is first. An outline with no area, or with the fill on both sides, makes no shape. |
 | `points_to_stroke(points, style, arc_divisions, min_distance) -> SvgStroke` | Make the triangles of a stroke. |
 | `transform_path(path, matrix)` | Move each curve of a shape path. |
 
-`SvgUnit`, `SvgFillRule`, `SvgLineJoin`, `SvgLineCap` and `PointLocation` are types. A bare integer does not compile. `svg_unit_scale`, `create_shapes_with_rule` and `points_to_stroke` refuse a value that is not valid.
+`SvgUnit`, `SvgFillRule`, `SvgLineJoin` and `SvgLineCap` are types. A bare integer does not compile. `svg_unit_scale`, `create_shapes_with_rule` and `points_to_stroke` refuse a value that is not valid.
 
 ### SvgData and SvgShapePath
 
@@ -253,6 +253,7 @@ An `SvgCurve` is a line, a quadratic Bezier curve, a cubic Bezier curve or an ar
 - A fill or a stroke of `currentColor` is the `color` of the element.
 - A draw command after `Z` starts a new outline at the start of the closed outline.
 - A stroke of no length is a dot when its cap is round or square.
+- The transform of an element scales its stroke width, by the square root of the determinant of the transform.
 
 A style property comes from the parent, then the attribute, then a CSS rule, then the `style` attribute. A length can have the unit `mm`, `cm`, `in`, `pt`, `pc` or `px`. The loader converts it to `default_unit` with `default_dpi` pixels for each inch.
 
@@ -278,7 +279,6 @@ The loader refuses these, with a message that names the problem:
 - A `use` that names no element, or that draws itself.
 - A transform with no parenthesis.
 - A `fill-rule` other than `nonzero` and `evenodd`, in `create_shapes`.
-- An outline that the scan line of `create_shapes` does not cross. This happens only with a coordinate that is not a number.
 
 three.js throws for most of these, or continues with `NaN`. This port does not read gradients, so a `url(#gradient)` fill keeps the path white.
 

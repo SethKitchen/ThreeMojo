@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" color="green">
+  <rect class="late" width="10" height="4" rx="20"/>
+  <rect width="8" height="6" rx="1" ry="9"/>
+  <rect width="0" height="6"/>
+  <rect width="6" height="-1"/>
+  <circle cx="3" cy="3"/>
+  <ellipse rx="3"/>
+  <ellipse ry="3"/>
+  <circle r="2" fill="currentColor" stroke=" CURRENTCOLOR "/>
+  <g color="blue">
+    <path d="M0 0 H5 V5 Z" fill="currentcolor"/>
+    <path d="M0 0 H5 V5 Z" fill="currentColor" color="red" stroke="currentColor"/>
+    <path d="M0 0 H5 V5 Z" fill="red" class="shy"/>
+  </g>
+  <g display="none"><path d="M0 0 H5 V5 Z"/></g>
+  <path d="M0 0 H5 V5 Z" style="display: none"/>
+  <path d="M0 0 H5 V5 Z" display="inline"/>
+  <clipPath id="clip"><circle r="9"/></clipPath>
+  <mask><circle r="9"/></mask>
+  <pattern><circle r="9"/></pattern>
+  <marker><circle r="9"/></marker>
+  <symbol id="sym"><circle r="7"/></symbol>
+  <use href="#sym"/>
+  <a stroke="teal"><line x2="4"/></a>
+  <path d="M1 1 H5 V5 Z L-3 -3 V-8 z m1 1 h2 v2 z z h-1 v-1"/>
+  <polygon points="1, 2 3 ,4 5 , 6"/>
+  <polyline points="1  2,3.5 -4.25e1&#10;5,.5"/>
+  <g transform="translate(5 6), scale (2) ,rotate( 90 )"><line x2="3"/></g>
+  <line x1="2" y1="3" x2="2" y2="3" stroke="black" stroke-width="4" stroke-linecap="round"/>
+  <path d="M7 8 h0" stroke="black" stroke-width="4" stroke-linecap="square"/>
+  <path d="M7 8 h0" stroke="black" stroke-width="4"/>
+  <g><defs><style>.late { fill: rgb(0, 0, 255); stroke-width: 3 }</style></defs></g>
+  <style>.shy { display: none } .late { stroke: navy }</style>
+</svg>
