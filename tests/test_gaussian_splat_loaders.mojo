@@ -397,6 +397,20 @@ def raw_spz(version: Int, count: Int, degree: Int, flags: Int) -> List[UInt8]:
     return bytes^
 
 
+def test_an_spz_file_says_how_its_splats_were_trained() raises:
+    # three.js r188's `FLAG_ANTIALIASED`, bit 0 of the flags.
+    assert_false(parse_raw_spz(raw_spz(2, 1, 0, 0)).antialiased.value())
+    assert_true(parse_raw_spz(raw_spz(3, 1, 0, 1)).antialiased.value())
+    assert_true(parse_raw_spz(raw_spz(2, 1, 0, 0x81)).antialiased.value())
+    # A file of version 4 keeps the same byte.
+    assert_false(parse_spz(read("v4.spz")).antialiased.value())
+    var bytes = read("v4.spz")
+    bytes[14] |= 1
+    assert_true(parse_spz(bytes).antialiased.value())
+    # The other formats do not say.
+    assert_false(Bool(GaussianSplatGeometry().antialiased))
+
+
 def test_raw_spz_that_is_wrong_is_refused() raises:
     with assert_raises(contains="invalid SPZ header"):
         _ = parse_raw_spz(zeros(15))

@@ -18,10 +18,12 @@ other primitive does.
 `project_splat` is three.js's `GaussianSplat` vertex shader. The splat's
 3D covariance is carried into view space by the model-view matrix,
 `W C W^T`, and onto the screen by the Jacobian of the perspective divide
-at the splat's center, `J (W C W^T) J^T`. `KERNEL_2D_SIZE` is added to
-the diagonal of that 2D covariance, a low-pass filter of about a third of
-a pixel, and the opacity is scaled by `sqrt(det / det')`, so a splat does
-not grow brighter when the filter widens it. The 2D covariance's
+at the splat's center, `J (W C W^T) J^T`. A filter size is added to the
+diagonal of that 2D covariance. For splats trained with antialiasing, as
+Mip-Splatting trains them, it is `MIP_FILTER_SIZE`, and the opacity is
+scaled by `sqrt(det / det')`, so a splat does not grow brighter when the
+filter widens it. For other splats it is `KERNEL_2D_SIZE`, and the opacity
+is not scaled, because their training did not scale it. The 2D covariance's
 eigenvectors are the axes of the splat's ellipse on the screen, and the
 square roots of its eigenvalues are its standard deviations in pixels,
 held at `MAX_SCREEN_SPACE_SPLAT_SIZE` at most.
@@ -58,8 +60,11 @@ from render.raster_state import (
 from std.math import copysign, exp, fma, log2, max, min, sqrt
 
 # The low-pass filter added to the 2D covariance's diagonal, in pixels
-# squared.
+# squared, for splats trained without antialiasing: standard 3D Gaussian
+# splatting's.
 comptime KERNEL_2D_SIZE = Float32(0.3)
+# The same for splats trained with antialiasing: Mip-Splatting's.
+comptime MIP_FILTER_SIZE = Float32(0.1)
 # The largest standard deviation a splat has on the screen, in pixels.
 comptime MAX_SCREEN_SPACE_SPLAT_SIZE = Float32(1024)
 # How far past the edge of the view, as a share of `w`, a center can be.
@@ -289,6 +294,10 @@ struct SplatView(ImplicitlyCopyable):
     # How the target stores depth, and the log factor it reads.
     var depth_mode: DepthMode
     var log_scale: Float32
+    # Whether the opacity is scaled by what the filter widens, and the
+    # filter's size: `GaussianSplat.antialiased` and `filter_size`.
+    var antialiased: Bool
+    var filter_size: Float32
 
 
 def _dot(a: Vector3, b: Vector3) -> Float32:
@@ -302,6 +311,26 @@ def _dot(a: Vector3, b: Vector3) -> Float32:
         The dot product.
     """
     return a.dot(b)
+
+
+def filter_opacity(
+    a: Float32, b: Float32, c: Float32, filter_size: Float32
+) -> Float32:
+    """Return how much a filter lowers a splat's opacity, so that a splat
+    it widens keeps its light: `sqrt(det / det')`.
+
+    Args:
+        a: The 2D covariance's first diagonal element, in pixels squared.
+        b: Its other element.
+        c: Its second diagonal element.
+        filter_size: What the filter adds to both diagonal elements.
+
+    Returns:
+        The factor, from zero to one.
+    """
+    var base = a * c - b * b
+    var wide = (a + filter_size) * (c + filter_size) - b * b
+    return sqrt(max(base / max(wide, 0.000001), 0))
 
 
 def project_splat(
@@ -379,11 +408,11 @@ def project_splat(
         j00 * j11 * c01 + j00 * j12 * c02 + j02 * j11 * c12 + (j02 * j12 * c22)
     )
     var c_base = j11 * j11 * c11 + j11 * j12 * c12 * 2 + j12 * j12 * c22
-    var a = a_base + KERNEL_2D_SIZE
-    var c = c_base + KERNEL_2D_SIZE
-    var det_base = a_base * c_base - b * b
-    var det = a * c - b * b
-    var alpha_scale = sqrt(max(det_base / max(det, 0.000001), 0))
+    var a = a_base + view.filter_size
+    var c = c_base + view.filter_size
+    var alpha_scale = filter_opacity(
+        a_base, b, c_base, view.filter_size
+    ) if view.antialiased else Float32(1)
     var half_trace = (a + c) * 0.5
     var half_gap = (a - c) * 0.5
     var radius = sqrt(
