@@ -21,14 +21,9 @@ test reads its columns as the three unit axes of the box.
 
 **Differences from three.js.**
 
-- `intersects_plane` measures the signed distance as `Plane` defines it,
-  `dot(normal, center) + constant`. three.js subtracts the constant, so it
-  tests the plane mirrored through the origin.
-- `apply_matrix4` moves the center by the whole matrix and turns the old
-  axes through the new matrix, including reflections. three.js adds only
-  the translation to the center, multiplies the rotations in the other order, and gives a negative
-  half size under a mirror. The two agree for a box at the origin with no
-  rotation, which is how three.js's example uses it.
+- `apply_matrix4` normalizes the turned axes and widens the half sizes by the
+  rounding error. three.js 0.188 moves the box the same way, and leaves the
+  rounding error out.
 - `from_box3` refuses an empty box, and `intersects_box3` says an empty box
   meets nothing. three.js makes a box of size zero at the origin from it.
 """
