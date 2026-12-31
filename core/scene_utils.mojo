@@ -278,8 +278,8 @@ def node_vertices(
 
     A mesh's vertices wear its morph targets, three.js's
     `getVertexPosition`, and are carried to world space. A skinned mesh's
-    are carried by its bones and not by the node, as in three.js, which
-    skips the world matrix for one. An instanced mesh's are placed by the
+    are carried by its bones and then by the node, as three.js carries them
+    since r187. An instanced mesh's are placed by the
     node and not by the instances, and a line's and points' by the node.
     A node that draws more than one thing gives them in that order.
 
@@ -289,7 +289,7 @@ def node_vertices(
         node: The node.
 
     Returns:
-        The vertices, in world space except for a skinned mesh.
+        The vertices, in world space.
 
     Raises:
         Error: If the scene is stale, or a geometry is not in the store or
@@ -316,7 +316,8 @@ def node_vertices(
                 geometry, skin_pose(scene, index), len(moved)
             )
             for vertex in range(len(moved)):
-                out.append(carriers[vertex].transform_point(moved[vertex]))
+                moved[vertex] = carriers[vertex].transform_point(moved[vertex])
+            out.extend(_placed(scene, moved, node))
     for index in range(len(scene.instanced_meshes)):
         ref instanced = scene.instanced_meshes[index]
         if instanced.node == node:

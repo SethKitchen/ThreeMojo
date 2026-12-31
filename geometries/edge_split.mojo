@@ -22,10 +22,9 @@ run as long as the index, and not after the last vertex. So the result
 has vertices between that no triangle uses: they hold zeros, and their
 normals are zero, as in three.js.
 
-The vertices that keep their normals are found by three.js's rule, which
-marks the corner of a triangle and not the vertex: a vertex keeps its
-normal unless its number is the number of the first corner of a group
-that split. This port keeps that rule, because it is what three.js gives.
+A vertex keeps its normal unless one of its corners is the first of a
+group that split. That is three.js's rule since r188, which reads the
+vertex of that corner.
 
 Only the index and the attributes are kept. The groups and the morph
 targets are dropped, as in three.js.
@@ -38,7 +37,6 @@ from core.buffer_geometry import (
     POSITION,
     require_vertex_index,
 )
-from core.ordinal import require_positive
 from geometries.utils import merge_vertices
 from math.finite import require_finite
 from std.math import cos, sqrt
@@ -213,6 +211,11 @@ def edge_split(
             for axis in range(3):  # pragma: no branch
                 normals[(first + corner) * 3 + axis] = Float32(n[axis])
 
+    # The copies go after the last corner, so more vertices than corners
+    # would share their places with them.
+    if count > corners:
+        raise Error("An edge split needs a corner for every vertex")
+
     # Which corners each vertex has, three.js's `mapPositionsToIndexes`.
     var point_to_index = List[List[Int]](length=count, fill=List[Int]())
     for corner in range(corners):
@@ -221,10 +224,10 @@ def edge_split(
     var splits = List[_Split]()
     var cut_off = cos(Float64(cut_off_angle.value)) - 0.001
     for vertex in range(count):
-        require_positive(
-            len(point_to_index[vertex]),
-            "An edge split needs every vertex in a triangle",
-        )
+        # A vertex in no triangle has nothing to split, as in three.js
+        # since r188.
+        if len(point_to_index[vertex]) == 0:
+            continue
         _edge_split(normals, point_to_index[vertex], cut_off, None, splits)
 
     var result = BufferGeometry()
@@ -253,9 +256,7 @@ def edge_split(
         if keep:
             var changed = List[Bool](length=len(old_normals) // 3, fill=False)
             for split in range(len(splits)):
-                var original = splits[split].original
-                if original < len(changed):
-                    changed[original] = True
+                changed[indexes[splits[split].original]] = True
             # `compute_vertex_normals` put the normals last.
             ref normal = result.values[len(result.values) - 1]
             # A surface that keeps its normals has an index, and so

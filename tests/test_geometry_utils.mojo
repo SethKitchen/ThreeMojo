@@ -722,10 +722,11 @@ def test_a_key_truncates_as_javascript_does() raises:
     assert_equal(truncated(-1e30), -Int(KEY_LIMIT))
 
 
-def test_undefined_numbers_weld_as_zero() raises:
-    """A NaN makes the key a zero does, as `~~` gives in three.js."""
+def test_undefined_numbers_do_not_weld_as_zero() raises:
+    """A NaN makes a key of its own. Before r188 three.js gave it the key of
+    a zero."""
     var geometry = points([nan[DType.float32](), 0, 0, 0, 0, 0, 1, 0, 0])
-    assert_equal(merge_vertices(geometry).vertex_count(), 2)
+    assert_equal(merge_vertices(geometry).vertex_count(), 3)
 
 
 # --- to_creased_normals ------------------------------------------------------
@@ -825,6 +826,41 @@ def test_a_loose_geometry_is_left_alone() raises:
     assert_equal(normals.component(3, 2), 0)
     var empty = to_creased_normals(points(List[Float32]()))
     assert_equal(empty.vertex_count(), 0)
+
+
+def test_the_crease_tolerance_decides_which_corners_meet() raises:
+    """Two faces that turn by 45 degrees, five millimeters apart along the
+    edge. three.js r188 gives them normals of their own, and joins them at a
+    tolerance of a centimeter."""
+    var geometry = points(
+        [0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0, 0, 0, -1, 1, 1.005, 0, 0]
+    )
+    var apart = to_creased_normals(geometry)
+    var expected = Float64(0.9238795042037964)
+    assert_almost_equal(
+        Float64(apart.attribute_view(String(NORMAL)).component(0, 2)), 1
+    )
+    var joined = to_creased_normals(geometry, DEFAULT_CREASE, 1e-2)
+    assert_almost_equal(
+        Float64(joined.attribute_view(String(NORMAL)).component(0, 2)),
+        expected,
+        atol=1e-6,
+    )
+    var same = to_creased_normals(geometry, Angle(60.0, DEGREE), 0)
+    assert_almost_equal(
+        Float64(same.attribute_view(String(NORMAL)).component(0, 2)), 1
+    )
+    with assert_raises(contains="crease tolerance"):
+        _ = to_creased_normals(geometry, DEFAULT_CREASE, -1)
+
+
+def test_welding_keeps_not_a_number_apart_from_zero() raises:
+    var none = nan[DType.float32]()
+    var geometry = points([0, 0, 0, none, 0, 0, none, 0, 0])
+    var welded = merge_vertices(geometry)
+    assert_equal(welded.vertex_count(), 2)
+    assert_equal(welded.index[1], 1)
+    assert_equal(welded.index[2], 1)
 
 
 def test_a_crease_that_is_not_an_angle_is_refused() raises:

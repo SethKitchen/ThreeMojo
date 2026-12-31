@@ -2317,11 +2317,11 @@ def test_a_capsule_runs_from_pole_to_pole() raises:
 def test_a_capsule_maps_u_around_and_v_up() raises:
     var pill = a_pill()
     ref uvs = pill.attribute_view(String(UV))
-    # A pole's vertices sit half a step round, as three.js's do.
-    assert_almost_equal(uvs.component(0, 0), Float32(0.0625), atol=TOLERANCE)
+    # A pole's vertices sit half a step round, as three.js r188's do.
+    assert_almost_equal(uvs.component(0, 0), Float32(-0.0625), atol=TOLERANCE)
     assert_equal(uvs.component(0, 1), Float32(0))
     assert_almost_equal(
-        uvs.component(9 * 9, 0), Float32(-0.0625), atol=TOLERANCE
+        uvs.component(9 * 9, 0), Float32(0.0625), atol=TOLERANCE
     )
     assert_almost_equal(uvs.component(9 * 9, 1), Float32(1), atol=TOLERANCE)
     assert_equal(uvs.component(4 * 9 + 8, 0), Float32(1))
@@ -2441,13 +2441,11 @@ def test_a_lathe_turns_a_profile_into_columns() raises:
             sqrt(p.x * p.x + p.z * p.z), Float32(1), atol=Float64(1e-5)
         )
         var n = normals.vector3(vertex)
-        # The last point's normal is as long as its segment, two meters,
-        # as three.js leaves it.
-        var long = Float32(1) if vertex % 2 == 0 else Float32(2)
-        assert_almost_equal(n.length(), long, atol=Float64(1e-5))
+        # The last point's normal is unit length too, as in three.js r187.
+        assert_almost_equal(n.length(), Float32(1), atol=Float64(1e-5))
         assert_equal(n.y, Float32(0))
         assert_almost_equal(
-            n.dot(Vector3(p.x, 0, p.z)), long, atol=Float64(1e-5)
+            n.dot(Vector3(p.x, 0, p.z)), Float32(1), atol=Float64(1e-5)
         )
     # The sweep starts at +z, as the cylinder's does.
     assert_xyz(positions.vector3(0), 0, -1, 1)
@@ -2607,7 +2605,7 @@ def test_flat_cone_normals_keep_their_direction_at_extreme_heights() raises:
 
 
 def test_lathe_unit_normals_handle_tiny_and_large_profile_segments() raises:
-    """Only the final normal retains the segment's unnormalized length."""
+    """Every normal is unit length, however short or long the segment."""
     for height in [Float32(1e-30), Float32(1e30)]:
         var geometry = lathe(profile([1, 0, 1, height]), 3)
         ref normals = geometry.attribute_view(String(NORMAL))
@@ -2618,8 +2616,8 @@ def test_lathe_unit_normals_handle_tiny_and_large_profile_segments() raises:
                 isfinite(first.x) and isfinite(first.y) and isfinite(first.z)
             )
             assert_unit(first)
-            assert_almost_equal(last.x / height, first.x, atol=1e-6)
-            assert_almost_equal(last.z / height, first.z, atol=1e-6)
+            assert_almost_equal(last.x, first.x, atol=1e-6)
+            assert_almost_equal(last.z, first.z, atol=1e-6)
         assert_xyz(normals.vector3(0), 0, 0, 1)
 
 
@@ -2631,19 +2629,17 @@ def test_lathe_corner_normals_use_finite_outer_endpoint_differences() raises:
     assert_xyz(normal.vector3(0), 0, 0, 1)
     assert_xyz(normal.vector3(1), 0, 0, 1)
     assert_true(isfinite(normal.vector3(2).z))
-    assert_almost_equal(
-        normal.vector3(2).z / Float32(2e38), Float32(-1), atol=1e-6
-    )
+    assert_xyz(normal.vector3(2), 0, 0, -1)
     var folded = lathe(profile([1, 0, 1, 1e20, 1, 1]), 3)
     assert_xyz(folded.attribute_view(String(NORMAL)).vector3(1), 0, 0, 1)
     with assert_raises(contains="turn straight back"):
         _ = lathe(profile([1, 0, 1, 1e20, 1, 0]), 3)
 
 
-def test_a_lathe_refuses_an_unrepresentable_final_normal() raises:
-    """The final raw segment normal must fit in its Float32 attribute."""
-    with assert_raises(contains="final profile normal"):
-        _ = lathe(profile([1, -3e38, 1, 3e38]), 3)
+def test_a_lathe_keeps_a_final_normal_of_a_very_long_segment() raises:
+    """The segment is longer than a Float32, and its normal is not."""
+    var long = lathe(profile([1, -3e38, 1, 3e38]), 3)
+    assert_xyz(long.attribute_view(String(NORMAL)).vector3(1), 0, 0, 1)
     with assert_raises(contains="finite"):
         _ = lathe(profile([1, 0, 1, nan[DType.float32]()]), 3)
 
@@ -2942,7 +2938,7 @@ def test_lathe_largest_radius_difference_keeps_finite_normals() raises:
         )
         assert_true(isfinite(last.x) and isfinite(last.y) and isfinite(last.z))
         assert_equal(first.y, sign)
-        assert_equal(last.y, sign * maximum)
+        assert_equal(last.y, sign)
 
 
 def main() raises:

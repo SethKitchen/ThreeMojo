@@ -86,11 +86,10 @@ geometry and not the map, so it picks the surface as it was modelled.
 `line_threshold` of one of its segments, three.js's `params.Line.threshold`,
 and points where it passes within `points_threshold` of a point,
 `params.Points.threshold`. Both are a meter by default, as in three.js, so
-set them to what a pointer should reach. three.js measures the gap in
-the object's own space, against the threshold over the mean of the
-object's own scale. This measures it in world space, against the
-threshold times the mean world scale over that mean own scale. The two
-agree under an even world scale, a parent's scale included. Before that,
+set them to what a pointer should reach. As in three.js since r188, the
+gap is measured in the object's own space, against the threshold over the
+largest scale of the world matrix. So the threshold is a gap in the world
+along the axis with the largest scale. Before that,
 the ray must meet the bounding sphere grown by the threshold as it is, as
 in three.js. A sprite is
 met on its two triangles, laid flat to the camera as the renderer lays
@@ -133,6 +132,7 @@ from cameras.camera import Camera
 from core.assets import Assets
 from core.deform import (
     displaced_positions,
+    morphed_normals,
     morphed_positions,
     skin_carriers,
     skin_pose,
@@ -376,6 +376,7 @@ def _describe_face(
     c: Vector3,
     point: Vector3,
     direction: Vector3,
+    normals: List[Vector3],
 ) raises:
     """Fill in what three.js's `checkGeometryIntersection` adds to a mesh
     hit: `barycoord`, `uv`, `uv1`, `vertex_normal` and `face`.
@@ -392,6 +393,8 @@ def _describe_face(
         c: Its third.
         point: Where it was struck, in the mesh's own space.
         direction: The ray's direction, in the mesh's own space.
+        normals: Which way each vertex faces as worn, or none for a mesh
+            that wears nothing or has no normals.
 
     Raises:
         Error: If an index entry points past the last vertex, or an
@@ -408,11 +411,21 @@ def _describe_face(
     if geometry.has_attribute(UV1):
         hit.uv1 = _mixed_uv(geometry.attribute_view(UV1), corners, weights)
     if geometry.has_attribute(NORMAL):
-        ref normals = geometry.attribute_view(NORMAL)
+        var facing = List[Vector3]()
+        if len(normals) == 0:
+            ref modeled = geometry.attribute_view(NORMAL)
+            for corner in range(3):  # pragma: no branch
+                facing.append(modeled.vector3(corners[corner]))
+        else:
+            facing = [
+                normals[corners[0]],
+                normals[corners[1]],
+                normals[corners[2]],
+            ]
         var mixed = (
-            normals.vector3(corners[0]) * weights.x
-            + normals.vector3(corners[1]) * weights.y
-            + normals.vector3(corners[2]) * weights.z
+            facing[0] * weights.x
+            + facing[1] * weights.y
+            + facing[2] * weights.z
         )
         if mixed.dot(direction) > 0:
             mixed = -mixed
@@ -906,10 +919,14 @@ struct Raycaster(ImplicitlyCopyable, RayQuery):
             raise Error("A line geometry cannot be indexed")
         var world = scene.world_matrix(line.node)
         # three.js grows the bound by the threshold as it is, and scales
-        # the threshold only for the test of each segment.
-        if not self._near_bound(geometry.bounding_sphere(), world, reach):
+        # the threshold only for the test of each segment. A shape flattened to
+        # nothing is met nowhere, as its inverse is the zero matrix there.
+        if not _pickable(world) or not self._near_bound(
+            geometry.bounding_sphere(), world, reach
+        ):
             return hits^
-        reach = _world_reach(reach, scene.get(line.node).scale, world)
+        reach = reach / world.max_scale()
+        var local = _into_object(self.ray, world)
         var vertices = geometry.vertex_count()
         ref positions = geometry.attribute_view(String("position"))
         var mesh = Mesh(line.geometry, line.material, line.node)
@@ -927,19 +944,20 @@ struct Raycaster(ImplicitlyCopyable, RayQuery):
             # The segment's number in the whole line: the one its first
             # point begins.
             var segment = start // 2 if line.mode == SEGMENTS else start
-            var met = self.ray.distance_sq_to_segment(
-                world.transform_point(positions.vector3(start)),
-                world.transform_point(positions.vector3(drawn[0] + ends[1])),
+            var met = local.distance_sq_to_segment(
+                positions.vector3(start),
+                positions.vector3(drawn[0] + ends[1]),
             )
             if met.distance_sq > reach * reach:
                 continue
-            var distance = (met.on_ray - self.ray.origin).length()
+            var on_ray = world.transform_point(met.on_ray)
+            var distance = (on_ray - self.ray.origin).length()
             if distance < self.near.value or distance > self.far.value:
                 continue
             hits.append(
                 Hit(
                     distance,
-                    met.on_segment,
+                    world.transform_point(met.on_segment),
                     Vector3(0, 0, 0),
                     LINE_HIT,
                     index,
@@ -988,21 +1006,27 @@ struct Raycaster(ImplicitlyCopyable, RayQuery):
             raise Error("A points geometry cannot be indexed")
         var world = scene.world_matrix(cloud.node)
         # three.js grows the bound by the threshold as it is, and scales
-        # the threshold only for the test of each point.
-        if not self._near_bound(geometry.bounding_sphere(), world, reach):
+        # the threshold only for the test of each point. A shape flattened to
+        # nothing is met nowhere, as its inverse is the zero matrix there.
+        if not _pickable(world) or not self._near_bound(
+            geometry.bounding_sphere(), world, reach
+        ):
             return hits^
-        reach = _world_reach(reach, scene.get(cloud.node).scale, world)
+        reach = reach / world.max_scale()
+        var local = _into_object(self.ray, world)
         ref positions = geometry.attribute_view(String("position"))
         var mesh = Mesh(cloud.geometry, cloud.material, cloud.node)
         # Only the points the draw range lets through, as three.js's
         # `Points.raycast` bounds its loop by it.
         var drawn = geometry.drawn_vertices()
         for vertex in range(drawn[0], drawn[0] + drawn[1]):
-            var place = world.transform_point(positions.vector3(vertex))
+            var place = positions.vector3(vertex)
             # Strictly inside, as three.js's test is.
-            if not (self.ray.distance_sq_to_point(place) < reach * reach):
+            if not (local.distance_sq_to_point(place) < reach * reach):
                 continue
-            var point = self.ray.closest_point_to_point(place)
+            var point = world.transform_point(
+                local.closest_point_to_point(place)
+            )
             var distance = (point - self.ray.origin).length()
             if distance < self.near.value or distance > self.far.value:
                 continue
@@ -1321,24 +1345,24 @@ struct Raycaster(ImplicitlyCopyable, RayQuery):
         if not self.ray.intersects_sphere(bound):
             return
         # Then into the mesh's own space, where its triangles are.
-        var into = Matrix4(copy=world)
-        into.invert()
-        # The inverse of an affine matrix is affine, and `world` is one:
-        # the bound above refused it otherwise. The general inverse can
-        # round its bottom row to (1e-9, 0, 0, 0.99999994) under a turn
-        # and a stretch, which the ray refuses, so the row is set exactly.
-        into.elements[3] = 0
-        into.elements[7] = 0
-        into.elements[11] = 0
-        into.elements[15] = 1
-        var local = self.ray
-        local.apply_matrix4(into)
+        var local = _into_object(self.ray, world)
         # The box is skipped for a morphed mesh: the sphere above was built
         # from the same worn vertices and has already done the rejecting,
         # and the geometry's own box describes the shape it has left.
         if len(worn) == 0:
             if not local.intersects_box(geometry.bounding_box()):
                 return
+        # Which way the vertices face as worn: three.js r188 reads the
+        # normal through `getVertexAttribute`, morphed and carried.
+        var facing = List[Vector3]()
+        if (mesh.is_morphed() or skinned) and geometry.has_attribute(NORMAL):
+            facing = morphed_normals(geometry, mesh.morph_influences)
+            if skinned:
+                # Not empty: every carrier has a vertex.
+                for vertex in range(len(facing)):  # pragma: no branch
+                    facing[vertex] = carriers[vertex].transform_direction(
+                        facing[vertex]
+                    )
         var mirrored = world.determinant() < 0
         var near = self.near.value
         var far = self.far.value
@@ -1391,6 +1415,7 @@ struct Raycaster(ImplicitlyCopyable, RayQuery):
                 c,
                 met.value(),
                 local.direction,
+                facing,
             )
             hits.append(hit)
 
@@ -1591,32 +1616,23 @@ struct Raycaster(ImplicitlyCopyable, RayQuery):
         return hits^
 
 
-def _world_reach(reach: Float32, own: Vector3, world: Matrix4) -> Float32:
-    """Return a line or points threshold as a gap in the world.
+def _into_object(ray: Ray, world: Matrix4) raises -> Ray:
+    """Return a ray in the space of an object at `world`, which must have an
+    extent along every axis.
 
-    three.js's `Line.raycast` and `Points.raycast` divide the threshold by
-    the mean of the object's own scale, and measure the gap in the
-    object's own space. Under an even world scale, that is the world gap
-    against the threshold times the mean world scale over the mean own
-    scale. So a parent's scale grows the reach, as it does in three.js.
-    Under an uneven world scale the mean world scale stands in for it.
-
-    A mean own scale of zero leaves the threshold as it is, where three.js
-    divides by zero.
-
-    Args:
-        reach: The threshold, in meters.
-        own: The scale the object's node holds, three.js's `scale`.
-        world: The node's world matrix.
-
-    Returns:
-        The gap that counts, in meters.
+    The inverse of an affine matrix is affine. The general inverse can
+    round its bottom row to (1e-9, 0, 0, 0.99999994) under a turn and a
+    stretch, which the ray refuses, so the row is set exactly.
     """
-    var mean_own = abs(own.x + own.y + own.z) / 3
-    if not (mean_own > 0):
-        return reach
-    var spread = Vector3.from_matrix_scale(world)
-    return reach * ((spread.x + spread.y + spread.z) / 3) / mean_own
+    var into = Matrix4(copy=world)
+    into.invert()
+    into.elements[3] = 0
+    into.elements[7] = 0
+    into.elements[11] = 0
+    into.elements[15] = 1
+    var local = ray
+    local.apply_matrix4(into)
+    return local
 
 
 def _within_on_image(

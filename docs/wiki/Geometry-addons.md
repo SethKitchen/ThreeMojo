@@ -61,7 +61,7 @@ The geometry is welded first with `merge_vertices`. `position`, `uv`, `normal`, 
 
 `edge_split(geometry, cut_off_angle, try_keep_normals)` gives a vertex a copy for each group of triangles that turn from each other by the cut-off angle or more. Then the normals are calculated again. A vertex that was not split keeps its normal if `try_keep_normals` is set.
 
-The copies go after a run as long as the index, as in three.js. So the result has unused vertices of zeros. The vertices that keep their normals follow three.js's rule, which reads a corner number as a vertex number.
+The copies go after a run as long as the index, as in three.js. So the result has unused vertices of zeros. A vertex keeps its normal unless one of its corners started a split group, as in three.js since r188.
 
 ## Curve modifier
 
@@ -105,7 +105,11 @@ An index takes two bytes an entry in `estimate_bytes_used`, or four bytes if an 
 
 `compute_mikktspace_tangents(geometry, negate_sign)` gives a geometry the tangents that normal-map bakers use. `generate_tangents(positions, normals, uvs, angular_threshold)` gives the tangents of a list of triangles.
 
-three.js runs MikkTSpace as a WebAssembly build of a Rust port. This module ports Morten Mikkelsen's `mikktspace.c`, function for function, in floats. The tests compare it with the WebAssembly build, and with the C built by `gcc`. The C and the WebAssembly build agree to 5e-10.
+three.js runs a JavaScript port of MikkTSpace since r187. Before that it ran a WebAssembly build of a Rust port. This module ports Morten Mikkelsen's `mikktspace.c`, function for function, in floats. The tests compare it with the WebAssembly build, and with the C built by `gcc`. The C and the WebAssembly build agree to 5e-10.
+
+The C leaves the last edges out of order and can miss a pair of triangles. three.js corrects this since r187, and this port does the same.
+
+The tangents are stored as the normals are. Normalized `Int8` or `Int16` normals get tangents of that type, as in three.js since r187. Other normals get `Float32` tangents.
 
 The quad paths of the C are not ported, because three.js gives only triangles. An indexed geometry becomes non-indexed, as in three.js.
 
@@ -228,8 +232,6 @@ The breaker keeps three.js's quirks. A piece's size is its largest coordinate ab
 
 ## Where this port differs
 
-- `compute_morphed_attributes` wears the normal targets on the normals. three.js wears the position targets on them.
-- For a skinned mesh, `compute_morphed_attributes` carries a normal as a direction. three.js also moves it by the bones' translation.
 - `deinterleave_geometry` does the morph targets too. three.js reads a field that a geometry does not have, and so leaves them.
 - `deinterleave_attribute` keeps the instancing of an attribute on an instanced buffer. three.js loses it.
 - `interleave_attributes` refuses attributes of different counts, and an item of more than four numbers.

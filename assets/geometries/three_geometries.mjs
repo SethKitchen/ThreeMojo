@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes three_geometries.json: what three.js 0.180's geometries build for
+// Writes three_geometries.json: what three.js 0.188's geometries build for
 // the calls that `tests/test_geometry_signatures.mojo` makes. Run it with
-// three 0.180 installed beside it: `node three_geometries.mjs > three_geometries.json`.
+// three 0.188 installed beside it: `node three_geometries.mjs > three_geometries.json`.
 //
 // Each entry holds `position`, `normal` and `uv` as flat arrays, `index`,
 // and `groups` as [start, count, materialIndex] triples.

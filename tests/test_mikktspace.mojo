@@ -22,6 +22,11 @@ from geometries.mikktspace import (
     compute_mikktspace_tangents,
     generate_tangents,
 )
+from math.utils import (
+    FLOAT32_COMPONENT,
+    INT16_COMPONENT,
+    INT8_COMPONENT,
+)
 from std.math import inf, nan
 from std.testing import (
     TestSuite,
@@ -659,6 +664,335 @@ def test_tangents_go_on_the_geometry_as_three_puts_them() raises:
     var kept = grid(2, False).to_non_indexed()
     compute_mikktspace_tangents(kept, False)
     check(kept.attribute_view(String(TANGENT)).packed(), [1, 0, 0, 1])
+
+
+def spokes() raises -> BufferGeometry:
+    """Return a square of eight triangles round one vertex, and one more
+    over them, in an order that leaves the last edges out of order: the C
+    misses two pairs of them."""
+    var geometry = BufferGeometry()
+    geometry.set_attribute(
+        String(POSITION),
+        BufferAttribute(
+            [
+                2,
+                0,
+                0,
+                0,
+                2,
+                0,
+                -2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                2,
+                0,
+                -1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                0,
+                0,
+                -1,
+                1,
+                0,
+                -2,
+                0,
+                0,
+                1,
+                1,
+                0,
+                0,
+                0,
+                0,
+                2,
+                0,
+                0,
+                -1,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                -2,
+                0,
+                0,
+                0,
+                0,
+                0,
+                -1,
+                -1,
+                0,
+                0,
+                -2,
+                0,
+                1,
+                -1,
+                0,
+                0,
+                0,
+                0,
+                0,
+                -2,
+                0,
+                0,
+                0,
+                0,
+                1,
+                -1,
+                0,
+                2,
+                0,
+                0,
+            ],
+            3,
+        ),
+    )
+    geometry.set_attribute(
+        String(UV),
+        BufferAttribute(
+            [
+                1,
+                0.1,
+                0.2,
+                1,
+                -1,
+                0.3,
+                0,
+                0,
+                0.7,
+                0.4,
+                0.2,
+                1,
+                -0.3,
+                0.8,
+                0,
+                0,
+                0.2,
+                1,
+                0,
+                0,
+                -0.3,
+                0.8,
+                -1,
+                0.3,
+                0.7,
+                0.4,
+                0,
+                0,
+                1,
+                0.1,
+                -0.9,
+                -0.2,
+                0,
+                0,
+                -1,
+                0.3,
+                0,
+                0,
+                -0.9,
+                -0.2,
+                0,
+                -1.4,
+                0.3,
+                -0.9,
+                0,
+                0,
+                0,
+                -1.4,
+                0,
+                0,
+                0.3,
+                -0.9,
+                1,
+                0.1,
+            ],
+            2,
+        ),
+    )
+    return geometry^
+
+
+def test_every_edge_is_paired_as_three_r187_pairs_it() raises:
+    var geometry = spokes()
+    var up = List[Float32]()
+    for _ in range(27):
+        up.extend([Float32(0), 0, 1])
+    geometry.set_attribute(String(NORMAL), BufferAttribute(up^, 3))
+    check(
+        tangents_of(geometry),
+        [
+            0.992278,
+            0.124035,
+            0,
+            1,
+            0.992278,
+            0.124035,
+            0,
+            1,
+            0.992278,
+            0.124035,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.999615,
+            0.027746,
+            0,
+            1,
+            0.932722,
+            0.360597,
+            0,
+            1,
+            0.92732,
+            0.37427,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.932722,
+            0.360597,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.92732,
+            0.37427,
+            0,
+            1,
+            0.950534,
+            0.31062,
+            0,
+            1,
+            0.999615,
+            0.027746,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.995276,
+            -0.097087,
+            0,
+            1,
+            0.871487,
+            0.490419,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.950534,
+            0.31062,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.871487,
+            0.490419,
+            0,
+            1,
+            0.900762,
+            0.434312,
+            0,
+            1,
+            0.993638,
+            0.112619,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.900762,
+            0.434312,
+            0,
+            1,
+            0.966473,
+            0.25677,
+            0,
+            1,
+            0.993638,
+            0.112619,
+            0,
+            1,
+            0.995276,
+            -0.097087,
+            0,
+            1,
+        ],
+    )
+
+
+def test_quantized_normals_get_quantized_tangents() raises:
+    """three.js r187 stores the tangents as the normals are stored."""
+    var geometry = spokes()
+    var up = List[Int]()
+    for _ in range(27):
+        up.extend([0, 0, 32767])
+    geometry.set_attribute(
+        String(NORMAL), BufferAttribute(up, 3, INT16_COMPONENT, True)
+    )
+    compute_mikktspace_tangents(geometry)
+    ref tangents = geometry.attribute_view(String(TANGENT))
+    assert_true(tangents.component_type() == INT16_COMPONENT)
+    assert_true(tangents.is_normalized())
+    check(
+        tangents.packed(),
+        [
+            31668 / 32767.0,
+            8414 / 32767.0,
+            0,
+            -1,
+            32754 / 32767.0,
+            909 / 32767.0,
+            0,
+            -1,
+        ],
+        12,
+    )
+    var bytes = List[Int]()
+    for _ in range(27):
+        bytes.extend([0, 0, 127])
+    geometry.set_attribute(
+        String(NORMAL), BufferAttribute(bytes.copy(), 3, INT8_COMPONENT, True)
+    )
+    compute_mikktspace_tangents(geometry)
+    assert_true(
+        geometry.attribute_view(String(TANGENT)).component_type()
+        == INT8_COMPONENT
+    )
+    # An integer that is not normalized gives floats.
+    geometry.set_attribute(
+        String(NORMAL), BufferAttribute(bytes, 3, INT8_COMPONENT, False)
+    )
+    compute_mikktspace_tangents(geometry)
+    assert_true(
+        geometry.attribute_view(String(TANGENT)).component_type()
+        == FLOAT32_COMPONENT
+    )
 
 
 def test_tangents_need_the_three_attributes_that_fit() raises:
