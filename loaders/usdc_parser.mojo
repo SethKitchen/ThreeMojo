@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""USDC crate files, from three.js r186's
+"""USDC crate files, from three.js r188's
 `examples/jsm/loaders/usd/USDCParser.js`.
 
 `parse_usdc` reads a crate into a `UsdLayer`, as three.js's `parseData`
@@ -26,11 +26,11 @@ the same way, and floats can also be indices into a table.
 48-bit payload. A value that fits is inlined in the payload; any other is
 at the payload's offset. `CrateType` names the type.
 
-**Where three.js's quirks are kept.** Each is what three.js r186 does:
+**Where three.js's quirks are kept.** Each is what three.js r188 does:
 
 - An inlined `int` is read as unsigned, so -7 reads as 4294967289.
-- An inlined `double` is read from float bits. An inlined `half`, and an
-  inlined `double2`, `double3` or `double4`, read as the payload number.
+- An inlined `double` is read from float bits. An inlined `half` reads as
+  the payload number.
 - A `string` value that is not inlined is read as a token.
 - A dictionary is always empty, as three.js's reader reads it.
 - A reference, a payload and the other list operations but paths read
@@ -1190,11 +1190,11 @@ struct _Crate[origin: Origin[mut=False]](Movable):
         var bytes = List[Float64]()
         for b in range(4):  # pragma: no branch
             bytes.append(Float64(_int32_of_byte((payload >> (8 * b)) & 0xFF)))
-        if type == CRATE_VEC2F or type == CRATE_VEC2I:
+        if type in [CRATE_VEC2F, CRATE_VEC2D, CRATE_VEC2I]:
             return usd_numbers([bytes[0], bytes[1]])
-        if type == CRATE_VEC3F or type == CRATE_VEC3I:
+        if type in [CRATE_VEC3F, CRATE_VEC3D, CRATE_VEC3H, CRATE_VEC3I]:
             return usd_numbers([bytes[0], bytes[1], bytes[2]])
-        if type == CRATE_VEC4F or type == CRATE_VEC4I:
+        if type in [CRATE_VEC4F, CRATE_VEC4D, CRATE_VEC4H, CRATE_VEC4I]:
             return usd_numbers(bytes^)
         if type == CRATE_MATRIX2D:
             return usd_numbers([bytes[0], 0, 0, bytes[1]])

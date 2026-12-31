@@ -1131,7 +1131,7 @@ The loader refuses these, with a message that names the problem. three.js throws
 
 ## USD
 
-`loaders/usd.mojo` reads a USD file into a scene: USDA text, a USDC crate or a USDZ archive. It builds meshes, transforms, `UsdPreviewSurface` materials and textures. three.js r186: `USDLoader`, and `USDZLoader`, its old name.
+`loaders/usd.mojo` reads a USD file into a scene: USDA text, a USDC crate or a USDZ archive. It builds meshes, transforms, `UsdPreviewSurface` materials and textures. three.js r188: `USDLoader`, and `USDZLoader`, its old name.
 
 ```mojo
 var model = read_usd("assets/usd/package.usdz", scene, assets)
@@ -1195,8 +1195,11 @@ Arrays of integers and of floats use the same compression. `CrateType` names the
 The loader keeps these three.js behaviors:
 
 - A mesh with no binding wears the first material under the root's `Looks` or `Materials`.
-- A mesh with a white material wears its `displayColor` and `displayOpacity`.
-- A diffuse color is read as sRGB. A color that `USDZExporter` writes in linear reads back darker.
+- A mesh or a primitive, such as a `Cube`, with a white material wears its `displayColor` and `displayOpacity`.
+- A color is read as linear.
+- A `UsdPreviewSurface` with no `inputs:roughness` has a roughness of 0.5.
+- The normal scale is half the `inputs:scale` of the normal map. USD's own scale of 2 gives a normal scale of 1.
+- A mesh with no normals is smooth. When its `subdivisionScheme` is `none` or `bilinear`, it is flat.
 - Two maps that share a texture share its color space: the color space of the last map.
 - A texture whose image is not found is one black texel, as a three.js texture with no image draws.
 - In a crate, an inlined `int` is read as unsigned, a dictionary is empty, and a reference or a payload is `null`. So the references of a crate do not compose.
@@ -1212,12 +1215,6 @@ These parts of `USDLoader` are not ported:
 - Cameras and lights. They are nodes with nothing to draw.
 - The `LoadingManager` URL modifier. A texture is found in the archive, then on the disk beside the file.
 - AVIF images. An AVIF texture is kept in the archive but is not decoded, so it is one black texel.
-
-The loader corrects one three.js behavior:
-
-- A normal map that has USD's own scale and bias has half its scale as its normal scale. A `UsdUVTexture` gives a texel times `inputs:scale`, plus `inputs:bias`. For a normal map of bytes, the `UsdPreviewSurface` specification asks for a scale of `(2, 2, 2, 1)` and a bias of `(-1, -1, -1, 0)`. That pair is a normal scale of 1. three.js 0.186 takes the scale itself as the normal scale, and draws the bumps twice as strong. `assets/usd/roundtrip.usdz` is written from a normal scale of 1, and three.js reads 2 from it.
-
-The correction applies when the bias of x and of y is minus half the scale. A scale with no bias, or with any other bias, is the normal scale, as in three.js. A file with the usual pair read with a normal scale of 2 before this correction. It now reads with 1.
 
 ### Errors
 
@@ -1245,7 +1242,7 @@ The loader also refuses these, where the port holds less than three.js:
 
 ### Example
 
-`assets/usd/` has the fixtures. `make_usd.py` writes the `.usda` and `.usdc` layers and the archives with OpenUSD's `usd-core`. `three_usd.mjs` reads each file with three.js 0.186.0 and writes `usd.json`. `tests/test_usd.mojo` compares each layer and each scene with `usd.json`. It also writes a scene with `export_usdz` and reads the archive back: `roundtrip.usdz` is that archive.
+`assets/usd/` has the fixtures. `make_usd.py` writes the `.usda` and `.usdc` layers and the archives with OpenUSD's `usd-core`. `three_usd.mjs` reads each file with three.js 0.188.0 and writes `usd.json`. `tests/test_usd.mojo` compares each layer and each scene with `usd.json`. It also writes a scene with `export_usdz` and reads the archive back: `roundtrip.usdz` is that archive.
 
 ## LWO
 

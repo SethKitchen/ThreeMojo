@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""A scene composed from USD layers, from three.js r186's
+"""A scene composed from USD layers, from three.js r188's
 `examples/jsm/loaders/usd/USDComposer.js`.
 
 `compose_usd` builds a layer into a scene, as three.js's `compose` builds
@@ -20,9 +20,9 @@ is selected by the file that references the layer, then by the prim's
 
 **The transforms.** `xformOpOrder` lists the prim's operations, applied
 in order: `xformOp:transform`, `xformOp:translate`,
-`xformOp:translate:pivot`, `xformOp:scale`, `xformOp:rotateXYZ`,
-`xformOp:rotateX`, `xformOp:rotateY`, `xformOp:rotateZ` and
-`xformOp:orient`, and each of them inverted by `!invert!`. A prim with no
+`xformOp:translate:pivot`, `xformOp:scale`, `xformOp:rotateXYZ` and the
+five other orders of the three axes, `xformOp:rotateX`,
+`xformOp:rotateY`, `xformOp:rotateZ` and `xformOp:orient`, and each of them inverted by `!invert!`. A prim with no
 order has its translation, scale, rotation and orientation set
 separately. The root layer's `metersPerUnit` scales the scene, and an
 `upAxis` of `Z` turns it to Y up.
@@ -51,21 +51,11 @@ names it.
 
 **Where three.js's quirks are kept.** A mesh with no binding wears the
 first material under the root's `Looks` or `Materials`. A mesh with a
-white material wears its `displayColor`. A diffuse color is read as sRGB,
-so a color that `USDZExporter` wrote in linear reads back darker. Two maps
-that share a texture share its color space, the last one set.
-
-**Where three.js is corrected.** A `UsdUVTexture` gives a texel times
-its `inputs:scale`, plus its `inputs:bias`. A normal map of bytes holds a
-normal from -1 to 1 as a texel from 0 to 1, so the `UsdPreviewSurface`
-specification asks for a scale of `(2, 2, 2, 1)` and a bias of
-`(-1, -1, -1, 0)`, and OpenUSD's validators report any other pair. A
-normal map whose bias is minus half its scale, for x and for y, is such a
-map, and its normal scale is half its scale: one, for that pair. three.js
-r186 takes the scale itself as the normal scale, and draws those bumps
-twice as strong. `assets/usd/roundtrip.usdz` is written from a normal
-scale of 1, and three.js reads 2 from it. A scale with no bias, or with
-any other bias, is the normal scale, as in three.js.
+white material wears its `displayColor`. Two maps that share a texture
+share its color space, the last one set. A normal map's scale is halved,
+whatever its bias is, as USD's own normal map has a scale of two. A mesh
+with no normals whose `subdivisionScheme` is `none` or `bilinear` is drawn
+flat.
 
 **What is refused.** Where three.js throws: a transform operation that is
 not numbers, and a texture scale that is not a list. And where this port
@@ -79,7 +69,7 @@ from core.ordinal import ordinal_valid
 from core.search import first_match
 
 from core.assets import Assets
-from core.buffer_geometry import BufferGeometry
+from core.buffer_geometry import NORMAL, BufferGeometry
 from core.geometry_store import GeometryId
 from core.object3d import GROUP_TYPE, NO_PARENT, NodeId, Object3D
 from core.scene import Scene
@@ -91,7 +81,7 @@ from loaders.file_path import confined_path, path_name
 from loaders.image_file import decode_image
 from loaders.js_number import js_number_text
 from loaders.js_text import is_js_word
-from loaders.model_nodes import authored_color, decompose_onto
+from loaders.model_nodes import color_from_linear, decompose_onto
 from loaders.js_object import js_key_order
 from loaders.usd_geometry import (
     UsdArray,
@@ -110,7 +100,7 @@ from loaders.usd_specs import (
     UsdLayer,
 )
 from materials.material import Material, MaterialId, physical_material
-from math.euler import XYZ, ZYX, Euler
+from math.euler import XYZ, XZY, YXZ, YZX, ZXY, ZYX, Euler, EulerOrder
 from math.matrix4 import (
     Matrix4,
     rotation_from_euler,
@@ -438,6 +428,19 @@ struct _Built(Movable):
         self.materials.append(physical_material(_WHITE))
         return len(self.materials) - 1
 
+    def is_flat(self, mesh: Int) -> Bool:
+        """Return whether a mesh has no normals, and is drawn flat.
+
+        Args:
+            mesh: The mesh.
+
+        Returns:
+            Whether its geometry has no `normal`.
+        """
+        return not self.geometries[self.objects[mesh].geometry].has_attribute(
+            String(NORMAL)
+        )
+
 
 struct _Attrs(Copyable, Movable):
     """The object `_getAttributes` gives: each attribute's value by its
@@ -725,34 +728,29 @@ def _wrap_of(value: String) -> Wrap:
     return REPEAT
 
 
-def decodes_signed_normal(
-    scale: List[Float64], bias: Optional[List[Float64]]
-) -> Bool:
-    """Return whether a normal map's `inputs:scale` and `inputs:bias` turn
-    a texel from 0 to 1 into a normal from -k to k, as the
-    `UsdPreviewSurface` specification asks: the bias of x and of y is
-    minus half the scale.
+def _turn_order(op: String) -> Optional[EulerOrder]:
+    """Return the order of a rotation operation about three axes: the
+    reverse of the one it names, as USD turns about its first axis first.
 
     Args:
-        scale: The texture's scale.
-        bias: The texture's bias, when it has one.
+        op: The operation.
 
     Returns:
-        `True` for a scale of `(2, 2, 2, 1)` with a bias of
-        `(-1, -1, -1, 0)`, and for the same pair at any other strength.
-        `False` with no bias, with fewer than two numbers in either, and
-        with any other bias.
+        The order, or nothing for any other operation.
     """
-    if not bias:
-        return False
-    ref moved = bias.value()
-    if len(scale) < 2 or len(moved) < 2:
-        return False
-    for k in range(2):
-        var apart = abs(scale[k] + 2 * moved[k])
-        if not apart <= 1e-6 * max(1.0, abs(scale[k])):
-            return False
-    return True
+    if op == "xformOp:rotateXYZ":
+        return ZYX
+    if op == "xformOp:rotateXZY":
+        return YZX
+    if op == "xformOp:rotateYXZ":
+        return ZXY
+    if op == "xformOp:rotateYZX":
+        return XZY
+    if op == "xformOp:rotateZXY":
+        return YXZ
+    if op == "xformOp:rotateZYX":
+        return XYZ
+    return None
 
 
 struct _Composer(Movable):
@@ -1453,7 +1451,8 @@ struct _Composer(Movable):
             scale = s.copy()
             var wide = vector3_from_float64(s[0], s[1], s[2])
             return scaling(wide.x, wide.y, wide.z)
-        if op == "xformOp:rotateXYZ":
+        var turned = _turn_order(op)
+        if Bool(turned):
             if not self.layer.truthy(value):
                 return None
             var r = self.vector(value, op)
@@ -1462,7 +1461,7 @@ struct _Composer(Movable):
                     angle_degrees(r[0]),
                     angle_degrees(r[1]),
                     angle_degrees(r[2]),
-                    ZYX,
+                    turned.value(),
                 )
             )
         if (
@@ -1681,6 +1680,8 @@ struct _Composer(Movable):
         mesh.uv_indices = self.array_of(uv[1], "texture coordinate indices")
         mesh.uvs2 = self.array(attrs, "primvars:st1")
         mesh.uv2_indices = self.array(attrs, "primvars:st1:indices")
+        var scheme = self.string_of(attrs.get("subdivisionScheme"))
+        mesh.smooth = scheme != "none" and scheme != "bilinear"
         return mesh^
 
     def subsets(self, path: String) raises -> List[_Subset]:
@@ -1917,6 +1918,7 @@ struct _Composer(Movable):
             var cut = String(bound[byte = : bound.byte_length() - 1])
             bound = cut
         var material = built.new_material()
+        built.materials[material].flat_shading = built.is_flat(mesh)
         self.apply_material(material, bound, assets, built)
         built.objects[mesh].materials = [material]
         built.objects[mesh].material_list = False
@@ -1996,7 +1998,8 @@ struct _Composer(Movable):
         return image
 
     def color(self, id: Int, what: String) raises -> Optional[Color]:
-        """Return a color value, as three.js's `setRGB` from sRGB reads it.
+        """Return a color value, as three.js's `setRGB` from linear reads
+        it.
 
         Args:
             id: The value.
@@ -2011,7 +2014,7 @@ struct _Composer(Movable):
         """
         if not self.layer.is_array(id) or self.layer.length(id) < 3:
             return None
-        return authored_color(
+        return color_from_linear(
             self.layer.element_number(id, 0),
             self.layer.element_number(id, 1),
             self.layer.element_number(id, 2),
@@ -2069,6 +2072,7 @@ struct _Composer(Movable):
             Error: For anything the module docstring lists.
         """
         var fields = self.attributes(shader)
+        built.materials[material].roughness = 0.5
         var map = self.connected_texture(
             shader, "inputs:diffuseColor", SRGB, assets, built
         )
@@ -2083,7 +2087,7 @@ struct _Composer(Movable):
         var map_scale = self.scaled(built.materials[material].map.value, built)
         if Bool(map_scale) and len(map_scale.value()) >= 3:
             var s = map_scale.value().copy()
-            built.materials[material].color = authored_color(
+            built.materials[material].color = color_from_linear(
                 s[0], s[1], s[2], "USD scale"
             )
         var emissive = self.connected_texture(
@@ -2103,7 +2107,7 @@ struct _Composer(Movable):
             if Bool(s):
                 if len(s.value()) >= 3:
                     var v = s.value().copy()
-                    built.materials[material].emissive = authored_color(
+                    built.materials[material].emissive = color_from_linear(
                         v[0], v[1], v[2], "USD scale"
                     )
             else:
@@ -2120,14 +2124,10 @@ struct _Composer(Movable):
                 var v = s.value().copy()
                 var x = v[0] if len(v) > 0 else nan[DType.float64]()
                 var y = v[1] if len(v) > 1 else nan[DType.float64]()
-                # The scale of USD's own normal map is twice the normal
-                # scale. three.js takes it as it is; see the module
-                # docstring.
-                if decodes_signed_normal(v, built.images[normal_map].bias):
-                    x = x / 2
-                    y = y / 2
+                # A texel is read as twice itself, less one, so the scale
+                # of USD's own normal map is twice the normal scale.
                 built.materials[material].normal_scale = vector2_from_float64(
-                    x, y
+                    x / 2, y / 2
                 )
         var roughness = self.connected_texture(
             shader, "inputs:roughness", LINEAR, assets, built
@@ -2174,7 +2174,7 @@ struct _Composer(Movable):
         )
         if Bool(specular_scale) and len(specular_scale.value()) >= 3:
             var s = specular_scale.value().copy()
-            built.materials[material].specular_color = authored_color(
+            built.materials[material].specular_color = color_from_linear(
                 s[0], s[1], s[2], "USD scale"
             )
         if self.layer.defined(fields.get("inputs:clearcoat")):
@@ -2365,7 +2365,8 @@ struct _Composer(Movable):
             built: What is being built.
 
         Returns:
-            The texture, or -1 when the file is nowhere.
+            The texture, or -1 when the archive's file is a layer. A file
+            that is nowhere is a texture with no image.
 
         Raises:
             Error: If a placement is not numbers.
@@ -2395,7 +2396,9 @@ struct _Composer(Movable):
                 return self.create_texture(
                     -1, resolved, attrs, transform, assets, built, clean
                 )
-            return -1
+            return self.create_texture(
+                -1, base, attrs, transform, assets, built
+            )
         return self.create_texture(asset, "", attrs, transform, assets, built)
 
     def create_texture(
@@ -2419,7 +2422,8 @@ struct _Composer(Movable):
             transform: The `UsdTransform2d`'s attributes, when it has one.
             assets: The archive's files.
             built: What is being built.
-            relative: The unjoined relative file name when `asset` is -1.
+            relative: The unjoined relative file name when `asset` is -1,
+                or empty when there is no folder to read it from.
 
         Returns:
             The texture, or -1 when the archive's file is a layer.
@@ -2436,11 +2440,14 @@ struct _Composer(Movable):
             bytes = assets.images[asset].copy()
         else:
             image = _Image(url, False)
-            try:
-                var disk = confined_path(self.base_path, relative, "USD", True)
-                bytes = Path(disk).read_bytes()
-            except:
-                pass
+            if relative != "":
+                try:
+                    var disk = confined_path(
+                        self.base_path, relative, "USD", True
+                    )
+                    bytes = Path(disk).read_bytes()
+                except:
+                    pass
         if len(bytes) > 0:
             try:
                 var decoded = decode_image(bytes)
@@ -2542,31 +2549,53 @@ struct _Composer(Movable):
                 self.build_material(path, spec, assets, built)
             )
         object.geometry = len(built.geometries) - 1
+        self.display_primvars(object.materials, attrs, len(subsets) == 0, built)
+        var at = built.add(object^)
+        if built.is_flat(at):
+            for material in built.objects[
+                at
+            ].materials.copy():  # pragma: no branch
+                built.materials[material].flat_shading = True
+        self.apply_transform(at, spec, attrs, built)
+        return at
+
+    def display_primvars(
+        self,
+        materials: List[Int],
+        attrs: _Attrs,
+        fades: Bool,
+        mut built: _Built,
+    ) raises:
+        """Give a prim's `displayColor` and `displayOpacity` to materials
+        with no color or opacity of their own, three.js's
+        `_applyDisplayPrimvars`.
+
+        Args:
+            materials: The materials.
+            attrs: The prim's attributes.
+            fades: Whether the opacity is read.
+            built: What is being built.
+
+        Raises:
+            Error: If a color channel is outside zero to one.
+        """
         var tint = attrs.get("primvars:displayColor")
         if self.layer.truthy(tint) and self.layer.length(tint) >= 3:
-            for material in object.materials:  # pragma: no branch
+            for material in materials:  # pragma: no branch
                 var white = rgb_is_white(built.materials[material].color)
                 if white and built.materials[material].map == NO_TEXTURE:
                     var color = self.color(tint, "displayColor")
                     if Bool(color):
                         built.materials[material].color = color.value()
         var fade = attrs.get("primvars:displayOpacity")
-        var fades = (
-            self.layer.truthy(fade)
-            and self.layer.length(fade) == 1
-            and len(subsets) == 0
-        )
-        if fades:
+        if fades and self.layer.truthy(fade) and self.layer.length(fade) == 1:
             var opacity = Float32(self.layer.element_number(fade, 0))
-            for material in object.materials:  # pragma: no branch
+            for material in materials:  # pragma: no branch
                 var opaque = built.materials[material].opacity == 1
                 var solid = not built.materials[material].transparent
                 if opacity < 1 and opaque and solid:
                     built.materials[material].opacity = opacity
                     built.materials[material].transparent = True
-        var at = built.add(object^)
-        self.apply_transform(at, spec, attrs, built)
-        return at
 
     def size(
         self, attrs: _Attrs, name: String, fallback: Float64
@@ -2650,6 +2679,7 @@ struct _Composer(Movable):
         object.is_mesh = True
         object.geometry = len(built.geometries) - 1
         object.materials.append(self.build_material(path, spec, assets, built))
+        self.display_primvars(object.materials, attrs, True, built)
         var at = built.add(object^)
         self.apply_transform(at, spec, attrs, built)
         return at

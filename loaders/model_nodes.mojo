@@ -32,6 +32,7 @@ from core.object3d import Object3D
 from materials.material import Material, MaterialId
 from loaders.image_file import decode_image
 from math.matrix4 import Matrix4
+from render.color_spaces import linear_to_srgb_three
 from render.framebuffer import Color, FloatColor
 from render.srgb import ColorSpace
 from render.texture import Alpha, BILINEAR, Texture, Wrap, texture_from
@@ -115,6 +116,50 @@ def authored_color(
     Raises:
         Error: If a number is not finite or is outside zero to one.
     """
+    _require_unit(r, g, b, what)
+    var linear = vector3_from_float64(r, g, b)
+    return FloatColor(linear.x, linear.y, linear.z, 1).quantize()
+
+
+def color_from_linear(
+    r: Float64, g: Float64, b: Float64, what: String
+) raises -> Color:
+    """Return the eight-bit color three linear numbers name, as three.js's
+    `setRGB` with `LinearSRGBColorSpace` reads them.
+
+    Args:
+        r: Red, from zero to one.
+        g: Green, from zero to one.
+        b: Blue, from zero to one.
+        what: The format, to begin the error with.
+
+    Returns:
+        The nearest eight-bit color, in sRGB.
+
+    Raises:
+        Error: If a number is not finite or is outside zero to one.
+    """
+    _require_unit(r, g, b, what)
+    return authored_color(
+        min(linear_to_srgb_three(r), 1),
+        min(linear_to_srgb_three(g), 1),
+        min(linear_to_srgb_three(b), 1),
+        what,
+    )
+
+
+def _require_unit(r: Float64, g: Float64, b: Float64, what: String) raises:
+    """Refuse a color with a channel that is not from zero to one.
+
+    Args:
+        r: Red.
+        g: Green.
+        b: Blue.
+        what: The format, to begin the error with.
+
+    Raises:
+        Error: If a number is not finite or is outside zero to one.
+    """
     for channel in [r, g, b]:  # pragma: no branch
         if not unit_finite(Float64(channel)):
             raise Error(
@@ -122,8 +167,6 @@ def authored_color(
                 + ": a color channel must be from zero to one, not "
                 + String(channel)
             )
-    var linear = vector3_from_float64(r, g, b)
-    return FloatColor(linear.x, linear.y, linear.z, 1).quantize()
 
 
 def texture_from_bytes(
