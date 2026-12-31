@@ -950,6 +950,16 @@ struct MaterialKind(Equatable, ImplicitlyCopyable, Writable):
         """
         return not (self.is_data() or self == SHADOW)
 
+    def dims_indirect(self) -> Bool:
+        """Return True if an ambient occlusion from another pass dims this
+        kind: a kind the lights reach, or `BASIC`, whose whole color is
+        indirect light. three.js's other lighting models have none.
+
+        Returns:
+            Whether the kind reads `CONTEXT_AO_NODE`.
+        """
+        return self.is_lit() or self == BASIC
+
     def has_specular_map(self) -> Bool:
         """Return True if a material of this kind can carry a specular map:
         `BASIC`, `LAMBERT` or `PHONG`.

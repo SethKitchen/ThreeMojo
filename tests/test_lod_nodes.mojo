@@ -28,6 +28,7 @@ from core.object3d import NodeId, Object3D
 from core.scene import Scene
 from geometries.plane import plane
 from lights.light import directional_light
+from materials.context_nodes import builtin_ao_context
 from materials.lod_nodes import (
     LOD_TRANSITION_UNIFORM,
     lod_dither,
@@ -35,6 +36,7 @@ from materials.lod_nodes import (
     lod_transition_state,
 )
 from materials.material import BASIC, DOUBLE_SIDE, Material, MaterialId
+from materials.node_program import CONTEXT_AO_NODE
 from materials.node_program_id import NO_NODES, NodeProgramId
 from materials.nodes import MASK_NODE, OPACITY_NODE, NodeGraph
 from math.utils import interleaved_gradient_noise
@@ -295,6 +297,38 @@ def test_a_draw_finds_the_nearest_lod_above_it() raises:
     assert_equal(fades.program(scene, scene.lods[1].node, reader), reader)
     # No LOD, no copies.
     assert_equal(LodFades().program(scene, levels[0], reader), reader)
+
+
+def test_a_fading_level_reads_a_context_too() raises:
+    # Each copy of the crossfade has its own copy with the context, and so
+    # do a program that does not fade and a mesh with none.
+    var assets = Assets()
+    _ = _paint(assets, Color(255, 0, 0))
+    var reader = NodeProgramId(0)
+    var graph = NodeGraph()
+    builtin_ao_context(graph, graph.float(0.5))
+    var context = assets.programs.add(graph.compile())
+    var scene = Scene()
+    var levels = _levels(scene)
+    scene.update()
+    scene.update_lods(Vector3(0, 0, QUARTER))
+    var fades = LodFades(scene, assets, [context])
+    var programs = assets.programs.copy()
+    fades.extend(scene, programs)
+    assert_equal(programs.count(), 4 + 5)
+    var states: List[Float32] = [-0.75, 0.25]
+    for at in range(2):
+        var id = fades.surface(fades.program(scene, levels[at], reader), True)
+        assert_almost_equal(
+            programs.get(id).uniform(LOD_TRANSITION_UNIFORM)[0], states[at]
+        )
+        assert_true(programs.get(id).has(MASK_NODE))
+        assert_true(programs.get(id).has(CONTEXT_AO_NODE))
+    var bare = fades.surface(NO_NODES, True)
+    assert_true(programs.get(bare).has(CONTEXT_AO_NODE))
+    assert_false(programs.get(bare).has(MASK_NODE))
+    assert_equal(fades.surface(reader, False), reader)
+    assert_equal(LodFades().surface(reader, True), reader)
 
 
 def test_the_state_is_one_node_of_a_graph() raises:

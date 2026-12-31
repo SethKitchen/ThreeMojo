@@ -1265,6 +1265,7 @@ def flatten_lights(lighting: Lighting) -> List[Float32]:
             Float32(SHADOW_HEADER + len(map.depths)) if len(map.colors)
             > 0 else 0
         )
+        flat.append(Float32(map.light))
         for texel in range(len(map.depths)):
             flat.append(map.depths[texel])
         for element in range(len(map.colors)):

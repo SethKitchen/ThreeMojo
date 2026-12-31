@@ -237,17 +237,19 @@ comptime VSM_DARK = Float32(0.3)
 comptime VSM_LIT = Float32(0.95)
 # How many floats a shadow map's header takes in the flat light buffer:
 # its size, its bias, its normal bias, its radius, its sixteen-float
-# frame, then its `ShadowMapType`, its intensity and where its colors
-# start; the depths follow, then the colors. See
+# frame, then its `ShadowMapType`, its intensity, where its colors start
+# and its light; the depths follow, then the colors. See
 # `render.gpu.flatten_lights`. A point light's cube puts its bulb's
 # position, its near plane and its far plane in the first five of the
 # frame's floats instead, and zeros after them.
-comptime SHADOW_HEADER = 23
+comptime SHADOW_HEADER = 24
 # Where in the header the `ShadowMapType` is, the intensity, and how far
 # past the map's start its colors begin, zero for a map with none.
 comptime SHADOW_TYPE_AT = 20
 comptime SHADOW_INTENSITY_AT = 21
 comptime SHADOW_COLORS_AT = 22
+# Which of the scene's lights cast it.
+comptime SHADOW_LIGHT_AT = 23
 # How many faces a point light's cube has, and how many texels of one
 # face of its map the nine taps spread `radius` over: three.js lays the six
 # out on a texture four faces wide and two high and offsets a tap by the
@@ -1193,6 +1195,19 @@ trait ShadowShape:
         """
         ...
 
+    def given_shadow(self, light: Int) -> Vector3:
+        """Return what another pass's shadow lets through of one light,
+        three.js's `builtinShadowContext`: a multiplier over the light's
+        whole shadow, however the surface shapes that.
+
+        Args:
+            light: The light's index in `Scene.lights`.
+
+        Returns:
+            The red, green and blue multipliers.
+        """
+        ...
+
 
 @fieldwise_init
 struct Unshaped(ImplicitlyCopyable, ShadowShape):
@@ -1208,6 +1223,17 @@ struct Unshaped(ImplicitlyCopyable, ShadowShape):
             The same.
         """
         return shadow
+
+    def given_shadow(self, light: Int) -> Vector3:
+        """Return that no other pass shadows a light.
+
+        Args:
+            light: The light's index in `Scene.lights`.
+
+        Returns:
+            One in each channel.
+        """
+        return Vector3(1, 1, 1)
 
 
 def shadow_strength(through: Float32, intensity: Float32) -> Float32:

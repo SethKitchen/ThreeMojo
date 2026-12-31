@@ -294,6 +294,7 @@ from units.si import (
     RADIAN,
     SECOND,
 )
+from materials.context_nodes import check_context
 from materials.nodes import (
     NO_NODES,
     POSITION_NODE,
@@ -623,6 +624,12 @@ struct Renderer(Movable):
     # `NO_NODES` for three.js's default custom curve, which leaves the
     # light as it is. See `render.tonemap.custom_tone_map`.
     var custom_tone_mapping: NodeProgramId
+    # A program of builtin contexts that every mesh of a frame reads,
+    # three.js's `renderer.contextNode`, or `NO_NODES`; and a pass's, which
+    # goes before it, three.js's `PassNode.contextNode`. A material's own
+    # goes before both. See `materials.context_nodes`.
+    var context: NodeProgramId
+    var pass_context: NodeProgramId
     # Whether each frame forgets the last one's counts, three.js's
     # `info.autoReset`. On by default, as there. See `info`.
     var info_auto_reset: Bool
@@ -688,6 +695,8 @@ struct Renderer(Movable):
         self.auto_clear_depth = True
         self.auto_clear_stencil = True
         self.custom_tone_mapping = NO_NODES
+        self.context = NO_NODES
+        self.pass_context = NO_NODES
         self.info_auto_reset = True
         self._opaque_sort = None
         self._transparent_sort = None
@@ -809,6 +818,31 @@ struct Renderer(Movable):
         check_samples(samples)
         return self.scaled(sample_grid(samples))
 
+    def contexts(self, assets: Assets) raises -> List[NodeProgramId]:
+        """Return the contexts every mesh of a frame reads, the one that
+        goes first at the front.
+
+        Args:
+            assets: Where the programs and their textures are.
+
+        Returns:
+            `pass_context` and `context`, less each that is `NO_NODES`.
+
+        Raises:
+            Error: If one is not in the store, reads a texture that is not
+                there, or is refused by `check_context`.
+        """
+        var out = List[NodeProgramId]()
+        for id in [self.pass_context, self.context]:  # pragma: no branch
+            require_valid(
+                id.is_valid(), "A renderer's context must name a program"
+            )
+            if _checked_nodes(assets, id) == NO_NODES:
+                continue
+            check_context(assets.programs.get(id))
+            out.append(id)
+        return out^
+
     def _copy_draw_settings(self, mut other: Self):
         """Copy the draw settings that do not follow the frame size.
 
@@ -837,6 +871,8 @@ struct Renderer(Movable):
         other.auto_clear_depth = self.auto_clear_depth
         other.auto_clear_stencil = self.auto_clear_stencil
         other.custom_tone_mapping = self.custom_tone_mapping
+        other.context = self.context
+        other.pass_context = self.pass_context
         other.info_auto_reset = self.info_auto_reset
         other._opaque_sort = self._opaque_sort
         other._transparent_sort = self._transparent_sort
@@ -1741,10 +1777,13 @@ struct Renderer(Movable):
                 material.dispersion,
                 material.ior,
                 _layer_factors(assets, material, self.shading),
-                fades.program(
-                    scene,
-                    draws[slot].node,
-                    _checked_nodes(assets, material.nodes),
+                fades.surface(
+                    fades.program(
+                        scene,
+                        draws[slot].node,
+                        _checked_nodes(assets, material.nodes),
+                    ),
+                    material.kind.takes_nodes() and not wireframe,
                 ),
                 _checked_scattering(assets, material),
             )
@@ -3070,7 +3109,7 @@ struct Renderer(Movable):
             )
         # A draw in an LOD's crossfade runs a copy of its program; see
         # `renderers.lod_fades`.
-        var fades = LodFades(scene, assets)
+        var fades = LodFades(scene, assets, self.contexts(assets))
         var corners: _Slim
         try:
             corners = self._prepared_slim(
@@ -4105,7 +4144,7 @@ struct Renderer(Movable):
             False,
             backs,
             transmissive_backs=True,
-            fades=LodFades(scene, assets),
+            fades=LodFades(scene, assets, self.contexts(assets)),
         )
         if len(backs) == 0:
             return seen^

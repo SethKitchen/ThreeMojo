@@ -15,7 +15,7 @@ reads it out of a device buffer, through the `NodeSource` trait, so the two
 backends run the same arithmetic in the same order. `materials.glsl`
 compiles GLSL source to the same graphs.
 
-A graph sets up to twenty-nine outputs, each three.js's property of the same name:
+A graph sets up to thirty-one outputs, each three.js's property of the same name:
 
 - `COLOR_NODE`, a `vec3`: the surface's diffuse color, three.js's
   `colorNode`. It replaces the material's color, its vertex colors and its
@@ -85,6 +85,10 @@ A graph sets up to twenty-nine outputs, each three.js's property of the same nam
   coverage and the light is added, without the ambient occlusion on the
   diffuse one. A surface that blends does not read them. See
   `lights.lighting.covered_light`.
+- `CONTEXT_AO_NODE`, a `float`, and `CONTEXT_SHADOW_NODE`, a `vec4`:
+  three.js's `builtinAOContext` and `builtinShadowContext`. The first
+  multiplies the ambient occlusion, and the second the shadow of one light.
+  See `materials.context_nodes`, which sets them.
 
 A graph refuses a type error as it is built: a `vec3` added to a `vec2`, a
 `float` output given a `vec3`, a swizzle of a component the value lacks. A
@@ -180,6 +184,8 @@ from materials.node_program import (
     INSTRUCTION_OP,
     MAX_INSTRUCTIONS,
     MAX_REGISTERS,
+    CONTEXT_AO_NODE,
+    CONTEXT_SHADOW_NODE,
     ROUGHNESS_NODE,
     SCATTERING_ANISOTROPY_NODE,
     SCATTERING_EMISSIVE_NODE,
@@ -730,13 +736,13 @@ struct NodeGraph(Copyable, Movable):
         """Return the node that feeds an output, or `NodeRef(-1)` for none.
 
         Args:
-            output: One of the twenty-nine outputs.
+            output: One of the thirty-one outputs.
 
         Returns:
             The node's ref.
 
         Raises:
-            Error: If the output is none of the twenty-nine.
+            Error: If the output is none of the thirty-one.
         """
         require_node_output(output)
         return NodeRef(self._outputs[output.value])
@@ -5009,13 +5015,13 @@ struct NodeGraph(Copyable, Movable):
         does.
 
         Args:
-            output: Which output: one of the twenty-nine.
+            output: Which output: one of the thirty-one.
             node: The node, of the type the output takes: a `float` for the
                 opacity, the mask, the ambient occlusion and the depth, and
                 a `vec3` for the rest.
 
         Raises:
-            Error: If the output is none of the twenty-nine, the node is not in
+            Error: If the output is none of the thirty-one, the node is not in
                 this graph, or its type is not the output's.
         """
         require_node_output(output)

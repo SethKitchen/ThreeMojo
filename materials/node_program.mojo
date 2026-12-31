@@ -43,11 +43,11 @@ from units.si import (
 )
 
 
-# How a program begins: where each of the twenty-nine outputs starts and how many
+# How a program begins: where each of the thirty-one outputs starts and how many
 # instructions it holds, then the frame's time in seconds, then the view
 # matrix, sixteen floats, column-major. The renderer writes the last two
 # every frame, as three.js updates its `time` and `cameraViewMatrix` nodes.
-comptime NODE_OUTPUT_COUNT = 29
+comptime NODE_OUTPUT_COUNT = 31
 
 
 comptime PROGRAM_TIME = NODE_OUTPUT_COUNT * 2
@@ -224,7 +224,7 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
     var value: Int
 
     def is_valid(self) -> Bool:
-        """Return True if this is one of the twenty-nine outputs there are.
+        """Return True if this is one of the thirty-one outputs there are.
 
         Returns:
             Whether the value names an output.
@@ -238,9 +238,9 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
             `NODE_FLOAT` for the opacity, the mask, the ambient occlusion,
             the depth, the size, the backdrop's alpha, the roughness, the
             metalness, the five thickness numbers, the scattering, the
-            offset and the scattering's anisotropy, `NODE_VEC4` for the
-            fragment, the cast shadow and the two indirect lights, and
-            `NODE_VEC3` for the rest.
+            offset, the scattering's anisotropy and a context's occlusion,
+            `NODE_VEC4` for the fragment, the cast shadow, the two indirect
+            lights and a context's shadow, and `NODE_VEC3` for the rest.
         """
         return NODE_FLOAT if (
             self == OPACITY_NODE
@@ -259,11 +259,13 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
             or self == SCATTERING_NODE
             or self == OFFSET_NODE
             or self == SCATTERING_ANISOTROPY_NODE
+            or self == CONTEXT_AO_NODE
         ) else (
             NODE_VEC4 if self == FRAGMENT_NODE
             or self == CAST_SHADOW_NODE
             or self == INDIRECT_DIFFUSE_NODE
-            or self == INDIRECT_SPECULAR_NODE else NODE_VEC3
+            or self == INDIRECT_SPECULAR_NODE
+            or self == CONTEXT_SHADOW_NODE else NODE_VEC3
         )
 
 
@@ -338,8 +340,23 @@ comptime INDIRECT_DIFFUSE_NODE = NodeOutput(27)
 comptime INDIRECT_SPECULAR_NODE = NodeOutput(28)
 
 
+# three.js's `builtinAOContext` and `builtinShadowContext`: an occlusion that
+# multiplies the surface's own, and a shadow in the first three components
+# that multiplies the one of the light the fourth names. Set them with
+# `materials.context_nodes`.
+comptime CONTEXT_AO_NODE = NodeOutput(29)
+
+
+comptime CONTEXT_SHADOW_NODE = NodeOutput(30)
+
+
+comptime MAX_SHADOW_CASCADES = 64
+"""One more than the most cascades a shadow context's light can have: its
+fourth component is the first light's index times this, plus how many."""
+
+
 def require_node_output(output: NodeOutput) raises:
-    """Refuse a node output that is none of the twenty-nine.
+    """Refuse a node output that is none of the thirty-one.
 
     Nothing. The call returns when the output is named.
 
@@ -347,10 +364,10 @@ def require_node_output(output: NodeOutput) raises:
         output: The output.
 
     Raises:
-        Error: If the output is none of the twenty-nine.
+        Error: If the output is none of the thirty-one.
     """
     require_valid(
-        output.is_valid(), "A node output that is none of the twenty-nine"
+        output.is_valid(), "A node output that is none of the thirty-one"
     )
 
 
@@ -482,13 +499,13 @@ struct NodeProgram(Copyable, Movable):
         """Return True if the program sets an output.
 
         Args:
-            output: One of the twenty-nine outputs.
+            output: One of the thirty-one outputs.
 
         Returns:
             Whether a graph node feeds it.
 
         Raises:
-            Error: If the output is none of the twenty-nine.
+            Error: If the output is none of the thirty-one.
         """
         require_node_output(output)
         return self.code[output.value * 2 + 1] > 0
@@ -497,10 +514,10 @@ struct NodeProgram(Copyable, Movable):
         """Take an output away, as a graph that never set it.
 
         Args:
-            output: One of the twenty-five outputs.
+            output: One of the thirty-one outputs.
 
         Raises:
-            Error: If the output is none of the twenty-five.
+            Error: If the output is none of the thirty-one.
         """
         require_node_output(output)
         self.code[output.value * 2] = 0

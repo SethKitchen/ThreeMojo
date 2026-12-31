@@ -29,7 +29,6 @@ The pictures in this wiki are from before r188, except the picture of the Sky. R
 These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
 
 - `backgroundNode` and `environmentNode` of a scene. Both rasterizers read a background without a node program. Draw the nodes on a box that is seen from inside, or into a cube texture with `scene_cube`.
-- A builtin context that acts on a whole pass or on one light. The [indirect lights](Node-materials#light-from-another-pass) are outputs of a material's graph. `RECEIVED_SHADOW_NODE` shapes the shadow of every light, and `builtinShadowContext` shapes one.
 - The `lights` option of `LightMapper`. Use `analytic_lights` of `RayTracedRadiosity`.
 - Arrays of structs in a storage buffer. See [Compute nodes](Compute-nodes#a-buffer-that-is-one-struct).
 
