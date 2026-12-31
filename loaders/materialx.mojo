@@ -29,14 +29,18 @@ library.
   two agree. In a displacement they read the object ones.
 - A displacement that is a vector moves along the normal alone, as in
   three.js for a geometry with no tangents.
-- `geompropvalue` of an attribute that the geometry does not have is zero.
-  three.js gives the node's `default`.
+- The tangent and the bitangent are the ones that the texture coordinates
+  give, as in three.js for a geometry with no tangents. A geometry's own
+  tangents are not read, and neither has an object space.
+- The `default` of a `geompropvalue` that names an attribute must be a
+  value. One that a graph drives is refused.
+- A transform from one space to another is refused, because a graph here
+  has no model matrix. One whose two spaces are the same is read.
+- The type, the interpolation and the counts of a ramp must be values.
 - What three.js warns of and reads as zero is refused: a node it does not
   know, and a name that nothing has.
-- `normalmap`, `bump`, `heighttonormal`, `tangent`, `bitangent`, `frame`,
-  `ramp`, `ramp_gradient`, the unified noises, the hexagon tiles, the
-  `gltf_` images, the transforms and the matrix nodes are refused. So is a
-  Worley noise whose `style` is not zero.
+- `frame`, the unified noises, the hexagon tiles and the `gltf_` images
+  are refused. So is a Worley noise whose `style` is not zero.
 """
 
 from core.assets import Assets
@@ -108,6 +112,14 @@ comptime _DEFAULTS = (
     "multiply.in2=1;divide.in2=1;modulo.in2=1;power.in2=1;safepower.in2=1;"
     "ln.in=1;contrast.pivot=0.5;mix.mix=0;hsvadjust.amount=0,1,1;"
     "rotate2d.amount=0;rotate3d.amount=0;rotate3d.axis=0,1,0;"
+    "normalmap.in=0.5,0.5,1;height=0;tangent=@Tworld;bitangent=@Bworld;"
+    "transformnormal.in=0,0,1;type=0;interpolation=1;num_intervals=2;"
+    "interval_num=1;x=0;prev_color=0,0,0,1;interval1=0;interval2=1;"
+    "interval3=1;interval4=1;interval5=1;interval6=1;interval7=1;"
+    "interval8=1;interval9=1;interval10=1;ramp.color1=0,0,0,1;"
+    "ramp_gradient.color1=0,0,0,1;ramp.color2=1;ramp_gradient.color2=1;"
+    "color3=1;color4=1;color5=1;color6=1;color7=1;color8=1;color9=1;"
+    "color10=1;"
     "octaves=3;style=0;operationorder=0;index=0;reflect.in=1,0,0;refract.in=1,0,0;place2d.texcoord=0;"
     "triplanarprojection.normal=@Nobject;circle.center=0;colorcorrect.in=1;"
     "unpremult.in=0,0,0,1;checkerboard.uvtiling=8;displacement=0;"
@@ -187,6 +199,16 @@ def _width(type: String) -> Int:
     return 0
 
 
+def _matrix_size(type: String) -> Int:
+    """Return how many columns a MaterialX matrix type has, or zero for a
+    type that is not a matrix."""
+    if type == "matrix33":
+        return 3
+    if type == "matrix44":
+        return 4
+    return 0
+
+
 def _channel(port: String) -> Int:
     """Return which component an output's name picks, three.js's
     `OUTPUT_CHANNELS`, or -1 for a name that picks none."""
@@ -204,6 +226,35 @@ def _channel(port: String) -> Int:
 def _component(index: Int) -> String:
     """Return a component's letter."""
     return String(String("xyzw")[byte = index : index + 1])
+
+
+def _invertible(values: List[Float32], size: Int) -> Bool:
+    """Return whether a matrix of a column at a time has an inverse: its
+    determinant is not within `1e-8` of zero, three.js's
+    `MATRIX_INVERSE_EPSILON`."""
+    var rows = List[Float64]()
+    for value in values:  # pragma: no branch
+        rows.append(Float64(value))
+    # Gaussian elimination, with the largest pivot of each column.
+    var determinant = Float64(1)
+    for at in range(size):  # pragma: no branch
+        var best = at
+        for row in range(at + 1, size):
+            if abs(rows[row * size + at]) > abs(rows[best * size + at]):
+                best = row
+        var pivot = rows[best * size + at]
+        determinant *= pivot
+        if pivot == 0:
+            break
+        for column in range(size):  # pragma: no branch
+            var held = rows[at * size + column]
+            rows[at * size + column] = rows[best * size + column]
+            rows[best * size + column] = held
+        for row in range(at + 1, size):
+            var by = rows[row * size + at] / pivot
+            for column in range(size):  # pragma: no branch
+                rows[row * size + column] -= by * rows[at * size + column]
+    return abs(determinant) >= 1e-8
 
 
 def _wrap(mode: String) raises -> Wrap:
@@ -573,7 +624,30 @@ struct _Reader(Movable):
                     self.graph.position_world(), self.graph.camera_position()
                 )
             )
+        if name == "Tworld" and not self.vertex:
+            return self.tangent()
+        if name == "Bworld" and not self.vertex:
+            return self.graph.normalize(
+                self.graph.cross(self.graph.normal_world(), self.tangent())
+            )
         raise Error("MaterialX: the property " + name + " is not read")
+
+    def tangent(mut self) raises -> NodeRef:
+        """Return the direction the first texture coordinate grows in, in
+        world space, three.js's `tangentWorld` for a geometry with no
+        tangents, `TangentUtils.js`. The longer of the tangent and the
+        bitangent scales both, and only the direction is kept, so the
+        scale is left out here."""
+        ref g = self.graph
+        var position = g.position_world()
+        var normal = g.normal_world()
+        var u = g.swizzle(g.uv(), "x")
+        var along = g.add(
+            g.mul(g.cross(g.dfdy(position), normal), g.dfdx(u)),
+            g.mul(g.cross(normal, g.dfdx(position)), g.dfdy(u)),
+        )
+        # The normal is turned round on a back face, and the tangent is not.
+        return g.normalize(g.mul(along, g.face_direction()))
 
     # --- nodes that the document implements -------------------------------
 
@@ -851,6 +925,9 @@ struct _Reader(Movable):
         if type == "boolean":
             text = text.lower()
         var values = mtlx_numbers(text)
+        var size = _matrix_size(type)
+        if size > 0:
+            return self.matrix_of(values, size)
         var width = _width(type)
         if width == 0 or len(values) < width:
             raise Error(
@@ -1049,8 +1126,15 @@ struct _Reader(Movable):
         """Return a node of three.js's library, `MtlXLibrary` and
         `MaterialXCompileRegistry`."""
         # << Geometry >>
-        if tag == "position" or tag == "normal":
-            var name = "P" if tag == "position" else "N"
+        if (
+            tag == "position"
+            or tag == "normal"
+            or tag == "tangent"
+            or tag == "bitangent"
+        ):
+            var name = "P" if tag == "position" else (
+                "N" if tag == "normal" else ("T" if tag == "tangent" else "B")
+            )
             return self.geometric(name + self.space(element, "object"))
         if tag == "viewdirection":
             _ = self.space(element, "world")
@@ -1309,6 +1393,23 @@ struct _Reader(Movable):
                 self.arg(element, "valuebl"), self.arg(element, "valuebr"), s
             )
             return self.graph.mix(bottom, top, self.graph.swizzle(at, "y"))
+        if tag == "ramp":
+            return self.ramp(element)
+        if tag == "ramp_gradient":
+            var before = self.wide(element, "prev_color", 4)
+            if self.input_value(element, "interval_num") >= self.input_value(
+                element, "num_intervals"
+            ):
+                return before
+            return self.ramp_segment(
+                self.wide(element, "x", 1),
+                self.wide(element, "interval1", 1),
+                self.wide(element, "interval2", 1),
+                self.wide(element, "color1", 4),
+                self.wide(element, "color2", 4),
+                before,
+                self.input_value(element, "interpolation"),
+            )
         if tag == "checkerboard":
             ref g = self.graph
             var at = g.sub(
@@ -1387,6 +1488,51 @@ struct _Reader(Movable):
             return self.rotate2d(
                 self.wide(element, "in", 2), self.wide(element, "amount", 1)
             )
+        if tag == "normalmap":
+            return self.normal_map(element, self.wide(element, "in", 3))
+        if tag == "bump":
+            var slope = self.height_to_normal(
+                self.wide(element, "height", 1),
+                self.graph.float(1),
+                self.graph.uv(),
+            )
+            return self.normal_map(element, slope)
+        if tag == "heighttonormal":
+            return self.height_to_normal(
+                self.wide(element, "in", 1),
+                self.wide(element, "scale", 1),
+                self.wide(element, "texcoord", 2),
+            )
+        if (
+            tag == "transformnormal"
+            or tag == "transformpoint"
+            or tag == "transformvector"
+        ):
+            if self.space(element, "world", "fromspace") != self.space(
+                element, "world", "tospace"
+            ):
+                raise Error(
+                    "MaterialX: "
+                    + tag
+                    + " from one space to another is not read: a graph has"
+                    " no model matrix"
+                )
+            var moved = self.wide(element, "in", 3)
+            return (
+                self.graph.normalize(moved) if tag
+                == "transformnormal" else moved
+            )
+        # << Matrices >>
+        if tag == "transformmatrix":
+            return self.transform(element)
+        if tag == "creatematrix":
+            return self.create_matrix(element)
+        if tag == "transpose":
+            return self.graph.transpose(self.matrix(element, "in", 3))
+        if tag == "determinant":
+            return self.graph.determinant(self.matrix(element, "in", 3))
+        if tag == "invertmatrix":
+            return self.invert_matrix(element)
         if tag == "rotate3d":
             return self.rotate3d(
                 self.wide(element, "in", 3),
@@ -1399,10 +1545,12 @@ struct _Reader(Movable):
             return self.implemented(element, definition, port)
         raise Error("MaterialX: the node " + tag + " is not read")
 
-    def space(self, element: Int, default: String) raises -> String:
+    def space(
+        self, element: Int, default: String, name: String = "space"
+    ) raises -> String:
         """Return a node's space, `world` or `object`, three.js's
         `normalizeSpaceName`."""
-        var named = self.input_text(element, "space", default)
+        var named = self.input_text(element, name, default)
         if named == "world":
             return "world"
         if named == "object" or named == "model":
@@ -1430,9 +1578,225 @@ struct _Reader(Movable):
         ]:
             if name == known:
                 return self.geometric(name)
-        return self.graph.attribute(
-            name, ValueType(_width(self.attr(element, "type")))
+        # What the geometry gives when it does not have the attribute.
+        var held = self.literal(element, "default")
+        if len(held) == 0:
+            raise Error(
+                "MaterialX: the default of the geompropvalue "
+                + name
+                + " must be a value"
+            )
+        var default = SIMD[DType.float32, 4](held[0])
+        for lane in range(1, min(len(held), 4)):
+            default[lane] = held[lane]
+        var type = self.attr(element, "type")
+        var found = self.graph.attribute(name, ValueType(_width(type)), default)
+        return self.graph.trunc(found) if type == "integer" else found
+
+    # --- normals ----------------------------------------------------------
+
+    def normal_map(mut self, element: Int, texel: NodeRef) raises -> NodeRef:
+        """Return a texel turned from the tangent frame, three.js's
+        `mx_normalmap`. A black texel is the normal itself."""
+        var scale = self.wide(element, "scale", 2)
+        var normal = self.wide(element, "normal", 3)
+        var tangent = self.wide(element, "tangent", 3)
+        var bitangent = self.wide(element, "bitangent", 3)
+        ref g = self.graph
+        var decoded = g.sub(g.mul(texel, g.float(2)), g.float(1))
+        var black = g.equal(g.dot(texel, texel), g.float(0))
+        var read = g.select(black, g.vec3(0, 0, 1), decoded)
+        var flat = g.mul(g.swizzle(read, "xy"), scale)
+        return g.normalize(
+            g.add(
+                g.add(
+                    g.mul(tangent, g.swizzle(flat, "x")),
+                    g.mul(bitangent, g.swizzle(flat, "y")),
+                ),
+                g.mul(normal, g.swizzle(read, "z")),
+            )
         )
+
+    def height_to_normal(
+        mut self, height: NodeRef, scale: NodeRef, at: NodeRef
+    ) raises -> NodeRef:
+        """Return the texel of a height's slope, three.js's
+        `mx_heighttonormal`."""
+        ref g = self.graph
+        # The scale of MaterialX's Sobel filter.
+        var rise = g.mul(scale, g.float(1.0 / 16.0))
+        var across = g.join([g.dfdx(at), g.mul(g.dfdx(height), rise)])
+        var up = g.join([g.dfdy(at), g.mul(g.dfdy(height), rise)])
+        var normal = g.cross(across, up)
+        normal = g.select(
+            g.less_than(g.dot(normal, normal), g.float(1e-12)),
+            g.vec3(0, 0, 1),
+            normal,
+        )
+        normal = g.select(
+            g.less_than(g.swizzle(normal, "z"), g.float(0)),
+            g.negate(normal),
+            normal,
+        )
+        return g.add(g.mul(g.normalize(normal), g.float(0.5)), g.float(0.5))
+
+    # --- ramps ------------------------------------------------------------
+
+    def ramp_segment(
+        mut self,
+        x: NodeRef,
+        low: NodeRef,
+        high: NodeRef,
+        first: NodeRef,
+        second: NodeRef,
+        before: NodeRef,
+        interpolation: Float32,
+    ) raises -> NodeRef:
+        """Return one interval of a ramp, three.js's `mxRampSegment`, or
+        `before` where `x` is not past its low end. An interpolation of
+        zero is linear, two is a step, and any other is smooth."""
+        ref g = self.graph
+        var t: NodeRef
+        if interpolation == 0:
+            var span = g.max(g.sub(high, low), g.float(1e-6))
+            t = g.div(g.sub(g.clamp(x, low, high), low), span)
+        elif interpolation == 2:
+            t = g.step(high, x)
+        else:
+            t = self.smooth(x, low, high)
+        ref h = self.graph
+        return h.mix(
+            before,
+            h.mix(first, second, t),
+            h.step(h.add(low, h.float(1e-6)), x),
+        )
+
+    def ramp(mut self, element: Int) raises -> NodeRef:
+        """Return a `ramp`, three.js's `mx_ramp`: up to ten colors along the
+        first coordinate, from the center out, round the center, or from
+        the center in a square."""
+        var kind = self.input_value(element, "type")
+        var interpolation = self.input_value(element, "interpolation")
+        var intervals = self.input_value(element, "num_intervals")
+        var place = self.wide(element, "texcoord", 2)
+        ref g = self.graph
+        var at = g.saturate(place)
+        var x = g.swizzle(at, "x")
+        if kind == 1 or kind == 2 or kind == 3:
+            var away = g.sub(at, g.float(0.5))
+            var s = g.swizzle(away, "x")
+            var t = g.swizzle(away, "y")
+            if kind == 1:
+                x = g.saturate(g.mul(g.length(away), g.float(2)))
+            elif kind == 2:
+                x = g.add(
+                    g.div(g.atan2(t, s), g.float(Float32(2 * pi))),
+                    g.float(0.5),
+                )
+            else:
+                x = g.saturate(g.mul(g.max(g.abs(s), g.abs(t)), g.float(2)))
+        var found = self.wide(element, "color1", 4)
+        for index in range(1, 10):  # pragma: no branch
+            if Float32(index) >= intervals:
+                break
+            var here = String(index)
+            var next = String(index + 1)
+            found = self.ramp_segment(
+                x,
+                self.wide(element, "interval" + here, 1),
+                self.wide(element, "interval" + next, 1),
+                self.wide(element, "color" + here, 4),
+                self.wide(element, "color" + next, 4),
+                found,
+                interpolation,
+            )
+        return found
+
+    # --- matrices ---------------------------------------------------------
+
+    def matrix_of(mut self, values: List[Float32], size: Int) raises -> NodeRef:
+        """Return a matrix of a column at a time, or the identity for
+        another count of values, three.js's `createMatrixNode`."""
+        var columns = List[NodeRef]()
+        for column in range(size):  # pragma: no branch
+            var parts = List[NodeRef]()
+            for row in range(size):  # pragma: no branch
+                var value = Float32(1) if row == column else Float32(0)
+                if len(values) == size * size:
+                    value = values[column * size + row]
+                parts.append(self.graph.float(value))
+            columns.append(self.graph.join(parts))
+        if size == 3:
+            return self.graph.mat3(columns[0], columns[1], columns[2])
+        return self.graph.mat4(columns[0], columns[1], columns[2], columns[3])
+
+    def matrix(
+        mut self, element: Int, name: String, size: Int
+    ) raises -> NodeRef:
+        """Return an input that is a matrix, or the identity of a size when
+        it is absent."""
+        var found = self.input(element, name)
+        if found.value >= 0:
+            return found
+        return self.matrix_of(List[Float32](), size)
+
+    def transform(mut self, element: Int) raises -> NodeRef:
+        """Return a `transformmatrix`: a vector2 and a vector3 take a one
+        past their end when the matrix is wider than they are."""
+        var width = _width(self.attr(element, "type"))
+        var matrix = self.matrix(element, "mat", 4 if width == 4 else 3)
+        var size = self.graph.type_of(self.graph.column(matrix, 0)).value
+        var vector = self.wide(element, "in", width)
+        if width == 2 and size == 3:
+            vector = self.graph.join([vector, self.graph.float(1)])
+        elif width < size:
+            vector = self.cast(vector, 4)
+        # The node's type cuts the result to its width.
+        return self.graph.mul(matrix, vector)
+
+    def create_matrix(mut self, element: Int) raises -> NodeRef:
+        """Return a `creatematrix`: its inputs are the columns. A matrix44
+        of vector3 inputs has zeros and one for its last row."""
+        var size = _matrix_size(self.attr(element, "type"))
+        if size == 0:
+            raise Error("MaterialX: creatematrix makes a matrix")
+        var columns = List[NodeRef]()
+        for index in range(size):  # pragma: no branch
+            var name = "in" + String(index + 1)
+            var column = self.input(element, name)
+            if column.value < 0:
+                var parts = List[NodeRef]()
+                for row in range(size):  # pragma: no branch
+                    parts.append(
+                        self.graph.float(
+                            Float32(1) if row == index else Float32(0)
+                        )
+                    )
+                column = self.graph.join(parts)
+            elif size == 4 and self.graph.type_of(column).value == 3:
+                column = self.graph.join(
+                    [
+                        column,
+                        self.graph.float(
+                            Float32(1) if index == 3 else Float32(0)
+                        ),
+                    ]
+                )
+            columns.append(column)
+        if size == 3:
+            return self.graph.mat3(columns[0], columns[1], columns[2])
+        return self.graph.mat4(columns[0], columns[1], columns[2], columns[3])
+
+    def invert_matrix(mut self, element: Int) raises -> NodeRef:
+        """Return an `invertmatrix`. A value with no inverse gives the
+        identity, as in three.js."""
+        var child = self.child_named(element, "in")
+        if child >= 0 and self.has(child, "value"):
+            var size = _matrix_size(self.attr(child, "type"))
+            var values = mtlx_numbers(self.attr(child, "value"))
+            if len(values) == size * size and not _invertible(values, size):
+                return self.matrix_of(List[Float32](), size)
+        return self.graph.inverse(self.matrix(element, "in", 3))
 
     def binary(mut self, tag: String, a: NodeRef, b: NodeRef) raises -> NodeRef:
         """Return a node of two inputs."""
@@ -1657,7 +2021,7 @@ struct _Reader(Movable):
         var flat = tag.endswith("2d")
         var fractal = tag.startswith("fractal")
         var width = _width(self.attr(element, "type"))
-        var apart = List[Float32]()
+        var apart: List[Float32]
         if fractal:
             apart = [19, 193, 17]
         else:

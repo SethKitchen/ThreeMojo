@@ -24,6 +24,10 @@ from materials.node_vm import (
 )
 from materials.nodes import (
     AO_NODE,
+    AT_RIGHT,
+    AT_UP,
+    CORNER_B,
+    CORNER_C,
     COLOR_NODE,
     EMISSIVE_NODE,
     METALNESS_NODE,
@@ -232,11 +236,11 @@ def test_an_image_is_read_from_beside_the_document() raises:
 
 def test_what_is_not_ported_is_refused() raises:
     var assets = Assets()
-    with assert_raises(contains="the node normalmap is not read"):
+    with assert_raises(contains="the node frame is not read"):
         _ = read_materialx(
             (
-                '<materialx><nodegraph name="G"><normalmap name="n"'
-                ' type="vector3" /><output name="out" type="color3"'
+                '<materialx><nodegraph name="G"><frame name="n"'
+                ' type="float" /><output name="out" type="color3"'
                 ' nodename="n" /></nodegraph></materialx>'
             ),
             assets,
@@ -982,9 +986,9 @@ def test_what_a_document_cannot_say_is_refused() raises:
     refused(
         graph
         + '<constant name="n" type="float">'
-        + '<input name="value" type="matrix33" value="1, 0, 0" /></constant>'
+        + '<input name="value" type="stringarray" value="1, 0, 0" /></constant>'
         + tail,
-        "a value of type matrix33 that is not read",
+        "a value of type stringarray that is not read",
     )
     refused(
         '<materialx><unlit_surface name="S" type="surfaceshader" />'
@@ -1704,6 +1708,22 @@ def test_the_placement_orders() raises:
     )
 
 
+def missing_of(type: String, body: String) raises -> SIMD[DType.float32, 8]:
+    """Return what a `geompropvalue` gives for a geometry that does not
+    have its attribute."""
+    var assets = Assets()
+    var read = read_materialx(
+        '<materialx><nodegraph name="G">'
+        + node_of("geompropvalue", type, body)
+        + '<output name="out" type="color3" nodename="n"'
+        + " /></nodegraph></materialx>",
+        assets,
+    )
+    return assets.programs.get(
+        assets.materials.get(read.ids[0]).nodes
+    ).attribute_defaults
+
+
 def test_the_geometry_nodes() raises:
     var space = input_of("space", "string", "world")
     near(shown(node_of("position", "vector3", space)), 1, 2, 3, "world")
@@ -1770,20 +1790,28 @@ def test_the_geometry_nodes() raises:
             near(got, 1, 2, 3, name)
         else:
             near(got, 0, 0, 1, name)
-    # Another name is the geometry's attribute, zero here.
-    near(
-        shown(
-            node_of(
+    # Another name is the geometry's attribute, zero here, and the node's
+    # default for a geometry that does not have it.
+    var heat = input_of("geomprop", "string", "heat")
+    near(shown(node_of("geompropvalue", "float", heat)), 0, 0, 0, "attribute")
+    near(shown(node_of("geompropvalue", "integer", heat)), 0, 0, 0, "whole")
+    var given = missing_of(
+        "vector4", heat + input_of("default", "vector4", "1,2,3,4")
+    )
+    assert_equal(given, SIMD[DType.float32, 8](1, 2, 3, 4, 0, 0, 0, 0))
+    given = missing_of("vector4", heat)
+    assert_equal(given, SIMD[DType.float32, 8](0))
+    given = missing_of("boolean", heat + input_of("default", "boolean", "true"))
+    assert_equal(given, SIMD[DType.float32, 8](1, 0, 0, 0, 0, 0, 0, 0))
+    with assert_raises(contains="the default of the geompropvalue heat must"):
+        _ = shown(
+            '<time name="t" type="float" />'
+            + node_of(
                 "geompropvalue",
                 "float",
-                input_of("geomprop", "string", "heat"),
+                heat + '<input name="default" type="float" nodename="t" />',
             )
-        ),
-        0,
-        0,
-        0,
-        "attribute",
-    )
+        )
     near(
         shown(
             node_of("geompropvalue", "float", input_of("default", "float", "3"))
@@ -1793,12 +1821,12 @@ def test_the_geometry_nodes() raises:
         3,
         "no name",
     )
-    with assert_raises(contains="the property Tworld is not read"):
+    with assert_raises(contains="the property Tobject is not read"):
         _ = shown(
             node_of(
                 "geompropvalue",
                 "vector3",
-                input_of("geomprop", "string", "Tworld"),
+                input_of("geomprop", "string", "Tobject"),
             )
         )
     with assert_raises(contains="only the first texcoord is read"):
@@ -2669,6 +2697,498 @@ def test_a_shader_that_a_graph_implements() raises:
     # A graph with no output, one that names itself, and none at all.
     for index in range(3, 6):
         assert_true(assets.materials.get(read.ids[index]).nodes == NO_NODES)
+
+
+struct _Slope(NodeSource):
+    """A program on a triangle whose first coordinate grows along world y
+    and whose second grows along minus x, seen from plus z. One pixel to
+    the right adds a quarter to the first, and one up to the second."""
+
+    var code: List[Float32]
+    # One, or minus one to see the back.
+    var side: Float32
+
+    def __init__(out self, program: NodeProgram, side: Float32):
+        self.code = program.code.copy()
+        self.side = side
+
+    def word(self, at: Int) -> Float32:
+        return self.code[at]
+
+    def sample(self, slot: Int, u: Float32, v: Float32) -> FloatColor:
+        return FloatColor(u, v, Float32(slot))
+
+    def sample_level(
+        self, slot: Int, u: Float32, v: Float32, level: Float32
+    ) -> FloatColor:
+        return FloatColor(u, v, Float32(slot))
+
+    def fetch(self, slot: Int, x: Int, y: Int, level: Int) -> FloatColor:
+        return FloatColor(0, 0, Float32(slot))
+
+    def size(self, slot: Int, level: Int) -> SIMD[DType.float32, 4]:
+        return SIMD[DType.float32, 4](0)
+
+    def shares(self, context: NodeContext) -> SIMD[DType.float32, 4]:
+        if context == AT_RIGHT:
+            return SIMD[DType.float32, 4](0.25, 0.5, 0.25, 0)
+        if context == AT_UP:
+            return SIMD[DType.float32, 4](0.25, 0.25, 0.5, 0)
+        return SIMD[DType.float32, 4](0.5, 0.25, 0.25, 0)
+
+    def frag_coord(self, context: NodeContext) -> SIMD[DType.float32, 4]:
+        return SIMD[DType.float32, 4](0, 0, 0, 1)
+
+    def seen_from_behind(self) -> Bool:
+        return self.side < 0
+
+    def corner(self, context: NodeContext) -> NodeInputs:
+        var none = Vector3(0, 0, 0)
+        var normal = Vector3(0, 0, self.side)
+        if context == CORNER_B:
+            return NodeInputs(1, 0, Vector3(0, 4, 0), normal, none, none, True)
+        if context == CORNER_C:
+            return NodeInputs(0, 1, Vector3(-4, 0, 0), normal, none, none, True)
+        return NodeInputs(0, 0, none, normal, none, none, True)
+
+
+def sloped(nodes: String, side: Float32 = 1) raises -> SIMD[DType.float32, 4]:
+    """Return what a graph's node `n` gives on the sloped triangle."""
+    var assets = Assets()
+    var read = read_materialx(
+        '<materialx><nodegraph name="G">'
+        + nodes
+        + '<output name="out" type="color3" nodename="n"'
+        + " /></nodegraph></materialx>",
+        assets,
+    )
+    ref program = assets.programs.get(assets.materials.get(read.ids[0]).nodes)
+    var at = NodeInputs(
+        0.25,
+        0.25,
+        Vector3(-1, 1, 0),
+        Vector3(0, 0, side),
+        Vector3(0, 0, 0),
+        Vector3(0, 0, 0),
+        True,
+    )
+    return run_nodes(_Slope(program, side), COLOR_NODE, at)
+
+
+# The first coordinate times 32, whose slope the filter's 1/16 brings to a
+# half, as the input of a node.
+comptime CLIMB = (
+    '<texcoord name="uv" type="vector2" /><multiply name="h" type="float">'
+    '<input name="in1" type="float" nodename="uv" output="outx" />'
+    '<input name="in2" type="float" value="32" /></multiply>'
+)
+
+
+def test_the_tangents_follow_the_coordinates() raises:
+    var world = input_of("space", "string", "world")
+    near(sloped(node_of("tangent", "vector3", world)), 0, 1, 0, "tangent")
+    near(sloped(node_of("bitangent", "vector3", world)), -1, 0, 0, "bitangent")
+    # From behind, the normal is turned round and the tangent stays.
+    near(sloped(node_of("tangent", "vector3", world), -1), 0, 1, 0, "back")
+    near(sloped(node_of("bitangent", "vector3", world), -1), 1, 0, 0, "back")
+    for tag in ["tangent", "bitangent"]:
+        with assert_raises(contains="object is not read"):
+            _ = sloped(node_of(tag, "vector3", ""))
+
+
+def test_a_normal_map_turns_from_the_tangents() raises:
+    # The library's default texel is the normal.
+    near(sloped(node_of("normalmap", "vector3", "")), 0, 0, 1, "default")
+    var half = Float32(0.70710677)
+    near(
+        sloped(
+            node_of("normalmap", "vector3", input_of("in", "vector3", "1,.5,1"))
+        ),
+        0,
+        half,
+        half,
+        "along the tangent",
+    )
+    near(
+        sloped(
+            node_of("normalmap", "vector3", input_of("in", "vector3", ".5,1,1"))
+        ),
+        -half,
+        0,
+        half,
+        "along the bitangent",
+    )
+    # A scale of each axis, and a frame of its own.
+    near(
+        shown(
+            node_of(
+                "normalmap",
+                "vector3",
+                input_of("in", "vector3", "1,1,1")
+                + input_of("scale", "vector2", "2,-2")
+                + input_of("normal", "vector3", "1,0,0")
+                + input_of("tangent", "vector3", "0,1,0")
+                + input_of("bitangent", "vector3", "0,0,1"),
+            )
+        ),
+        1.0 / 3.0,
+        2.0 / 3.0,
+        -2.0 / 3.0,
+        "scaled",
+    )
+    # A black texel is no texel.
+    near(
+        sloped(
+            node_of("normalmap", "vector3", input_of("in", "vector3", "0,0,0"))
+        ),
+        0,
+        0,
+        1,
+        "black",
+    )
+
+
+def test_a_height_becomes_a_normal() raises:
+    var height = '<input name="in" type="float" nodename="h" />'
+    near(
+        sloped(CLIMB + node_of("heighttonormal", "vector3", height)),
+        0.0527864,
+        0.5,
+        0.7236068,
+        "a climb",
+    )
+    # Coordinates the other way round climb down, and stay in front.
+    var turned = (
+        '<multiply name="t" type="vector2"><input name="in1" type="vector2"'
+        ' nodename="uv" /><input name="in2" type="vector2" value="-1,1"'
+        " /></multiply>"
+    )
+    near(
+        sloped(
+            CLIMB
+            + turned
+            + node_of(
+                "heighttonormal",
+                "vector3",
+                height
+                + input_of("scale", "float", "1")
+                + '<input name="texcoord" type="vector2" nodename="t" />',
+            )
+        ),
+        0.9472136,
+        0.5,
+        0.7236068,
+        "mirrored",
+    )
+    # Coordinates that do not change give no slope.
+    near(
+        sloped(
+            CLIMB
+            + node_of(
+                "heighttonormal",
+                "vector3",
+                height + input_of("texcoord", "vector2", "0,0"),
+            )
+        ),
+        0.5,
+        0.5,
+        1,
+        "flat",
+    )
+    near(
+        sloped(
+            CLIMB
+            + node_of(
+                "bump",
+                "vector3",
+                '<input name="height" type="float" nodename="h" />',
+            )
+        ),
+        0,
+        -0.8944272,
+        0.4472136,
+        "bump",
+    )
+
+
+def test_a_ramp_of_colors() raises:
+    # The library's default is black to white, smooth.
+    near(shown(node_of("ramp", "color4", "")), 0.15625, 0.15625, 0.15625, "")
+    var three = (
+        input_of("num_intervals", "integer", "3")
+        + input_of("interval2", "float", "0.5")
+        + input_of("color1", "color4", "1,0,0,1")
+        + input_of("color2", "color4", "0,1,0,1")
+        + input_of("color3", "color4", "0,0,1,1")
+    )
+    var smooth = node_of("ramp", "color4", three)
+    near(shown(smooth, 0.125), 0.84375, 0.15625, 0, "smooth")
+    near(shown(smooth, 0), 1, 0, 0, "the start")
+    near(shown(smooth, 2), 0, 0, 1, "past the end")
+    var linear = three + input_of("interpolation", "integer", "0")
+    near(shown(node_of("ramp", "color4", linear)), 0.5, 0.5, 0, "linear")
+    near(shown(node_of("ramp", "color4", linear), 0.75), 0, 0.5, 0.5, "second")
+    var step = node_of(
+        "ramp", "color4", three + input_of("interpolation", "integer", "2")
+    )
+    near(shown(step, 0.25), 1, 0, 0, "before the step")
+    near(shown(step, 0.5), 0, 1, 0, "at the step")
+    # One interval has no second color.
+    near(
+        shown(
+            node_of(
+                "ramp",
+                "color4",
+                input_of("num_intervals", "integer", "1")
+                + input_of("color1", "color4", "0.25,0.5,0.75,1"),
+            )
+        ),
+        0.25,
+        0.5,
+        0.75,
+        "one",
+    )
+    # From the center out, round it, and in a square.
+    var gray = input_of("interpolation", "integer", "0")
+    var kinds: List[String] = ["1", "2", "2", "3"]
+    var us: List[Float32] = [0.75, 0.75, 0.5, 0.625]
+    var vs: List[Float32] = [0.5, 0.5, 0.75, 0.875]
+    var found: List[Float32] = [0.5, 0.5, 0.75, 0.75]
+    for index in range(4):
+        near(
+            shown(
+                node_of(
+                    "ramp",
+                    "color4",
+                    gray + input_of("type", "integer", kinds[index]),
+                ),
+                us[index],
+                vs[index],
+            ),
+            found[index],
+            found[index],
+            found[index],
+            "type " + kinds[index],
+        )
+
+
+def test_one_interval_of_a_ramp() raises:
+    # A default place is at the low end, which keeps the color before.
+    near(shown(node_of("ramp_gradient", "color4", "")), 0, 0, 0, "default")
+    var colors = input_of("prev_color", "color4", "0.1,0.2,0.3,1") + input_of(
+        "interpolation", "integer", "0"
+    )
+    var here = colors + input_of("x", "float", "0.75")
+    near(
+        shown(node_of("ramp_gradient", "color4", here)), 0.75, 0.75, 0.75, "in"
+    )
+    near(
+        shown(
+            node_of(
+                "ramp_gradient",
+                "color4",
+                here + input_of("interval1", "float", "0.8"),
+            )
+        ),
+        0.1,
+        0.2,
+        0.3,
+        "before",
+    )
+    near(
+        shown(
+            node_of(
+                "ramp_gradient",
+                "color4",
+                here + input_of("interval_num", "integer", "2"),
+            )
+        ),
+        0.1,
+        0.2,
+        0.3,
+        "past the count",
+    )
+
+
+def test_a_transform_in_one_space() raises:
+    var three = input_of("in", "vector3", "3,0,4")
+    near(
+        shown(node_of("transformnormal", "vector3", three)), 0.6, 0, 0.8, "unit"
+    )
+    var object = input_of("fromspace", "string", "model") + input_of(
+        "tospace", "string", "object"
+    )
+    near(
+        shown(node_of("transformvector", "vector3", three + object)),
+        3,
+        0,
+        4,
+        "vector",
+    )
+    near(shown(node_of("transformpoint", "vector3", three)), 3, 0, 4, "point")
+    for tag in ["transformnormal", "transformpoint", "transformvector"]:
+        with assert_raises(contains="from one space to another is not read"):
+            _ = shown(
+                node_of(tag, "vector3", input_of("tospace", "string", "object"))
+            )
+
+
+def test_the_matrix_nodes() raises:
+    # A matrix value is a column at a time.
+    var moved = input_of("mat", "matrix33", "1,0,0, 0,1,0, 5,6,1")
+    near(
+        shown(
+            node_of(
+                "transformmatrix",
+                "vector2",
+                input_of("in", "vector2", "1,2") + moved,
+            )
+        ),
+        6,
+        8,
+        0,
+        "vector2",
+    )
+    var wide = input_of("mat", "matrix44", "1,0,0,0,0,1,0,0,0,0,1,0,10,20,30,1")
+    near(
+        shown(
+            node_of(
+                "transformmatrix",
+                "vector3",
+                input_of("in", "vector3", "1,2,3") + wide,
+            )
+        ),
+        11,
+        22,
+        33,
+        "vector3",
+    )
+    near(
+        shown(
+            node_of(
+                "transformmatrix",
+                "vector4",
+                input_of("in", "vector4", "1,2,3,0") + wide,
+            )
+        ),
+        1,
+        2,
+        3,
+        "vector4",
+    )
+    # With no matrix, or one of too few numbers, the identity.
+    for matrix in ["", input_of("mat", "matrix33", "2,3")]:
+        near(
+            shown(
+                node_of(
+                    "transformmatrix",
+                    "vector3",
+                    input_of("in", "vector3", "1,2,3") + matrix,
+                )
+            ),
+            1,
+            2,
+            3,
+            "identity",
+        )
+    var value = input_of("in", "matrix33", "1,2,3,4,5,6,7,8,10")
+    near(shown(node_of("determinant", "float", value)), -3, -3, -3, "size")
+    near(shown(node_of("determinant", "float", "")), 1, 1, 1, "one")
+
+    var by = '<input name="mat" type="matrix33" nodename="m" />'
+    var turned = value.replace(
+        "<input", '<transpose name="m" type="matrix33"><input'
+    )
+    turned += "</transpose>"
+    var times = input_of("in", "vector3", "1,2,3") + by
+    near(
+        shown(turned + node_of("transformmatrix", "vector3", times)),
+        14,
+        32,
+        53,
+        "transpose",
+    )
+    var back = turned.replace("transpose", "invertmatrix")
+    times = input_of("in", "vector3", "30,36,45") + by
+    near(
+        shown(back + node_of("transformmatrix", "vector3", times)),
+        1,
+        2,
+        3,
+        "inverse",
+        1e-3,
+    )
+    # A value with no inverse gives the identity.
+    for flat in ["0,0,0,0,0,0,0,0,0", "1,2,3,4,5,6,7,8,9"]:
+        near(
+            shown(
+                back.replace("1,2,3,4,5,6,7,8,10", String(flat))
+                + node_of("transformmatrix", "vector3", times)
+            ),
+            30,
+            36,
+            45,
+            "no inverse",
+        )
+    # Of nothing, and of a matrix that a node makes.
+    near(
+        shown(
+            '<invertmatrix name="m" type="matrix33" />'
+            + node_of("transformmatrix", "vector3", times)
+        ),
+        30,
+        36,
+        45,
+        "inverse of nothing",
+    )
+
+
+def test_a_matrix_is_made_of_its_columns() raises:
+    var made = (
+        '<creatematrix name="c" type="matrix33"><input name="in1"'
+        ' type="vector3" value="0,2,0" /><input name="in2" type="vector3"'
+        ' value="4,0,0" /></creatematrix>'
+    )
+    var by = '<input name="mat" type="matrix33" nodename="c" />'
+    var point = input_of("in", "vector3", "1,2,3")
+    near(
+        shown(made + node_of("transformmatrix", "vector3", point + by)),
+        8,
+        2,
+        3,
+        "columns",
+    )
+    near(
+        shown(
+            made
+            + '<invertmatrix name="i" type="matrix33"><input name="in"'
+            ' type="matrix33" nodename="c" /></invertmatrix>'
+            + node_of(
+                "transformmatrix",
+                "vector3",
+                input_of("in", "vector3", "8,2,3") + by.replace('"c"', '"i"'),
+            )
+        ),
+        1,
+        2,
+        3,
+        "inverse",
+    )
+    # Four columns of three numbers have zeros and one for the last row.
+    var wide = (
+        '<creatematrix name="c" type="matrix44"><input name="in1"'
+        ' type="vector3" value="2,0,0" /><input name="in4" type="vector3"'
+        ' value="10,20,30" /></creatematrix>'
+    )
+    near(
+        shown(wide + node_of("transformmatrix", "vector3", point + by)),
+        12,
+        22,
+        33,
+        "moved",
+    )
+    with assert_raises(contains="creatematrix makes a matrix"):
+        _ = shown(node_of("creatematrix", "vector3", ""))
 
 
 def main() raises:
