@@ -306,10 +306,10 @@ The loader reads the three formats: `ascii`, `binary_little_endian` and `binary_
 | `vertex`: `red`, `green`, `blue`, or `r`, `g`, `b`, or `diffuse_red` and so on | `color`, divided by 255 and decoded from sRGB. |
 | `vertex`: `alpha` or `a` | The fourth channel of `color`, divided by 255. three.js does not read it. |
 | `face`: `vertex_indices` or `vertex_index` | The index. |
-| `face`: `texcoord` | `uv` at each corner of the face. It holds two numbers for each corner. three.js reads it only for a triangle. |
-| `face`: `red`, `green`, `blue`, or their other names | `color` at each corner of the face, divided by 255 and decoded from sRGB. three.js gives a quad only three corners' colors, so its later colors move one triangle along. Here each triangle of a face takes the face's color. |
+| `face`: `texcoord` | `uv` at each corner of the face. It holds two numbers for each corner. |
+| `face`: `red`, `green`, `blue`, or their other names | `color` at each corner of the face, divided by 255 and decoded from sRGB. Each triangle of a face takes the face's color. three.js rounds an integer color to a byte in linear light, and this port does not. |
 
-A convex face of more than three corners becomes a fan of triangles from its first corner. A face that is not convex is cut by earcut, as an OBJ face is. three.js cuts a quad on the other diagonal, and it does not read a face of five or more corners.
+A convex face of more than three corners becomes a fan of triangles from its first corner. A face that is not convex is cut by earcut, as an OBJ face is. three.js cuts each quad on the same diagonal, and it does not read a face of five or more corners.
 
 A face's own texture coordinates or colors need a vertex for each corner. So the geometry then has no index, as three.js's `toNonIndexed` makes it. They replace the vertices' `uv` and `color`, as in three.js.
 
@@ -773,7 +773,7 @@ Group `i` wears material `i` of the list of symbols that the primitives name. A 
 | `<instance_light>` | A directional, point, spot or ambient light at the node. |
 | `<visual_scene>` | The root node. A `Z_UP` file turns it by -90 degrees about x. The root is scaled by `<unit meter>`. The vertices do not change, as in three.js. |
 
-A quad of a `<polylist>` or a `<polygons>` is cut into the triangles `(a, b, d)` and `(b, c, d)`, as in three.js. A larger polygon is cut into a fan from its first corner. A polygon of fewer than three corners gives no triangle.
+A quad of a `<polylist>` or a `<polygons>` is cut into the triangles `(a, b, d)` and `(b, c, d)`, as in three.js. A larger polygon is cut by earcut, as in three.js. A polygon of fewer than three corners gives no triangle.
 
 A vertex color is sRGB in the file and linear in a geometry, so the loader decodes it. A fourth value is kept as alpha. Only the first two values of a texture coordinate are read.
 
@@ -809,7 +809,7 @@ A primitive with no `material` symbol draws with a white `PHONG` material, or a 
 
 ### Cameras and lights
 
-A `perspective` camera reads `yfov` in degrees, `aspect_ratio`, `znear` and `zfar`. A number that is missing takes the three.js default: 50 degrees, an aspect of 1, 0.1 and 2000. An `orthographic` camera reads `xmag` and `ymag`. When one of them is missing, `aspect_ratio` gives it. The camera spans half of each on each side.
+A `perspective` camera reads `yfov` in degrees, `aspect_ratio`, `znear` and `zfar`. When `yfov` is missing, `xfov` and `aspect_ratio` give it. A number that is missing takes the three.js default: 50 degrees, an aspect of 1, 0.1 and 2000. An `orthographic` camera reads `xmag` and `ymag`. When one of them is missing, `aspect_ratio` gives it. The camera spans half of each on each side.
 
 A light reads its `color`. A point or spot light reads `quadratic_attenuation`, and its distance is the square root of one over it. A spot light has a cone of 60 degrees, as in three.js, which does not read `falloff_angle`. A directional or spot light shines toward the world origin.
 
@@ -854,7 +854,7 @@ A file with animations and no clips gives one clip, `default`, of every animatio
 
 ### Not read
 
-Kinematics and physics are not read. A `<morph>` controller is refused, because three.js does not read one. A channel on a `<translate>`, `<rotate>` or `<scale>` step makes no track, as in three.js.
+Kinematics and physics are not read. A `<morph>` controller draws its geometry with no morph target, as in three.js. A channel on a `<translate>`, `<rotate>` or `<scale>` step makes no track, as in three.js.
 
 `<lookat>` and `<skew>` steps are skipped. `<trifans>`, `<tristrips>` and polygons with holes are not read. A second set of texture coordinates is skipped. The specular map and the ambient map are skipped. three.js reads them as `specularMap` and `lightMap`. `Material` has both fields, but this loader does not fill them.
 
@@ -873,7 +873,7 @@ The loader raises for:
 - A node that `<instance_node>` names and the file does not have. Nodes that instance each other more than `MAX_INSTANCE_DEPTH` deep.
 - A step with the wrong count of numbers. A transform that flattens an axis.
 - A camera or a light that its builder refuses, or a light with no technique.
-- An `<instance_controller>` that names no controller. A `<morph>` controller, or a controller with no `<skin>`.
+- An `<instance_controller>` that names no controller. A controller with no `<skin>` and no `<morph>`.
 - A skin with no `<joints>` or `<vertex_weights>`, or an input that is missing or names no source. Joint names that are not a `Name_array`. A joint with no inverse bind matrix. A `<v>` that is too short. A joint or weight index outside its source. A position with no weights.
 - A `<skeleton>` that names no node and no visual scene. A joint that names no bone. A bone that the scene does not reach.
 - A clip that names no animation. A channel that names no sampler or node, a sampler that names no source, or a target with no `sid`. A matrix index outside the matrix. A key that flattens an axis.
@@ -1094,7 +1094,7 @@ The loader raises for:
 - A rotation order, an inherit type, a light type or a camera projection that is not a whole number, or that does not fit.
 - A skin that deforms no geometry. A cluster with no `TransformLink`, a `TransformLink` that is not 16 numbers, or a cluster with not one weight for each index. A cluster with no bone.
 - A blend shape that holds something other than a `BlendShapeChannel`, or a channel with no shape. A shape with not three numbers for each index, or an index outside the positions.
-- An animation curve with no `KeyTime` or `KeyValueFloat`, or not one value for each time. A curve on a curve node that is not read. A curve node that drives nothing. A stack with no layer. A blend shape channel with no model. A rotation curve with no keys.
+- An animation curve with no `KeyTime` or `KeyValueFloat`, or not one value for each time. A curve node that drives nothing. A stack with no layer. A blend shape channel with no model. A rotation curve with no keys.
 
 ## Fonts
 

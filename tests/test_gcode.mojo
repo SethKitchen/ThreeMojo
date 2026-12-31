@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.gcode`: `assets/gcode/fixture.gcode` read as three.js
-0.180's `GCodeLoader` reads it, from `assets/gcode/three_gcode.mjs`."""
+0.188's `GCodeLoader` reads it, from `assets/gcode/three_gcode.mjs`."""
 
 from core.assets import Assets
 from core.buffer_geometry import POSITION
@@ -90,10 +90,10 @@ def test_a_file_is_split_into_layers_as_three_js_splits_it() raises:
 
 
 def test_three_js_s_quirks_are_kept() raises:
-    # `G90\r` is not `G90`, so the `G91` still holds for the move.
+    # A carriage return is white space, so `G90` holds for the move.
     var layers = gcode_layers("G1 X5\nG91\nG90\r\nG1 X1 E1\n")
     assert_equal(len(layers), 1)
-    assert_equal(layers[0].vertex[3], 6)
+    assert_equal(layers[0].vertex[3], 1)
     # A lone `;` stays in its word, and a word after a comment is gone.
     layers = gcode_layers("G1 X2;\nG1 X3 ;Y9\n")
     assert_equal(layers[0].path_vertex[3], 2)

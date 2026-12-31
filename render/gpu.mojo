@@ -1079,13 +1079,15 @@ def _spot_attenuation(
             angle_cos,
         )
     var start = Int(block)
-    if SpotShape(Int(lights[unsafe_offset=start])) == IES_SPOT:
-        var image = _describe(table, Int(lights[unsafe_offset=start + 1]))
-        var place = ies_coordinate(angle_cos, image.flip_y)
-        return _sample_at(texels, ramp, image, place.u, place.v, 0).r
     var frame = SIMD[DType.float32, 16](0)
     for element in range(16):
         frame[element] = lights[unsafe_offset=start + 2 + element]
+    if SpotShape(Int(lights[unsafe_offset=start])) == IES_SPOT:
+        var image = _describe(table, Int(lights[unsafe_offset=start + 1]))
+        var place = ies_coordinate(
+            angle_cos, frame, position, image.width, image.height, image.flip_y
+        )
+        return _sample_at(texels, ramp, image, place.u, place.v, 0).r
     return projector_attenuation(frame, position, lights[unsafe_offset=at + 12])
 
 

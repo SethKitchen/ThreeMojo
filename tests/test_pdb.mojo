@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.pdb`: `assets/pdb/fixture.pdb` read as three.js
-0.180's `PDBLoader` reads it, from `assets/pdb/three_pdb.mjs`."""
+0.188's `PDBLoader` reads it, from `assets/pdb/three_pdb.mjs`."""
 
 from core.buffer_geometry import COLOR, POSITION
 from loaders.json import JsonDocument, parse_json

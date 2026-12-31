@@ -671,6 +671,7 @@ struct NodeGraph(Copyable, Movable):
     var _attribute_names: List[String]
     var _attribute_offsets: List[Int]
     var _attribute_widths: List[Int]
+    var _attribute_defaults: SIMD[DType.float32, 8]
 
     def __init__(out self):
         """Create an empty graph with no outputs."""
@@ -690,6 +691,7 @@ struct NodeGraph(Copyable, Movable):
         self._attribute_names = List[String]()
         self._attribute_offsets = List[Int]()
         self._attribute_widths = List[Int]()
+        self._attribute_defaults = SIMD[DType.float32, 8](0)
 
     def count(self) -> Int:
         """Return how many nodes the graph holds.
@@ -1600,6 +1602,33 @@ struct NodeGraph(Copyable, Movable):
                 or the attributes would hold more than `MAX_ATTRIBUTE_FLOATS`
                 floats.
         """
+        return self.attribute(name, type, SIMD[DType.float32, 4](0, 0, 0, 1))
+
+    def attribute(
+        mut self,
+        name: String,
+        type: ValueType,
+        default: SIMD[DType.float32, 4],
+    ) raises -> NodeRef:
+        """Return a custom attribute of the geometry, or a value for a
+        geometry that does not have it, three.js's `attribute(name)` after
+        `builder.hasGeometryAttribute(name)`.
+
+        Args:
+            name: The geometry attribute's name.
+            type: A `float`, `vec2`, `vec3` or `vec4`.
+            default: What a geometry without the attribute gives, as many
+                components as the type has.
+
+        Returns:
+            The node.
+
+        Raises:
+            Error: If the name is a built-in attribute's, the type is not a
+                float or a vector, the name was declared with another type
+                or another default, or the attributes would hold more than
+                `MAX_ATTRIBUTE_FLOATS` floats.
+        """
         if (
             name == "position"
             or name == "normal"
@@ -1626,6 +1655,13 @@ struct NodeGraph(Copyable, Movable):
                         + ", not a "
                         + type.name()
                     )
+                for lane in range(type.value):  # pragma: no branch
+                    if self._attribute_defaults[used + lane] != default[lane]:
+                        raise Error(
+                            "The attribute "
+                            + name
+                            + " has two defaults for a geometry without it"
+                        )
                 return self._add_attribute(index)
             used += self._attribute_widths[index]
         if used + type.value > MAX_ATTRIBUTE_FLOATS:
@@ -1637,6 +1673,8 @@ struct NodeGraph(Copyable, Movable):
         self._attribute_names.append(name)
         self._attribute_offsets.append(used)
         self._attribute_widths.append(type.value)
+        for lane in range(type.value):  # pragma: no branch
+            self._attribute_defaults[used + lane] = default[lane]
         return self._add_attribute(len(self._attribute_names) - 1)
 
     def _add_attribute(mut self, index: Int) -> NodeRef:
@@ -5317,6 +5355,7 @@ struct NodeGraph(Copyable, Movable):
         program.attribute_names = self._attribute_names.copy()
         program.attribute_offsets = self._attribute_offsets.copy()
         program.attribute_widths = self._attribute_widths.copy()
+        program.attribute_defaults = self._attribute_defaults
         return starts^
 
 

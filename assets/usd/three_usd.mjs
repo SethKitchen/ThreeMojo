@@ -1,12 +1,13 @@
-// Reads the USD fixtures in this folder with three.js r186's `USDLoader`,
+// Reads the USD fixtures in this folder with three.js r188's `USDLoader`,
 // `USDAParser` and `USDCParser`, into `usd.json`. `make_usd.py` writes the
 // crates and the archives first. Run it from the repository's root, with
-// `THREE` set to the folder that holds three.js r186's `package.json`:
+// `THREE` set to the folder that holds three.js r188's `package.json`:
 //
 //     THREE=/path/to/node_modules/three node assets/usd/three_usd.mjs
 //
 // A texture loads through an <img>, which Node has not got. A stand-in
-// loads a blob, and a file that is on the disk, and fails any other.
+// loads a blob, and a file that is on the disk, and fails any other. A file
+// that three.js looks for with no folder is not there.
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
 
 const THREE = process.env.THREE;
@@ -14,19 +15,29 @@ const { USDLoader } = await import( THREE + '/examples/jsm/loaders/USDLoader.js'
 const { USDAParser } = await import( THREE + '/examples/jsm/loaders/usd/USDAParser.js' );
 const { USDCParser } = await import( THREE + '/examples/jsm/loaders/usd/USDCParser.js' );
 
-globalThis.Image = class {
+class Img {
+
+	listeners = {};
+	addEventListener( type, listener ) {
+
+		this.listeners[ type ] = listener;
+
+	}
+	removeEventListener() {}
 
 	set src( url ) {
 
 		this.url = url;
-		const ok = url.startsWith( 'blob:' ) || existsSync( url );
-		setTimeout( () => ok ? this.onload() : this.onerror(), 0 );
+		const ok = url.startsWith( 'blob:' ) || ( url.includes( '/' ) && existsSync( url ) );
+		setTimeout( () => this.listeners[ ok ? 'load' : 'error' ].call( this ), 0 );
 
 	}
 
-};
+}
 
-console.warn = () => {};
+globalThis.document = { createElementNS: () => new Img() };
+
+console.warn = console.error = () => {};
 
 const DIR = 'assets/usd/';
 
@@ -87,7 +98,7 @@ function material( m ) {
 		specularColor: m.specularColor.toArray().map( r ),
 		roughness: r( m.roughness ), metalness: r( m.metalness ), clearcoat: r( m.clearcoat ),
 		clearcoatRoughness: r( m.clearcoatRoughness ), ior: r( m.ior ), opacity: r( m.opacity ),
-		transparent: m.transparent, alphaTest: r( m.alphaTest ),
+		transparent: m.transparent, alphaTest: r( m.alphaTest ), flatShading: m.flatShading,
 		normalScale: [ r( m.normalScale.x ), r( m.normalScale.y ) ],
 		map: texture( m.map ), emissiveMap: texture( m.emissiveMap ), normalMap: texture( m.normalMap ),
 		roughnessMap: texture( m.roughnessMap ), metalnessMap: texture( m.metalnessMap ),
@@ -145,7 +156,7 @@ const bytes = ( name ) => {
 
 const reference = { layers: {}, scenes: {} };
 
-for ( const name of [ 'scene.usda', 'values.usda', 'variants.usda', 'stage.usda', 'geo.usda' ] ) {
+for ( const name of [ 'scene.usda', 'values.usda', 'variants.usda', 'stage.usda', 'geo.usda', 'rules.usda' ] ) {
 
 	reference.layers[ name ] = layer( new USDAParser().parseData( readFileSync( DIR + name, 'utf8' ) ) );
 
@@ -162,7 +173,7 @@ reference.scenes[ 'scene.usda text' ] = await load( 'scene.usda', readFileSync( 
 
 // Each file is read as `load` reads it: as bytes, from its folder.
 full = false;
-for ( const name of [ 'scene.usda', 'scene.usdc', 'variants.usdc', 'values.usdc', 'package.usdz', 'crate.usdz', 'roundtrip.usdz' ] ) {
+for ( const name of [ 'scene.usda', 'rules.usda', 'scene.usdc', 'variants.usdc', 'values.usdc', 'package.usdz', 'crate.usdz', 'roundtrip.usdz' ] ) {
 
 	if ( ! existsSync( DIR + name ) ) continue;
 	reference.scenes[ name ] = await load( name, bytes( name ), DIR );

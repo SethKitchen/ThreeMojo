@@ -18,20 +18,19 @@ the vertical and horizontal angles, and the candela values. Numbers are
 split by white space and commas, and read over as many lines as they
 take, as three.js's `readArray` reads them.
 
-**The values.** three.js multiplies each candela value by itself and by
-the multiplier, and divides every one by the largest, so the brightest
-is one. `ies_values` gives 360 rows of 180, one row for each whole
-horizontal degree and one value for each whole vertical degree,
-interpolated as three.js interpolates them. A profile of one quadrant or
-one half fills only the rows its angles reach: three.js writes a mirrored
-row where the mirror is, and leaves the rows past its angles empty.
-They are NaN here.
+**The values.** three.js multiplies each candela value by the multiplier,
+the ballast factor and the ballast lamp factor. It divides every one by
+the largest, so the brightest is one. It moves the horizontal angles to
+start at zero. A range wider than a half circle that does not reach 360
+degrees gets its first angle again at 360. `ies_values` gives 360 rows of
+180, one row for each whole horizontal degree, and vertical angles from
+zero to 180 degrees across. A profile of one quadrant or one half is
+mirrored around the circle. A profile of one horizontal angle is the same
+all around, and gives one row.
 
 **The texture.** `ies_texture` stores the values as three.js's `type`
-says: bytes, halves or floats. three.js gives its `DataTexture` a width
-of 180 and a height of one, and 64800 values; the texture here is 180
-wide and 360 high. An empty row is zero in each type, as three.js's
-bytes and halves have it; three.js's floats have NaN there.
+says: bytes, halves or floats. It is 180 wide, and 360 or one high. It
+repeats down, so the last degree filters into the first.
 
 **Where this port differs.** A value that is not a number, which three.js
 reads as `NaN`, is refused, and so is a line with more numbers than an
@@ -41,14 +40,14 @@ number, and a file that ends early. An empty line is zero, as
 `Number("")` is in JavaScript.
 """
 
-from std.math import isfinite, floor, isnan, nan
+from std.math import floor, isfinite, isnan
 
 from math.rounded_product import rounded_lerp
 from loaders.bytes import ascii_space_at
 from loaders.js_number import js_string_to_number
 from render.exr import half_to_float
 from render.srgb import LINEAR
-from render.texture import BILINEAR, IGNORED, Texture, float_texture
+from render.texture import BILINEAR, IGNORED, REPEAT, Texture, float_texture
 from std.memory import bitcast
 from std.pathlib import Path
 from core.ordinal import require_valid, require_positive
@@ -102,8 +101,8 @@ struct IesLamp(Copyable, Movable):
     # Degrees.
     var ver_angles: List[Float64]
     var hor_angles: List[Float64]
-    # One list of vertical values for each horizontal angle, squared,
-    # multiplied and made to peak at one.
+    # One list of vertical values for each horizontal angle, multiplied by
+    # the three factors and made to peak at one.
     var candela: List[List[Float64]]
 
     def __init__(out self):
@@ -279,8 +278,17 @@ def parse_ies(text: String) raises -> IesLamp:
     for i in range(lamp.num_hor_angles):  # pragma: no branch
         for j in range(lamp.num_ver_angles):  # pragma: no branch
             ref v = lamp.candela[i][j]
-            v *= v * lamp.multiplier
+            v *= lamp.multiplier * lamp.ball_factor * lamp.blp_factor
             largest = v if largest < v else largest
+    var base = lamp.hor_angles[0]
+    for i in range(lamp.num_hor_angles):  # pragma: no branch
+        lamp.hor_angles[i] -= base
+    var end_angle = lamp.hor_angles[lamp.num_hor_angles - 1]
+    if end_angle > 180 and end_angle < 360:
+        # The file leaves out the last angle, which repeats the first.
+        lamp.hor_angles.append(360)
+        lamp.candela.append(lamp.candela[0].copy())
+        lamp.num_hor_angles += 1
     if largest > 0:
         for i in range(lamp.num_hor_angles):  # pragma: no branch
             for j in range(lamp.num_ver_angles):  # pragma: no branch
@@ -330,15 +338,6 @@ def _interpolate(lamp: IesLamp, phi: Float64, theta: Float64) -> Float64:
     return rounded_lerp(v1, v2, t2)
 
 
-def _js_rem(a: Float64, b: Float64) -> Float64:
-    """Return JavaScript's `a % b`: the remainder with the sign of `a`."""
-    var r = a % b
-    var wrong = r != 0 and (r < 0) != (a < 0)
-    if wrong:
-        r -= b
-    return r
-
-
 def ies_values(lamp: IesLamp) raises -> List[Float64]:
     """Return the lamp at each whole degree, three.js's `_getIESValues`
     before it is typed.
@@ -347,8 +346,8 @@ def ies_values(lamp: IesLamp) raises -> List[Float64]:
         lamp: The lamp.
 
     Returns:
-        360 rows of 180 values, `phi + theta * 180`, NaN where three.js
-        leaves a row empty.
+        360 rows of 180 values, `phi + theta * 180`, or one row for a lamp
+        of one horizontal angle.
 
     Raises:
         Error: If the lamp has no horizontal angle, where three.js reads
@@ -357,26 +356,20 @@ def ies_values(lamp: IesLamp) raises -> List[Float64]:
     require_positive(
         lamp.num_hor_angles, "IES: a lamp with no horizontal angle"
     )
-    var size = IES_WIDTH * IES_HEIGHT
-    var data = List[Float64](length=size, fill=nan[DType.float64]())
-    var start_theta = lamp.hor_angles[0]
+    var rows = 1 if lamp.num_hor_angles == 1 else IES_WIDTH
+    var data = List[Float64](capacity=rows * IES_HEIGHT)
     var end_theta = lamp.hor_angles[lamp.num_hor_angles - 1]
-    for i in range(size):  # pragma: no branch
-        var theta = Float64(i % IES_WIDTH)
-        var phi = Float64(i // IES_WIDTH)
-        var outside = end_theta - start_theta != 0 and (
-            theta < start_theta or theta >= end_theta
-        )
-        if outside:
-            theta = _js_rem(theta, end_theta * 2)
+    for row in range(rows):  # pragma: no branch
+        var theta = Float64(row)
+        if end_theta != 0 and theta > end_theta:
+            # The row is not negative, so the sign of the divisor has no
+            # effect in JavaScript's `%`.
+            theta %= abs(end_theta * 2)
             if theta > end_theta:
                 theta = end_theta * 2 - theta
-        var index = phi + theta * IES_HEIGHT
-        var slot = (
-            index >= 0 and index < Float64(size) and (floor(index) == index)
-        )
-        if slot:
-            data[Int(index)] = _interpolate(lamp, phi, theta)
+        for column in range(IES_HEIGHT):  # pragma: no branch
+            var phi = Float64(column * 180) / Float64(IES_HEIGHT - 1)
+            data.append(_interpolate(lamp, phi, theta))
     return data^
 
 
@@ -429,7 +422,7 @@ def ies_byte(value: Float64) -> UInt8:
     2048, so its byte is zero. `Int` of that magnitude is not the number.
 
     Args:
-        value: The value; NaN, an empty row, is zero.
+        value: The value; NaN is zero.
 
     Returns:
         The byte.
@@ -456,14 +449,16 @@ def ies_texture(
             or `IES_FLOAT`.
 
     Returns:
-        A texture 180 wide and 360 high, the value in red, bilinear, with
-        no mip chain.
+        A texture 180 wide, and 360 high or one high for a lamp that is the
+        same all around. The value is in red. The texture is bilinear, has
+        no mip chain and repeats down.
 
     Raises:
         Error: If the type is not valid, or `ies_values` refuses the lamp.
     """
     require_valid(type.is_valid(), "IES: a type that is not valid")
     var values = ies_values(lamp)
+    var rows = len(values) // IES_HEIGHT
     if type == IES_UNSIGNED_BYTE:
         var pixels = List[UInt8]()
         for v in values:  # pragma: no branch
@@ -471,27 +466,29 @@ def ies_texture(
             pixels.append(0)
             pixels.append(0)
             pixels.append(255)
-        return Texture(
+        var image = Texture(
             IES_HEIGHT,
-            IES_WIDTH,
+            rows,
             pixels^,
             filter=BILINEAR,
             color_space=LINEAR,
             mipmapped=False,
             alpha=IGNORED,
         )
+        image.wrap_t = REPEAT
+        return image^
     var data = List[Float32]()
     for v in values:  # pragma: no branch
-        var red = Float32(0)
-        if not isnan(v):
-            red = half_to_float(
-                to_half_float(v)
-            ) if type == IES_HALF_FLOAT else (Float32(v))
+        var red = half_to_float(
+            to_half_float(v)
+        ) if type == IES_HALF_FLOAT else Float32(v)
         data.append(red)
         data.append(0)
         data.append(0)
         data.append(1)
-    return float_texture(IES_HEIGHT, IES_WIDTH, data^, alpha=IGNORED)
+    var held = float_texture(IES_HEIGHT, rows, data^, alpha=IGNORED)
+    held.wrap_t = REPEAT
+    return held^
 
 
 def read_ies(path: String) raises -> IesLamp:

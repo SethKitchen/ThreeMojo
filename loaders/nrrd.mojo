@@ -23,14 +23,13 @@ many values as the `sizes` hold. `raw` is the bytes after the header.
 
 **The volume.** The values, their range, the lengths from the `sizes`,
 the axis order and the spacing from the directions, and the matrix from
-voxel indices to RAS space: the directions times a flip for a
-`left-posterior-superior` or `left-anterior-superior` space.
+voxel indices to RAS space: the directions, then a flip for a
+`left-posterior-superior` or `left-anterior-superior` space. The RAS
+dimensions are in the order x, y and z.
 
-**Where three.js's quirks are kept.** three.js cuts the header one
-character short: the last line before the blank line loses its last
-character. So `encoding: raw` there reads `ra`. An encoding three.js
-does not know reads the whole file, header and all, as the data. The
-`endian` field is read but not applied: the data is little-endian.
+**Where three.js's quirks are kept.** An encoding three.js does not know
+reads the whole file, header and all, as the data. The `endian` field is
+read but not applied: the data is little-endian.
 
 **What is refused.** What three.js throws on: a file with no blank line
 after the header, or that is not NRRD; a `bz2` or `bzip2` encoding; a
@@ -560,8 +559,7 @@ def parse_nrrd(bytes: List[UInt8]) raises -> Volume:
             end = i
             break
     require_non_negative(end, "NRRD: no blank line ends the header")
-    # three.js's `_parseChars( _bytes, 0, i - 2 )`: one character short.
-    var header = parse_nrrd_header(latin1_units(Span(bytes)[: max(end - 2, 0)]))
+    var header = parse_nrrd_header(latin1_units(Span(bytes)[: end - 1]))
     var data = Span(bytes)[end + 1 :]
     if not Bool(header.encoding):
         raise Error("NRRD: the header has no encoding")
@@ -639,7 +637,7 @@ def parse_nrrd(bytes: List[UInt8]) raises -> Volume:
     if space == "left-posterior-superior":
         transition.set(-1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
     elif space == "left-anterior-superior":
-        transition.set(1, 0, 0, 0, 0, 1, 0, 0, 0, 0, -1, 0, 0, 0, 0, 1)
+        transition.set(-1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1)
     var matrix = Matrix4()
     matrix.set(
         Float32(_component(vectors[0], 0)),
@@ -659,16 +657,25 @@ def parse_nrrd(bytes: List[UInt8]) raises -> Volume:
         0,
         1,
     )
-    matrix.multiply(transition)
+    matrix = transition * matrix
     volume.matrix = matrix
     var inverse = matrix
     inverse.invert()
     volume.inverse_matrix = inverse
-    volume.ras_dimensions = [
+    var along: List[Float64] = [
         floor(volume.x_length * spacing[0]),
         floor(volume.y_length * spacing[1]),
         floor(volume.z_length * spacing[2]),
     ]
+    volume.ras_dimensions = List[Float64]()
+    var axes: List[String] = ["x", "y", "z"]
+    for axis in axes:  # pragma: no branch
+        # An axis that no direction has reads `undefined` there.
+        var length = nan[DType.float64]()
+        for at in range(len(volume.axis_order)):  # pragma: no branch
+            if volume.axis_order[at] == axis:
+                length = along[at]
+        volume.ras_dimensions.append(length)
     volume.lower_threshold = volume.min
     volume.upper_threshold = volume.max
     return volume^

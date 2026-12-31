@@ -1,0 +1,9 @@
+NRRD0004
+type: uchar
+dimension: 3
+space: left-anterior-superior
+sizes: 3 1 1
+space directions: (0,2,0) (3,0,0) (4,0,0)
+encoding: raw
+
+

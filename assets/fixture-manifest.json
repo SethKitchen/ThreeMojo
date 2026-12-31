@@ -198,20 +198,20 @@
     {
       "family": "gcode",
       "generator": "assets/gcode/three_gcode.mjs",
-      "generator_sha256": "f3058f5660b79be54188ab869c6b2954e4541b0cbcb8d6aaf32cfab48f3430ed",
-      "three_version": "0.180.0",
+      "generator_sha256": "3e3233f0707dc251092e82e8ce7039e027ba063c248546e2603106d8b6fbeaa9",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/gcode",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_gcode.mjs"
       ],
       "notes": [
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/gcode/fixture.gcode": "ba7d1111cb25816ff81c202a91c3cfa0823fc785f7cd68bfcd20c3dd1411c717",
-        "assets/gcode/gcode.json": "103963b1e0eb89d9ea306b1af22317c41d94c43db0ffe4d59f81700794ea69d7"
+        "assets/gcode/fixture.gcode": "036cd964ad805718ee8130e42777acf3f9f1894a908043187ffa8a433e8bcfe1",
+        "assets/gcode/gcode.json": "45faf8db99b472c1b378b2e67873133208a1f87b97ba38865b853f601c894de7"
       }
     },
     {
@@ -398,12 +398,12 @@
     {
       "family": "ldraw",
       "generator": "assets/ldraw/three_ldraw.mjs",
-      "generator_sha256": "4d2bfaaf245c6a9fed7be315519e4a97a9eb306773c286442c680599092faea1",
-      "three_version": "0.180.0",
+      "generator_sha256": "370a2fe4452e0d71cbcef3cc6eaac19ad640c2ac8b59b552135cd843e2eeba6b",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/ldraw",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_ldraw.mjs"
       ],
       "notes": [
@@ -419,7 +419,7 @@
         "assets/ldraw/broken/missing.ldr": "539f821c42f455ff7474350fbc2f7da5c02e54b757c002882b92f07da5370e27",
         "assets/ldraw/broken/no_name.ldr": "f5cfdb2d22a14e81a52f5f7a1a9a5fbf7f678085aa686846be4074fec4c8f798",
         "assets/ldraw/kitchen.mpd": "e7c99bb41bce85c155981d50dfef96cbae805ceca2b7c2e8ae94907dca079468",
-        "assets/ldraw/ldraw.json": "58f5aea9a273efbc7a1eaf73ae3c4a4f2d5ea71c1944a6b4d29fd34bcb0648d7",
+        "assets/ldraw/ldraw.json": "2de1f8d06e5447ce4be35d69b424fe5ba4856676baf9e28cf890e18a8118d468",
         "assets/ldraw/library/p/48/tri.dat": "9fc8ce150fcf35f50881b72be366c79e64696b6c90f07e85d2a18546b5f81a83",
         "assets/ldraw/library/p/edgy.dat": "1d9cfb4a10dbfbe19d413393a1d7a745f33c1425a1a37b0efa472ff2b26dde25",
         "assets/ldraw/library/p/holder.dat": "20c5872e432dd767605d9f7ed95850d685a75fbe42b9976f0653146b960b1c78",
@@ -570,12 +570,12 @@
     {
       "family": "nrrd",
       "generator": "assets/nrrd/three_nrrd.mjs",
-      "generator_sha256": "d1650fad60affdf9faefeca732d5625dbfd2a1891f625047c86db40503195532",
-      "three_version": "0.180.0",
+      "generator_sha256": "9b1531b72a8978b3fca4c12fa75724e3279412143c58e6153f3b4d716511a68d",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/nrrd",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_nrrd.mjs"
       ],
       "notes": [
@@ -585,9 +585,10 @@
         "assets/nrrd/ascii.nrrd": "b40672b36f39c2a97a00f6e331bf9e160a616a4b8218ba42bc3e69cd893e2f1d",
         "assets/nrrd/gzip.nrrd": "0dc8aeba1b33c43941c9e4e705cadbf8684be86e9ce6652b2409bbe96da88145",
         "assets/nrrd/hex.nrrd": "37422b2200aba167efcea08755ee4958456021de1bead6356327d80f5ea3d932",
-        "assets/nrrd/nrrd.json": "a39c9a33ac53cdc21a4326228d8b13c5ccb83605dc459795e4599ec23f9c3a37",
+        "assets/nrrd/last.nrrd": "e3b5c5ad1b4460447f9c093e4d44598f03671c6f19212fd147cec27fc0aab354",
+        "assets/nrrd/nrrd.json": "f1bedd0c42c8b6a940a5d5603490a5a5fc59bea6f05c1ebb71079efb961bd820",
         "assets/nrrd/raw.nrrd": "aae88d3827bca1aa34a8ad6b67ad4ecebede28c12ecdc551380497a07a1a1338",
-        "assets/nrrd/whole.nrrd": "02dfb852ffa7a5f2db3c8754b8e847cf0a9335022ab7b1c4e050ceeb4aa20375"
+        "assets/nrrd/whole.nrrd": "e8e6e5592f0f5f97794598edee301b38ffdada8f2bf87e7ae7ee90b7d5d8d9ca"
       }
     },
     {
@@ -629,20 +630,20 @@
     {
       "family": "pdb",
       "generator": "assets/pdb/three_pdb.mjs",
-      "generator_sha256": "3a9bf2a888f197ca34c7fbdb2157bd2e945a76cf1f2ff32258142eb77a1e0996",
-      "three_version": "0.180.0",
+      "generator_sha256": "69166f1086520f2cec2b119d9669035999793554a5033c606a7bfe88a61c1b4c",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/pdb",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_pdb.mjs > pdb.json"
       ],
       "notes": [
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/pdb/fixture.pdb": "8ee487230faf3f3b86c1cdb636dcd67e95cccecfb19cf7239defa5c65b5fad21",
-        "assets/pdb/pdb.json": "c97d65959bbcb175859325e88b5abe4a7cd92fa9ce8389d2850b43b2377f6021"
+        "assets/pdb/fixture.pdb": "4400207b9a318cda5f62fe7fea7d6f8b7b09fa33535871a19956a88809c47a86",
+        "assets/pdb/pdb.json": "394c661582b7772636445319907ac0288d9dc5b81f903a7490dff53ff34bf8f8"
       }
     },
     {
@@ -947,12 +948,12 @@
     {
       "family": "usd",
       "generator": "assets/usd/three_usd.mjs",
-      "generator_sha256": "be728911a2af43ec6fc8a76ca6a264de40f7533975e81a5daf66eaef0d208aea",
-      "three_version": "0.186.0",
+      "generator_sha256": "d7691d0f55a2b063868c60967ad445b3835ec87f46c104c0be2b0fe44f6209a9",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": ".",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.186.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "THREE=\"$PWD/node_modules/three\" node assets/usd/three_usd.mjs"
       ],
       "notes": [
@@ -965,10 +966,11 @@
         "assets/usd/geo.usdc": "a6c6101de5c1a007449d84f2b9faaaad32419c53bcfa6dfe07f9419ce126f746",
         "assets/usd/package.usdz": "29b14c6de35386fbfe023473c1f3a6e87c8ac33a51aa6ca847fb36d6927ed8b4",
         "assets/usd/roundtrip.usdz": "d6db5a9cca325f499e13f20bbb3b41c90eb9913571c184318b6658965a92787c",
+        "assets/usd/rules.usda": "c37603c344e99bfa9bd93274a994a39ef6c0590fcf3b31413db232b198dab314",
         "assets/usd/scene.usda": "147c25fc1cb13cc6d327a52a8190ccd71173e1885cf502f49c7bab6c3bdda4e8",
         "assets/usd/scene.usdc": "1916dcf9c6f5062fa0e8024b58fb8b2bccbe68773dc056d319a306631c1e14c2",
         "assets/usd/stage.usda": "a252126450dc3ddf82e338612da415f4e22e8c78fcba40186c3348edf3c2e706",
-        "assets/usd/usd.json": "80f6bca719221fce31d5c799f678f60039e55e05d04003ea3093ef46d5d32227",
+        "assets/usd/usd.json": "b359f50114240af5310baaef94d94112a73b21fe091c289700b5ef3a64932414",
         "assets/usd/values.usda": "4f21db9f56f77ae7017508a52a11a1ee7b3e3539689cd05872020e6d18e48b63",
         "assets/usd/values.usdc": "5da0c992da226ae1385dc795a5fdabda59e56c56035a2fa057149340d76d28fa",
         "assets/usd/values_0_3.usdc": "a44e6b269e13704ce50041a1f00797eb696741365b5cf783e47cf8492422ffa5",
@@ -1268,6 +1270,147 @@
         "assets/node_gather/default_null/node.json": "dcdbe6366dbb808a91148e11bbb64a9e6865b7835c074cf89f245aa319b24831",
         "assets/node_gather/default_null/object.json": "c02e34fd18d8f97f0486cc71316d9b3b56b3a42663962badd8c8c2c20d282e8a",
         "assets/node_gather/default_null/provenance.json": "ebd7b9e3740ce263d2992a90074aca387d5faf627d8b64e171c00cea1ee8a8e3"
+      }
+    },
+    {
+      "family": "vrml",
+      "generator": "assets/vrml/three_vrml.mjs",
+      "generator_sha256": "7132770fb66733580f816f2283e94eb3dc7488144d483b0b439bd91fd6640915",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/vrml",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_vrml.mjs"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/vrml/earcut.json": "47e77c117c1afdfebbeb8dd982f32f76fb22ea893a9eab2ada3c09f8bb316234",
+        "assets/vrml/edges.json": "e75a3e626ac28ec0eaae4f5f74105a03d68a3ee4165fe47769810f933e91a806",
+        "assets/vrml/edges.wrl": "c121113ea6b04fb08634ace9702d732d7d8dd56d2c3a43402c07e9f790b0fc34",
+        "assets/vrml/faces.json": "7278db1ba8ef8cec7eb53112deb0fec44fea930bf676cf0605a2332802d4d3e5",
+        "assets/vrml/faces.wrl": "b45614ffd55a39807e886464730d589075ec66395b2979abece381cf60aa4718",
+        "assets/vrml/lines.json": "403814e482f0795dcbc582935e6f1051fdc2c9e06449fbe653452b2ba0e91039",
+        "assets/vrml/lines.wrl": "38e833a33058e72172f18dd88858ae7521188577a28c43df509006550529edc9",
+        "assets/vrml/pixels.json": "7cc1c73f2f11533dba5ddb4120a2c8aa67a781b00395ebf084fb79e4309b6c2c",
+        "assets/vrml/pixels.wrl": "92153cbb9621adca05c2f5fa11c0845c68f5e82572b8cf145df15905829fb6ec",
+        "assets/vrml/r188.json": "8e3eab21ff2557b2ca0ee1e7a92c36b061537e30ebf0dc417d625199a4cb6620",
+        "assets/vrml/r188.wrl": "b9f7f2cee9a107f8e91f8370d3f240a7d6f9c29444e27c3ca864ff66dc328f08",
+        "assets/vrml/scene.json": "bb59b2a051a01c4d5bcbad00c24d8d967fe8f15626874362db5b27eb639d2e5f",
+        "assets/vrml/scene.wrl": "6b882c30329563046b2a3dd72780b7d5430be11221179769f1a33b6cccb39341",
+        "assets/vrml/solids.json": "95949cbaceeb78fcfe5c9bee9eed8185d8751edf4fc8e1153b2a609f37ef8002",
+        "assets/vrml/solids.wrl": "ddcf62045dfc10f036881220e761b6f1540dce78dbe7a900cdc4577a5b40e89b",
+        "assets/vrml/tex.png": "3a5917747bc40e588a2c9280e6a158590f4eac1d4c89b4381b613517013d0855"
+      }
+    },
+    {
+      "family": "amf",
+      "generator": "assets/amf/three_amf.mjs",
+      "generator_sha256": "707a0a29401f5ec57f338ced291740c0e4d82297765f3e6b0ef30a3faa1a6388",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/amf",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0 jsdom@26.1.0",
+        "node three_amf.mjs > fixture.json"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/amf/fixture.amf": "a6d65854309561ed0f271903693a39939530e33abce138363834e90ac07a034e",
+        "assets/amf/fixture.json": "86716661e6a552989eb43bc31bbcd6ea9d89684a2327e10c60f2d6523945b4b2",
+        "assets/amf/fixture.zip": "ce3bdd4887371e6566150e2ef83171228bbe749d8bfed86e4382ca2d6ad7c2b3"
+      }
+    },
+    {
+      "family": "3ds",
+      "generator": "assets/3ds/three_3ds.mjs",
+      "generator_sha256": "e8a7744c51664d9c724cef4b919b24704feac46ba50d92add0c2ae80046ef114",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/3ds",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_3ds.mjs"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/3ds/fixture.3ds": "25535af0a2d4b4c7b5516ab7e3d1bce933cdef1b08a98239d38deb6b10f6b351",
+        "assets/3ds/fixture.json": "7911d0d264b5bbfe879f032de35acc26427c32a2ffe69cf8a17723b317de505e"
+      }
+    },
+    {
+      "family": "lut",
+      "generator": "assets/lut/three_lut.mjs",
+      "generator_sha256": "fe3f14d49467c7cdb644c300445d16a1d745ca82e20d27bc87ca944a0dd1bdca",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/lut",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_lut.mjs"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/lut/column.png": "4fdf029ad9c7dded09429ac7d481974cb492e5536fdbabc18ad2591a2802ebc7",
+        "assets/lut/fixture.json": "9d950eedf66baf7a6aaf76adb649f8029c0b47226c2d8b6f4c29422d2a759ed3",
+        "assets/lut/row.png": "acc70ceb8dcc52c06164c61ade3139b500c956d57c53b22cad13cedb3ee2c61e",
+        "assets/lut/small.3dl": "0a9626827f4e9bb3931803ef24ee7ebe284f71d92f07963290df4d2ecde8d1f0",
+        "assets/lut/table.3dl": "33a4c927000645390a002984fb3a70048c5beb1da2a658967ae82ec2ab285a78",
+        "assets/lut/uneven.3dl": "ff5fabea17f0883c3645b0d6485e5eb35929132e34b50a003c9240235f253db8"
+      }
+    },
+    {
+      "family": "ies",
+      "generator": "assets/ies/three_ies.mjs",
+      "generator_sha256": "d18ec75ad024ead829fea82f0321ad681a9dd2629906cc2ffd9542993f224996",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/ies",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_ies.mjs"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/ies/backward.ies": "2b358a8ae2aa090c2bdcbee962fe1d1d663d0168c0c22b372dbb46742a33d115",
+        "assets/ies/fixture.json": "c28897cf3ea0c66125b39f293851b7a15f02780596f09c2cfd69073c62759029",
+        "assets/ies/fraction.ies": "00ce7fec72dcd60ccf0782f1bb8e279b3090b9f00b1530da3fc274450a594a59",
+        "assets/ies/full.ies": "629e4cfb5aa84e50140ed760111b1258aafa4f73012e55195d070e1702be4c56",
+        "assets/ies/quadrant.ies": "70789a2f2b0a0e0cc8ded8aa53b03d212678f411c67a0b177a896c939079ca91",
+        "assets/ies/round.ies": "c14627e286a24374cfea25af20595a7b9b481b13ec309452d96932e20ae98c25",
+        "assets/ies/wide.ies": "06a7cbe9405cb1cac9d0fc99c653bc83079e9ea410a8c85b4b497725842fa0b1"
+      }
+    },
+    {
+      "family": "svg",
+      "generator": "assets/svg/three_svg.mjs",
+      "generator_sha256": "8c3f19d1c29f4f1a3c86f7f1430f48e3a9b5c39b8e9374ade2079d385900f46e",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/svg",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0 jsdom@26.1.0",
+        "node three_svg.mjs"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/svg/elements.json": "54a3273c50a2cff257fc7239113abfed78b1e56d6fcc9efd67d8b02247fbaeea",
+        "assets/svg/elements.svg": "87ad135a24652ed0f7b8b3f0a8d9d27822d2aeff59e7706fb83008764f073ca5",
+        "assets/svg/fixture.json": "4fd7326bd460096eceeaf2c35ee1e0d6fd23d0281ec61b6721f3a2d01a86c8c5",
+        "assets/svg/fixture.svg": "b29ceacada01ea2563f5f91521b15feb9b57dfde1e28cc77da126281c991a681",
+        "assets/svg/strokes.json": "4e034a86f9900779f957ad18e894ae74b7f0969604af4540a100afb23adb9f59"
       }
     }
   ]

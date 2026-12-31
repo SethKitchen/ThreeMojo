@@ -1,6 +1,8 @@
-// Reads each LDraw model here with three.js 0.180's LDrawLoader, parts from
+// Reads each LDraw model here with three.js 0.188's LDrawLoader, parts from
 // `library/`, and writes the groups, objects and materials it makes into
 // ldraw.json. Node has no fetch for files, so a stub reads them from disk.
+// three.js drops `doubleSided` when it copies a parsed file, so the back of
+// every double-sided face is left as zeros. `keepSides` puts it back.
 // Run it where `three` is installed.
 import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { FileLoader } from 'three';
@@ -66,11 +68,26 @@ function node( o ) {
 
 }
 
+function keepSides( loader ) {
+
+	const cache = loader.partsCache.parseCache;
+	const clone = cache.cloneResult.bind( cache );
+	cache.cloneResult = ( original ) => {
+
+		const result = clone( original );
+		result.faces.forEach( ( face, i ) => face.doubleSided = original.faces[ i ].doubleSided );
+		return result;
+
+	};
+
+}
+
 async function read( name, setup, useLoad = true ) {
 
 	const loader = new LDrawLoader();
 	loader.setConditionalLineMaterial( LDrawConditionalLineMaterial );
 	loader.setPartsLibraryPath( 'library/' );
+	keepSides( loader );
 	if ( setup ) setup( loader );
 	try {
 

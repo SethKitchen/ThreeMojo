@@ -370,7 +370,9 @@ The defaults are three.js's own: a roughness of one and a metalness of zero, a c
 
 ### What the shader does
 
-The arithmetic is three.js r188's. The diffuse term is Lambert's, on the color times one minus the metalness. The lobe is three.js's `BRDF_GGX`: Schlick's Fresnel, Smith's correlated visibility and the GGX distribution. `ggx(toward_light, toward_eye, normal, f0, f90, roughness)` is that arithmetic, in `lights/lighting.mojo`. Both rasterizers call it. Light that bounces twice between the facets is added back: each highlight is multiplied by `PhysicalSurface.compensation`, three.js's `multiScatteringCompensation`. `Lighting.physical_at` sums it over the lights that have a direction, and `Lighting.indirect_at` gathers the ambient and hemisphere light for the diffuse term.
+The arithmetic is three.js r188's. The diffuse term is Lambert's, on the color times one minus the metalness. The lobe is three.js's `BRDF_GGX`: Schlick's Fresnel, Smith's correlated visibility and the GGX distribution. `ggx(toward_light, toward_eye, normal, f0, f90, roughness)` is that arithmetic, in `lights/lighting.mojo`. Both rasterizers call it.
+
+Light that bounces twice between the facets is added back: each highlight is multiplied by `PhysicalSurface.compensation`, three.js's `multiScatteringCompensation`. `Lighting.physical_at` sums it over the lights that have a direction, and `Lighting.indirect_at` gathers the ambient and hemisphere light for the diffuse term.
 
 What the surface reflects head on is `Material.base_reflectance()`. A `STANDARD` surface reflects four percent, three.js's `vec3(0.04)`. A `PHYSICAL` surface reflects `((ior - 1) / (ior + 1))^2`, tinted by its specular color and scaled by its specular intensity. A metal reflects its own color instead, and the metalness mixes between the two, as `lights_physical_fragment` mixes them.
 

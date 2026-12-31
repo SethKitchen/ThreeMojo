@@ -5,8 +5,8 @@
 
 """Tests for `loaders.svg`, `loaders.svg_path` and `loaders.svg_shapes`.
 
-`assets/svg/fixture.json` is what three.js 0.180's `SVGLoader` gives for
-`assets/svg/fixture.svg` in node: each path's color, style, curves and
+`assets/svg/fixture.json` is what three.js 0.188's `SVGLoader` gives for
+`assets/svg/fixture.svg` in node, by `assets/svg/three_svg.mjs`: each path's color, style, curves and
 points, its `createShapes` and its `pointsToStroke`. The first test
 compares all of it. The others reach every branch and every refusal.
 """
@@ -63,23 +63,12 @@ from loaders.svg_shapes import (
     SvgStrokeStyle,
     create_shapes,
     create_shapes_with_rule,
-    LOCATION_BEHIND,
-    LOCATION_BETWEEN,
-    LOCATION_BEYOND,
-    LOCATION_DESTINATION,
-    LOCATION_LEFT,
-    LOCATION_ORIGIN,
-    LOCATION_RIGHT,
-    PointLocation,
-    classify_point,
-    find_edge_intersection,
     points_to_stroke,
     remove_duplicated_points,
     shape_area,
     svg_fill_rule,
     svg_line_cap,
     svg_line_join,
-    to_precision_10,
 )
 from math.curve import CUBIC, ELLIPSE, LINE, QUADRATIC, SPLINE, CurveKind
 from std.math import inf, isnan, nan, pi
@@ -148,6 +137,8 @@ def check_path(
     near(Float64(got.color.b), doc.number(doc.at(color, 2)), 1e-6)
     var style = doc.get(want, "style")
     ref s = got.style
+    assert_equal(s.color, doc.string(doc.get(style, "color")))
+    assert_equal(s.display, text_or_null(doc, doc.get(style, "display")))
     assert_equal(s.fill, text_or_null(doc, doc.get(style, "fill")))
     near(s.fill_opacity, doc.number(doc.get(style, "fillOpacity")))
     assert_equal(s.fill_rule, text_or_null(doc, doc.get(style, "fillRule")))
@@ -218,12 +209,10 @@ def check_path(
         check_numbers(doc, doc.get(ws, "uv"), stroke.uvs, 1e-5)
 
 
-def test_the_fixture_matches_three_js() raises:
-    # The strokes of paths 2 and 3 are left out of the JSON. Their curves
-    # meet in line, where a join's miter is a quotient of two roundings,
-    # and Mojo fuses a multiply and an add that JavaScript rounds twice.
-    var data = read_svg("assets/svg/fixture.svg")
-    var doc = parse_json(Path("assets/svg/fixture.json").read_text())
+def check_file(name: String) raises:
+    """Compare a file's paths with three.js's."""
+    var data = read_svg("assets/svg/" + name + ".svg")
+    var doc = parse_json(Path("assets/svg/" + name + ".json").read_text())
     var paths = doc.get(doc.root(), "paths")
     assert_equal(len(data.paths), doc.length(paths))
     for i in range(len(data.paths)):
@@ -233,6 +222,20 @@ def test_the_fixture_matches_three_js() raises:
             data.paths[i],
             data.document.name(data.paths[i].node),
         )
+
+
+def test_the_elements_match_three_js() raises:
+    # Sizes of zero, corner radii, `currentColor`, `display`, `symbol` and
+    # its kin, a late `style`, a draw after a close, spaces round commas
+    # and strokes of no length.
+    check_file("elements")
+
+
+def test_the_fixture_matches_three_js() raises:
+    # The strokes of paths 2 and 3 are left out of the JSON. Their curves
+    # meet in line, where a join's miter is a quotient of two roundings,
+    # and Mojo fuses a multiply and an add that JavaScript rounds twice.
+    check_file("fixture")
 
 
 def test_strokes_match_three_js() raises:
@@ -382,7 +385,10 @@ def check_pairs(text: String, want: List[String]) raises:
 def test_point_pairs() raises:
     check_pairs("1,2 3,4", ["1", "2", "3", "4"])
     check_pairs("1-2,3", ["-2", "3"])
-    check_pairs("1, 2", [])
+    check_pairs("1, 2", ["1", "2"])
+    check_pairs("1 ,2  3 , 4", ["1", "2", "3", "4"])
+    check_pairs("1 , ,2", [])
+    check_pairs("1 , ", [])
     check_pairs("1 2 3", ["1", "2"])
     check_pairs("-1.5e2,+.5e-1x", ["-1.5e2", "+.5e-1"])
     check_pairs("1.,2", [])
@@ -424,10 +430,12 @@ def test_path_commands() raises:
         + " v1 1 z c1 2 3 4 5 6 1 2 3 4 5 6 z s1 2 3 4 1 2 3 4 z"
         + " q1 2 3 4 1 2 3 4 z t1 2 3 4 z a5 5 0 0 1 3 3 5 5 0 0 1 3 3 z"
     )
-    assert_equal(len(path.sub_paths), 2)
+    # Each close that a draw follows starts an outline of its own.
+    assert_equal(len(path.sub_paths), 18)
     var points = path.sub_paths[0].get_points()
     near(points[0][0], 1)
-    assert_true(len(points) > 50)
+    assert_equal(len(points), 3)
+    near(path.sub_paths[16].curves[0].points[0][0], 2)
     # An arc to where the pen is, or by nothing, draws nothing.
     var still = parse_path_data("M1 1 A1 1 0 0 0 1 1 a1 1 0 0 0 0 0")
     assert_equal(len(still.sub_paths[0].curves), 0)
@@ -530,6 +538,12 @@ def test_elements_and_refusals() raises:
             '<svg xmlns:x="http://www.w3.org/1999/xlink"><g id="g">'
             + '<use x:href="#g"/></g></svg>'
         )
+    # A `use` with an empty `xlink:href` reads its plain `href`.
+    var plain = parse_svg(
+        '<svg xmlns:x="http://www.w3.org/1999/xlink"><line id="l"/>'
+        + '<use x:href="" href="#l"/></svg>'
+    )
+    assert_equal(len(plain.paths), 2)
     with assert_raises(contains="no parenthesis"):
         _ = parse_svg("<svg><g transform='scale'/></svg>")
     with assert_raises(contains="no parenthesis"):
@@ -811,12 +825,15 @@ def test_create_shapes() raises:
     var dot = SvgSubPath()
     dot.move_to(1, 1)
     path.sub_paths.append(dot^)
-    # three.js 0.180 gives three shapes by either rule, the first with one
-    # hole.
+    # The third square winds to minus one, so `nonzero` fills it again, as
+    # `evenodd` does. three.js 0.188 gives three shapes by either rule, the
+    # first with one hole, in the order of their sizes.
     var nonzero = create_shapes_with_rule(path, SVG_NONZERO)
     assert_equal(len(nonzero), 3)
     assert_equal(len(nonzero[0].holes), 1)
     assert_equal(len(nonzero[1].holes), 0)
+    near(nonzero[1].outline.get_points()[0][0], 20)
+    near(nonzero[2].outline.get_points()[0][0], 3)
     var evenodd = create_shapes_with_rule(path, SVG_EVENODD)
     assert_equal(len(evenodd), 3)
     assert_equal(len(evenodd[0].holes), 1)
@@ -831,18 +848,20 @@ def test_create_shapes() raises:
     assert_equal(shape.hole_count(), 1)
     assert_equal(nonzero[1].to_shape().hole_count(), 0)
     near(shape_area(List[SvgVector]()), 0)
-    # An outline with a coordinate that is not a number: the scan line
-    # never crosses it, and three.js throws a `TypeError`.
+    # An outline that comes back on itself has no area. One with a
+    # coordinate that is not a number has no interior point, and three.js
+    # makes a shape of it.
     var flat = SvgShapePath()
-    var line = SvgSubPath()
-    line.move_to(0, 0)
-    line.line_to(nan[DType.float64](), 0)
-    flat.sub_paths.append(line^)
-    with assert_raises(contains="does not cross"):
-        _ = create_shapes(flat)
+    flat.sub_paths.append(SvgSubPath())
+    flat.sub_paths[0].move_to(0.1, 0.3)
+    flat.sub_paths[0].line_to(0.7, 0.9)
+    flat.sub_paths[0].line_to(0.1, 0.3)
+    assert_equal(len(create_shapes(flat)), 0)
+    flat.sub_paths[0].line_to(nan[DType.float64](), 0)
+    assert_equal(len(create_shapes(flat)), 1)
     assert_equal(len(create_shapes(SvgShapePath())), 0)
-    # A U: the scan line through the square in its notch crosses the U
-    # twice before it, so the square is not a hole.
+    # A U, whose middle is outside it, with a square in its notch: two
+    # shapes. The U inside a frame is a hole, by the point inside one leg.
     var u = SvgShapePath()
     var outline = SvgSubPath()
     outline.move_to(0, 0)
@@ -857,105 +876,28 @@ def test_create_shapes() raises:
     u.sub_paths.append(outline^)
     u.sub_paths.append(square(12, 20, 6, False))
     assert_equal(len(create_shapes(u)), 2)
-    # Two squares that run the same way: nonzero fills both as one.
+    u.sub_paths[1] = square(-5, -5, 50, True)
+    var framed = create_shapes(u)
+    assert_equal(len(framed), 1)
+    assert_equal(len(framed[0].holes), 1)
+    # Two squares that run the same way: nonzero fills both as one, and
+    # evenodd cuts a hole. A third the other way takes the sum from two to
+    # one and is left out too. A fourth takes it to zero, a hole.
     var same = SvgShapePath()
     same.sub_paths.append(square(0, 0, 10, False))
     same.sub_paths.append(square(2, 2, 6, False))
-    assert_equal(len(create_shapes(same)), 2)
+    assert_equal(len(create_shapes(same)), 1)
+    assert_equal(len(create_shapes(same)[0].holes), 0)
+    var cut = create_shapes_with_rule(same, SVG_EVENODD)
+    assert_equal(len(cut), 1)
+    assert_equal(len(cut[0].holes), 1)
+    same.sub_paths.append(square(3, 3, 3, True))
+    same.sub_paths.append(square(3.5, 3.5, 2, True))
+    var twice = create_shapes(same)
+    assert_equal(len(twice), 1)
+    assert_equal(len(twice[0].holes), 1)
+    near(twice[0].holes[0].get_points()[0][0], 3.5)
     near(shape_area([SvgVector(0, 0), SvgVector(1, 0), SvgVector(0, 1)]), 0.5)
-
-
-def check_hit(
-    got: Optional[SIMD[DType.float64, 4]], x: Float64, y: Float64, t: Float64
-) raises:
-    """Assert an intersection."""
-    assert_true(Bool(got))
-    var hit = got.value()
-    near(hit[0], x)
-    near(hit[1], y)
-    near(hit[2], t)
-
-
-def test_edge_intersections() raises:
-    var a0 = SvgVector(0, 0)
-    var a1 = SvgVector(10, 0)
-    # Parallel apart, crossing, and ending on the first edge.
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(0, 1), SvgVector(5, 1)))
-    )
-    check_hit(
-        find_edge_intersection(a0, a1, SvgVector(5, -1), SvgVector(5, 1)),
-        5,
-        0,
-        0.5,
-    )
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(0, 0), SvgVector(0, 3)))
-    )
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(10, 0), SvgVector(10, 3)))
-    )
-    # In line: from the origin, in between, and past the end.
-    check_hit(
-        find_edge_intersection(a0, a1, SvgVector(0, 0), SvgVector(-5, 0)),
-        0,
-        0,
-        0,
-    )
-    check_hit(
-        find_edge_intersection(a0, a1, SvgVector(-2, 0), SvgVector(4, 0)),
-        4,
-        0,
-        0.4,
-    )
-    check_hit(
-        find_edge_intersection(
-            SvgVector(0, 0), SvgVector(0, 10), SvgVector(0, 5), SvgVector(0, 20)
-        ),
-        0,
-        5,
-        0.5,
-    )
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(12, 0), SvgVector(20, 0)))
-    )
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(10, 0), SvgVector(20, 0)))
-    )
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(-1, 0), SvgVector(-9, 0)))
-    )
-    near(to_precision_10(0), 0)
-    assert_true(to_precision_10(inf[DType.float64]()) > 1e308)
-    assert_true(isnan(to_precision_10(nan[DType.float64]())))
-    near(to_precision_10(1234567890.4), 1234567890)
-    near(to_precision_10(123456789012.6), 123456789000)
-    # Where three.js next returns an end on the first edge's start, `t1`
-    # is zero and the edges are refused.
-    assert_false(
-        Bool(find_edge_intersection(a0, a1, SvgVector(5, 5), SvgVector(0, 0)))
-    )
-    var o = SvgVector(0, 0)
-    var e = SvgVector(10, 0)
-    assert_true(classify_point(o, o, e)[0] == LOCATION_ORIGIN)
-    assert_true(classify_point(e, o, e)[0] == LOCATION_DESTINATION)
-    assert_true(classify_point(SvgVector(5, -1), o, e)[0] == LOCATION_LEFT)
-    assert_true(classify_point(SvgVector(5, 1), o, e)[0] == LOCATION_RIGHT)
-    assert_true(classify_point(SvgVector(-5, 0), o, e)[0] == LOCATION_BEHIND)
-    assert_true(
-        classify_point(SvgVector(0, -5), o, SvgVector(0, 10))[0]
-        == LOCATION_BEHIND
-    )
-    assert_true(classify_point(SvgVector(15, 0), o, e)[0] == LOCATION_BEYOND)
-    var between = classify_point(SvgVector(0, 4), o, SvgVector(0, 10))
-    assert_true(between[0] == LOCATION_BETWEEN)
-    near(between[1], 0.4)
-    assert_true(LOCATION_BEYOND.is_valid())
-    assert_false(PointLocation(7).is_valid())
-    assert_false(PointLocation(-1).is_valid())
-    near(to_precision_10(-1.23456789012345), -1.23456789)
-    near(to_precision_10(9.9999999999), 10)
-    near(to_precision_10(1.00000000004e-5), 1e-5)
 
 
 def test_stroke_edges() raises:

@@ -417,6 +417,9 @@ struct NodeProgram(Copyable, Movable):
     var attribute_names: List[String]
     var attribute_offsets: List[Int]
     var attribute_widths: List[Int]
+    # What each float of the custom attributes is for a geometry that does
+    # not have its attribute, at the attributes' offsets.
+    var attribute_defaults: SIMD[DType.float32, 8]
     # Whether a node reads the opaque scene behind the surface, so the
     # renderer draws that scene first; see `NodeGraph.viewport_texture`.
     var reads_scene: Bool
@@ -443,6 +446,7 @@ struct NodeProgram(Copyable, Movable):
         self.attribute_names = List[String]()
         self.attribute_offsets = List[Int]()
         self.attribute_widths = List[Int]()
+        self.attribute_defaults = SIMD[DType.float32, 8](0)
         self.reads_scene = False
 
     def list_maps(mut self):

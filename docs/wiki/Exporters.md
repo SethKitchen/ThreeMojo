@@ -442,7 +442,7 @@ The text is the text that three.js writes for a scene whose numbers are short de
 
 Set a normal map's color space to `LINEAR`. Its texture is then `raw`, which is what OpenUSD asks of a normal map.
 
-`read_usd` reads the archive back with the same normal scale. three.js 0.186 reads it back with twice the normal scale. See [USD](More-model-files#usd).
+`read_usd` reads the archive back with the same normal scale. See [USD](More-model-files#usd).
 
 ## Draco
 

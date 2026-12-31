@@ -719,8 +719,8 @@ def _customs(
 ) raises -> List[SIMD[DType.float32, 8]]:
     """Return every vertex's custom attributes, as the material's node
     program lays them out: each attribute the geometry has, its missing
-    components from zeros and one, and one the geometry lacks all zeros and
-    one, as WebGL fills an attribute.
+    components from zeros and one, as WebGL fills an attribute, and one the
+    geometry lacks from the program's defaults.
 
     Args:
         assets: Where the program is.
@@ -745,13 +745,16 @@ def _customs(
         var first = program.attribute_offsets[index]
         var width = program.attribute_widths[index]
         var size = 0
-        if geometry.has_attribute(name):
+        var missing = not geometry.has_attribute(name)
+        if not missing:
             size = geometry.attribute_view(name).item_size
         # A drawn geometry has vertices.
         for vertex in range(count):  # pragma: no branch
             for lane in range(width):  # pragma: no branch
                 var value = Float32(1) if lane == 3 else Float32(0)
-                if lane < size:
+                if missing:
+                    value = program.attribute_defaults[first + lane]
+                elif lane < size:
                     value = geometry.attribute_view(name).component(
                         vertex, lane
                     )

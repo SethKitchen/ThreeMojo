@@ -5,7 +5,7 @@
 
 """Tests for `loaders.usdc_parser`: LZ4 blocks, OpenUSD's integer coding,
 halves, and crates built here, one value type and one quirk of three.js
-r186's `USDCParser` at a time. `tests/test_usd.mojo` compares whole files
+r188's `USDCParser` at a time. `tests/test_usd.mojo` compares whole files
 with three.js."""
 
 from core.binary import append_little_endian, store_little_endian
@@ -797,9 +797,9 @@ def test_inlined_values() raises:
     var m4 = _numbers(layer, get(layer, "m4"))
     _same(m4, [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1])
     assert_equal(layer.number(get(layer, "specifier")), 2)
-    # A half and a double3 inlined read as the payload, as in three.js.
+    # A half inlined reads as the payload, as in three.js.
     assert_equal(layer.number(get(layer, "half")), 0x3C00)
-    assert_equal(layer.number(get(layer, "double3")), 0x030201)
+    _same(_numbers(layer, get(layer, "double3")), [1, 2, 3])
 
 
 def _array(

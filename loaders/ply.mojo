@@ -36,14 +36,14 @@ What is read is what three.js's loader reads:
   the geometry's index. A convex face of more than three corners is cut
   into a fan from its first corner. A face that is not convex is cut by
   earcut, as `loaders.obj` cuts an OBJ face, and a face with no area is
-  refused. three.js cuts a quad on its other diagonal, and leaves out a
+  refused. three.js cuts each quad on the same diagonal, and leaves out a
   face of five or more.
 - A face's own `texcoord` list and its `red`, `green` and `blue`, or
   their other names: three.js's `faceVertexUvs` and `faceVertexColors`.
   The geometry then loses its index, as three.js's `toNonIndexed` makes
   it, and they replace `uv` and `color` at every corner of the face. A
   color is decoded from sRGB, as a vertex's is. A `texcoord` holds two
-  numbers for each corner. three.js reads one only for a triangle.
+  numbers for each corner.
 - Every other element and property is read past and dropped.
 
 A file without a `face` element is a point cloud: its geometry has no

@@ -198,6 +198,19 @@ def test_the_last_color_in_the_header_wins() raises:
     )
 
 
+def test_a_header_color_can_end_the_header() raises:
+    # r188 looks at offset 70 too, where the ten bytes end the header.
+    var bytes = one_face(" " * 70 + "COLOR=", packed=0x8000)
+    bytes[76] = 255
+    bytes[79] = 51
+    var model = parse_stl(bytes)
+    assert_almost_equal(model.alpha, Float32(0.2), atol=TOLERANCE)
+    assert_almost_equal(
+        model.geometry.attribute_view(String(COLOR)).component(0, 0),
+        Float32(1),
+    )
+
+
 def test_a_file_of_the_exact_binary_length_is_binary_even_if_it_says_solid() raises:
     # Many writers start a binary header with `solid`.
     var bytes = one_face("solid but binary")
