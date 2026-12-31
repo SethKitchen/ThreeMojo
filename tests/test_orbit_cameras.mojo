@@ -169,6 +169,45 @@ def test_a_perspective_zoom_to_the_cursor_moves_toward_it() raises:
     assert_false(controls.update(camera, _frame()))
 
 
+def test_a_dolly_drag_keeps_its_aim_between_updates() raises:
+    """three.js r187 aims each move of the drag at where it started."""
+    var camera = _perspective()
+    var controls = OrbitControls()
+    controls.zoom_to_cursor = True
+    controls.handle(
+        InputEvent(POINTER_DOWN, button=MIDDLE, x=90, y=49), camera, SIZE
+    )
+    controls.handle(
+        InputEvent(POINTER_MOVE, button=MIDDLE, x=90, y=40), camera, SIZE
+    )
+    _ = controls.update(camera, _frame())
+    var first = camera.position.x
+    assert_true(first > 0)
+    controls.handle(
+        InputEvent(POINTER_MOVE, button=MIDDLE, x=90, y=30), camera, SIZE
+    )
+    _ = controls.update(camera, _frame())
+    assert_true(camera.position.x > first)
+
+
+def test_a_reset_drops_what_damping_has_left() raises:
+    """three.js r188: the camera stays where the reset puts it."""
+    var camera = _perspective()
+    var controls = OrbitControls()
+    controls.enable_damping = True
+    controls.save_state(camera)
+    controls.rotate_left(Angle(1.0, RADIAN))
+    controls.rotate_up(Angle(0.5, RADIAN))
+    controls.pan(10, 5, camera, SIZE)
+    _ = controls.update(camera, _frame())
+    controls.reset(camera)
+    var before = camera.position
+    _ = controls.update(camera, _frame())
+    assert_almost_equal(camera.position.x, before.x, atol=TOLERANCE)
+    assert_almost_equal(camera.position.y, before.y, atol=TOLERANCE)
+    assert_almost_equal(camera.position.z, before.z, atol=TOLERANCE)
+
+
 def test_the_poles_follow_the_cameras_up() raises:
     # A camera with +z up, looking along -y: a drag up turns it over the
     # target toward +z.
