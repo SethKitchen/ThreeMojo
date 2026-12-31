@@ -5197,8 +5197,8 @@ def sum_red(image: Framebuffer) raises -> Int:
 def test_a_standard_sheet_scatters_and_a_metal_one_reflects() raises:
     # Under one lamp straight on, a white chalk sheet is lit nearly white,
     # and its lobe sends off to the side the rest of what it reflects; a red
-    # metal sheet scatters nothing and shows a quarter of red from its
-    # lobe; and a physical sheet at its defaults is the standard one.
+    # metal sheet scatters nothing and shows the red of its lobe, with
+    # the bounces between its facets; and a physical sheet at its defaults is the standard one.
     var renderer = Renderer(WIDTH, HEIGHT)
     renderer.set_background(Color(0, 0, 0))
     var assets = Assets()
@@ -5217,8 +5217,9 @@ def test_a_standard_sheet_scatters_and_a_metal_one_reflects() raises:
         renderer, scene, assets, sheet_of(assets, metal), camera_at(0, 0, 4)
     )
     var spot = red.get_pixel(WIDTH // 2, HEIGHT // 2)
-    assert_true(spot.r > 100, "the metal's lobe did not show")
-    assert_true(spot.r < 200, "the metal scattered like chalk")
+    # r188's lobe is a quarter, over the 0.3453 that one bounce of a rough
+    # white metal sends back: 0.724, which sRGB writes as 221.
+    assert_true(abs(Int(spot.r) - 221) <= 2, "the metal's lobe is wrong")
     assert_equal(spot.g, UInt8(0))
     var same = rendered(
         renderer, scene, assets, sheet_of(assets, physical), camera_at(0, 0, 4)
@@ -5899,6 +5900,7 @@ def test_a_shadow_camera_can_have_layers_of_its_own() raises:
     for index in range(len(scene.meshes)):
         var worn = scene.meshes[index].node
         scene.node(worn).layers = own
+    scene.update()
     var none = renderer.shadow_maps(scene, assets, Layers())
     scene.lights[0].shadow.layers = own
     var some = renderer.shadow_maps(scene, assets, Layers())
