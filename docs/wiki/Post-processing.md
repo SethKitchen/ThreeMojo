@@ -27,7 +27,7 @@ To run the passes on the GPU, give the composer to a `GpuComposer`. Most passes 
 | `blur_pass(spread=1)` | `HorizontalBlurShader` then `VerticalBlurShader` | Nine taps across, then nine down, `spread` pixels apart. |
 | `bloom_pass(strength=1, radius=0, threshold=0)` | `UnrealBloomPass` | The light above `threshold`, at half size, blurred at five sizes, weighted by `radius`, scaled by `strength` and added back times its own alpha. |
 | `film_pass(intensity=0.5, grayscale=False)` | `FilmPass` | Grain from a hash of the pixel and the time, and gray if asked. |
-| `dot_screen_pass(center, angle, scale=1)` | `DotScreenPass` | A halftone of dots over a 256-texel grid. |
+| `dot_screen_pass(center, angle, scale=1)` | `DotScreenPass` | A halftone of dots over a 256-texel grid, from the frame's sRGB brightness. |
 | `sepia_pass(amount=1)` | `SepiaShader` | An old photograph's tint. |
 | `vignette_pass(offset=1, darkness=1)` | `VignetteShader` | Darkened corners. |
 | `luminosity_pass()` | `LuminosityShader` | Gray by luminance. |
@@ -55,6 +55,7 @@ To run the passes on the GPU, give the composer to a `GpuComposer`. Most passes 
 | `lut_pass(lut, intensity=1)` | `LUTPass` | Grade the frame through a color lookup table. |
 | `render_pixelated_pass(pixel_size=6, normal_edge_strength=0.3, depth_edge_strength=0.4)` | `RenderPixelatedPass` | Draw the scene small and show it in blocks, with its edges drawn. |
 | `gtao_pass(radius=0.25 m, blend_intensity=1)` | `GTAOPass` | Darken the frame by ground-truth ambient occlusion. |
+| `gtao_node_pass(radius=0.25 m, thickness=1 m, samples=16, resolution_scale=1)` | `GTAONode` | Darken the frame by three.js r188's ambient occlusion. |
 | `render_transition_pass(first, second, texture=NO_TEXTURE, mix_ratio=0)` | `RenderTransitionPass` | Draw two sets of layers and mix them, evenly or by a texture. |
 | `cube_texture_pass(cube, opacity=1)` | `CubeTexturePass` | Draw a cube texture as the camera sees it. |
 | `save_pass()` | `SavePass` | Keep a copy of the frame. |
@@ -71,6 +72,16 @@ The pixelated, GTAO, transition, shader, shader effect and god-rays passes read 
 Change a setting after the pass is added, as three.js changes a uniform. A pass that is not enabled is skipped.
 
 The defaults are three.js's. The dot screen's angle is an `Angle`. A bare number does not compile. `tests/compile_fail/` proves it.
+
+### Passes that three.js r188 removed
+
+three.js r188 removed `SSRPass`, `GTAOPass`, `SAOPass`, `SSAOPass`, `TAARenderPass` and `SavePass`. It also removed the exposure, gamma correction, Frei-Chen, normal map and depth of field mip map shaders. This port keeps them. They work as they did in r187. For new work, use the node that took the place of each pass:
+
+| Removed pass | Use |
+|---|---|
+| `ssr_pass` | [`ssr_node_pass`](#ssr-node) |
+| `gtao_pass`, `sao_pass` and `ssao_pass` | [`gtao_node_pass`](#gtao-node) |
+| `taa_render_pass` | [`traa_pass`](#traa) |
 
 ### Render pass options
 
@@ -153,7 +164,7 @@ A pixel of an SSAA frame is data only if it is data in every sample. Its depth i
 
 ### TRAA
 
-`traa_pass` is three.js r186's `TRAANode`, with the scene pass that it reads. Each frame, the pass moves the camera by the next of 32 Halton offsets, less a half pixel. It draws the scene with a [velocity attachment](Render-target-and-framebuffer#velocity). The velocity is measured with the projection before the move, through `Renderer.set_velocity_projection`, so the move is not motion.
+`traa_pass` is three.js r188's `TRAANode`, with the scene pass that it reads. Each frame, the pass moves the camera by the next of 32 Halton offsets, less a half pixel. It draws the scene with a [velocity attachment](Render-target-and-framebuffer#velocity). The velocity is measured with the projection before the move, through `Renderer.set_velocity_projection`, so the move is not motion.
 
 Then each pixel mixes the frame into the history, the pass's last result, as `traa_pixel` does:
 
@@ -502,6 +513,24 @@ var image = composer.render(renderer, scene, assets, camera)
 
 The noise grid's side is the greatest integer square that fits in the list. A length of no texels is refused.
 
+### GTAO node
+
+`gtao_node_pass` is three.js r188's `GTAONode`, in `postprocessing/gtao_node.mojo`. Put it after a `render_pass`. The composer draws its frame with a normal attachment while the pass is on.
+
+`gtao_node_occlusion` differs from `GTAOShader` in five ways:
+
+- The steps along each slice crowd toward the surface. A jitter moves them from pixel to pixel.
+- A sample counts less when it is far from the surface. Beyond `radius` it counts nothing.
+- A sample counts only when it is within `thickness` of the surface in depth.
+- The visible arc is the closed form of Activision's GTAO paper.
+- The shaded point moves toward the camera by 0.0005 of its distance. So a flat surface does not hide itself.
+
+`resolution_scale` computes the occlusion at a share of the frame's size. Each pixel then takes the nearest of the four depths around it, and the normal of the same texel. `use_temporal_filtering` turns the slices each frame, for a pass that mixes frames, such as TRAA.
+
+three.js's example gives the occlusion to the materials, which darken the indirect light alone. The composer has one light a pixel, so the pass scales it all.
+
+The expected values of the tests come from `assets/gtao_node/reference.py`, a Python transcription of the node.
+
 ### Transition
 
 `render_transition_pass(first, second, texture, mix_ratio)` is three.js's `RenderTransitionPass`. Put it where a `render_pass` goes. It draws the objects on the `first` layers and then on the `second` layers, through the composer's camera. `transition_pixel` mixes the two views. A `mix_ratio` of one shows the first view, and zero shows the second.
@@ -585,6 +614,8 @@ composer.add_pass(god_rays_pass(Vector3(0, 1000, -1000)))
 
 `effect_pixel` is one pixel of any of the eighteen, line for line with its fragment shader. A color transform reads the straight color of the pixel and premultiplies the result. Some effects read their neighbors, bilinear and clamped at the edges. They are the shift, the edge filters, the kaleidoscope, the mirror, the tilt shifts, the triangle blur, the normal map and the focus.
 
+`brightness_contrast_pass` holds its divisor at 0.01 or more, and its result at zero or more. So a contrast of one does not divide by zero. `bleach_bypass_pass` keeps the light above one out of the overlay, and adds it back after it. Both are three.js r188's.
+
 ### God rays
 
 `god_rays_pass(sun, intensity, fake_sun)` runs three.js's god-rays example after the scene. The fields of `GodRaysSettings` are the example's values, with its defaults.
@@ -617,7 +648,7 @@ composer.add_pass(god_rays_pass(Vector3(0, 1000, -1000)))
 | `lensflare_pass(threshold=0.5, ghost_samples=4)` | `lensflare` | Add ghosts of the bright light, mirrored through the center. |
 | `dof_pass(focus_distance=1 m, focal_length=1 m, bokeh_scale=1)` | `dof` | Blur the near field and the far field apart, with a bokeh. |
 | `denoise_pass(luma_phi=5, depth_phi=5, normal_phi=5, radius=5)` | `denoise` | Average each pixel with the taps around it that are like it. |
-| `ssr_node_pass(max_distance=1 m, thickness=0.1 m, intensity=1, quality=0.5, stochastic=False, denoise=False)` | `ssr` | Add what each metallic surface reflects. A stochastic pass reflects rough surfaces too. See [SSR node](#ssr-node). |
+| `ssr_node_pass(max_distance=1 m, thickness=0.1 m, intensity=1, quality=0.5, stochastic=False, denoise=False, multi_bounce=False)` | `ssr` | Add what each metallic surface reflects. A stochastic pass reflects rough surfaces too. See [SSR node](#ssr-node). |
 | `motion_blur_pass(amount=1, samples=16)` | `motionBlur` | Blur each pixel along its velocity. |
 
 Each pass keeps its settings in `display`, a `DisplaySettings`, with three.js's names.
@@ -637,7 +668,7 @@ A box blur above 2047 taps from the center is refused.
 
 The near field's circle is blurred by `gaussianBlur(coc, 1, 2)` and halved in size. Then each field blurs the frame at half size with 64 taps on a golden-angle spiral, spread by its circle. It spreads the brightest of 16 more taps of that. The composite mixes the far blur over the frame and the near blur over that, each by twice its circle, at most one.
 
-`denoise_pass` is three.js r186's `DenoiseNode` over the frame. The composer draws its frame with a normal attachment while the pass is on. Each pixel that holds a surface averages 16 taps on a disk, which a noise texture turns. Each tap weighs by how like the pixel it is in luminance, in depth along the normal, and in normal. The noise is a 64 by 64 grid. A shorter list is refused.
+`denoise_pass` is three.js r186's `DenoiseNode` over the frame. three.js r188 replaced that node by an SVGF filter, which `svgf_pass` runs. See [SVGF denoiser](#svgf-denoiser). The composer draws its frame with a normal attachment while the pass is on. Each pixel that holds a surface averages 16 taps on a disk, which a noise texture turns. Each tap weighs by how like the pixel it is in luminance, in depth along the normal, and in normal. The noise is a 64 by 64 grid. A shorter list is refused.
 
 The node's texture coordinate grows down the image, so its disk is upside down against the WebGL `PoissonDenoiseShader`. The node reads the noise as the angle itself, where the shader multiplies it by two pi. This port does both as the node does. The noise is seeded, as the [GTAO pass's](#gtao) is.
 
@@ -651,7 +682,7 @@ The DoF and denoise passes, like the other display passes, run on the host in a 
 
 The motion blur reads the frame's [velocity attachment](Render-target-and-framebuffer#velocity). The composer draws its frame with one while a motion blur pass is on. The pass scales each velocity by `amount`, three.js's example's `blurAmount`.
 
-Then it sums the taps as three.js's node sums them. The first tap is the pixel. Each other tap is `i / (samples - 1) - 0.5` of the velocity along, for `i` from one to `samples`. The sum is divided by `samples`, one less than the taps, as three.js divides it. The node adds the velocity to a texture coordinate that grows down the image, so the vertical taps go against the velocity, as three.js's do. A sample count above 16777216 is refused.
+Then it takes the mean of `samples` taps, as three.js r188's node does. The taps run from minus a half to a half of the velocity, evenly apart, with the pixel in the middle. One tap is the pixel itself. The node adds the velocity to a texture coordinate that grows down the image, so the vertical taps go against the velocity, as three.js's do. A sample count above 16777216 is refused.
 
 The camera and the objects move between two calls to `render`. So the first frame is sharp.
 
@@ -659,15 +690,17 @@ The motion blur runs on the device in a `GpuComposer` frame, with the velocities
 
 ### SSR node
 
-`ssr_node_pass` is three.js r186's `SSRNode`, in `postprocessing/ssr_node.mojo`. It adds the reflections to the frame, as three.js's SSR examples add them. The default is the node's mirror mode. `stochastic=True` is its [stochastic mode](#stochastic-ssr). The composer draws its frame with a normal attachment and a [metalness attachment](Render-target-and-framebuffer#metalness-and-roughness) while the pass is on.
+`ssr_node_pass` is three.js r188's `SSRNode`, in `postprocessing/ssr_node.mojo`. It adds the reflections to the frame, as a material's indirect specular light. The default is the node's mirror mode. `stochastic=True` is its [stochastic mode](#stochastic-ssr). The composer draws its frame with a normal attachment and a [metalness attachment](Render-target-and-framebuffer#metalness-and-roughness) while the pass is on.
 
-Each pixel with a surface and some metalness sends a ray along its reflection. The ray is `max_distance` long along the view and stops at the near plane. The march crosses the image one pixel at a time, times `quality`. The ray hits where it passes behind the depth, within `thickness` of the surface there. A surface that faces away from the ray is passed over. A hit farther from the pixel's plane than `max_distance` ends the march.
+Each pixel with a surface and some metalness sends a ray along its reflection. The ray is `max_distance` long along the view and stops at the near plane. The ray is also cut at the border of the image. Its place on the image and its window depth are linear along it. `trace_linear` in `postprocessing/trace_linear.mojo` marches it, one pixel at a time, times `quality`. The ray hits where it is not in front of the depth, and the surface there is within `thickness` of the ray. A surface that faces away from the ray is passed over.
 
-A hit reads the frame's color there. The color is scaled by the metalness, by the square of the part of `max_distance` that is left, and by three.js's Fresnel term, `(dot(incident, reflected) + 1) / 2`. The light is capped at `max_luminance` and scaled by `intensity`.
+A hit reads the frame's color there, with a coverage of one in alpha. The light and the coverage fade by the square of the part of `max_distance` that is left. A hit farther from the pixel's plane than `max_distance` is a miss. The light is capped at `max_luminance`. `intensity` scales the light and the coverage. A miss is zero.
+
+The node does not weigh the light by the surface. The frame adds it times `specular_albedo`: the share that the surface reflects, by its metalness, its roughness and the view. A three.js r188 material does the same.
 
 With `use_roughness` on, the reflections go into a chain of five levels. Each level after the first is a box blur, a level's number of pixels apart. The frame reads the chain at the level that its roughness squared, times four, gives. This is how the example reads the node through its `roughnessNode`. A blur whose pixel count does not fit in an integer is refused. A blur reach above 2047 taps is refused.
 
-`binary_refine`, in the pass's `ssr_node` settings, is three.js's `binaryRefine`. A hit is then bisected eight times between its step and the step before. The result is the place where the ray first passes behind the depth. A refined hit farther from the pixel's plane than `max_distance` reflects nothing.
+`binary_refine`, in the pass's `ssr_node` settings, is three.js's `binaryRefine`. A coarse hit can then be farther from the ray, up to the length of a step. It is bisected eight times toward the step before it. The refined hit must be within `thickness`, or the ray misses.
 
 The pass runs on the host in a `GpuComposer` frame.
 
@@ -675,16 +708,16 @@ The pass runs on the host in a `GpuComposer` frame.
 
 `ssr_node_pass(stochastic=True)` is the node's stochastic mode. Each pixel with a surface draws one ray from the GGX lobe of its roughness, by `ggx_reflection_sample`. A non-metal reflects too. The numbers come from `analytic_noise4` in `postprocessing/rnoise.mojo`, three.js's `bindAnalyticNoise`. The noise moves each frame.
 
-- `mirror_bias` pulls each ray toward the mirror direction. Zero samples the whole lobe.
+- `mirror_bias` pulls each ray toward the mirror direction. Zero, the default, samples the whole lobe.
 - The march takes `quality` times 64 steps over the whole ray. `step_exponent` puts the steps closer together near the pixel. The noise moves each step.
-- Each hit within `thickness` counts. The mirror mode's facing test and distance limit do not apply.
-- A hit reads the frame's color there, times the lobe's Fresnel and shadowing weight.
-- The alpha holds the distance to the hit, times `specular_dominant_factor` of the roughness.
+- The hit test is the mirror mode's. The distance limit does not apply.
+- A hit gives the frame's color there and a coverage of one. Near the border of the image, both fade over `screen_edge_fade`, times how glossy the surface is.
+- The second output is the hit distance, times `specular_dominant_factor` of the roughness. A miss gives `ENV_RAY_LENGTH`, ten thousand meters.
 - The reflections are not blurred. `use_roughness` has no effect.
 
-The frame has no base color attachment. So the lobe's base color is white, as the node's is without a `diffuseNode`. `SsrNodeFrame.with_diffuse` gives `ssr_node_pixel` a base color.
+The frame has no base color attachment. So the lobe's base color is white.
 
-A ray that hits nothing takes the light of an environment. Give the pass an [`EquirectEnvironment`](#importance-sampled-environment):
+The part of a ray that has no coverage takes the light of an environment. In three.js r188 the material does this. The composer has no material, so the pass does it. Give the pass an [`EquirectEnvironment`](#importance-sampled-environment):
 
 ```mojo
 var sky = EquirectEnvironment(width, height, texels, importance_sampling=True)
@@ -697,39 +730,58 @@ composer.add_pass(
 )
 ```
 
-- The light is `sample_environment_brdf` along the ray, times `environment_intensity`. The default intensity is pi, as three.js's is.
+- The light is `sample_environment_brdf` along the ray, times `environment_intensity`.
 - A map with distributions is read by `sample_environment_mis` instead.
-- The alpha of such a pixel is `ENV_RAY_LENGTH`, ten thousand meters.
-- Without an environment, the light is black.
-
-A hit near the border of the image fades over `screen_edge_fade`, times how glossy the surface is. It fades toward the environment's light. With `screen_edge_fade_black`, a hit fades to black, and so does the light of a border pixel whose ray hits nothing.
+- Without an environment, that part is black.
 
 #### The SSR denoiser
 
 `ssr_node_pass(stochastic=True, denoise=True)` runs the loop of three.js's `webgpu_postprocessing_ssr_denoise` example. The composer draws its frame with a velocity attachment too.
 
-1. The stochastic reflections are the raw signal. Their alpha is the ray length.
+1. The stochastic reflections are the raw signal. Their alpha is the coverage. The hit distance is a list of its own.
 2. `TemporalReprojectNode` reprojects the last result, in its specular mode.
 3. `RecurrentDenoiseNode` denoises that, in its specular mode, with the frame's metalness and roughness.
 4. The denoised result is added to the frame. It is also the next frame's history.
-5. The next frame's reflections read that history for a second bounce, as the example's `setHistory` asks.
 
-The pass keeps the two nodes' settings in `temporal_denoise`, with `mode` set to `SPECULAR_DENOISE` and `alpha_source` set to `RAY_LENGTH_ALPHA`. See [the specular mode](#the-specular-mode). A pass that denoises must be stochastic.
-
-The second bounce adds the history where the hit was, times one less its alpha. three.js subtracts the velocity from the texture coordinate as it is. Its reprojection node halves the velocity and turns its y over. This port keeps the node's subtraction.
+The pass keeps the two nodes' settings in `temporal_denoise`, with `mode` set to `SPECULAR_DENOISE` and `alpha_source` set to `NO_ALPHA`. See [the specular mode](#the-specular-mode). A pass that denoises must be stochastic.
 
 `resolution_scale` draws the reflections smaller. The reprojection reads them by texel and the denoise reads them bilinear. The denoised result has the frame's size.
 
+#### More than one bounce
+
+`ssr_node_pass(multi_bounce=True)` lets a reflection hold the reflections of the frame before. The rays read the last finished frame, moved to where its surfaces are now. three.js's `webgpu_postprocessing_ssr_mirror` example does this with `reprojectedBeauty`. The composer draws its frame with a velocity attachment too.
+
+- The first frame has no last frame, so it has no reflections. Each frame after that adds one bounce.
+- A surface that was not in the last frame has no reflection of its own light until the next frame. The coverage there is zero, so an environment fills it.
+- The pass keeps the last frame in `beauty`, a `BeautyHistory`. Call `beauty.reset()` after a cut to another camera.
+
+#### Reprojected beauty
+
+`reprojected_beauty(frame, view, history)` in `postprocessing/reprojected_beauty.mojo` is three.js r188's `reprojectedBeauty`. It returns one color a pixel. The alpha is the support: the share of the last frame's light that is of the same surface.
+
+```mojo
+var history = BeautyHistory()
+# For each frame:
+var beauty = reprojected_beauty(frame, view, history)
+ssr_node_light(frame, view, camera_world, settings, beauty=beauty)
+history.keep(frame, view)
+```
+
+1. A pixel finds its place in the last frame by its velocity. The change of the camera's jitter is added, because the velocity does not hold it.
+2. The surface had a depth in the last frame: its depth now, less the [change of its view-space z](Render-target-and-framebuffer#velocity).
+3. Each of the four taps around the place counts only when the last frame's depth there agrees. So no color comes across an edge.
+
+three.js can sample the node at any place. This port computes it at the center of each pixel, as `rtt` does.
+
 #### How the SSR node differs from three.js
 
-- **A step before the first.** The refinement of a stochastic hit at the first step reads the step before it. Its share of the ray can have a negative base under `step_exponent`, which a GPU's `pow` does not define. That step is the ray's start here.
 - **A second draw.** three.js draws a stochastic ray again when it points into the surface. The sampler bounds its cap so that no ray does. This port draws once.
 - **A ray with no place.** A ray whose end has no finite place on the image hits nothing.
 - **The environment's kind.** three.js builds the distributions when `envImportanceSampling` is on. Here the `EquirectEnvironment` holds them, or does not.
 
 ## More display nodes
 
-Twelve more of three.js r186's TSL display nodes run as composer passes, with three.js's defaults. They are in `postprocessing/upscaling.mojo`, `taau.mojo`, `filter_nodes.mojo`, `ssgi.mojo`, `temporal_denoise.mojo`, `oit.mojo`, `retro.mojo` and `importance_sampled_environment.mojo`.
+Twelve more of three.js r188's TSL display nodes run as composer passes, with three.js's defaults. They are in `postprocessing/upscaling.mojo`, `taau.mojo`, `filter_nodes.mojo`, `ssgi.mojo`, `temporal_denoise.mojo`, `oit.mojo`, `retro.mojo` and `importance_sampled_environment.mojo`.
 
 | Builder | three.js | What it does |
 |---|---|---|
@@ -762,9 +814,11 @@ Two things differ from three.js. A texel past the edge of the image is the edge 
 
 `taau_pass` is three.js's `TAAUNode`, with the scene pass that it reads. Each frame, the pass draws the scene at `resolution_scale` of the frame's size. The camera moves by the next of 32 Halton offsets, less a half, in input pixels. The pass draws with `Renderer.resized`, which shares the velocity history of the composer's renderer.
 
-Each output pixel finds the nearest jittered input sample. The 3 by 3 taps round it give the depths and the velocity, as [TRAA](#traa) reads them. The same nine taps rebuild the color, each weighed by `exp(-2.29 d^2)` of its distance. They also give the box that the history is clipped to.
+Each output pixel finds the nearest jittered input sample. The 3 by 3 taps round it give the depths and the velocity, as [TRAA](#traa) reads them. The same nine taps rebuild the color. `lanczos2_approx`, FSR 2's form of a Lanczos kernel, weighs each tap. While the history is kept, the kernel is as wide as an output pixel. The color is held between the least and the most of the taps. The taps also give the box that the history is clipped to.
 
-A thin feature locks the history against the clip where the depth did not change. three.js writes the lock to a target with one attachment. So the lock history stays at the seed's zero, and this port keeps that. The history is seeded with the input read bilinear at the output's pixels.
+`current_frame_weight` is scaled by how well the taps cover the output pixel. So a pixel with no sample near it keeps more of its history. A thin feature locks the history against the clip where the depth did not change. The history is seeded with the input read bilinear at the output's pixels.
+
+TRAA and TAAU hold each color in the range of a half float. So a NaN or an infinite value does not stay in the history.
 
 ### CRT
 
@@ -796,6 +850,8 @@ The angles to each tap's front and back cover some of 32 sectors. The sectors th
 
 A sector span past the 32 sectors covers the whole slice. A span that is not a positive number covers none. A start past the slice covers none.
 
+`resolution_scale` computes the signal at a share of the frame's size. Each pixel takes the nearest of the four depths around it. Where those depths are far apart, it takes the normal there too.
+
 three.js's example mixes the AO and the light with the scene and its diffuse color. The frame has no diffuse color attachment, so the pass takes the frame's own color for it: `frame * ao + frame * gi`. The AO is kept in eight bits, as three.js's `RedFormat` target keeps it.
 
 ### The SSGI denoiser
@@ -803,11 +859,11 @@ three.js's example mixes the AO and the light with the scene and its diffuse col
 `ssgi_pass(denoise=True)` runs the raw signal through three.js's `TemporalReprojectNode` and then its `RecurrentDenoiseNode`, in their diffuse mode. The composer draws its frame with a velocity attachment too. The denoised result is the next frame's history, as the example's `setHistoryTexture` makes it. The AO stays the raw signal's. A frame below one pixel, or whose pixel count does not fit in an integer, is refused. A denoise depth coordinate that does not fit in an integer reads the edge.
 
 1. The reprojection reads the history where the velocity says that the pixel was, from four texels. Each texel weighs by how well its surface matches the pixel's plane and normal.
-2. It clips the history toward the neighbors' box in YCoCg. The confidence falls with the clip, with motion and where the reprojection stretches the image. Its alpha is one over the frames that it holds.
+2. It clips the history toward the neighbors' box in YCoCg. The confidence falls with the clip, with motion and where the reprojection stretches the image. It clips the alpha too. The frame weight, one over the frames that it holds, is a list of its own.
 3. The denoise takes eight taps on a Vogel disk in the plane of the surface. An analytic noise turns the disk. Each tap weighs by its luminance, its AO, its distance from the plane and its normal.
 4. Karis's weights mix the denoised history and the denoised raw signal.
 
-The derivatives of the history's coordinate are the differences across each 2 by 2 quad, as a GPU's fine derivatives are. A normalized zero vector is zero here, where a GPU gives a NaN. `AlphaSource` says what the raw signal's alpha holds: `AO_ALPHA` for the SSGI, `RAY_LENGTH_ALPHA` or `NO_ALPHA`.
+The derivatives of the history's coordinate are the differences across each 2 by 2 quad, as a GPU's fine derivatives are. A normalized zero vector is zero here, where a GPU gives a NaN. `AlphaSource` says what the raw signal's alpha holds: `AO_ALPHA` for the SSGI, or `NO_ALPHA`. The alpha is filtered with the color in both. `AO_ALPHA` also stops the denoise at an edge of the AO. The settings keep the result in `history` and its frame weights in `history_weight`.
 
 #### The specular mode
 
@@ -815,7 +871,7 @@ The derivatives of the history's coordinate are the differences across each 2 by
 
 The specular reprojection reads the history twice:
 
-1. `ray_length_stats` reads the alpha of the pixel's 3 by 3 raw neighbors. It gives the mean ray length, the share of rays that reached the environment, and the deviation.
+1. `ray_length_stats` reads the hit distances of the pixel's 3 by 3 raw neighbors. It gives the mean ray length, the share of rays that reached the environment, and the deviation.
 2. `reproject_hit_point` moves the surface along the camera's ray by the mean ray length. `project_world_to_uv` finds where that point was on the last frame.
 3. `specular_history` mixes the history there with the history where the surface was.
 
@@ -828,7 +884,7 @@ The hit point's history weighs less in four cases:
 
 `hit_point_reprojection` off reads the surface's history alone.
 
-A pixel whose raw signal is black has no reflection this frame. It holds one frame less, and at least one.
+The raw color is premultiplied by its coverage. So a ray that missed is a good sample of zero, and it counts as a frame.
 
 The specular denoise changes three things:
 
@@ -840,9 +896,62 @@ Both modes read the roughness for the normal weight when the denoise has the fra
 
 The expected values of the specular tests come from `assets/ssr_denoise/reference.py`, a Python transcription of the two nodes. Its diffuse results agree with the port's diffuse mode on the same frame.
 
+### SVGF denoiser
+
+`svgf_denoise` and `svgf_denoise_texture` in `postprocessing/svgf.mojo` are three.js r188's `DenoiseNode`. They take a signal and return it without its noise.
+
+A composer runs the filter in three ways:
+
+| Pass | three.js | What it filters |
+|---|---|---|
+| `svgf_pass(quality=FAST_SVGF, temporal=True, max_frames=8, luminance_phi=3)` | `temporalDenoise( beauty, ... )`, or `denoise` with `temporal=False` | The frame, where it has a surface. |
+| `ssgi_pass(denoise=True, denoiser=SVGF_DENOISER)` | `temporalDenoise( vec4( gi, ao ), { alpha: true } )`, as in `webgpu_postprocessing_ssgi_ballpool` | The light and the AO, before they go into the frame. |
+| `ssr_node_pass(stochastic=True, denoise=True, denoiser=SVGF_DENOISER)` | `temporalDenoise( reflections, { coverage: true } )` | The reflections and their coverage. The pass gives the roughness and the hit distances too. |
+
+`RECURRENT_DENOISER` is the default of the last two. It is [the SSGI denoiser](#the-ssgi-denoiser) or [the SSR denoiser](#the-ssr-denoiser). The pass keeps its settings in `svgf` and its frames in `svgf_history`. Call `svgf_history.reset()` after a cut to another camera.
+
+To filter a signal of your own, call the function:
+
+```mojo
+var history = SvgfHistory()
+var frame = SvgfFrame(depth_view, camera_view, velocities)
+var clean = svgf_denoise(
+    signal, width, height, frame, SvgfSettings(), history
+)
+```
+
+Each pass averages nine taps. Each next pass spreads the taps wider. A tap counts less in three cases:
+
+- Its normal differs.
+- It is not in the tangent plane of the pixel.
+- Its luminance differs by more than `luminance_phi` standard deviations of the noise.
+
+| Setting | What it does |
+|---|---|
+| `quality` | `FAST_SVGF` takes two passes of flat taps. `QUALITY_SVGF` takes one pass more, and fits a plane through the taps. |
+| `alpha` | `IGNORED_ALPHA`, `SIGNAL_ALPHA` for a second signal such as an AO, or `COVERAGE_ALPHA` for a reflection. |
+| `iterations` | The number of passes, one through 11. None takes the preset's. |
+| `max_frames` | The longest history, in frames. |
+
+Give the same `SvgfHistory` with each frame to mix the frames. Leave it out to filter one frame alone. Without a history, the noise comes from the second differences of the signal. With one, it comes from the changes over the frames.
+
+For a reflection, give the frame's roughness and each ray's hit distance. The history of a smooth surface is then read where the reflected point was. The taps stay within the lobe of the reflection.
+
+`svgf_denoise_texture` filters a map, such as a light map. A `SvgfTexture` holds the world position, the normal and the surface id of each texel, and its variance if known. A texel without data takes the mean of its neighbors.
+
+`check_svgf` refuses a preset or an alpha that is not named, a number that is not finite, and a number of passes outside one through 11. The expected values of the tests come from `assets/svgf/reference.py`, a Python transcription of the node.
+
+### Lens dirt
+
+`lens_dirt_light(frame, glow, dirt, intensity)` is three.js's `lensDirt`. It adds a dirt texture to the frame where blurred light is bright. The texture covers the screen and keeps its shape.
+
+### Hierarchical hashed Weyl noise
+
+`hashed_weyl` and `hashed_weyl4` in `postprocessing/hashed_weyl.mojo` are three.js's `hierarchicalHashedWeyl` and `bindHierarchicalHashedWeyl`. Each 8 by 8 tile of pixels holds 64 evenly spread numbers once. Each frame moves them. No pass reads them.
+
 ### SSS
 
-`sss_pass` is three.js's `SSSNode`. `light` is the main light, one of the scene's `lights`. Each pixel with a surface walks a ray toward the light, `max_distance` long. The walk crosses the image a pixel apart, times `quality`. A step where the ray is behind the depth by less than `thickness` shadows the pixel by `shadow_intensity`. The pass multiplies the frame's light by the result.
+`sss_pass` is three.js's `SSSNode`. `light` is the main light, one of the scene's `lights`. Each pixel with a surface walks a ray toward the light, `max_distance` long. `trace_linear` crosses the image a pixel apart, times `quality`. A step where the ray is behind the depth by less than `thickness` shadows the pixel by `shadow_intensity`. The pass multiplies the frame's light by the result.
 
 ### OIT
 
@@ -850,7 +959,7 @@ The expected values of the specular tests come from `assets/ssr_denoise/referenc
 
 - The accumulation adds `(rgb * a, a)` times `oit_weight`, three.js's default weight of the alpha and the view distance.
 - The revealage multiplies `1 - a`.
-- The composite is `mix(accum.rgb / accum.a, frame.rgb, revealage)`, with the frame's alpha.
+- The composite is `mix((accum.rgb / accum.a, 1), frame, revealage)`. So an object over an empty background covers it.
 
 three.js blends every fragment of an object into its targets. This port draws each order-independent draw alone, with `ONE_OIT_DRAW`. It weighs what the draw leaves at each pixel, at its nearest depth. For an object that does not cover itself, such as a pane, that is each fragment.
 
@@ -860,7 +969,7 @@ three.js blends every fragment of an object into its targets. This port draws ea
 
 ### Importance-sampled environment
 
-`EquirectEnvironment` is three.js's `ImportanceSampledEnvironment` and its `EnvMapCDFGenerator`. It keeps an equirectangular map in half floats, flipped as `flipY` asks. With importance sampling on, it builds three.js's tables of the rows' and the texels' distributions by luminance. `sample_reflect`, `sample_environment_brdf` and `sample_environment_mis` are three.js's three samples, with the GGX helpers of `SpecularHelpers.js`.
+`EquirectEnvironment` is the `ImportanceSampledEnvironment` of three.js r187 and its `EnvMapCDFGenerator`. three.js r188 removed both. The port keeps them for the stochastic SSR node pass. It keeps an equirectangular map in half floats, flipped as `flipY` asks. With importance sampling on, it builds three.js's tables of the rows' and the texels' distributions by luminance. `sample_reflect`, `sample_environment_brdf` and `sample_environment_mis` are three.js's three samples, with the GGX helpers of `SpecularHelpers.js`.
 
 three.js gives the drawn texture coordinate to `equirectUV`, which takes a direction. This port turns the coordinate into its direction with `equirect_uv_to_dir`, which is what the code means. A [stochastic SSR node pass](#stochastic-ssr) reads the environment where a ray hits nothing.
 
@@ -872,9 +981,8 @@ three.js gives the drawn texture coordinate to `equirectUV`, which takes a direc
 - `check_taau` refuses a negative threshold, a velocity length that is not positive, and a frame weight or a resolution scale outside zero to one.
 - `check_filters` refuses a number that is not finite, a curvature of a half or more, and a radial blur of no taps. It also refuses sigmas and a radius that are not positive, and a negative edge radius. A depth-aware blend pass must name a texture.
 - `check_ssgi` and `check_sss` refuse counts below one, numbers that are not finite and a negative light index. `sss_light_direction` refuses a light that the scene does not have.
-- `check_temporal_denoise` refuses an `AlphaSource` that is none of the three and a `DenoiseMode` that is neither of the two. `check_draw_filter` refuses a `DrawFilter` that is none of the three. `tests/compile_fail/` proves that a bare number is none of these types.
+- `check_temporal_denoise` refuses an `AlphaSource` that is neither of the two and a `DenoiseMode` that is neither of the two. `check_draw_filter` refuses a `DrawFilter` that is none of the three. `tests/compile_fail/` proves that a bare number is none of these types.
 - `check_ssr_node` refuses a mirror bias outside zero to one, and a step exponent that is not positive and finite. It refuses a border fade, an environment intensity or a noise index that is negative. It refuses a pass that denoises reflections that are not stochastic.
-- `ssr_node_signal` refuses a history that does not have one entry a pixel, and a history on a frame with no velocity attachment.
 - `ReprojectInputs` and `DenoiseInputs` refuse a raw signal that does not fill its own size.
 
 ### The more display nodes on the GPU
@@ -887,7 +995,7 @@ The sharpen, CRT and radial blur passes run on the device in a `GpuComposer` fra
 - **The denoise without accumulation.** `RecurrentDenoiseNode`'s `accumulate` is always on, and it always has a raw signal, as in the two examples.
 - **The retro materials.** three.js swaps each material for a Phong one unless it is basic. It mixes a standard material's environment into its color, and can map textures without the perspective divide. This port draws each material as it is.
 - **The packed targets.** three.js packs the SSGI's light into 11, 11 and 10 bits and the OIT's revealage into eight. This port keeps both as floats.
-- **The diffuse color.** The SSGI's example reads a diffuse color attachment. The frame's own color stands in for it. The SSR denoise example tints a metal's reflection with it. A stochastic SSR node pass uses white.
+- **The diffuse color.** The SSGI's example reads a diffuse color attachment. The frame's own color stands in for it. A stochastic SSR node pass uses white.
 
 ## Renderer effects
 

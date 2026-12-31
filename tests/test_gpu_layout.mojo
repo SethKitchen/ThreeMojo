@@ -156,6 +156,7 @@ from render.gpu import (
     FLOATS_PER_VERTEX,
     FOG_FLOATS,
     FOG_OUTPUT,
+    LANE_DEPTH_MOTION,
     LANE_ANISOTROPY_X,
     LANE_ANISOTROPY_Y,
     LANE_AO_INTENSITY,
@@ -228,6 +229,7 @@ from render.gpu import (
     pack,
     PLANE_COLOR,
     PLANE_DATA,
+    PLANE_DEPTH_MOTION,
     PLANE_FLOATS,
     PLANE_METAL_ROUGH,
     PLANE_VELOCITY,
@@ -416,8 +418,10 @@ def test_flattening_lays_out_a_lane_per_varying() raises:
             FloatColor(0.25, 0.5, 0.75),
         )
     )
+    corners[0].depth_motion = -0.5
     var flat = flatten(corners)
-    assert_equal(len(flat), 145)
+    assert_equal(len(flat), 146)
+    assert_equal(flat[LANE_DEPTH_MOTION], -0.5)
     assert_equal(len(flat), FLOATS_PER_VERTEX)
     # A volume's ray rides last: its steps, its depth flag, then the box
     # around its mesh.
@@ -1498,7 +1502,8 @@ def test_the_light_buffer_carries_the_camera_s_back_axis() raises:
     assert_equal(PLANE_NORMAL, PLANE_COLOR + 4)
     assert_equal(PLANE_DATA, PLANE_NORMAL + 3)
     assert_equal(PLANE_VELOCITY, PLANE_DATA + 1)
-    assert_equal(PLANE_METAL_ROUGH, PLANE_VELOCITY + 2)
+    assert_equal(PLANE_DEPTH_MOTION, PLANE_VELOCITY + 2)
+    assert_equal(PLANE_METAL_ROUGH, PLANE_DEPTH_MOTION + 1)
     assert_equal(PLANE_FLOATS, PLANE_METAL_ROUGH + 2)
 
 

@@ -182,7 +182,7 @@ def splat_subset(
         for n in range(4):  # pragma: no branch
             colors.append(geometry.colors[index * 4 + n])
     var degree = geometry.spherical_harmonics_degree()
-    return create_gaussian_splat_geometry(
+    var chosen = create_gaussian_splat_geometry(
         centers^,
         covariances^,
         colors^,
@@ -190,6 +190,8 @@ def splat_subset(
         _band_of(geometry.sh2, kept, 2, degree),
         _band_of(geometry.sh3, kept, 3, degree),
     )
+    chosen.antialiased = geometry.antialiased
+    return chosen^
 
 
 def _bounds(

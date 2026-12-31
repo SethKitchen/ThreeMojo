@@ -998,6 +998,10 @@ struct _Draw(ImplicitlyCopyable):
     # Which faces a light's view of the casters draws: the object's own
     # material's `shadow_face`, whatever material draws it there.
     var cast_side: Side
+    # Which of its object's draws this is: the instance of an instanced
+    # mesh, and zero for the rest. What the last frame's morph weights are
+    # found by.
+    var place: Int
 
     def source(self) -> _Source:
         """Return what drew this draw, for its run's `RenderItem`."""
@@ -1047,6 +1051,11 @@ struct _RendererState(Movable):
     var current_projection: Matrix4
     var previous_worlds: Dict[Int, Matrix4]
     var drawn_worlds: Dict[Int, Matrix4]
+    # And how much of each morph target each morphed draw wore, by its
+    # node, its geometry and its place in its object: three.js's
+    # `getPreviousMorphInfluences` and `getPreviousMorphTexture`.
+    var previous_morphs: Dict[String, MorphInfluences]
+    var drawn_morphs: Dict[String, MorphInfluences]
 
     def __init__(out self):
         """Count nothing yet."""
@@ -1062,6 +1071,8 @@ struct _RendererState(Movable):
         self.current_projection = Matrix4()
         self.previous_worlds = Dict[Int, Matrix4]()
         self.drawn_worlds = Dict[Int, Matrix4]()
+        self.previous_morphs = Dict[String, MorphInfluences]()
+        self.drawn_morphs = Dict[String, MorphInfluences]()
 
     def advance_camera(mut self, view: Matrix4, projection: Matrix4):
         """Begin a frame that keeps velocities: the camera's matrices of the
@@ -1100,13 +1111,50 @@ struct _RendererState(Movable):
         """
         return self.current_projection * self.current_view * world
 
-    def previous_clip(
+    def current_eye(self, world: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where this frame has
+        it, in camera space, for the change of its depth.
+
+        Args:
+            world: The draw's world matrix this frame.
+
+        Returns:
+            The view and model, in one.
+        """
+        return self.current_view * world
+
+    def previous_clip(self, model: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where the last frame
+        had it, in clip space: three.js's `previousProjectionMatrix`,
+        `previousCameraViewMatrix` and `previousModelWorldMatrix`.
+
+        Args:
+            model: The draw's world matrix the frame before, from
+                `previous_model`.
+
+        Returns:
+            The last frame's projection, view and model, in one.
+        """
+        return self.previous_projection * self.previous_view * model
+
+    def previous_eye(self, model: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where the last frame
+        had it, in camera space.
+
+        Args:
+            model: The draw's world matrix the frame before, from
+                `previous_model`.
+
+        Returns:
+            The last frame's view and model, in one.
+        """
+        return self.previous_view * model
+
+    def previous_model(
         mut self, node: NodeId, node_world: Matrix4, world: Matrix4
     ) raises -> Matrix4:
-        """Return the matrix that puts a draw's vertex where the last frame
-        had it, in clip space, and note the object's world matrix for the
-        next frame: three.js's `previousProjectionMatrix`,
-        `previousCameraViewMatrix` and `previousModelWorldMatrix`.
+        """Return a draw's world matrix the frame before, and note the
+        object's for the next frame: three.js's `previousModelWorldMatrix`.
 
         An object first drawn now has not moved. One that moved carries
         what its node's matrix does not, an instance's own matrix, from
@@ -1118,7 +1166,7 @@ struct _RendererState(Movable):
             world: The draw's world matrix this frame.
 
         Returns:
-            The last frame's projection, view and model, in one.
+            The world matrix.
 
         Raises:
             Error: Never: the node is looked up after it is known.
@@ -1131,14 +1179,50 @@ struct _RendererState(Movable):
                 var undo = node_world
                 undo.invert()
                 model = then * undo * world
-        return self.previous_projection * self.previous_view * model
+        return model^
+
+    def previous_morph(
+        mut self,
+        node: NodeId,
+        geometry: GeometryId,
+        place: Int,
+        worn: MorphInfluences,
+    ) raises -> MorphInfluences:
+        """Return how much of each morph target a draw wore the frame
+        before, and note this frame's for the next: three.js's
+        `getPreviousMorphInfluences`.
+
+        A draw first seen now has not morphed.
+
+        Args:
+            node: The draw's node.
+            geometry: Its geometry.
+            place: Its place in its object.
+            worn: How much of each target it wears this frame.
+
+        Returns:
+            The last frame's weights.
+
+        Raises:
+            Error: Never: the draw is looked up after it is known.
+        """
+        var key = String(node.value, "/", geometry.value, "/", place)
+        var then = worn
+        if key in self.previous_morphs:
+            then = self.previous_morphs[key]
+        self.drawn_morphs[key] = worn
+        return then^
 
     def commit_worlds(mut self):
         """End a frame that keeps velocities: each object it drew keeps its
-        world matrix for the next, three.js's `updateAfter`."""
+        world matrix and its morph weights for the next, three.js's
+        `updateAfter`."""
         for entry in self.drawn_worlds.items():
             self.previous_worlds[entry.key] = entry.value
         self.drawn_worlds = Dict[Int, Matrix4]()
+        for entry in self.drawn_morphs.items():
+            self.previous_morphs[entry.key] = entry.value
+        self.drawn_morphs = Dict[String, MorphInfluences]()
         self.tracks_velocity = False
 
     def begin_frame(mut self, auto_reset: Bool):
@@ -1468,6 +1552,7 @@ def _gather(
                 group_count,
                 node,
                 cast_side,
+                index,
             )
         )
 
@@ -1884,6 +1969,7 @@ def _draws(
                 -1,
                 sprite.node,
                 FRONT_SIDE,
+                0,
             )
         )
     # The wide lines, sorted among the meshes by their own depth, as the
@@ -1937,6 +2023,7 @@ def _draws(
                 -1,
                 line.node,
                 FRONT_SIDE,
+                0,
             )
         )
 
@@ -2038,6 +2125,13 @@ def _clip_of(matrix: Matrix4, point: Vector3) -> Vector3:
         e[1] * point.x + e[5] * point.y + e[9] * point.z + e[13],
         e[3] * point.x + e[7] * point.y + e[11] * point.z + e[15],
     )
+
+
+def _eye_z(matrix: Matrix4, point: Vector3) -> Float32:
+    """Return a point's z under `matrix`, an affine one, which takes it as
+    a position."""
+    ref e = matrix.elements
+    return e[2] * point.x + e[6] * point.y + e[10] * point.z + e[14]
 
 
 def light_masks(assets: Assets) raises -> List[LightMask]:
@@ -2699,6 +2793,7 @@ struct _Paint(ImplicitlyCopyable):
             corner.scatter_scale = scattering.scale
         corner.current = vertex.current
         corner.previous = vertex.previous
+        corner.depth_motion = vertex.depth_motion
         return corner^
 
     def emit_in_uv_space(
@@ -5201,6 +5296,7 @@ struct _TriangleJob(Movable):
     var tracks: Bool
     var current_points: List[Vector3]
     var previous_points: List[Vector3]
+    var depth_motions: List[Float32]
     var paint: _Paint
     var in_uv_space: Bool
     var viewport: Rect
@@ -5237,6 +5333,7 @@ struct _TriangleJob(Movable):
         tracks: Bool,
         var current_points: List[Vector3],
         var previous_points: List[Vector3],
+        var depth_motions: List[Float32],
         paint: _Paint,
         in_uv_space: Bool,
         viewport: Rect,
@@ -5273,6 +5370,7 @@ struct _TriangleJob(Movable):
             tracks: Whether the corners carry velocity.
             current_points: Each vertex in this frame's clip space.
             previous_points: Each vertex in the last frame's clip space.
+            depth_motions: How far each vertex's view-space z changed.
             paint: What every corner of the draw carries.
             in_uv_space: Whether the frame is a light map's.
             viewport: Where a light map's square is on the target.
@@ -5306,6 +5404,7 @@ struct _TriangleJob(Movable):
         self.tracks = tracks
         self.current_points = current_points^
         self.previous_points = previous_points^
+        self.depth_motions = depth_motions^
         self.paint = paint
         self.in_uv_space = in_uv_space
         self.viewport = viewport
@@ -5464,6 +5563,9 @@ struct _TriangleJob(Movable):
                 corner_a.previous = self.previous_points[first_corner]
                 corner_b.previous = self.previous_points[second]
                 corner_c.previous = self.previous_points[third]
+                corner_a.depth_motion = self.depth_motions[first_corner]
+                corner_b.depth_motion = self.depth_motions[second]
+                corner_c.depth_motion = self.depth_motions[third]
             # In texture space the triangle is placed by its second
             # coordinates, whole: nothing clips it and neither side
             # is culled.

@@ -168,6 +168,18 @@ def test_soft_particles_fade_near_the_scene_behind() raises:
         Length(2.0, METER),
     )
     assert_near(value_of(g, faded, Vector3(0, 0, -2)), [0.1])
+    # An orthographic depth is linear: 0.15 of the way from 1 to 11 is the
+    # same z of -2.5.
+    var flat = soft_particles(
+        g,
+        g.float(0.15),
+        Length(1.0, METER),
+        Length(11.0, METER),
+        g.float(0.8),
+        Length(2.0, METER),
+        orthographic=True,
+    )
+    assert_near(value_of(g, flat, Vector3(0, 0, -2)), [0.1])
     # Well in front of the scene, the particle keeps its opacity.
     var kept = soft_particles(
         g, g.float(0.66), Length(1.0, METER), Length(11.0, METER)

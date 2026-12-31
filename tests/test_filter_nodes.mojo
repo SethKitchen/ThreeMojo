@@ -7,6 +7,7 @@
 `depthAwareBlur` and `depthAwareBlend`: their arithmetic against
 three.js's, their settings, and their passes."""
 
+from cameras.orthographic_camera import OrthographicCamera
 from cameras.perspective_camera import PerspectiveCamera
 from core.assets import Assets
 from core.scene import Scene
@@ -42,6 +43,9 @@ from postprocessing.filter_nodes import (
     depth_aware_blur_light,
     depth_aware_blur_value,
     interleaved_gradient_noise,
+    lens_dirt_light,
+    lens_dirt_uv,
+    orthographic_depth_to_view_z,
     perspective_depth_to_view_z,
     radial_blur_light,
     radial_blur_pixel,
@@ -282,6 +286,37 @@ def test_the_depth_aware_blur_stops_at_a_depth_step() raises:
     assert_almost_equal(frame.colors[3 * SIZE + 4].a, 1, atol=1e-6)
 
 
+def test_the_depth_aware_blur_reads_an_orthographic_depth() raises:
+    # `depthToViewZ`: an orthographic depth is linear. Two halves at 10 and
+    # 19 meters are nine meters apart, and the perspective curve would put
+    # both of them within 0.1 meters of the near plane.
+    assert_almost_equal(orthographic_depth_to_view_z(0, 0.1, 50), -0.1)
+    assert_almost_equal(orthographic_depth_to_view_z(1, 0.1, 50), -50)
+    var camera = OrthographicCamera(
+        Length(-1.0, METER),
+        Length(1.0, METER),
+        Length(1.0, METER),
+        Length(-1.0, METER),
+        Length(0.1, METER),
+        Length(50.0, METER),
+    )
+    var projection = camera.projection_matrix()
+    var depth = List[Float32]()
+    var values = List[Float32]()
+    for _ in range(SIZE):
+        for x in range(SIZE):
+            var away = Float32(-10) if x < 4 else Float32(-19)
+            depth.append(projection.transform_point(Vector3(0, 0, away)).z)
+            values.append(0 if x < 4 else Float32(1))
+    var view = DepthView(
+        depth, SIZE, SIZE, projection, Length(0.1, METER), Length(50.0, METER)
+    )
+    var got = depth_aware_blur_value(
+        values, SIZE, SIZE, view, 3, 3, 1 / Float32(SIZE), 0, FilterSettings()
+    )
+    assert_almost_equal(got, 0, atol=1e-3)
+
+
 def test_a_wide_blur_reads_the_center_texel() raises:
     var width = 16777217
     var values = List[Float32](length=width, fill=0)
@@ -398,6 +433,38 @@ def test_the_composer_runs_every_filter() raises:
     assert_almost_equal(composer.passes[1].filters.time, 0.5)
     # The blend texture is white-red: every pixel takes the blend color.
     assert_equal(image.get_pixel(4, 4).r, 255)
+
+
+def test_the_lens_dirt_covers_the_screen_and_shows_in_bright_light() raises:
+    # A wide screen reads the middle rows of a square texture, and a tall
+    # screen its middle columns.
+    var wide = lens_dirt_uv(0, 0, 200, 100, 64, 64)
+    assert_almost_equal(wide.x, 0, atol=1e-6)
+    assert_almost_equal(wide.y, 0.25, atol=1e-6)
+    var tall = lens_dirt_uv(1, 1, 100, 200, 64, 64)
+    assert_almost_equal(tall.x, 0.75, atol=1e-6)
+    assert_almost_equal(tall.y, 1, atol=1e-6)
+    var frame = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET)
+    var glow: List[FloatColor] = [FloatColor(0.5, 1, 2, 1)]
+    var dirt: List[FloatColor] = [
+        FloatColor(1, 1, 1, 1),
+        FloatColor(0, 0, 0, 1),
+        FloatColor(0.5, 0.25, 1, 1),
+        FloatColor(0, 0, 0, 1),
+    ]
+    lens_dirt_light(frame, LightView(glow, 1, 1), LightView(dirt, 2, 2), 2)
+    assert_almost_equal(frame.colors[0].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[0].b, 4, atol=1e-5)
+    assert_almost_equal(frame.colors[1].g, 0, atol=1e-5)
+    assert_almost_equal(frame.colors[2].r, 0.5, atol=1e-5)
+    assert_almost_equal(frame.colors[2].g, 0.5, atol=1e-5)
+    with assert_raises(contains="must be finite"):
+        lens_dirt_light(
+            frame,
+            LightView(glow, 1, 1),
+            LightView(dirt, 2, 2),
+            Float32.max_finite * 2,
+        )
 
 
 def main() raises:

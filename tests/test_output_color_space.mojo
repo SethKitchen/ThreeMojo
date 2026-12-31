@@ -276,5 +276,32 @@ def test_the_renderer_dithers_its_image_and_not_its_data() raises:
         )
 
 
+def test_a_renderer_dithers_its_image_when_asked() raises:
+    var renderer = Renderer(32, 32)
+    # sRGB 95 is 29.18 bytes of light, so 18 pixels in a hundred take 30.
+    renderer.set_background(Color(95, 95, 95))
+    renderer.set_output_color_space(LINEAR_SRGB_COLOR_SPACE)
+    var camera = PerspectiveCamera(
+        Angle(50.0, DEGREE), 1, Length(0.1, METER), Length(10.0, METER)
+    )
+    var scene = Scene()
+    var assets = Assets()
+    assert_false(renderer.dithering)
+    for antialias in range(2):
+        renderer.antialias = antialias == 1
+        renderer.dithering = False
+        var flat = renderer.render(scene, assets, camera)
+        renderer.dithering = True
+        var noisy = renderer.render(scene, assets, camera)
+        var other = 0
+        for slot in range(32 * 32):
+            var x = slot % 32
+            var y = slot // 32
+            assert_equal(flat.get_pixel(x, y).r, 29)
+            if noisy.get_pixel(x, y).r == 30:
+                other += 1
+        assert_true(other > 140 and other < 230)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

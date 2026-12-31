@@ -63,7 +63,9 @@ from render.splat_raster import (
 )
 from render.splatrule import (
     FloatRgba,
+    KERNEL_2D_SIZE,
     MAX_SCREEN_SPACE_SPLAT_SIZE,
+    MIP_FILTER_SIZE,
     ProjectedSplat,
     SPLAT_FLOATS,
     SplatView,
@@ -686,6 +688,8 @@ def straight_view(
         100,
         mode,
         log_depth_factor(100),
+        True,
+        KERNEL_2D_SIZE,
     )
 
 
@@ -709,6 +713,44 @@ def test_a_round_splat_projects_to_its_closed_form() raises:
     assert_almost_equal(projected.axis_x, 1, atol=1e-6)
     ref p = view.projection.elements
     assert_almost_equal(projected.depth, (p[10] * -5 + p[14]) / 5, atol=1e-6)
+
+
+def test_the_filter_follows_the_training() raises:
+    # Splats trained without antialiasing keep their opacity under the
+    # filter; three.js r188's `antialiased` option.
+    var view = straight_view()
+    view.antialiased = False
+    var plain = project_splat(
+        Vector3(0, 0, -5), isotropic(0.01), 0, white(), view
+    ).value()
+    assert_equal(plain.a, Float32(1))
+    assert_almost_equal(plain.scale1, sqrt(Float32(1.3)), atol=1e-3)
+    view.antialiased = True
+    view.filter_size = MIP_FILTER_SIZE
+    var mip = project_splat(
+        Vector3(0, 0, -5), isotropic(0.01), 0, white(), view
+    ).value()
+    assert_almost_equal(mip.a, 1 / Float32(1.1), atol=1e-5)
+    assert_almost_equal(mip.scale1, sqrt(Float32(1.1)), atol=1e-3)
+
+
+def test_a_splat_takes_its_filter_from_its_file() raises:
+    var unsaid = GaussianSplat(full_geometry(), NodeId(0))
+    assert_true(unsaid.antialiased)
+    assert_equal(unsaid.filter_size, Float32(0.1))
+    var geometry = full_geometry()
+    geometry.antialiased = False
+    var plain = GaussianSplat(geometry.copy(), NodeId(0))
+    assert_false(plain.antialiased)
+    assert_equal(plain.filter_size, Float32(0.3))
+    var asked = GaussianSplat(
+        geometry.copy(), NodeId(0), antialiased=True, filter_size=Float32(0.25)
+    )
+    assert_true(asked.antialiased)
+    assert_equal(asked.filter_size, Float32(0.25))
+    for bad in [Float32(-0.1), Float32.max_finite * 2]:
+        with assert_raises(contains="filter size"):
+            _ = GaussianSplat(geometry.copy(), NodeId(0), filter_size=bad)
 
 
 def test_a_long_splat_turns_its_axis() raises:

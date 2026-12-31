@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""The analytic noise three.js r186's screen-space nodes share:
+"""The analytic noise three.js r188's screen-space nodes share:
 `bindAnalyticNoise`, from `examples/jsm/tsl/utils/RNoise.js`.
 
 Each pixel of a 32-pixel tile gets four numbers from an R4
@@ -16,6 +16,7 @@ numbers with the denoiser's seed.
 """
 
 from math.sine import fraction
+from math.vector2 import Vector2
 from math.vector4 import Vector4
 from std.math import floor
 
@@ -24,6 +25,34 @@ from std.math import floor
 comptime NOISE_TILE = Float32(32)
 # The plastic number, the base of the R4 sequence: three.js's `P`.
 comptime PLASTIC = 1.32471795724474602596
+
+
+# `R1_STEPS`, `R2_STEPS` and `R4_STEPS`: each dimension's step of a
+# generalized golden ratio sequence, as a fraction of 2^32.
+comptime R1_STEP = UInt32(2654435769)
+comptime R2_STEPS = SIMD[DType.uint32, 2](3242174889, 2447445414)
+comptime R4_STEPS = SIMD[DType.uint32, 4](
+    3679390609, 3152041523, 2700274806, 2313257605
+)
+
+
+def _unit24(bits: UInt32) -> Float32:
+    """Return the upper 24 bits of a number as a fraction."""
+    return Float32(bits >> 8) * Float32(1.0 / 16777216.0)
+
+
+def r2_sequence(index: Int) -> Vector2:
+    """Return a point of the R2 sequence: three.js's `rSequence` with two
+    dimensions.
+
+    Args:
+        index: The point's index. Its low 32 bits count.
+
+    Returns:
+        The point, each number from zero up to one.
+    """
+    var at = UInt32(index & 0xFFFFFFFF)
+    return Vector2(_unit24(R2_STEPS[0] * at), _unit24(R2_STEPS[1] * at))
 
 
 def analytic_noise4(x: Int, y: Int, index: Int, seed: Int) -> Vector4:
@@ -39,9 +68,9 @@ def analytic_noise4(x: Int, y: Int, index: Int, seed: Int) -> Vector4:
     Returns:
         Four numbers, each from zero up to one.
     """
-    var at = Float32(index + seed)
-    var shift_x = floor(fraction(at * Float32(0.7548776662)) * NOISE_TILE)
-    var shift_y = floor(fraction(at * Float32(0.5698402910)) * NOISE_TILE)
+    var moved = r2_sequence(index + seed)
+    var shift_x = floor(moved.x * NOISE_TILE)
+    var shift_y = floor(moved.y * NOISE_TILE)
     var cx = Float32(x) + shift_x
     var cy = Float32(y) + shift_y
     cx = cx - floor(cx / NOISE_TILE) * NOISE_TILE

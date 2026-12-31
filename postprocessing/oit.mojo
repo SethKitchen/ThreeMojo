@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Weighted blended order-independent transparency: three.js r186's
+"""Weighted blended order-independent transparency: three.js r188's
 `OITPassNode`, from `examples/jsm/tsl/display/OITPassNode.js`.
 
 The pass draws the scene without its order-independent objects first:
@@ -15,8 +15,8 @@ frame's depth, whatever its order:
   default weight, `a * clamp(0.03 / ((z / 200)^4 + 1e-5), 0.01, 3000)`,
   for `z` the fragment's distance along the view.
 - The revealage multiplies `1 - a`: how much of the frame shows through.
-- The composite is `mix(accum.rgb / max(accum.a, 1e-5), frame.rgb,
-  revealage)`, with the frame's alpha.
+- The composite is `mix((accum.rgb / max(accum.a, 1e-5), 1), frame,
+  revealage)`. So an object over an empty background covers it.
 
 **One fragment a draw.** three.js blends every fragment of a transparent
 object into its accumulation targets. This port draws each
@@ -104,7 +104,7 @@ def oit_composite(
         revealage: How much of the frame shows through.
 
     Returns:
-        The pixel, straight, with the frame's alpha.
+        The pixel, straight.
     """
     var share = max(accum.a, Float32(1e-5))
     var r = accum.r / share
@@ -114,7 +114,7 @@ def oit_composite(
         mix_delta(r, beauty.r, revealage),
         mix_delta(g, beauty.g, revealage),
         mix_delta(b, beauty.b, revealage),
-        beauty.a,
+        mix_delta(Float32(1), beauty.a, revealage),
     )
 
 

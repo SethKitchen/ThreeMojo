@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Temporal reprojection anti-aliasing: three.js r186's `TRAANode`, from
+"""Temporal reprojection anti-aliasing: three.js r188's `TRAANode`, from
 `examples/jsm/tsl/display/TRAANode.js` and `tsl/utils/TAAUtils.js`.
 
 Each frame the camera is moved by a fraction of a pixel, the next of 32
@@ -38,7 +38,7 @@ See `docs/wiki/Norm-consumers.md` for the changed operations, retained
 limits, and explicit zero and nonfinite rules.
 """
 
-from render.color_math import floor_channels
+from render.color_math import safe_half_float
 from math.halton import halton
 from math.norm import length2
 from math.utils import edge_index, max3, rec709_luminance
@@ -635,9 +635,10 @@ def traa_pixel(
         frame.edge_depth_diff,
         frame.depth_threshold,
     )
-    var current = beauty.at(x, y)
-    var past = history.tap(
-        history_u * Float32(w) - 0.5, history_v * Float32(h) - 0.5
+    # Held to a half float's range: a NaN would never leave the history.
+    var current = safe_half_float(beauty.at(x, y))
+    var past = safe_half_float(
+        history.tap(history_u * Float32(w) - 0.5, history_v * Float32(h) - 0.5)
     )
     var motion = sample_motion(
         u,
@@ -665,7 +666,7 @@ def traa_pixel(
         -1, -1, -1, 1, 1, -1, 1, 1, 1, 0, 0, -1, 0, 1, -1, 0
     )
     for at in range(8):  # pragma: no branch
-        var near = floor_channels(
+        var near = safe_half_float(
             beauty.load(x + Int(offsets[at * 2]), y + Int(offsets[at * 2 + 1]))
         )
         m1 = FloatColor(

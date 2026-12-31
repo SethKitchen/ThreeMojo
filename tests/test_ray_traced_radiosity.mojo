@@ -34,6 +34,7 @@ from materials.material import (
     NORMALS,
     STANDARD,
 )
+from math.orthonormal import orthonormal_basis
 from math.vector3 import Vector3
 from objects.mesh import Mesh
 from render.cube_texture import CubeTexture
@@ -48,7 +49,6 @@ from render.texture import (
 from renderers.light_mapper import BakePoint, LightMapper
 from renderers.ray_traced_radiosity import (
     RayTracedRadiosity,
-    orthonormal_basis,
     r2_sequence,
     r3_sequence,
 )

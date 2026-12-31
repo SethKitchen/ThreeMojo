@@ -411,6 +411,7 @@ from renderers.renderer_prepare import (
     _checked_scattering,
     _clip_draw,
     _clip_of,
+    _eye_z,
     _clip_sets,
     _coordinates,
     _customs,
@@ -1562,15 +1563,21 @@ struct Renderer(Movable):
             var tracks = self._state[].tracks_velocity and not in_uv_space
             var front = Matrix4()
             var back = Matrix4()
+            var front_eye = Matrix4()
+            var back_eye = Matrix4()
             if tracks:
                 front = self._state[].current_clip(world)
-                back = self._state[].previous_clip(
+                var model = self._state[].previous_model(
                     draws[slot].node,
                     scene.world_matrix(draws[slot].node),
                     world,
                 )
+                back = self._state[].previous_clip(model)
+                front_eye = self._state[].current_eye(world)
+                back_eye = self._state[].previous_eye(model)
             var current_points = List[Vector3]()
             var previous_points = List[Vector3]()
+            var depth_motions = List[Float32]()
             # An odd number of reflections in the world transform reverses
             # winding, which turns both the culling convention and the
             # geometric-normal fallback upside down. Asked once per draw, of
@@ -1828,6 +1835,24 @@ struct Renderer(Movable):
                 carry_here = False
             else:
                 worn = morphed_positions(geometry, draws[slot].morph_influences)
+            # Where the last frame's morph weights put them, for a velocity:
+            # three.js's `positionPrevious`. Empty when they did not change.
+            # The displacement and the bones are this frame's.
+            var before = List[Vector3]()
+            if tracks and geometry.morph_count() > 0:
+                var then = self._state[].previous_morph(
+                    draws[slot].node,
+                    draws[slot].geometry,
+                    draws[slot].place,
+                    draws[slot].morph_influences,
+                )
+                if not then.wears_as(draws[slot].morph_influences):
+                    if material.has_displacement_map():
+                        before = displaced_positions(
+                            geometry, then, carriers, material, assets.textures
+                        )
+                    else:
+                        before = morphed_positions(geometry, then)
             # A node material's position node moves them after that, in the
             # model's own space: three.js's `positionNode` follows the
             # skinning and the displacement map. Each vertex reads the
@@ -1836,8 +1861,12 @@ struct Renderer(Movable):
             var has_normals = geometry.has_attribute(String(NORMAL))
             for vertex in range(vertex_count):
                 var local = worn[vertex]
+                var was = local
+                if len(before) > 0:
+                    was = before[vertex]
                 if carry_here:
                     local = carriers[vertex].transform_point(local)
+                    was = carriers[vertex].transform_point(was)
                 if moves:
                     var normal = Vector3(0, 0, 0)
                     if has_normals:
@@ -1847,12 +1876,18 @@ struct Renderer(Movable):
                     local = moved_position(
                         assets.programs.get(material.nodes), local, normal
                     )
+                    was = moved_position(
+                        assets.programs.get(material.nodes), was, normal
+                    )
                 var point = world.transform_point(local)
                 world_points.append(point)
                 view_points.append(view.transform_point(point))
                 if tracks:
                     current_points.append(_clip_of(front, local))
-                    previous_points.append(_clip_of(back, local))
+                    previous_points.append(_clip_of(back, was))
+                    depth_motions.append(
+                        _eye_z(front_eye, local) - _eye_z(back_eye, was)
+                    )
 
             # Texture coordinates do not go through the world transform:
             # they name a place in an image, not a place in the world. Nor
@@ -2082,6 +2117,7 @@ struct Renderer(Movable):
                 tracks,
                 current_points^,
                 previous_points^,
+                depth_motions^,
                 paint,
                 in_uv_space,
                 self.viewport,

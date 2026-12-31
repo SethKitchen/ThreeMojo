@@ -408,7 +408,18 @@ def test_brightness_and_contrast_follow_the_shader() raises:
     # Above zero the contrast divides by one minus it.
     same_color(
         brightness_contrast_color(color, 0, 0.5),
-        FloatColor(-0.1, 0.5, 1.3, 0.7),
+        FloatColor(0, 0.5, 1.3, 0.7),
+    )
+    # A contrast of one divides by 0.01, not by zero.
+    same_color(
+        brightness_contrast_color(color, 0, 1),
+        FloatColor(0, 0.5, 40.5, 0.7),
+        1e-3,
+    )
+    # No channel goes below zero, with less contrast either.
+    same_color(
+        brightness_contrast_color(color, -1, -0.5),
+        FloatColor(0, 0, 0.2, 0.7),
     )
     # Below zero it multiplies by one plus it.
     same_color(
@@ -463,6 +474,11 @@ def test_color_correction_colorify_bleach_technicolor_and_exposure() raises:
     near(
         bleach_bypass_color(bright, 1).g,
         1 - 2 * (1 - bright_lum) * (1 - 0.9),
+    )
+    # The light above one goes around the overlay: white stays white under
+    # it, so 5 comes out as 5 and not as the 9 of the overlay alone.
+    same_color(
+        bleach_bypass_color(FloatColor(5, 5, 5, 1), 1), FloatColor(5, 5, 5, 1)
     )
 
 

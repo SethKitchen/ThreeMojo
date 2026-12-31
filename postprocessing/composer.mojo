@@ -48,6 +48,7 @@ composer can run with its frame on the GPU; see
 """
 
 from core.ordinal import require_index_in_count, require_valid, require_positive
+from math.matrix4 import Matrix4
 from postprocessing.sample_math import gaussian_pdf
 from cameras.camera import Camera
 from core.assets import Assets
@@ -86,6 +87,10 @@ from postprocessing.denoise import (
     denoise_light,
 )
 from postprocessing.importance_sampled_environment import EquirectEnvironment
+from postprocessing.reprojected_beauty import (
+    BeautyHistory,
+    reprojected_beauty,
+)
 from postprocessing.ssr_node import (
     SsrNodeSettings,
     check_ssr_node,
@@ -124,11 +129,24 @@ from postprocessing.ssgi import (
     check_sss,
     ssgi_composite,
     ssgi_signal,
+    ssgi_size,
     sss_light,
     sss_light_direction,
+    widened,
+)
+from postprocessing.svgf import (
+    COVERAGE_ALPHA,
+    FAST_SVGF,
+    SIGNAL_ALPHA,
+    SvgfFrame,
+    SvgfHistory,
+    SvgfQuality,
+    SvgfSettings,
+    check_svgf,
+    svgf_denoise,
 )
 from postprocessing.temporal_denoise import (
-    RAY_LENGTH_ALPHA,
+    NO_ALPHA,
     SPECULAR_DENOISE,
     TemporalDenoiseSettings,
     check_temporal_denoise,
@@ -165,6 +183,11 @@ from postprocessing.effects import (
     texture_light,
 )
 from postprocessing.gtao import GtaoSettings, check_gtao, gtao_light
+from postprocessing.gtao_node import (
+    GtaoNodeSettings,
+    check_gtao_node,
+    gtao_node_light,
+)
 from postprocessing.render_passes import (
     PixelatedSettings,
     TransitionSettings,
@@ -232,6 +255,7 @@ from materials.material import MaterialId
 from materials.node_program_id import NodeProgramId
 from render.antialias import SUPERSAMPLE
 from render.cube_texture_store import NO_CUBE_TEXTURE, CubeTextureId
+from render.color_math import safe_half_float
 from render.framebuffer import (
     TRANSPARENT_BLACK,
     Color,
@@ -239,6 +263,7 @@ from render.framebuffer import (
     Framebuffer,
 )
 from render.raster_state import cleared_depth, is_nearer
+from render.srgb import linear_to_srgb
 from render.target import (
     OUTPUT_COLOR,
     OUTPUT_NORMAL,
@@ -333,6 +358,8 @@ struct PassKind(Equatable, ImplicitlyCopyable, Writable):
             or self == SSS
             or self == OIT
             or self == RETRO
+            or self == GTAO_NODE
+            or self == SVGF
         )
 
 
@@ -485,6 +512,32 @@ comptime OIT = PassKind(80)
 # Draw the scene small, with its corners snapped to its pixels: three.js's
 # `RetroPassNode`.
 comptime RETRO = PassKind(81)
+# Darken the frame by the ambient occlusion of its own depth and normals:
+# three.js's `GTAONode`.
+comptime GTAO_NODE = PassKind(82)
+# Take the noise off the frame with an SVGF filter: three.js r188's
+# `DenoiseNode`.
+comptime SVGF = PassKind(83)
+
+
+@fieldwise_init
+struct PassDenoiser(Equatable, ImplicitlyCopyable, Writable):
+    """Which nodes an SSGI or an SSR node pass that denoises runs its signal
+    through."""
+
+    var value: Int
+
+    def is_valid(self) -> Bool:
+        """Return True if this is one of the two denoisers."""
+        return self == RECURRENT_DENOISER or self == SVGF_DENOISER
+
+
+# `TemporalReprojectNode` and then `RecurrentDenoiseNode`; see
+# `postprocessing.temporal_denoise`.
+comptime RECURRENT_DENOISER = PassDenoiser(0)
+# r188's `temporalDenoise`; see `postprocessing.svgf`.
+comptime SVGF_DENOISER = PassDenoiser(1)
+
 # `BloomPass.blurX` and `blurY`: how far apart the convolution's taps are,
 # in texture widths or heights, whatever the frame's size.
 comptime CONVOLUTION_STEP = Float32(0.001953125)
@@ -627,6 +680,9 @@ struct Pass(Copyable, Movable):
     # nothing, three.js's `environmentNode`, or none.
     var ssr_node: SsrNodeSettings
     var ssr_environment: Optional[EquirectEnvironment]
+    # The last finished frame of an SSR node pass whose rays read it; see
+    # `postprocessing.reprojected_beauty`.
+    var beauty: BeautyHistory
     # What a sharpen, an FSR1, a TAAU, a filter, an SSGI, an SSS and a
     # retro pass read, and what the TAAU and the SSGI's denoiser keep. An
     # SSR node pass that denoises keeps its denoiser's state there too. See
@@ -637,7 +693,17 @@ struct Pass(Copyable, Movable):
     var taau: TaauSettings
     var filters: FilterSettings
     var ssgi: SsgiSettings
+    # What a GTAO node pass reads; see `postprocessing.gtao_node`.
+    var gtao_node: GtaoNodeSettings
     var temporal_denoise: TemporalDenoiseSettings
+    # Which denoiser an SSGI or an SSR node pass runs while it denoises.
+    var denoiser: PassDenoiser
+    # What an SVGF pass, and a pass with the SVGF denoiser, reads; whether
+    # an SVGF pass mixes the frames; and the history they keep. See
+    # `postprocessing.svgf`.
+    var svgf: SvgfSettings
+    var svgf_temporal: Bool
+    var svgf_history: SvgfHistory
     var sss: SssSettings
     var retro: RetroSettings
     # A render pass's `overrideMaterial`, `clearColor` and `clearAlpha`,
@@ -702,11 +768,17 @@ struct Pass(Copyable, Movable):
         self.denoise = DenoiseSettings()
         self.ssr_node = SsrNodeSettings()
         self.ssr_environment = None
+        self.beauty = BeautyHistory()
         self.upscale = UpscaleSettings()
         self.taau = TaauSettings()
         self.filters = FilterSettings()
         self.ssgi = SsgiSettings()
+        self.gtao_node = GtaoNodeSettings()
         self.temporal_denoise = TemporalDenoiseSettings()
+        self.denoiser = RECURRENT_DENOISER
+        self.svgf = SvgfSettings()
+        self.svgf_temporal = True
+        self.svgf_history = SvgfHistory()
         self.sss = SssSettings()
         self.retro = RetroSettings()
         self.override_material = None
@@ -735,7 +807,8 @@ def check_pass(step: Pass) raises:
             `check_ssr`, `check_outline`, `check_bokeh`, `check_glitch`,
             `check_halftone`, `check_pixelated`, `check_gtao`,
             `check_transition`, `check_effect` and `check_god_rays`
-            raise, and `check_shader` for a shader pass.
+            raise, and `check_shader` for a shader pass. The denoiser is
+            neither of the two, or `check_svgf` refuses its settings.
     """
     require_valid(
         step.kind.is_valid(), "A pass kind must be one of the named kinds"
@@ -799,7 +872,12 @@ def check_pass(step: Pass) raises:
     check_taau(step.taau)
     check_filters(step.filters)
     check_ssgi(step.ssgi)
+    check_gtao_node(step.gtao_node)
     check_temporal_denoise(step.temporal_denoise)
+    require_valid(
+        step.denoiser.is_valid(), "A pass's denoiser must be one of the two"
+    )
+    check_svgf(step.svgf)
     check_sss(step.sss)
     check_retro(step.retro)
     if step.kind == DEPTH_AWARE_BLEND and step.texture.value < 0:
@@ -2125,18 +2203,20 @@ def ssr_node_pass(
     stochastic: Bool = False,
     denoise: Bool = False,
     environment: Optional[EquirectEnvironment] = None,
+    multi_bounce: Bool = False,
+    denoiser: PassDenoiser = RECURRENT_DENOISER,
 ) raises -> Pass:
     """Return a pass of three.js's `ssr`, added over the frame as the SSR
     examples add it. The composer's frame gets a normal attachment and a
     metalness attachment while the pass is enabled, and a velocity
-    attachment too when it denoises.
+    attachment too when it denoises or has more than one bounce.
 
-    A pass that denoises runs the SSR denoise example's loop. The raw
-    reflections go through `TemporalReprojectNode` and then
-    `RecurrentDenoiseNode`, in their specular mode, with the ray length
-    in alpha. The denoised result is the next frame's history, and the
-    reflections read it for a second bounce. The pass keeps the
-    denoiser's settings in `temporal_denoise`.
+    A pass that denoises runs the loop of three.js's stochastic SSR
+    examples. The raw reflections go through `TemporalReprojectNode` and
+    then `RecurrentDenoiseNode`, in their specular mode, with the coverage
+    in alpha and the hit distances beside it. The denoised result is the
+    next frame's history. The pass keeps the denoiser's settings in
+    `temporal_denoise`.
 
     Args:
         max_distance: How far a ray reaches, `maxDistance`.
@@ -2151,8 +2231,15 @@ def ssr_node_pass(
             `stochastic`.
         denoise: Whether the stochastic reflections run through the two
             denoise nodes first.
-        environment: The map a stochastic ray reads where it hits
-            nothing, `environmentNode`, or none.
+        environment: The map that fills the part of a stochastic ray that
+            has no coverage, or none.
+        multi_bounce: Whether the rays read the last finished frame with
+            its reflections, as the mirror SSR example's
+            `reprojectedBeauty` gives it. The first frame then has no
+            reflections. The pass keeps that frame in `beauty`.
+        denoiser: Which denoiser a pass that denoises runs. With
+            `SVGF_DENOISER` it is r188's `temporalDenoise` with
+            `coverage`, by the settings in `svgf`.
 
     Returns:
         The pass.
@@ -2169,11 +2256,14 @@ def ssr_node_pass(
     step.ssr_node.use_roughness = use_roughness
     step.ssr_node.stochastic = stochastic
     step.ssr_node.denoise = denoise
+    step.ssr_node.multi_bounce = multi_bounce
     step.ssr_environment = environment.copy()
-    # The SSR denoise example's nodes: specular, with the ray length in
+    # The stochastic SSR examples' nodes: specular, with the coverage in
     # alpha. Only a pass that denoises reads them.
+    step.denoiser = denoiser
+    step.svgf.alpha = COVERAGE_ALPHA
     step.temporal_denoise.mode = SPECULAR_DENOISE
-    step.temporal_denoise.alpha_source = RAY_LENGTH_ALPHA
+    step.temporal_denoise.alpha_source = NO_ALPHA
     check_pass(step)
     return step^
 
@@ -2236,6 +2326,41 @@ def denoise_pass(
     step.denoise.normal_phi = normal_phi
     step.denoise.radius = radius
     step.denoise.seed = seed
+    check_pass(step)
+    return step^
+
+
+def svgf_pass(
+    quality: SvgfQuality = FAST_SVGF,
+    temporal: Bool = True,
+    max_frames: Float32 = 8,
+    luminance_phi: Float32 = 3,
+) raises -> Pass:
+    """Return a pass of three.js r188's `temporalDenoise`, or `denoise`,
+    over the frame. The composer draws its frame with a normal attachment
+    while the pass is on, and with a velocity attachment too when the pass
+    mixes the frames. A pixel with no surface, and every alpha, is kept.
+
+    Args:
+        quality: `quality`: `FAST_SVGF`, or `QUALITY_SVGF` for one more
+            pass that fits a plane.
+        temporal: Whether each frame is mixed into the last ones, which
+            the pass keeps in `svgf_history`.
+        max_frames: The longest history, `maxFrames`.
+        luminance_phi: How many standard deviations of the noise two
+            pixels may differ by, `luminancePhi`.
+
+    Returns:
+        The pass.
+
+    Raises:
+        Error: Everything `check_svgf` raises.
+    """
+    var step = Pass(SVGF)
+    step.svgf.quality = quality
+    step.svgf.max_frames = max_frames
+    step.svgf.luminance_phi = luminance_phi
+    step.svgf_temporal = temporal
     check_pass(step)
     return step^
 
@@ -2524,6 +2649,45 @@ def depth_aware_blend_pass(
     return step^
 
 
+def gtao_node_pass(
+    radius: Length = Length(0.25, METER),
+    thickness: Length = Length(1.0, METER),
+    samples: Int = 16,
+    resolution_scale: Float32 = 1,
+    use_temporal_filtering: Bool = False,
+) raises -> Pass:
+    """Return a pass that darkens the frame by ground-truth ambient
+    occlusion: three.js's `GTAONode`.
+
+    Put it after a `render_pass`. It reads the frame's own depth and
+    normals, and the composer draws its frame with a normal attachment
+    while the pass is on. `gtao_pass` is the older `GTAOPass`, which draws
+    the scene again and denoises.
+
+    Args:
+        radius: How far the samples reach from the surface.
+        thickness: How far in depth a sample may lie from the surface.
+        samples: How many samples a pixel takes, over all its slices.
+        resolution_scale: The occlusion's size, as a share of the frame's.
+        use_temporal_filtering: Whether the slices turn from frame to
+            frame, for a `traa_pass` after it to average.
+
+    Returns:
+        The pass.
+
+    Raises:
+        Error: Everything `check_gtao_node` raises.
+    """
+    var step = Pass(GTAO_NODE)
+    step.gtao_node.radius = radius
+    step.gtao_node.thickness = thickness
+    step.gtao_node.samples = samples
+    step.gtao_node.resolution_scale = resolution_scale
+    step.gtao_node.use_temporal_filtering = use_temporal_filtering
+    check_pass(step)
+    return step^
+
+
 def ssgi_pass(
     slice_count: Int = 1,
     step_count: Int = 12,
@@ -2532,6 +2696,8 @@ def ssgi_pass(
     radius: Float32 = 12,
     thickness: Length = Length(1, METER),
     denoise: Bool = False,
+    resolution_scale: Float32 = 1,
+    denoiser: PassDenoiser = RECURRENT_DENOISER,
 ) raises -> Pass:
     """Return a pass of three.js's `ssgi`, mixed into the frame. The
     composer draws its frame with a normal attachment while the pass is
@@ -2544,8 +2710,13 @@ def ssgi_pass(
         gi_intensity: `giIntensity`.
         radius: `radius`.
         thickness: `thickness`.
-        denoise: Whether the raw signal runs through
-            `TemporalReprojectNode` and `RecurrentDenoiseNode` first.
+        denoise: Whether the raw signal runs through a denoiser first.
+        resolution_scale: `resolutionScale`, in (0, 1]: the signal's size,
+            as a share of the frame's.
+        denoiser: Which denoiser a pass that denoises runs:
+            `TemporalReprojectNode` and `RecurrentDenoiseNode`, or with
+            `SVGF_DENOISER` r188's `temporalDenoise` with `alpha`, as the
+            ball pool example runs it, by the settings in `svgf`.
 
     Returns:
         The pass.
@@ -2561,6 +2732,9 @@ def ssgi_pass(
     step.ssgi.radius = radius
     step.ssgi.thickness = thickness
     step.ssgi.denoise = denoise
+    step.denoiser = denoiser
+    step.svgf.alpha = SIGNAL_ALPHA
+    step.ssgi.resolution_scale = resolution_scale
     check_pass(step)
     return step^
 
@@ -3301,6 +3475,11 @@ struct EffectComposer(Movable):
             )
         elif step.kind == SSGI:
             _ssgi(frame, self.passes[index], scene, camera)
+        elif step.kind == GTAO_NODE:
+            gtao_node_light(frame, _depth_view(frame, camera), step.gtao_node)
+            self.passes[index].gtao_node.frame_id += 1
+        elif step.kind == SVGF:
+            _svgf(frame, self.passes[index], scene, camera)
         elif step.kind == SSS:
             var toward = sss_light_direction(
                 scene, step.sss.light, camera.view_matrix_in(scene)
@@ -3601,9 +3780,11 @@ def draw_scene[
 
 def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
     """Return the outputs a composer's frame is drawn with: the color; a
-    normal attachment when an enabled SSAO, SAO, SSR, GTAO, denoise or SSR
-    node pass reads normals; a velocity attachment when an enabled motion
-    blur pass, or an SSGI or SSR node pass that denoises, reads
+    normal attachment when an enabled SSAO, SAO, SSR, GTAO, denoise, SSR
+    node, SSGI, GTAO node or SVGF pass reads normals; a velocity attachment
+    when an enabled motion
+    blur pass, an SSGI or SSR node pass that denoises, or an SSR node
+    pass with more than one bounce, or an SVGF pass that mixes frames, reads
     velocities; and a metalness attachment when an enabled SSR node pass
     reads it.
 
@@ -3626,6 +3807,8 @@ def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
             or step.kind == DENOISE
             or step.kind == SSR_NODE
             or step.kind == SSGI
+            or step.kind == GTAO_NODE
+            or step.kind == SVGF
         )
         if step.enabled and reads:
             normals = True
@@ -3633,7 +3816,10 @@ def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
             velocities = True
         if step.enabled and step.kind == SSR_NODE:
             surfaces = True
-        if step.enabled and step.kind == SSR_NODE and step.ssr_node.denoise:
+        var looks_back = step.ssr_node.denoise or step.ssr_node.multi_bounce
+        if step.enabled and step.kind == SSR_NODE and looks_back:
+            velocities = True
+        if step.enabled and step.kind == SVGF and step.svgf_temporal:
             velocities = True
         if step.enabled and step.kind == MOTION_BLUR:
             velocities = True
@@ -3651,7 +3837,31 @@ def _ssr_node[
     C: Camera
 ](mut frame: RenderTarget, mut step: Pass, scene: Scene, camera: C) raises:
     """Run an SSR node pass: the reflections, through the denoiser when
-    the pass asks, added to the frame."""
+    the pass asks, added to the frame. A pass of more than one bounce reads
+    the last finished frame, and keeps this one for the next."""
+    # The frame has velocities while the pass looks back; see
+    # `frame_outputs`.
+    var beauty = List[FloatColor]()
+    if step.ssr_node.multi_bounce:
+        beauty = reprojected_beauty(
+            frame, _depth_view(frame, camera), step.beauty
+        )
+    _ssr_node_with(frame, step, scene, camera, beauty)
+    if step.ssr_node.multi_bounce:
+        step.beauty.keep(frame, _depth_view(frame, camera))
+
+
+def _ssr_node_with[
+    C: Camera
+](
+    mut frame: RenderTarget,
+    mut step: Pass,
+    scene: Scene,
+    camera: C,
+    beauty: List[FloatColor],
+) raises:
+    """Add an SSR node pass's reflections of `beauty`, or of the frame
+    itself when that is empty."""
     var camera_view = camera.view_matrix_in(scene)
     var world = camera_view
     world.invert()
@@ -3664,29 +3874,44 @@ def _ssr_node[
             world,
             step.ssr_node,
             step.ssr_environment,
+            beauty,
         )
         return
     # The frame has velocities while the pass denoises; see
-    # `frame_outputs`. The last denoised result is the reflections'
-    # history, as the example's `setHistory( denoiseNode )` makes it. A
-    # frame of another size has no history yet.
-    var history = List[FloatColor]()
-    ref kept = step.temporal_denoise
-    if (
-        kept.history_width == frame.width
-        and kept.history_height == frame.height
-    ):
-        history = kept.history.copy()
+    # `frame_outputs`.
     var raw = ssr_node_signal(
         frame,
         _depth_view(frame, camera),
         world,
         step.ssr_node,
         step.ssr_environment,
-        history,
+        beauty,
     )
+    if step.denoiser == SVGF_DENOISER:
+        var clean = _svgf_signal(
+            raw.light,
+            scaled_size(frame.width, step.ssr_node.resolution_scale),
+            scaled_size(frame.height, step.ssr_node.resolution_scale),
+            frame,
+            step,
+            _depth_view(frame, camera),
+            camera_view,
+            raw.hit_distance,
+        )
+        # The node returns the light of the rays that hit, and the share of
+        # them in alpha.
+        for slot in range(len(clean)):  # pragma: no branch
+            clean[slot] = clean[slot].premultiplied()
+        ssr_node_add(
+            frame,
+            _depth_view(frame, camera),
+            clean,
+            scaled_size(frame.width, step.ssr_node.resolution_scale),
+            scaled_size(frame.height, step.ssr_node.resolution_scale),
+        )
+        return
     var denoised = temporal_denoise(
-        raw,
+        raw.light,
         _depth_view(frame, camera),
         frame.normals,
         frame.velocities,
@@ -3695,8 +3920,15 @@ def _ssr_node[
         frame.metal_roughs,
         scaled_size(frame.width, step.ssr_node.resolution_scale),
         scaled_size(frame.height, step.ssr_node.resolution_scale),
+        raw.hit_distance,
     )
-    ssr_node_add(frame, denoised, frame.width, frame.height)
+    ssr_node_add(
+        frame,
+        _depth_view(frame, camera),
+        denoised,
+        frame.width,
+        frame.height,
+    )
 
 
 def _ssgi[
@@ -3705,23 +3937,106 @@ def _ssgi[
     """Run an SSGI pass: the raw signal, through the denoiser when the pass
     asks, mixed into the frame."""
     var inputs = ScreenInputs(frame, _depth_view(frame, camera))
-    var signal = ssgi_signal(inputs, step.ssgi)
-    if step.ssgi.denoise:
+    var width = ssgi_size(frame.width, step.ssgi)
+    var height = ssgi_size(frame.height, step.ssgi)
+    var raw = ssgi_signal(inputs, step.ssgi)
+    var signal = widened(raw, width, height, frame.width, frame.height)
+    if step.ssgi.denoise and step.denoiser == SVGF_DENOISER:
+        var clean = _svgf_signal(
+            raw,
+            width,
+            height,
+            frame,
+            step,
+            _depth_view(frame, camera),
+            camera.view_matrix_in(scene),
+        )
+        signal = widened(clean, width, height, frame.width, frame.height)
+    elif step.ssgi.denoise:
         # The frame has velocities while the pass denoises; see
         # `frame_outputs`.
         var denoised = temporal_denoise(
-            signal,
+            raw,
             _depth_view(frame, camera),
             frame.normals,
             frame.velocities,
             camera.view_matrix_in(scene),
             step.temporal_denoise,
+            raw_width=width,
+            raw_height=height,
         )
-        for slot in range(len(signal)):  # pragma: no branch
-            var d = denoised[slot]
-            signal[slot] = FloatColor(d.r, d.g, d.b, signal[slot].a)
+        # The AO is denoised with the light.
+        signal = denoised^
     ssgi_composite(frame, signal)
     step.ssgi.frame_id += 1
+
+
+def _svgf_signal(
+    signal: List[FloatColor],
+    width: Int,
+    height: Int,
+    frame: RenderTarget,
+    mut step: Pass,
+    var view: DepthView,
+    camera_view: Matrix4,
+    hit_distance: List[Float32] = List[Float32](),
+) raises -> List[FloatColor]:
+    """Return a pass's signal through the SVGF filter, mixed into the
+    pass's history. A signal with hit distances is a reflection, and reads
+    the frame's roughness."""
+    var roughness = List[Float32]()
+    if len(hit_distance) != 0:
+        for slot in range(len(frame.metal_roughs)):  # pragma: no branch
+            roughness.append(frame.metal_roughs[slot].y)
+    var guides = SvgfFrame(
+        view^, camera_view, frame.velocities.copy(), roughness^
+    )
+    return svgf_denoise(
+        signal,
+        width,
+        height,
+        guides,
+        step.svgf,
+        step.svgf_history,
+        hit_distance,
+    )
+
+
+def _svgf[
+    C: Camera
+](mut frame: RenderTarget, mut step: Pass, scene: Scene, camera: C) raises:
+    """Run an SVGF pass: the frame's own light through the filter, where
+    there is a surface."""
+    var light = List[FloatColor](capacity=len(frame.colors))
+    for slot in range(len(frame.colors)):  # pragma: no branch
+        light.append(frame.straight_at(slot))
+    var window = _depth_view(frame, camera).depth.copy()
+    var clean: List[FloatColor]
+    if step.svgf_temporal:
+        clean = _svgf_signal(
+            light,
+            frame.width,
+            frame.height,
+            frame,
+            step,
+            _depth_view(frame, camera),
+            camera.view_matrix_in(scene),
+        )
+    else:
+        clean = svgf_denoise(
+            light,
+            frame.width,
+            frame.height,
+            SvgfFrame(_depth_view(frame, camera), camera.view_matrix_in(scene)),
+            step.svgf,
+        )
+    for slot in range(len(clean)):  # pragma: no branch
+        # A window depth of one is no surface.
+        if window[slot] >= 1 or frame.data[slot]:
+            continue
+        frame.colors[slot] = FloatColor(
+            clean[slot].r, clean[slot].g, clean[slot].b, light[slot].a
+        ).premultiplied()
 
 
 def _depth_view[C: Camera](drawn: RenderTarget, camera: C) raises -> DepthView:
@@ -4474,7 +4789,8 @@ def bloom_kernel(level: Int) -> Int:
 def bright_pixel(color: FloatColor, threshold: Float32) -> FloatColor:
     """Return one pixel of `LuminosityHighPassShader` as the bloom runs
     it: the light kept by how far its luminance passes `threshold`, faded
-    in over a hundredth.
+    in over a hundredth. The light is first held in the half-float range,
+    so a NaN, a negative or an infinite value does not spread.
 
     Args:
         color: The pixel's light, premultiplied.
@@ -4483,11 +4799,12 @@ def bright_pixel(color: FloatColor, threshold: Float32) -> FloatColor:
     Returns:
         The light kept.
     """
+    var safe = safe_half_float(color)
     var alpha = smoothstep(
-        threshold, threshold + BLOOM_SMOOTH_WIDTH, luminance(color)
+        threshold, threshold + BLOOM_SMOOTH_WIDTH, luminance(safe)
     )
     return FloatColor(
-        color.r * alpha, color.g * alpha, color.b * alpha, color.a * alpha
+        safe.r * alpha, safe.g * alpha, safe.b * alpha, safe.a * alpha
     )
 
 
@@ -4953,8 +5270,11 @@ def dot_screen_pixel(
     var px = (cosine * tx - sine * ty) * scale
     var py = (sine * tx + cosine * ty) * scale
     var pattern = sin(px) * sin(py) * 4
-    var average = (base.r + base.g + base.b) / 3
-    var value = average * 10 - 5 + pattern
+    # The dots grow evenly in the encoding, so the average is encoded.
+    var average = linear_to_srgb(
+        max((base.r + base.g + base.b) / 3, Float32(0))
+    )
+    var value = min(max(average * 10 - 5 + pattern, Float32(0)), Float32(1))
     return FloatColor(value, value, value, base.a).premultiplied()
 
 
@@ -4964,11 +5284,10 @@ def dot_screen_light(
     """Turn the frame into a halftone of dots: three.js's
     `DotScreenShader`.
 
-    Each pixel's straight color becomes its average, stretched ten times
-    about a half, plus a sine grid turned by `angle` and scaled by `scale`
-    over a 256-texel square, as three.js's pass measures it. Alpha is
-    kept. The result runs past black and white and is clamped when the
-    frame is resolved.
+    Each pixel's straight color becomes its average in the sRGB encoding,
+    stretched ten times about a half, plus a sine grid turned by `angle`
+    and scaled by `scale` over a 256-texel square, as three.js's pass
+    measures it. The result is clamped to zero and one. Alpha is kept.
 
     Args:
         frame: The frame, changed in place.

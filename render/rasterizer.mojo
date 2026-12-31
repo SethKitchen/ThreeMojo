@@ -845,6 +845,26 @@ def fragment_velocity(
     )
 
 
+def fragment_depth_motion(
+    a: Float32, b: Float32, c: Float32, shares: SIMD[DType.float32, 4]
+) -> Float32:
+    """Return how far a fragment's view-space z changed since the frame
+    before: three.js's `velocityViewZ`, a varying. Both rasterizers call
+    this.
+
+    Args:
+        a: The first corner's `depth_motion`.
+        b: The second corner's.
+        c: The third corner's.
+        shares: The fragment's weights, one a corner, corrected for
+            perspective.
+
+    Returns:
+        The change. It is positive for a surface that came nearer.
+    """
+    return a * shares[0] + b * shares[1] + c * shares[2]
+
+
 def interpolate_alpha(
     first: Float32,
     second: Float32,
@@ -2753,6 +2773,7 @@ def rasterize_shaded(
             var share_b = shares[1]
             var share_c = shares[2]
             var moved = Vector2(0, 0)
+            var neared = Float32(0)
             if keeps_velocities:
                 moved = fragment_velocity(
                     a.current,
@@ -2761,6 +2782,12 @@ def rasterize_shaded(
                     a.previous,
                     b.previous,
                     c.previous,
+                    SIMD[DType.float32, 4](share_a, share_b, share_c, 0),
+                )
+                neared = fragment_depth_motion(
+                    a.depth_motion,
+                    b.depth_motion,
+                    c.depth_motion,
                     SIMD[DType.float32, 4](share_a, share_b, share_c, 0),
                 )
             # The metalness and roughness a physical surface settles on,
@@ -3360,6 +3387,7 @@ def rasterize_shaded(
                             ),
                             moved,
                             metal_rough,
+                            neared,
                         )
                     continue
                 else:
@@ -4323,6 +4351,7 @@ def rasterize_shaded(
                     _kept_normal(facing, a.kind, lighting, keeps_normals),
                     moved,
                     metal_rough,
+                    neared,
                 )
         row = row + down
 

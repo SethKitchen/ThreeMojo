@@ -410,6 +410,17 @@ trait SampleSource:
         """
         ...
 
+    def depth_motion_in(self, slot: Int) -> Float32:
+        """Return one sample's change of view-space z.
+
+        Args:
+            slot: The sample's index, row by row.
+
+        Returns:
+            The change, or zero where no surface wrote one.
+        """
+        ...
+
     def velocity_in(self, slot: Int) -> Vector2:
         """Return one sample's velocity.
 
@@ -482,6 +493,33 @@ def block_velocity[
     for dy in range(factor):  # pragma: no branch
         for dx in range(factor):  # pragma: no branch
             sum = sum + source.velocity_in(
+                (y * factor + dy) * width + x * factor + dx
+            )
+    return sum / Float32(factor * factor)
+
+
+def block_depth_motion[
+    S: SampleSource
+](source: S, width: Int, factor: Int, x: Int, y: Int) -> Float32:
+    """Return the average change of view-space z of the `factor` by
+    `factor` block of samples under pixel (x, y), as `block_velocity`
+    averages the velocity. Both backends call this.
+
+    Args:
+        source: The samples.
+        width: How many samples a row of `source` holds.
+        factor: How many samples across and down make one pixel.
+        x: The pixel's column.
+        y: The pixel's row.
+
+    Returns:
+        The block's average change.
+    """
+    var sum = Float32(0)
+    # A factor is at least one, so both loops run.
+    for dy in range(factor):  # pragma: no branch
+        for dx in range(factor):  # pragma: no branch
+            sum += source.depth_motion_in(
                 (y * factor + dy) * width + x * factor + dx
             )
     return sum / Float32(factor * factor)
@@ -720,6 +758,11 @@ struct RenderTarget(Movable, SampleSource):
     # the frame before, zero where none wrote one: the `OUTPUT_VELOCITY`
     # attachment. Empty when the target has no such output.
     var velocities: List[Vector2]
+    # How far that surface's view-space z changed since the frame before,
+    # in the scene's units: three.js's `velocityViewZ`, which a pass keeps
+    # beside the velocity as `vec3( velocity, velocityViewZ )`. The
+    # `OUTPUT_VELOCITY` attachment keeps both.
+    var depth_motions: List[Float32]
     # The metalness and roughness of each pixel's nearest opaque surface:
     # the `OUTPUT_METAL_ROUGH` attachment. Empty when the target has no
     # such output.
@@ -782,10 +825,12 @@ struct RenderTarget(Movable, SampleSource):
                 length=width * height, fill=Vector3(0, 0, 0)
             )
         self.velocities = List[Vector2]()
+        self.depth_motions = List[Float32]()
         if OUTPUT_VELOCITY in outputs:
             self.velocities = List[Vector2](
                 length=width * height, fill=Vector2(0, 0)
             )
+            self.depth_motions = List[Float32](length=width * height, fill=0)
         self.metal_roughs = List[Vector2]()
         if OUTPUT_METAL_ROUGH in outputs:
             self.metal_roughs = List[Vector2](
@@ -910,6 +955,7 @@ struct RenderTarget(Movable, SampleSource):
                     rect.x, rect.x + rect.width
                 ):  # pragma: no branch
                     self.velocities[y * self.width + x] = Vector2(0, 0)
+                    self.depth_motions[y * self.width + x] = 0
         if color and self.has_metal_roughs():
             for y in range(top, top + rect.height):  # pragma: no branch
                 for x in range(
@@ -1062,6 +1108,20 @@ struct RenderTarget(Movable, SampleSource):
             return Vector3(0, 0, 0)
         return self.normals[slot]
 
+    def depth_motion_in(self, slot: Int) -> Float32:
+        """Return the change of view-space z in slot `slot`.
+
+        Args:
+            slot: The pixel's index, row by row.
+
+        Returns:
+            The change, or zero where no surface wrote one or the target
+            has no velocity attachment.
+        """
+        if not self.has_velocities():
+            return 0
+        return self.depth_motions[slot]
+
     def velocity_in(self, slot: Int) -> Vector2:
         """Return the velocity in slot `slot`.
 
@@ -1169,6 +1229,7 @@ struct RenderTarget(Movable, SampleSource):
         normal: Vector3 = Vector3(0, 0, 0),
         velocity: Vector2 = Vector2(0, 0),
         metal_rough: Vector2 = Vector2(0, 0),
+        depth_motion: Float32 = 0,
     ) raises:
         """Replace pixel (x, y) with `color`, given in straight alpha.
 
@@ -1194,6 +1255,8 @@ struct RenderTarget(Movable, SampleSource):
                 Zero, the default, is no motion.
             metal_rough: The surface's metalness and roughness, kept when
                 the target has an `OUTPUT_METAL_ROUGH` attachment.
+            depth_motion: How far the surface's view-space z changed since
+                the frame before, kept with the velocity.
 
         Raises:
             Error: If the coordinate is out of bounds.
@@ -1212,6 +1275,7 @@ struct RenderTarget(Movable, SampleSource):
             self.normals[slot] = normal
         if self.has_velocities():
             self.velocities[slot] = velocity
+            self.depth_motions[slot] = depth_motion
         if self.has_metal_roughs():
             self.metal_roughs[slot] = metal_rough
 
@@ -1441,6 +1505,7 @@ struct RenderTarget(Movable, SampleSource):
                 buffer.normals[sample] = self.normals[slot]
             if moves:
                 buffer.velocities[sample] = self.velocities[slot]
+                buffer.depth_motions[sample] = self.depth_motions[slot]
             if surfaces:
                 buffer.metal_roughs[sample] = self.metal_roughs[slot]
         return buffer^
@@ -1518,6 +1583,9 @@ struct RenderTarget(Movable, SampleSource):
                 self.normals[slot] = resolved.normal
             if moves:
                 self.velocities[slot] = block_velocity(
+                    source, source.width, factor, x, y
+                )
+                self.depth_motions[slot] = block_depth_motion(
                     source, source.width, factor, x, y
                 )
             if surfaces:
@@ -1817,6 +1885,28 @@ struct RenderTarget(Movable, SampleSource):
         if not self.has_velocities():
             raise Error("This render target has no velocity attachment")
         return self.velocities[slot]
+
+    def depth_motion_at(self, x: Int, y: Int) raises -> Float32:
+        """Return the change of view-space z kept at pixel (x, y):
+        three.js's `velocityViewZ`.
+
+        Args:
+            x: Column.
+            y: Row.
+
+        Returns:
+            How far the nearest opaque surface came toward the camera since
+            the frame before, in the scene's units, or zero where no
+            triangle wrote one.
+
+        Raises:
+            Error: If the coordinate is out of bounds, or the target has no
+                velocity attachment.
+        """
+        var slot = self._slot(x, y)
+        if not self.has_velocities():
+            raise Error("This render target has no velocity attachment")
+        return self.depth_motions[slot]
 
     def normal_at(self, x: Int, y: Int) raises -> Vector3:
         """Return the view-space normal kept at pixel (x, y).

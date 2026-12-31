@@ -150,6 +150,7 @@ from render.target import (
     TargetOutput,
     TargetType,
     block_metal_rough,
+    block_depth_motion,
     block_velocity,
     check_samples,
     color_only,
@@ -230,6 +231,7 @@ from render.rasterizer import (
     joined,
     Surface,
     Corner,
+    fragment_depth_motion,
     fragment_velocity,
     check_line_state,
     check_point_state,
@@ -658,6 +660,7 @@ from render.gpu_packing import (
     LANE_CLEARCOAT_NORMAL_SCALE_Y,
     LANE_CLEARCOAT_ROUGHNESS,
     LANE_CURRENT,
+    LANE_DEPTH_MOTION,
     LANE_CUSTOM,
     LANE_DASH,
     LANE_DEPTH,
@@ -749,6 +752,7 @@ from render.gpu_packing import (
     NO_SHADOW,
     PLANE_COLOR,
     PLANE_DATA,
+    PLANE_DEPTH_MOTION,
     PLANE_FLOATS,
     PLANE_METAL_ROUGH,
     PLANE_NORMAL,
@@ -4933,6 +4937,7 @@ def rasterize_kernel(
     # And the velocity it keeps for a velocity attachment, the same way.
     var moved_x = Float32(0)
     var moved_y = Float32(0)
+    var neared = Float32(0)
     # And the metalness and roughness, the same way.
     var kept_metal = Float32(0)
     var kept_rough = Float32(0)
@@ -5306,6 +5311,7 @@ def rasterize_kernel(
                     kept_z = 0
                     moved_x = 0
                     moved_y = 0
+                    neared = 0
                     kept_metal = 0
                     kept_rough = 0
                 elif state.color_write:
@@ -5563,6 +5569,7 @@ def rasterize_kernel(
                     kept_z = 0
                     moved_x = 0
                     moved_y = 0
+                    neared = 0
                     kept_metal = 0
                     kept_rough = 0
                 elif state.color_write:
@@ -7838,6 +7845,12 @@ def rasterize_kernel(
                 )
                 moved_x = moved.x
                 moved_y = moved.y
+                neared = fragment_depth_motion(
+                    corners[unsafe_offset=base + LANE_DEPTH_MOTION],
+                    corners[unsafe_offset=b_base + LANE_DEPTH_MOTION],
+                    corners[unsafe_offset=c_base + LANE_DEPTH_MOTION],
+                    SIMD[DType.float32, 4](share_a, share_b, share_c, 0),
+                )
                 kept_metal = frag_metal
                 kept_rough = frag_rough
             elif state.color_write:
@@ -7920,6 +7933,7 @@ def rasterize_kernel(
     var velocity_at = planes * PLANE_VELOCITY + slot * 2
     depth[unsafe_offset=velocity_at] = moved_x
     depth[unsafe_offset=velocity_at + 1] = moved_y
+    depth[unsafe_offset=planes * PLANE_DEPTH_MOTION + slot] = neared
     var surface_at = planes * PLANE_METAL_ROUGH + slot * 2
     depth[unsafe_offset=surface_at] = kept_metal
     depth[unsafe_offset=surface_at + 1] = kept_rough
@@ -9329,6 +9343,9 @@ struct GpuRenderer(Movable):
                 target.velocities[slot] = Vector2(
                     flat[velocity_at], flat[velocity_at + 1]
                 )
+                target.depth_motions[slot] = flat[
+                    planes * PLANE_DEPTH_MOTION + slot
+                ]
             if surfaces:
                 var surface_at = planes * PLANE_METAL_ROUGH + slot * 2
                 target.metal_roughs[slot] = Vector2(
@@ -9631,6 +9648,10 @@ struct _DeviceSamples[origin: Origin[mut=True]](SampleSource):
             self.planes[unsafe_offset=at], self.planes[unsafe_offset=at + 1]
         )
 
+    def depth_motion_in(self, slot: Int) -> Float32:
+        """Return one sample's change of view-space z."""
+        return self.planes[unsafe_offset=self.count * PLANE_DEPTH_MOTION + slot]
+
     def metal_rough_in(self, slot: Int) -> Vector2:
         """Return one sample's metalness and roughness."""
         var at = self.count * PLANE_METAL_ROUGH + slot * 2
@@ -9685,6 +9706,9 @@ def resolve_kernel(
     var velocity_at = planes * PLANE_VELOCITY + slot * 2
     destination[unsafe_offset=velocity_at] = moved.x
     destination[unsafe_offset=velocity_at + 1] = moved.y
+    destination[
+        unsafe_offset=planes * PLANE_DEPTH_MOTION + slot
+    ] = block_depth_motion(samples, wide, grid, x, y)
     var surface = block_metal_rough(samples, wide, grid, x, y)
     var surface_at = planes * PLANE_METAL_ROUGH + slot * 2
     destination[unsafe_offset=surface_at] = surface.x
@@ -11545,7 +11569,12 @@ struct GpuComposer(Movable):
                 self._keep_outside_mask()
         if device_current:
             self.download(frame)
-        return frame.resolve(renderer.workers, NO_TONE_MAPPING, 1.0)
+        return frame.resolve(
+            renderer.workers,
+            NO_TONE_MAPPING,
+            1.0,
+            output=renderer.output_encoding(),
+        )
 
 
 def compute_kernel(

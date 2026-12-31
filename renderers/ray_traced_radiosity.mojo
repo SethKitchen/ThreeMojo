@@ -51,6 +51,7 @@ from materials.material import (
     PHYSICAL,
     STANDARD,
 )
+from math.orthonormal import orthonormal_basis
 from math.sine import fraction
 from math.smoothstep import smoothstep
 from math.triangle_bvh import BvhHit, TriangleBvh, UNBOUNDED_RAY
@@ -125,27 +126,6 @@ def r3_sequence(index: Int) -> Vector3:
         Three numbers from zero up to one.
     """
     return Vector3(_step(R3_X, index), _step(R3_Y, index), _step(R3_Z, index))
-
-
-def orthonormal_basis(normal: Vector3) -> Tuple[Vector3, Vector3]:
-    """Return two unit directions square to a normal and to each other:
-    three.js r188's TSL `orthonormalBasis`, from Duff et al. 2017,
-    "Building an Orthonormal Basis, Revisited".
-
-    Args:
-        normal: The unit normal.
-
-    Returns:
-        The tangent and the bitangent. With the normal they are
-        right-handed.
-    """
-    var sign = Float32(1) if normal.z >= 0 else Float32(-1)
-    var a = -1 / (sign + normal.z)
-    var b = normal.x * normal.y * a
-    return (
-        Vector3(normal.x * normal.x * a * sign + 1, b * sign, -normal.x * sign),
-        Vector3(b, normal.y * normal.y * a + sign, -normal.y),
-    )
 
 
 def _linear(color: Color) -> Vector3:

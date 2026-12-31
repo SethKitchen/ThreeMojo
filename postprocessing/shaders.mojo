@@ -493,6 +493,8 @@ def brightness_contrast_color(
 ) -> FloatColor:
     """Return one straight color through `BrightnessContrastShader`.
 
+    A contrast above 0.99 acts as 0.99, and no channel leaves below zero.
+
     Args:
         color: The straight color.
         brightness: Added to each channel, minus one to one.
@@ -505,16 +507,20 @@ def brightness_contrast_color(
     var g = color.g + brightness
     var b = color.b + brightness
     if contrast > 0:
-        var k = 1 - contrast
+        # A contrast of one must not divide by zero.
+        var k = max(1 - contrast, Float32(0.01))
         return FloatColor(
-            (r - 0.5) / k + 0.5,
-            (g - 0.5) / k + 0.5,
-            (b - 0.5) / k + 0.5,
+            max((r - 0.5) / k + 0.5, Float32(0)),
+            max((g - 0.5) / k + 0.5, Float32(0)),
+            max((b - 0.5) / k + 0.5, Float32(0)),
             color.a,
         )
     var k = 1 + contrast
     return FloatColor(
-        (r - 0.5) * k + 0.5, (g - 0.5) * k + 0.5, (b - 0.5) * k + 0.5, color.a
+        max((r - 0.5) * k + 0.5, Float32(0)),
+        max((g - 0.5) * k + 0.5, Float32(0)),
+        max((b - 0.5) * k + 0.5, Float32(0)),
+        color.a,
     )
 
 
@@ -597,10 +603,12 @@ def colorify_color(color: FloatColor, tint: FloatColor) -> FloatColor:
 
 
 def _bleach(base: Float32, lum: Float32, l: Float32, a2: Float32) -> Float32:
-    """Return one channel of `BleachBypassShader`."""
-    var result1 = 2 * base * lum
-    var result2 = 1 - 2 * (1 - lum) * (1 - base)
-    var new_color = result1 + (result2 - result1) * l
+    """Return one channel of `BleachBypassShader`. The light above one is
+    kept out of the overlay and added back."""
+    var low = min(base, Float32(1))
+    var result1 = 2 * low * lum
+    var result2 = 1 - 2 * (1 - lum) * (1 - low)
+    var new_color = result1 + (result2 - result1) * l + (base - low)
     return a2 * new_color + (1 - a2) * base
 
 
@@ -609,7 +617,8 @@ def bleach_bypass_color(color: FloatColor, opacity: Float32) -> FloatColor:
 
     The color is overlaid with its own luminance: multiplied below a
     luminance of 0.45 and screened from 0.55 up, blended between. The
-    result is mixed in by the opacity times the alpha.
+    result is mixed in by the opacity times the alpha. The overlay is
+    defined from zero to one, so the light above one goes around it.
 
     Args:
         color: The straight color.
@@ -618,7 +627,11 @@ def bleach_bypass_color(color: FloatColor, opacity: Float32) -> FloatColor:
     Returns:
         The straight color, alpha kept.
     """
-    var lum = effect_luminance(color.r, color.g, color.b)
+    var lum = effect_luminance(
+        min(color.r, Float32(1)),
+        min(color.g, Float32(1)),
+        min(color.b, Float32(1)),
+    )
     var l = min(Float32(1), max(Float32(0), 10 * (lum - 0.45)))
     var a2 = opacity * color.a
     return FloatColor(
