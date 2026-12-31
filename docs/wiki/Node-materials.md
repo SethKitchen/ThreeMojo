@@ -693,28 +693,55 @@ The program reads the target's texel at `gl_FragCoord.xy * aoPassMapScale`. With
 
 ## MaterialX
 
-`loaders.materialx` is three.js's `MaterialXLoader`. It reads a MaterialX document's materials into the store as node materials.
+`loaders.materialx` is three.js's `MaterialXLoader`, as r188 has it. It reads a MaterialX document's materials into the store as node materials.
 
 ```mojo
 var read = load_materialx("standard_surface_brass_tiled.mtlx", assets)
 var brass = read.ids[0]
 ```
 
-- A `surfacematerial` whose shader is a `standard_surface` becomes a `PHYSICAL` material. A document with no surface material makes a `BASIC` material of each `nodegraph`, with its `out` output as the color.
-- An image path is read after the document's folder and the element's `fileprefix`. An image in the `srgb_texture` color space is decoded from sRGB. Each image repeats, as three.js sets it.
+- A `surfacematerial` whose shader is a `standard_surface`, a `gltf_pbr` or an `open_pbr_surface` becomes a `PHYSICAL` material.
+- A `surface_unlit` shader becomes a `BASIC` material.
+- A `displacementshader` moves the vertices along the normal.
+- A document with no surface material makes a `BASIC` material of each `nodegraph`, with its `out` output as the color.
 - `read.names[i]` is the name of material `read.ids[i]`.
 
-A surface input that is a value sets the material's own number. An input that a graph drives becomes a node output: the color, the opacity, the roughness, the metalness, the glow or the normal. The loader refuses a graph that drives any other input, because this port has no node output for it.
+A surface input that is a value sets the material's own number. An input that a graph drives becomes a node output: the color, the opacity, the roughness, the metalness, the occlusion, the glow or the normal. The loader refuses a graph that drives any other input, because this port has no node output for it.
 
-The library is three.js's: the math, the adjustments, the mix, the channels, the ramps, the splits and the noises. It also has `place2d`, `rotate2d`, `rotate3d`, the geometry nodes, `image` and `tiledimage`. The loader differs from three.js here:
+An input that a node leaves out takes the default of the MaterialX standard library. An output with the name `outx`, `outr` and so on picks one component of any node.
 
-- `position` and `normal` in object space read the world ones. A fragment here has no object space, and for a mesh at the origin the two are the same.
-- `smoothstep`, `splitlr` and `splittb` take their inputs as the MaterialX specification names them. three.js passes them in another order.
-- `emission_color` multiplies `emission`, as the specification says. three.js reads `emissionColor`, which no document names.
-- A `gltf_pbr` surface is left as a plain physical material, as three.js leaves it.
-- `normalmap`, `heighttonormal`, `tangent`, `frame`, the unified noises and the matrix nodes are refused. The program has no tangents, no frame count and no matrices of those types.
+### Images
+
+- An image path is read after the document's folder and the element's `fileprefix`. An image in the `srgb_texture` color space is decoded from sRGB.
+- The coordinate starts at the bottom left of the image.
+- `uaddressmode` and `vaddressmode` set how an image wraps: `periodic`, `mirror`, `clamp` or `constant`. `constant` gives the node's `default` outside the image.
+- A node with no file gives its `default`.
+
+### Nodes that the document declares
+
+A document can declare a node with a `nodedef`, and implement it with a `nodegraph` or an `implementation`. The loader reads such a node as its graph, with the node's own inputs. A shader can be such a node too.
+
+### Which nodes are read
+
+The library is three.js's:
+
+- the math, the adjustments, the blends, the channels, the ramps and the splits
+- the noises, one for each component of the node's type, and `randomfloat` and `randomcolor`
+- `place2d`, `rotate2d`, `rotate3d`, `checkerboard`, `circle`, `blackbody` and `artistic_ior`
+- the geometry nodes, `facingratio`, `viewdirection` and `geompropvalue`
+- `image`, `tiledimage` and `triplanarprojection`
+
+The loader differs from three.js here:
+
+- `position` and `normal` in object space read the world ones in a surface. A fragment here has no object space, and for a mesh at the origin the two are the same. In a displacement they read the object ones.
+- A displacement that is a vector moves along the normal only.
+- A `geompropvalue` of an attribute that the geometry does not have is zero. three.js gives the node's `default`.
+- `normalmap`, `bump`, `heighttonormal`, `tangent`, `bitangent`, `frame`, `ramp`, `ramp_gradient`, the unified noises, the hexagon tiles, the `gltf_` images, the transforms and the matrix nodes are refused. A Worley noise whose `style` is not zero is refused.
+- The normal of a coat is refused.
+- three.js warns about a node that it does not know, and reads it as zero. This port refuses it.
 - An extract index that is not a whole number from zero to three is refused.
 - A fractal octave count that is not a whole number from zero to 1024 is refused.
+- There is no `setNodeResolver`.
 
 ## In a file
 
