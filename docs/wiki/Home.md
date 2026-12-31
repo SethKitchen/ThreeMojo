@@ -63,6 +63,7 @@ Look something up.
 - [GPU computation](GPU-computation)
 - [Compute nodes](Compute-nodes)
 - [Progressive light map](Progressive-light-map)
+- [Light mapper](Light-mapper)
 - [Gaussian splats](Gaussian-splats)
   - [GPU splats](GPU-splats)
 - [Voxel global illumination](Voxel-global-illumination)
