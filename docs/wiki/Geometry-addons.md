@@ -1,6 +1,6 @@
 # Geometry addons
 
-The geometry addons of three.js's `examples/jsm/`: two more geometries, four modifiers, the rest of `BufferGeometryUtils`, MikkTSpace tangents, `SceneUtils`, NURBS and the named curves. It also covers the geometry tools of `misc/` and `GeometryUtils`. Each module is a line-by-line port. Its tests check it against values that three.js 0.180 calculated under node.
+The geometry addons of three.js's `examples/jsm/`: two more geometries, four modifiers, the rest of `BufferGeometryUtils`, MikkTSpace tangents, `SceneUtils`, NURBS and the named curves. It also covers the geometry tools of `misc/` and `GeometryUtils`. Each module is a line-by-line port. Its tests check it against values that three.js calculated under node.
 
 | Module | three.js |
 |---|---|
@@ -19,6 +19,8 @@ The geometry addons of three.js's `examples/jsm/`: two more geometries, four mod
 | `geometries/curves.mojo` | `GeometryUtils`: `hilbert2D`, `hilbert3D`, `gosper` |
 | `geometries/roller_coaster.mojo` | `RollerCoasterGeometry`, `RollerCoasterLiftersGeometry`, `RollerCoasterShadowGeometry`, `SkyGeometry`, `TreesGeometry` |
 | `geometries/tube_painter.mojo` | `TubePainter` |
+| `core/unwrap_uvs.mojo` | `unwrapUVs` |
+| `render/baked_map.mojo` | `SeamStitchGenerator`, `GutterFillGenerator` |
 | `geometries/convex_object_breaker.mojo` | `ConvexObjectBreaker` |
 
 `mergeGeometries`, `mergeVertices` and `toCreasedNormals` are in `geometries/utils.mojo`. See [Geometry](Geometry#merge-weld-and-tangents).
@@ -154,7 +156,7 @@ A tangent uses a scaled homogeneous control-polygon derivative. It does not form
 
 Basis derivatives apply degree multipliers to each derivative value. They do not form an integer factorial or multiply zero by an overflowing Float64 factorial.
 
-Weighted derivatives above the polynomial degree are zero, including the weight component. This corrects three.js's padding weight of one. Constant NURBS curves have zero tangents. Rational curves can still have nonzero higher derivatives when their weights vary.
+Weighted derivatives above the polynomial degree are zero, including the weight component. three.js 0.188 does the same. Constant NURBS curves have zero tangents. Rational curves can still have nonzero higher derivatives when their weights vary.
 
 ## Named curves
 
@@ -189,7 +191,7 @@ A square of more than 11 iterations is refused. A cube of more than 7 iterations
 
 ## Roller coaster
 
-`geometries/roller_coaster.mojo` builds three.js's roller coaster example. Each function takes a `SpaceCurve` and a number of divisions, and samples the curve at even steps of its length. A division count above 16777216 is refused.
+`geometries/roller_coaster.mojo` builds three.js's roller coaster example. Each function takes a `SpaceCurve` and a number of divisions, and samples the curve at even steps of its length. The track leans into each turn. A division count above 16777216 is refused.
 
 | Function | What it builds |
 |---|---|
@@ -212,7 +214,7 @@ inputs keep direct reciprocal-multiply behavior.
 
 A `TubePainter` is a pen that draws tubes. `move_to` and `line_to` refuse a nonfinite position before changing the pen.
 
-`move_to` lifts the pen to a point. `line_to` draws a tube of ten sides from the pen to a point. `set_size` scales the radius, which is one centimeter at a size of one. `geometry()` returns what the pen drew, with `position`, `normal` and `color`. `update()` returns the vertices drawn since the last update.
+`move_to` lifts the pen to a point. `line_to` draws a tube of fifteen sides from the pen to a point. A half ball closes each end of a line. The tube does not twist where the line turns. `set_size` scales the radius, which is one centimeter at a size of one. `geometry()` returns what the pen drew, with `position`, `normal` and `color`. `update()` returns the vertices drawn since the last update.
 
 Only equal endpoints skip a stroke. A nonzero subnormal displacement still
 draws a stroke; a squared-length test can incorrectly erase it. This corrects
@@ -245,3 +247,39 @@ The breaker keeps three.js's quirks. A piece's size is its largest coordinate ab
 
 - `traverseGenerator` and its kin are JavaScript generators. `Scene.descendants` and `visible_nodes` walk the scene.
 - `CurveModifierGPU` is the WebGPU form of `Flow`. `Flow.deform` does its work on the CPU.
+
+## Unwrap a scene into one atlas
+
+`unwrap_uvs(scene, assets, root, options)` gives the meshes under a node one shared UV atlas. It cuts the surfaces into charts, flattens each chart, and packs the charts into one square with no overlap. A light map or a baked normal map needs such an atlas.
+
+```mojo
+var options = UnwrapOptions(UNWRAP_LIGHTMAP)
+options.resolution = 2048
+var atlas = unwrap_uvs(scene, assets, options=options)
+```
+
+Update the scene first. Each mesh gets a new geometry, because a vertex on a cut must be in two charts. The coordinates go in `uv1`. The first geometry stays in the store.
+
+| Option | What it does | Default |
+|---|---|---|
+| `mode` | `UNWRAP_LIGHTMAP` keeps each chart almost flat. `UNWRAP_NORMAL` lets a chart bend, and makes fewer charts. | `UNWRAP_LIGHTMAP` |
+| `attribute` | The attribute to write: `uv`, `uv1`, `uv2` or `uv3` | `uv1` |
+| `resolution` | The width and height of the atlas, in pixels | 1024 |
+| `padding` | The gutter around each chart, in pixels | 4 |
+| `texels_per_meter` | The density. Zero is as many as fit. | 0 |
+| `respect_uv_seams` | Whether a cut in `uv` cuts a chart | only for `UNWRAP_NORMAL` |
+| `use_input_uvs` | Whether to keep the charts of `uv` that are good | `False` |
+
+The result is an `UnwrapAtlas`. It has the density, the place of each chart, and, for each mesh, the vertex that each new vertex copies. It also counts the faces that it left out. The result is `None` when the charts do not fit, and then no mesh changes. Instanced and batched meshes are skipped and counted.
+
+## Finish a baked map
+
+A baked map shows a line at each cut of a smooth surface, and a dark outline where a filter reads past a chart. `render/baked_map.mojo` corrects both. Do the steps in this order:
+
+1. Find the cuts with `find_seams(scene, assets, root, channel)`. One list serves every map of the atlas.
+2. Stitch the map with `SeamStitch(seams).generate(map)`. The two sides of each cut then read the same light.
+3. Fill the gutters with `gutter_fill(map)`. Each texel outside the charts takes the color of the nearest ones.
+
+A map is a `FloatImage`. An alpha above zero marks a texel that a chart covers. An edge sharper than about 26 degrees is not stitched, because the light changes there.
+
+three.js does these steps in compute passes on a WebGPU device. This port does the same arithmetic on the host.

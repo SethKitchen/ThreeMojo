@@ -18,8 +18,9 @@ the next.
 | `sky_geometry` | `SkyGeometry` | A hundred flat clouds |
 | `trees_geometry` | `TreesGeometry` | Crossed triangles standing on a landscape, with `color` |
 
-The track turns about y to follow the curve and tilts with it; the band
-and the lifters only turn about y. A step above ten meters has a
+The track turns about y to follow the curve and tilts with it. It also
+leans into a turn, by up to 45 degrees, and the top of a low post leans with
+it. The band and the posts only turn about y. A step above ten meters has a
 crossbar and two posts; a lower one has one post.
 
 three.js works in doubles and stores floats, and so does this. The sky and
@@ -47,7 +48,7 @@ from math.space_curve import (
 from math.utils import SeededRandom
 from math.vector3 import Vector3, append_float64_xyz
 from render.color_spaces import srgb_to_linear_three
-from std.math import atan2, cos, pi, sin
+from std.math import atan, atan2, cos, pi, sin
 
 # The rail colors, three.js's `color1` and `color2`.
 comptime _WHITE = SIMD[DType.float64, 4](1, 1, 1, 0)
@@ -85,6 +86,36 @@ def _tangent_at[
 ](curve: C, lengths: List[Float64], u: Float64) raises -> Point3:
     """Return three.js's `getTangentAt(u)`, from the curve's length table."""
     return curve.tangent3(u_to_t(lengths, u))
+
+
+def _times(a: Point3, b: Point3) -> Point3:
+    """Return three.js's `multiplyQuaternions`: `b`, then `a`."""
+    return Point3(
+        a[0] * b[3] + a[3] * b[0] + a[1] * b[2] - a[2] * b[1],
+        a[1] * b[3] + a[3] * b[1] + a[2] * b[0] - a[0] * b[2],
+        a[2] * b[3] + a[3] * b[2] + a[0] * b[1] - a[1] * b[0],
+        a[3] * b[3] - a[0] * b[0] - a[1] * b[1] - a[2] * b[2],
+    )
+
+
+def _heading(tangent: Point3) -> Float64:
+    """Return which way a direction points, about y."""
+    return atan2(tangent[0], tangent[2])
+
+
+def _bank[
+    C: SpaceCurve
+](curve: C, lengths: List[Float64], u: Float64) raises -> Float64:
+    """Return how far the track leans at `u`: more in a sharper turn. The
+    heading is compared one hundredth of the track to each side."""
+    var before = _tangent_at(curve, lengths, (u - 0.01 + 1) % 1)
+    var after = _tangent_at(curve, lengths, (u + 0.01) % 1)
+    var change = _heading(after) - _heading(before)
+    if change > pi:
+        change -= pi * 2
+    if change < -pi:
+        change += pi * 2
+    return -atan(change * 8) * 0.5
 
 
 def _check(divisions: Int) raises:
@@ -232,11 +263,15 @@ def roller_coaster_geometry[
     var tube1 = _ring(5, 0.06)
     var tube2 = _ring(6, 0.025)
     for i in range(1, divisions + 1):  # pragma: no branch
-        track.point = _point_at(curve, lengths, Float64(i) / Float64(divisions))
+        var u = Float64(i) / Float64(divisions)
+        track.point = _point_at(curve, lengths, u)
         var forward = normalized3(track.point - track.previous)
         var right = normalized3(cross3(point3(0, 1, 0), forward))
         var up = cross3(forward, right)
-        track.turn = _turn(up, atan2(forward[0], forward[2]))
+        track.turn = _times(
+            _turn(forward, _bank(curve, lengths, u)),
+            _turn(up, _heading(forward)),
+        )
         if i % 2 == 0:
             track.draw_shape(step, _YELLOW)
         track.extrude_shape(tube1, point3(0, -0.125, 0), _YELLOW)
@@ -322,7 +357,7 @@ def roller_coaster_lifters_geometry[
         var u = Float64(i) / Float64(divisions)
         var point = _point_at(curve, lengths, u)
         var tangent = _tangent_at(curve, lengths, u)
-        var turn = _turn(up, atan2(tangent[0], tangent[2]))
+        var turn = _turn(up, _heading(tangent))
         var height = point[1]
         if height > 10:
             _extrude_between(
@@ -350,13 +385,15 @@ def roller_coaster_lifters_geometry[
                 _apply(turn, point3(0.7, -height, 0)) + point,
             )
         else:
+            var banked = _times(_turn(tangent, _bank(curve, lengths, u)), turn)
+            var top = _apply(banked, point3(0, -0.2, 0)) + point
             _extrude_between(
                 positions,
                 normals,
                 tube3,
                 turn,
-                _apply(turn, point3(0, -0.2, 0)) + point,
-                _apply(turn, point3(0, -height, 0)) + point,
+                top,
+                point3(top[0], 0, top[2]),
             )
     return _geometry(positions^, normals^, List[Float32]())
 
