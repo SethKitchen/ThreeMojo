@@ -35,7 +35,7 @@ three.js's Beer's law divides zero by zero for a black attenuation color.
 
 from core.extent import require_texel_count
 from core.ordinal import require_positive
-from lights.lighting import environment_brdf
+from lights.dfg import dfg_lookup, environment_brdf
 from math.matrix4 import Matrix4
 from math.sine import fraction
 from math.vector2 import Vector2
@@ -645,6 +645,7 @@ def volume_refraction[
     diffuse: Vector3,
     specular: Vector3,
     f90: Float32,
+    fab: Vector2,
     position: Vector3,
     thickness: Vector3,
     dispersion: Float32,
@@ -663,10 +664,12 @@ def volume_refraction[
         normal: The surface's unit normal, in world space.
         toward_eye: The unit vector from the surface to the camera.
         roughness: The floored roughness.
-        diffuse: The surface's diffuse color, `Reflected.diffuse` of
-            `physical_surface`: three.js's `material.diffuseColor`.
-        specular: Its reflectance head on, `Reflected.specular`.
+        diffuse: The surface's diffuse color, `PhysicalSurface.diffuse`:
+            three.js's `material.diffuseContribution`.
+        specular: Its reflectance head on, `PhysicalSurface.specular`.
         f90: Its reflectance at a grazing angle.
+        fab: The split-sum table's two numbers at `roughness` and the
+            cosine to the camera; see `lights.dfg`.
         position: Where the fragment is, in world space.
         thickness: The thickness times any map, per world axis; see
             `transmission_ray`.
@@ -722,8 +725,7 @@ def volume_refraction[
             ray.length(), attenuation_color, attenuation_distance
         )
         transmittance = diffuse * through
-    var dot_nv = min(max(normal.dot(toward_eye), Float32(0)), Float32(1))
-    var reflected = environment_brdf(dot_nv, specular, f90, roughness)
+    var reflected = environment_brdf(fab, specular, f90)
     var factor = (transmittance.x + transmittance.y + transmittance.z) / 3
     return FloatColor(
         (1 - reflected.x) * transmittance.x * light.r,
@@ -769,6 +771,7 @@ def host_refraction(
         What `volume_refraction` returns.
     """
     var source = HostSource(Pointer(to=target.image))
+    var dot_nv = min(max(normal.dot(toward_eye), Float32(0)), Float32(1))
     return volume_refraction(
         source,
         target.view,
@@ -778,6 +781,7 @@ def host_refraction(
         diffuse,
         specular,
         f90,
+        dfg_lookup(dot_nv, roughness),
         position,
         thickness,
         dispersion,

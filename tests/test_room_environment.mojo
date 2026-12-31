@@ -121,19 +121,19 @@ def test_a_panel_refuses_a_negative_glow() raises:
 
 def test_a_blur_spreads_the_sharpest_copy() raises:
     var cube = a_lit_cube(16)
-    var plain = pmrem_from_faces(cube, Angle(0.0, RADIAN))
-    var same = pmrem_from_cube(cube)
+    var plain = pmrem_from_faces(cube, Angle(0.0, RADIAN), minimum=16)
+    var same = pmrem_from_cube(cube, minimum=16)
     var horizon = Vector3(1, 0.1, 0)
     assert_equal(
         plain.sample_rough(horizon, 0).r, same.sample_rough(horizon, 0).r
     )
-    var blurred = pmrem_from_faces(cube, Angle(20.0, DEGREE))
+    var blurred = pmrem_from_faces(cube, Angle(20.0, DEGREE), minimum=16)
     assert_true(
         blurred.sample_rough(horizon, 0).r > plain.sample_rough(horizon, 0).r,
         "the blur did not spread the light",
     )
     # A blur narrower than a texel takes one sample and changes little.
-    var faint = pmrem_from_faces(cube, Angle(0.0001, RADIAN))
+    var faint = pmrem_from_faces(cube, Angle(0.0001, RADIAN), minimum=16)
     assert_almost_equal(
         faint.sample_rough(Vector3(0, 1, 0), 0).r,
         plain.sample_rough(Vector3(0, 1, 0), 0).r,
@@ -141,7 +141,7 @@ def test_a_blur_spreads_the_sharpest_copy() raises:
     )
     for wrong in [Float32(-0.1), nan[DType.float32](), inf[DType.float32]()]:
         with assert_raises():
-            _ = pmrem_from_faces(cube, Angle(wrong, RADIAN))
+            _ = pmrem_from_faces(cube, Angle(wrong, RADIAN), minimum=16)
 
 
 # --- prefiltering a scene ---------------------------------------------------
@@ -160,7 +160,9 @@ def test_a_scene_is_drawn_in_linear_light_and_prefiltered() raises:
     scene.update()
     var renderer = Renderer(8, 8)
     renderer.set_background(Color(0, 0, 0))
-    var cube_map = pmrem_from_scene(renderer, scene, assets, size=16)
+    var cube_map = pmrem_from_scene(
+        renderer, scene, assets, size=16, minimum=16
+    )
     assert_true(cube_map.is_prefiltered())
     assert_equal(cube_map.size, 16)
     # Straight up sees the panel at its full forty, which a byte face
@@ -171,7 +173,7 @@ def test_a_scene_is_drawn_in_linear_light_and_prefiltered() raises:
     assert_almost_equal(down.r, 0, atol=1e-4)
     # The scene's color background fills where nothing is drawn.
     scene.background = color_background(Color(255, 255, 255))
-    var white = pmrem_from_scene(renderer, scene, assets, size=16)
+    var white = pmrem_from_scene(renderer, scene, assets, size=16, minimum=16)
     assert_almost_equal(
         white.sample_rough(Vector3(0, -1, 0), 0).r, 1, atol=1e-3
     )
@@ -182,6 +184,7 @@ def test_a_scene_is_drawn_in_linear_light_and_prefiltered() raises:
         assets,
         sigma=Angle(0.05, RADIAN),
         size=16,
+        minimum=16,
         position=Vector3(0, 6, 0),
         near=Length(0.5, METER),
         far=Length(20.0, METER),
@@ -191,7 +194,12 @@ def test_a_scene_is_drawn_in_linear_light_and_prefiltered() raises:
         _ = pmrem_from_scene(renderer, scene, assets, size=0)
     with assert_raises():
         _ = pmrem_from_scene(
-            renderer, scene, assets, size=16, sigma=Angle(-1.0, RADIAN)
+            renderer,
+            scene,
+            assets,
+            size=16,
+            minimum=16,
+            sigma=Angle(-1.0, RADIAN),
         )
 
 
@@ -199,7 +207,7 @@ def test_a_room_lights_a_cube_from_every_side() raises:
     var assets = Assets()
     var room = room_environment(assets)
     var renderer = Renderer(8, 8)
-    var lit = pmrem_from_scene(renderer, room, assets, size=16)
+    var lit = pmrem_from_scene(renderer, room, assets, size=16, minimum=16)
     for direction in [
         Vector3(1, 0, 0),
         Vector3(-1, 0, 0),

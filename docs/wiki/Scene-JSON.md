@@ -258,7 +258,7 @@ A cube texture or a panorama is one of these:
 
 three.js reads the scene's `environment` only on a standard or physical material without an `envMap`. The reader does the same. A standard or physical material without an `envMap` gets `SCENE_ENVIRONMENT`. Every other class without an `envMap` reflects nothing. A basic, lambert or phong material that reflects the environment here gets the uuid of that cube in its `envMap`.
 
-three.js's renderer prefilters the environment, each cube that a standard or physical material reflects, and a blurred background. Thus the reader builds the PMREM of each of these with `pmrem_from_cube`. A blurred panorama background becomes a cube background, to hold its PMREM.
+three.js's renderer prefilters the environment and each cube that a standard or physical material reflects. Thus the reader builds the PMREM of each of these with `pmrem_from_cube`. three.js also blurs a blurred background, and the reader does this with `blur_background`. A blurred panorama background becomes a cube background, to hold its blurred image.
 
 The scene's `backgroundBlurriness`, `backgroundIntensity`, `backgroundRotation`, `environmentIntensity` and `environmentRotation` are read and written as `Scene.toJSON` writes them. The writer writes the blurriness and the two intensities only when they are not the default, and the two rotations always. The writer does not write the PMREM, because three.js has no key for it. For the same reason, the writer refuses a cube that these surfaces reflect without its PMREM.
 

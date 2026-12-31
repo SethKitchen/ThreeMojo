@@ -498,6 +498,7 @@ def rect_area_light(
     half_height: Vector3,
     diffuse_color: Vector3,
     specular_color: Vector3,
+    f90: Float32,
     minv: SIMD[DType.float32, 4],
     fresnel: SIMD[DType.float32, 4],
 ) -> RectLight:
@@ -520,6 +521,7 @@ def rect_area_light(
         half_height: From the center to the middle of the other side.
         diffuse_color: The surface's diffuse color, linear.
         specular_color: Its reflectance head on, linear.
+        f90: Its reflectance at a grazing angle.
         minv: The first table's four numbers for this roughness and angle.
         fresnel: The second table's four numbers for the same.
 
@@ -545,11 +547,11 @@ def rect_area_light(
         corner3,
     )
     var specular = Vector3(
-        (specular_color.x * fresnel[0] + (1 - specular_color.x) * fresnel[1])
+        (specular_color.x * fresnel[0] + (f90 - specular_color.x) * fresnel[1])
         * lobe,
-        (specular_color.y * fresnel[0] + (1 - specular_color.y) * fresnel[1])
+        (specular_color.y * fresnel[0] + (f90 - specular_color.y) * fresnel[1])
         * lobe,
-        (specular_color.z * fresnel[0] + (1 - specular_color.z) * fresnel[1])
+        (specular_color.z * fresnel[0] + (f90 - specular_color.z) * fresnel[1])
         * lobe,
     )
     var diffuse = diffuse_color * flat

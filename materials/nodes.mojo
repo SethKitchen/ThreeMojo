@@ -4100,7 +4100,7 @@ struct NodeGraph(Copyable, Movable):
 
         Args:
             texcoord: The point, a `vec2` or a `vec3`. A `vec3` is moved by
-                (19, 73, 0).
+                (19, 73, 29).
             amplitude: What the noise is multiplied by.
             pivot: What is added after.
 
@@ -4112,7 +4112,7 @@ struct NodeGraph(Copyable, Movable):
         """
         var type = self._noise_point(texcoord, 2, 3, "Perlin noise")
         var moved = self.vec2(19, 73) if type == NODE_VEC2 else self.vec3(
-            19, 73, 0
+            19, 73, 29
         )
         var noise = self.join(
             [

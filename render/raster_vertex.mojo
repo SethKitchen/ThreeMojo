@@ -67,7 +67,6 @@ from render.cube_texture import (
     Basis3,
     reflected,
     refracted,
-    rough_reflection,
 )
 from render.cube_texture_store import (
     NO_CUBE_TEXTURE,
@@ -190,7 +189,6 @@ from materials.mesh_sss_node_material import (
 from materials.volume_node_material import LitRay, volumetric_light
 from lights.physical_layers import (
     NO_ANISOTROPY_TEXEL,
-    bent_normal,
     clearcoat_of,
     iridescence_thickness,
     layers_of,
@@ -659,6 +657,12 @@ struct LayerFactors(ImplicitlyCopyable):
     var clearcoat_map: TextureId
     var clearcoat_roughness_map: TextureId
     var clearcoat_normal_map: TextureId
+    # How rough the diffuse lobe is and how much of the highlight goes back
+    # toward the light, three.js's `diffuseRoughness` and
+    # `retroreflectivity`, and the map whose red multiplies the first.
+    var diffuse_roughness: Float32
+    var retroreflectivity: Float32
+    var diffuse_roughness_map: TextureId
 
     def __init__(out self):
         """Describe a triangle with no sheen, no film, no stretch and no
@@ -682,6 +686,9 @@ struct LayerFactors(ImplicitlyCopyable):
         self.clearcoat_map = NO_TEXTURE
         self.clearcoat_roughness_map = NO_TEXTURE
         self.clearcoat_normal_map = NO_TEXTURE
+        self.diffuse_roughness = 0
+        self.retroreflectivity = 0
+        self.diffuse_roughness_map = NO_TEXTURE
 
     def agrees(self, other: Self) -> Bool:
         """Return True if `other` holds the same numbers and maps.
@@ -718,6 +725,9 @@ struct LayerFactors(ImplicitlyCopyable):
             and self.clearcoat_map == other.clearcoat_map
             and self.clearcoat_roughness_map == other.clearcoat_roughness_map
             and self.clearcoat_normal_map == other.clearcoat_normal_map
+            and self.diffuse_roughness == other.diffuse_roughness
+            and self.retroreflectivity == other.retroreflectivity
+            and self.diffuse_roughness_map == other.diffuse_roughness_map
         )
 
     def is_layered(self) -> Bool:
@@ -756,7 +766,8 @@ struct LayerFactors(ImplicitlyCopyable):
         Raises:
             Error: If any color channel of the sheen or the specular color
                 is negative or not finite, the sheen roughness or the
-                iridescence is outside zero to one, the film's index is
+                iridescence is outside zero to one, the diffuse roughness
+                or the retroreflectivity is too, the film's index is
                 outside one to 2.333, a thickness is negative or not
                 finite, the anisotropy is not finite or longer than one,
                 the clearcoat normal scale is not finite, or a map id is a
@@ -773,6 +784,14 @@ struct LayerFactors(ImplicitlyCopyable):
         require_unit_finite(
             Float64(self.iridescence),
             "A triangle's iridescence must be between zero and one",
+        )
+        require_unit_finite(
+            Float64(self.diffuse_roughness),
+            "A triangle's diffuse roughness must be between zero and one",
+        )
+        require_unit_finite(
+            Float64(self.retroreflectivity),
+            "A triangle's retroreflectivity must be between zero and one",
         )
         var ior = self.iridescence_ior
         if not isfinite(ior) or ior < MIN_IOR or ior > MAX_IOR:
@@ -791,7 +810,9 @@ struct LayerFactors(ImplicitlyCopyable):
             min(self.sheen_color_map.value, self.sheen_roughness_map.value),
             min(
                 min(self.iridescence_map.value, self.thickness_map.value),
-                self.anisotropy_map.value,
+                min(
+                    self.anisotropy_map.value, self.diffuse_roughness_map.value
+                ),
             ),
         )
         if lowest < NO_TEXTURE.value:

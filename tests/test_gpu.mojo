@@ -9571,7 +9571,7 @@ def a_pmrem_store() raises -> CubeTextureStore:
     """Return a store holding `a_gpu_cube` prefiltered, then the same cube
     plain."""
     var store = CubeTextureStore()
-    _ = store.add(pmrem_from_cube(a_gpu_cube()))
+    _ = store.add(pmrem_from_cube(a_gpu_cube(), minimum=16))
     _ = store.add(a_gpu_cube())
     return store^
 
@@ -14357,7 +14357,6 @@ def a_probe_grid() raises -> LightProbeGrid:
         Vector3(0, 1.5, 0),
     )
     grid.intensity = 1.5
-    grid.falloff = Length(1.0, METER)
     for index in range(grid.count()):
         var sh = SphericalHarmonics3()
         var shade = Float32(index) / 8

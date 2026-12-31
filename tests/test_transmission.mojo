@@ -12,7 +12,7 @@ over two attenuation distances leaves a quarter of a half, and a bicubic
 filter over a flat image gives the flat color back.
 """
 
-from lights.lighting import environment_brdf
+from lights.dfg import dfg_lookup, environment_brdf
 from math.matrix4 import Matrix4
 from math.vector2 import Vector2
 from math.vector3 import Vector3
@@ -227,7 +227,7 @@ def test_a_volume_refraction_is_the_scene_times_the_transmittance() raises:
         inf[DType.float32](),
     )
     var light = FloatColor(srgb=Color(188, 188, 188))
-    var reflected = environment_brdf(1, specular, 1, 0.25)
+    var reflected = environment_brdf(dfg_lookup(1, 0.25), specular, 1)
     assert_almost_equal(seen.r, (1 - reflected.x) * light.r, atol=1e-4)
     assert_almost_equal(seen.a, 1, atol=TOLERANCE)
     # Through a tinted volume the channels are dimmed each by its own.
@@ -264,6 +264,7 @@ def test_dispersion_reads_each_channel_at_its_own_index() raises:
         Vector3(1, 0.5, 0.25),
         Vector3(0.04, 0.04, 0.04),
         1,
+        dfg_lookup(0.9539, 0.25),
         Vector3(0.5, 0.5, 0),
         Vector3(0.2, 0.2, 0.2),
         0,
@@ -280,6 +281,7 @@ def test_dispersion_reads_each_channel_at_its_own_index() raises:
         Vector3(1, 0.5, 0.25),
         Vector3(0.04, 0.04, 0.04),
         1,
+        dfg_lookup(0.9539, 0.25),
         Vector3(0.5, 0.5, 0),
         Vector3(0.2, 0.2, 0.2),
         5,

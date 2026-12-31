@@ -48,6 +48,7 @@ from lights.ggx import ggx_base, ggx_smith_root
 from lights.physical_layers import (
     PhysicalLayers,
     anisotropic_ggx,
+    bent_normal,
     charlie_sheen,
     ibl_sheen,
     sheen_scaling,
@@ -83,6 +84,8 @@ from lights.light import (
     require_shadow_light,
 )
 from lights.light_probe_grid import LightProbeGrid
+from lights.dfg import environment_brdf
+from lights.eon import eon_albedo, eon_brdf
 from lights.ltc import (
     LtcTables,
     ltc_evaluate_volume,
@@ -98,6 +101,11 @@ from math.vector2 import Vector2
 from math.cross import cross_vectors
 from math.vector3 import Vector3, mix_delta3
 from render.color_math import rgb_channels
+from render.cube_texture import (
+    reflected,
+    rough_reflection,
+    rough_retro_reflection,
+)
 from render.derivatives import SurfaceSteps, fwidth
 from render.framebuffer import Color, FloatColor
 from std.math import cos, exp2, log2, max, min, pi, sqrt
@@ -488,10 +496,10 @@ def toon_tone(
 # three.js's `G_BlinnPhong_Implicit`: the geometric term of the Blinn-Phong
 # BRDF, a constant there and here.
 comptime BLINN_PHONG_G = Float32(0.25)
-# The roughness a physical surface is never smoother than: three.js's
-# 0.0525, the base mip of a 256-texel cube map, below which a GGX lobe
-# is narrower than a pixel and sparkles.
-comptime ROUGHNESS_FLOOR = Float32(0.0525)
+# The roughness a physical surface is never smoother than: three.js r188's
+# 0.045, Filament's desktop `MIN_PERCEPTUAL_ROUGHNESS`, below which a GGX
+# lobe is narrower than a pixel and sparkles.
+comptime ROUGHNESS_FLOOR = Float32(0.045)
 # What a dielectric reflects head on, per channel: three.js's `vec3(0.04)`,
 # the reflectance of an index of refraction of one and a half.
 comptime DIELECTRIC_F0 = Vector3(0.04, 0.04, 0.04)
@@ -677,46 +685,6 @@ def ggx(
     return fresnel * scale
 
 
-def dfg_approx(dot_nv: Float32, roughness: Float32) -> Vector2:
-    """Return the two numbers that sum an environment's reflection over a
-    rough lobe: three.js's `DFGApprox`, Karis's fit to the split-sum table.
-
-    Args:
-        dot_nv: The cosine between the normal and the eye, from zero to one.
-        roughness: How rough the surface is, from zero to one.
-
-    Returns:
-        What to multiply the reflectance head on by, and what to add to it
-        scaled by the grazing reflectance.
-    """
-    var r_x = roughness * -1 + 1
-    var r_y = roughness * -0.0275 + 0.0425
-    var r_z = roughness * -0.572 + 1.04
-    var r_w = roughness * 0.022 + -0.04
-    var a004 = min(r_x * r_x, exp2(-9.28 * dot_nv)) * r_x + r_y
-    return Vector2(-1.04 * a004 + r_z, 1.04 * a004 + r_w)
-
-
-def environment_brdf(
-    dot_nv: Float32, f0: Vector3, f90: Float32, roughness: Float32
-) -> Vector3:
-    """Return how much of an environment's radiance a rough surface sends
-    toward the eye: three.js's `EnvironmentBRDF`.
-
-    Args:
-        dot_nv: The cosine between the normal and the eye, from zero to one.
-        f0: The reflectance head on, per channel, linear.
-        f90: The reflectance at a grazing angle.
-        roughness: How rough the surface is, from zero to one.
-
-    Returns:
-        The fraction per channel.
-    """
-    var fab = dfg_approx(dot_nv, roughness)
-    var grazing = f90 * fab.y
-    return f0 * fab.x + Vector3(grazing, grazing, grazing)
-
-
 struct Reflected(ImplicitlyCopyable):
     """What a physical surface sends toward the camera, split the way
     three.js's `ReflectedLight` splits it, so the environment can join
@@ -758,20 +726,77 @@ struct Reflected(ImplicitlyCopyable):
         self.sheen = sheen
 
 
+@fieldwise_init
+struct PhysicalSurface(ImplicitlyCopyable):
+    """What a physical fragment is made of before any light reaches it:
+    the fields of three.js's `PhysicalMaterial` that every surface has.
+
+    `physical_surface` fills all but the last two, which depend on the
+    angle to the eye. `seen` fills those.
+    """
+
+    # The base color times its map, three.js's `diffuseColor`.
+    var color: Vector3
+    # The part of that color that scatters, three.js's
+    # `diffuseContribution`: none of it for a metal.
+    var diffuse: Vector3
+    # What the surface reflects head on as a dielectric, three.js's
+    # `specularColor`.
+    var dielectric: Vector3
+    # The same mixed toward the color by the metalness, three.js's
+    # `specularColorBlended`.
+    var specular: Vector3
+    # How much of a metal it is, from zero to one.
+    var metalness: Float32
+    # What it reflects at a grazing angle, three.js's `specularF90`.
+    var f90: Float32
+    # How rough its diffuse lobe is, from zero for Lambert's; see
+    # `lights.eon`.
+    var diffuse_roughness: Float32
+    # How much of its highlight goes back toward the light, from zero.
+    var retroreflectivity: Float32
+    # The split-sum table's two numbers at this roughness and angle.
+    var fab: Vector2
+    # What a direct light's highlight is multiplied by for the light that
+    # bounces more than once, three.js's `multiScatteringCompensation`.
+    var compensation: Vector3
+
+    def seen(self, fab: Vector2) -> PhysicalSurface:
+        """Return the surface as seen from one angle, with the numbers that
+        `lights_fragment_begin` works out from the split-sum table.
+
+        A lobe with one bounce loses the light that hits a second facet.
+        Turquin's compensation puts it back, tinted by the reflectance:
+        `1 + specular * (1 / (fab.x + fab.y) - 1)`.
+
+        Args:
+            fab: The table's two numbers at the floored roughness and the
+                cosine to the eye, from `lights.dfg.dfg_lookup`.
+
+        Returns:
+            The surface with `fab` and `compensation` filled.
+        """
+        var out = self
+        out.fab = fab
+        var lost = 1 / (fab.x + fab.y) - 1
+        out.compensation = Vector3(1, 1, 1) + self.specular * lost
+        return out
+
+
 def physical_surface(
     base: Vector3,
     f0: Vector3,
     metalness: Float32,
     specular_intensity: Float32,
-) -> Reflected:
-    """Return a physical surface's three colors from its base color and
-    its metalness: three.js's `lights_physical_fragment`.
+    diffuse_roughness: Float32 = 0,
+    retroreflectivity: Float32 = 0,
+) -> PhysicalSurface:
+    """Return a physical surface's colors from its base color and its
+    metalness: three.js's `lights_physical_fragment`.
 
     A metal has no diffuse color and reflects its own color; a dielectric
     scatters its color and reflects `f0`. The two are mixed by the
-    metalness, as three.js mixes them. The grazing reflectance rides in
-    `clearcoat.x`, since a `Reflected` has no fourth slot and this is what
-    both rasterizers unpack.
+    metalness, as three.js mixes them.
 
     Args:
         base: The surface's color, linear, with any map applied.
@@ -779,18 +804,26 @@ def physical_surface(
         metalness: How much of a metal it is, from zero to one.
         specular_intensity: What scales the reflectance, three.js's
             `specularIntensity`; one for a `STANDARD` surface.
+        diffuse_roughness: How rough the diffuse lobe is, times any map;
+            held from zero to one, as three.js holds it.
+        retroreflectivity: How much of the highlight goes back toward the
+            light; held from zero to one.
 
     Returns:
-        `diffuse` as the color that scatters, `specular` as the color that
-        reflects head on, and `clearcoat.x` as the reflectance at a grazing
-        angle.
+        The surface, with one bounce and no table read yet; see
+        `PhysicalSurface.seen`.
     """
-    var keep = 1 - metalness
-    var f90 = mix_delta(specular_intensity, Float32(1), metalness)
-    return Reflected(
-        base * keep,
+    return PhysicalSurface(
+        base,
+        base * (1 - metalness),
+        f0,
         mix_delta3(f0, base, metalness),
-        Vector3(f90, 0, 0),
+        metalness,
+        mix_delta(specular_intensity, Float32(1), metalness),
+        saturate(diffuse_roughness),
+        saturate(retroreflectivity),
+        Vector2(1, 0),
+        Vector3(1, 1, 1),
     )
 
 
@@ -803,7 +836,7 @@ def floored_roughness(roughness: Float32, geometry: Float32 = 0) -> Float32:
     zero to one. The *BRDF* roughness is that floored, and it is what
     every lobe is evaluated with, the direct lights' included: three.js
     clamps `material.roughness` once and `RE_Direct_Physical` reads the
-    clamped one, so an authored zero, 0.01 and 0.0525 make one lobe under
+    clamped one, so an authored zero, 0.01 and 0.045 make one lobe under
     a lamp, there as here. The floor is also what keeps `ggx` finite, which
     divides zero by zero at an alpha of zero head on. The third, the
     *environment* roughness, is the BRDF roughness read as a mip level by
@@ -848,19 +881,35 @@ def geometry_roughness(along_x: Vector3, along_y: Vector3) -> Float32:
     return max(max(dx, dy), dz)
 
 
+def _scattered(fab: Vector2, reflectance: Vector3, f90: Float32) -> Vector3:
+    """Return what a surface reflects of a uniform light, single and
+    multiple bounces together: three.js's `computeMultiscattering`, its
+    `singleScatter + multiScatter`.
+
+    Fdez-Aguera's multiple scattering hands the energy a single bounce
+    loses back as a second one.
+    """
+    var grazing = f90 * fab.y
+    var single = reflectance * fab.x + Vector3(grazing, grazing, grazing)
+    var ems = 1 - (fab.x + fab.y)
+    var white = Vector3(1, 1, 1)
+    var average = mix_delta3(reflectance, white, MULTISCATTER_MEAN)
+    var multi = single * average / (white - average * ems) * ems
+    return single + multi
+
+
 def physical_outgoing(
     direct: Reflected,
-    indirect: Vector3,
-    surface: Reflected,
+    irradiance: Vector3,
+    surface: PhysicalSurface,
     roughness: Float32,
     dot_nv: Float32,
-    reflects: Bool,
     radiance: Vector3,
-    irradiance: Vector3,
     glow: Vector3,
     clearcoat: Float32,
     clearcoat_roughness: Float32,
-    dot_nv_coat: Vector3,
+    dot_nv_coat: Float32,
+    coat_fab: Vector2,
     coat_radiance: Vector3,
     occlusion: Float32 = 1,
     transmission: Float32 = 0,
@@ -868,61 +917,52 @@ def physical_outgoing(
     layers: PhysicalLayers = PhysicalLayers(),
 ) -> Vector3:
     """Return the light a physical surface sends toward the camera, from
-    its direct light, its indirect light and its environment: three.js's
-    `RE_IndirectDiffuse_Physical`, `RE_IndirectSpecular_Physical` and the
-    end of `meshphysical_frag`, in that order.
+    its direct light and the light from every side: three.js's
+    `RE_IndirectDiffuse_Physical`, `RE_IndirectSpecular_Physical`,
+    `aomap_fragment` and the end of `meshphysical_frag`, in that order.
 
-    The indirect light scatters through the diffuse color. The environment
-    reflects through the split sum, and Fdez-Aguera's multiple scattering
-    hands the energy a single bounce loses back as a second one, which
-    darkens the diffuse by what the lobe kept -- by the *largest* channel
-    of what it kept, as three.js's `max3(totalScattering)` takes it, so
-    a red reflectance and a blue one of equal average keep the diffuse by
-    the same amount only when their largest channels agree. The clear
-    coat, when there is one, dims everything under it by its own Fresnel
-    and adds its own reflection on top, which is why a coated red surface
-    is red under a white gloss. Shared by both rasterizers, as
+    The irradiance scatters through the diffuse color, less what the
+    dielectric reflects of it. The radiance reflects through the split sum
+    with multiple bounces, worked out once for the dielectric and once for
+    the metal and mixed by the metalness, as three.js r188 mixes them. The
+    clear coat, when there is one, dims everything under it by its own
+    Fresnel and adds its own reflection on top, which is why a coated red
+    surface is red under a white gloss. Shared by both rasterizers, as
     `combine_light` is.
 
     **What the caller hands in decides how close this is to three.js.**
-    `radiance` is the environment integrated over the lobe and
-    `irradiance` the environment integrated over the hemisphere weighted
-    by the cosine. A prefiltered cube, `render.pmrem`, gives both as
-    three.js does: its PMREM read at the roughness and at roughness one.
-    Any other cube gives two approximations: a mip level of the cube
-    picked by the roughness, a spatial average rather than a lobe, and
-    the coarsest level, each face's average. Under a sky that is one
+    A prefiltered cube, `render.pmrem`, gives the environment's radiance
+    and irradiance as three.js does: its PMREM read at the roughness and at
+    roughness one. Any other cube gives two approximations: a mip level of
+    the cube picked by the roughness, a spatial average rather than a lobe,
+    and the coarsest level, each face's average. Under a sky that is one
     bright patch on black, the second over-reads: the average of the face
     the patch is on, where the cosine-weighted integral is smaller. The
     tests pin both. See `CubeTexture.sample_rough`.
 
     Args:
-        direct: The three sums over the lights, from `Lighting.physical_at`.
-        indirect: The ambient and hemisphere light arriving, already scaled.
-        surface: The three colors from `physical_surface`.
+        direct: The four sums over the lights, from `Lighting.physical_at`.
+        irradiance: The ambient, hemisphere, probe, light map and
+            environment light arriving, already scaled: three.js's
+            `irradiance` over pi.
+        surface: The surface, from `PhysicalSurface.seen`.
         roughness: The floored roughness.
         dot_nv: The cosine between the normal and the eye, from zero to one.
-        reflects: Whether an environment was sampled at all.
-        radiance: What the environment shows along the rough reflection,
-            times the env map intensity. Read only when `reflects`.
-        irradiance: What the environment shows around the normal, times
-            the intensity: the cosine-weighted irradiance, which three.js
-            multiplies by pi and divides again. Read only when `reflects`.
+        radiance: What the surface sees along its rough reflection: the
+            environment times its intensity, plus
+            `Lighting.radiance_at`.
         glow: The emissive term, times its map.
         clearcoat: How much clear coat there is, from zero to one; zero
             for none.
         clearcoat_roughness: Its floored roughness.
-        dot_nv_coat: The cosine between the coat's normal and the eye in
-            `.x`; the other two are unused. A vector so a kernel with no
-            optional can pass one shape.
-        coat_radiance: What the environment shows along the coat's own
-            reflection, times the intensity. Read only when `reflects`.
+        dot_nv_coat: The cosine between the coat's normal and the eye.
+        coat_fab: The split-sum table's two numbers for the coat.
+        coat_radiance: What the coat sees along its own reflection.
         occlusion: How much of the indirect light reaches the surface,
-            from `ambient_occlusion`: three.js's `aomap_fragment`. It
-            multiplies the indirect diffuse and the coat's reflection, and
-            `specular_occlusion` of it multiplies the environment's
-            reflection. One, the default, occludes nothing, and each term
-            is multiplied by it last, so a one leaves every bit alone.
+            from `ambient_occlusion`: three.js's `aomap_fragment`. The
+            diffuse light takes it through `multi_bounce_occlusion`, both
+            reflections through `specular_occlusion`, the sheen as it is.
+            One, the default, occludes nothing.
         transmission: How much of the diffuse light is replaced by the
             light seen through the surface, from zero to one: three.js's
             `material.transmission`, times any map. Zero, the default,
@@ -931,74 +971,64 @@ def physical_outgoing(
             `render.transmission.volume_refraction`. Read only when the
             transmission is above zero.
         layers: The fragment's sheen, film and stretch; see
-            `lights.physical_layers`. A film mixes its Fresnel term into the split
-            sum's reflectance, three.js's `computeMultiscatteringIridescence`.
-            A sheen reflects the irradiance through `ibl_sheen`, dims the
-            light under it by `sheen_scaling` and adds its own light on
-            top, before the clear coat, as `meshphysical_frag` adds it.
-            `PhysicalLayers()` has none of them.
+            `lights.physical_layers`. A film mixes its Fresnel terms into the
+            split sum's reflectances. A sheen reflects the irradiance
+            through `ibl_sheen`, dims the indirect light under it by
+            `sheen_scaling` and adds its own light on top, before the clear
+            coat. `PhysicalLayers()` has none of them.
 
     Returns:
         The outgoing light, linear.
     """
-    var diffuse = direct.diffuse + surface.diffuse * indirect * occlusion
-    var specular = direct.specular
-    var coat = direct.clearcoat
-    var sheen = direct.sheen
-    var f90 = surface.clearcoat.x
-    if reflects:
-        # three.js's `computeMultiscattering`, with a film's Fresnel term
-        # mixed into the reflectance as `computeMultiscatteringIridescence`
-        # mixes it.
-        var fr = surface.specular
-        if layers.iridescence > 0:
-            var film = layers.iridescence_fresnel
-            var weight = layers.iridescence
-            fr = mix_delta3(fr, film, weight)
-        var fab = dfg_approx(dot_nv, roughness)
-        var grazing = f90 * fab.y
-        var single = fr * fab.x + Vector3(grazing, grazing, grazing)
-        var ess = fab.x + fab.y
-        var ems = 1 - ess
-        var white = Vector3(Float32(1), Float32(1), Float32(1))
-        var average = mix_delta3(fr, white, MULTISCATTER_MEAN)
-        var multi = single * average / (white - average * ems) * ems
-        var total = max(
-            max(single.x + multi.x, single.y + multi.y), single.z + multi.z
+    var matte = surface.dielectric
+    var metal = surface.color
+    if layers.iridescence > 0:
+        var weight = layers.iridescence
+        matte = mix_delta3(matte, layers.film_dielectric, weight)
+        metal = mix_delta3(metal, layers.film_metal, weight)
+    var from_matte = _scattered(surface.fab, matte, surface.f90)
+    var from_metal = _scattered(surface.fab, metal, surface.f90)
+    var white = Vector3(1, 1, 1)
+    var scatters = surface.diffuse
+    if surface.diffuse_roughness > 0:
+        scatters = eon_albedo(
+            surface.color, surface.diffuse_roughness, dot_nv
+        ) * (1 - surface.metalness)
+    var around = irradiance * scatters * (white - from_matte)
+    var mirrored = radiance * mix_delta3(
+        from_matte, from_metal, surface.metalness
+    )
+    var sheen = Vector3(0, 0, 0)
+    if layers.sheen:
+        var albedo = ibl_sheen(dot_nv, layers.sheen_roughness)
+        var kept = sheen_scaling(layers.sheen_color, albedo)
+        sheen = irradiance * layers.sheen_color * albedo
+        around = around * kept
+        mirrored = mirrored * kept
+    var gloss = Vector3(0, 0, 0)
+    if clearcoat > 0:
+        gloss = coat_radiance * environment_brdf(coat_fab, CLEARCOAT_F0, 1)
+    if occlusion != 1:
+        around = around * multi_bounce_occlusion(occlusion, surface.diffuse)
+        mirrored = mirrored * multi_bounce_occlusion(
+            specular_occlusion(dot_nv, occlusion, roughness), surface.specular
         )
-        var kept = 1 - total
-        # three.js's `computeSpecularOcclusion`, which dims a reflection
-        # less than the diffuse where the surface faces the eye.
-        var shade = specular_occlusion(dot_nv, occlusion, roughness)
-        specular = (
-            specular + radiance * single * shade + multi * irradiance * shade
+        gloss = gloss * specular_occlusion(
+            dot_nv_coat, occlusion, clearcoat_roughness
         )
-        diffuse = diffuse + surface.diffuse * kept * irradiance * occlusion
-        if clearcoat > 0:
-            var gloss = environment_brdf(
-                dot_nv_coat.x, CLEARCOAT_F0, 1, clearcoat_roughness
-            )
-            coat = coat + coat_radiance * gloss * occlusion
-        if layers.sheen:
-            # three.js's `sheenSpecularIndirect`: its irradiance is pi
-            # times the one here, and `aomap_fragment` occludes it.
-            var cloth = ibl_sheen(dot_nv, layers.sheen_roughness) * Float32(pi)
-            sheen = sheen + irradiance * layers.sheen_color * cloth * occlusion
+        sheen = sheen * occlusion
+    var diffuse = direct.diffuse + around
     if transmission > 0:
         # three.js's `transmission_fragment`: the diffuse light, direct and
         # indirect together, gives way to what the surface shows through
         # itself. The reflection and the glow are untouched.
         diffuse = mix_delta3(diffuse, transmitted, transmission)
-    var outgoing = diffuse + specular + glow
-    if layers.sheen:
-        var kept = sheen_scaling(layers.sheen_color)
-        outgoing = outgoing * kept + sheen
+    var outgoing = diffuse + direct.specular + mirrored + glow
+    outgoing = outgoing + direct.sheen + sheen
     if clearcoat > 0:
-        var fresnel = f_schlick(CLEARCOAT_F0, 1, dot_nv_coat.x)
-        var open = (
-            Vector3(Float32(1), Float32(1), Float32(1)) - fresnel * clearcoat
-        )
-        outgoing = outgoing * open + coat * clearcoat
+        var fresnel = f_schlick(CLEARCOAT_F0, 1, dot_nv_coat)
+        var open = white - fresnel * clearcoat
+        outgoing = outgoing * open + (direct.clearcoat + gloss) * clearcoat
     return outgoing
 
 
@@ -1046,6 +1076,68 @@ def specular_occlusion(
     var base = max(Float32(0), dot_nv + occlusion)
     var power = exp2(exp2(-16 * roughness - 1) * log2(base))
     return saturate(power - 1 + occlusion)
+
+
+def multi_bounce_occlusion(visibility: Float32, albedo: Vector3) -> Vector3:
+    """Return how much light reaches the eye from an occluded surface of
+    one color, counting the light its own walls pass on: three.js r188's
+    `computeMultiBounceOcclusion`, after Jimenez and others 2016.
+
+    A pale crevice sends light from wall to wall and darkens less than a
+    dark one. The fit is a cubic in the visibility, and never darker than
+    the visibility itself. Shared by both rasterizers.
+
+    Args:
+        visibility: The fraction `ambient_occlusion` or
+            `specular_occlusion` returned.
+        albedo: The color that scatters or reflects, linear.
+
+    Returns:
+        The fraction per channel.
+    """
+    var a = albedo * Float32(2.0404) - _gray(0.3324)
+    var b = albedo * Float32(-4.7951) + _gray(0.6417)
+    var c = albedo * Float32(2.7552) + _gray(0.6903)
+    var fit = ((a * visibility + b) * visibility + c) * visibility
+    return Vector3(
+        max(visibility, fit.x), max(visibility, fit.y), max(visibility, fit.z)
+    )
+
+
+def _gray(value: Float32) -> Vector3:
+    """Return a vector of one number three times."""
+    return Vector3(value, value, value)
+
+
+def hemisphere_radiance_weight(
+    along: Float32, step_x: Float32, step_y: Float32, roughness: Float32
+) -> Float32:
+    """Return how much of a hemisphere light's sky, against its ground, a
+    rough reflection sees: the weight in three.js r188's
+    `getHemisphereLightRadiance`.
+
+    The light is a sky and a ground with a sharp horizon between them. The
+    lobe blurs that horizon by its roughness, up to the cosine weight of
+    the irradiance at a roughness of one, and the pixel blurs it by its
+    own footprint, so the horizon does not alias on a smooth surface.
+    Shared by both rasterizers.
+
+    Args:
+        along: The cosine between the reflection and the sky's direction.
+        step_x: How that cosine changes one pixel across.
+        step_y: How it changes one pixel up.
+        roughness: The floored roughness.
+
+    Returns:
+        The weight, zero for all ground through one for all sky.
+    """
+    var alpha = roughness * roughness
+    var t = 2 * alpha / (1 + alpha)
+    var half = 0.5 * sqrt(step_x * step_x + step_y * step_y)
+    var width = t * t * (1 - along * along)
+    var upper = sqrt((along + half) * (along + half) + width)
+    var lower = sqrt((along - half) * (along - half) + width)
+    return saturate(along / max(upper + lower, Float32(2e-4)) + 0.5)
 
 
 def scattering_through(
@@ -1228,6 +1320,18 @@ def occluded_light(
     return arriving - indirect + (indirect + baked) * occlusion
 
 
+def _half_fresnel(
+    toward_light: Vector3, toward_eye: Vector3, surface: PhysicalSurface
+) -> Vector3:
+    """Return what the dielectric interface reflects between two
+    directions: three.js's `F` in `RE_Direct_Physical`."""
+    var half = toward_light + toward_eye
+    half.normalize()
+    return f_schlick(
+        surface.dielectric, surface.f90, saturate(toward_eye.dot(half))
+    )
+
+
 def physical_light(
     sum: Reflected,
     light: Vector3,
@@ -1237,7 +1341,7 @@ def physical_light(
     toward_eye: Vector3,
     normal: Vector3,
     coat_normal: Vector3,
-    surface: Reflected,
+    surface: PhysicalSurface,
     roughness: Float32,
     clearcoat_roughness: Float32,
     layers: PhysicalLayers = PhysicalLayers(),
@@ -1268,13 +1372,12 @@ def physical_light(
     Returns:
         The four sums with this light added.
     """
-    var f90 = surface.clearcoat.x
     var diffuse = sum.diffuse
     var specular = sum.specular
     var coat = sum.clearcoat
     var sheen = sum.sheen
     if lambert > 0:
-        var irradiance = light * lambert
+        var arriving = light * lambert
         if layers.sheen:
             var cloth = charlie_sheen(
                 toward_light,
@@ -1283,18 +1386,60 @@ def physical_light(
                 layers.sheen_color,
                 layers.sheen_roughness,
             )
-            sheen = sheen + irradiance * cloth
+            sheen = sheen + arriving * cloth
+            # The layer under the sheen gets what the sheen leaves, by the
+            # larger of what it takes toward the eye and toward the light.
+            var toward = ibl_sheen(
+                saturate(normal.dot(toward_eye)), layers.sheen_roughness
+            )
+            var away = ibl_sheen(
+                saturate(normal.dot(toward_light)), layers.sheen_roughness
+            )
+            arriving = arriving * sheen_scaling(
+                layers.sheen_color, max(toward, away)
+            )
         var lobe = ggx(
             toward_light,
             toward_eye,
             normal,
             surface.specular,
-            f90,
+            surface.f90,
             roughness,
             layers,
         )
-        specular = specular + irradiance * lobe
-        diffuse = diffuse + irradiance * surface.diffuse
+        # What the interface reflects never reaches the diffuse layer:
+        # glTF's `fresnel_mix`, by the dielectric's own Fresnel term.
+        var kept_back = _half_fresnel(toward_light, toward_eye, surface)
+        if surface.retroreflectivity > 0:
+            # The retroreflective lobe is the same lobe seen from the
+            # mirrored eye.
+            var mirrored = reflected(toward_eye, normal)
+            var back = ggx(
+                toward_light,
+                mirrored,
+                normal,
+                surface.specular,
+                surface.f90,
+                roughness,
+                layers,
+            )
+            lobe = mix_delta3(lobe, back, surface.retroreflectivity)
+            kept_back = mix_delta3(
+                kept_back,
+                _half_fresnel(toward_light, mirrored, surface),
+                surface.retroreflectivity,
+            )
+        specular = specular + arriving * lobe * surface.compensation
+        var scatters = surface.diffuse
+        if surface.diffuse_roughness > 0:
+            scatters = eon_brdf(
+                toward_light,
+                toward_eye,
+                normal,
+                surface.color,
+                surface.diffuse_roughness,
+            ) * (1 - surface.metalness)
+        diffuse = diffuse + arriving * scatters * (Vector3(1, 1, 1) - kept_back)
     if coat_lambert > 0:
         var lobe = ggx(
             toward_light,
@@ -1306,6 +1451,184 @@ def physical_light(
         )
         coat = coat + light * coat_lambert * lobe
     return Reflected(diffuse, specular, coat, sheen)
+
+
+def physical_rect_light(
+    sum: Reflected,
+    radiance: Vector3,
+    normal: Vector3,
+    coat_normal: Vector3,
+    toward_eye: Vector3,
+    position: Vector3,
+    light_position: Vector3,
+    half_width: Vector3,
+    half_height: Vector3,
+    surface: PhysicalSurface,
+    clearcoat: Float32,
+    minv: SIMD[DType.float32, 4],
+    fresnel: SIMD[DType.float32, 4],
+    coat_minv: SIMD[DType.float32, 4],
+    coat_fresnel: SIMD[DType.float32, 4],
+) -> Reflected:
+    """Return `sum` with one rectangle of light added: three.js's
+    `RE_Direct_RectArea_Physical`, the coat's own highlight included.
+    Shared by `Lighting.physical_at` and the kernel's `_physical`.
+
+    Args:
+        sum: The four sums so far, already scaled.
+        radiance: The light's radiance, linear.
+        normal: The surface's unit normal.
+        coat_normal: The coat's unit normal.
+        toward_eye: Unit vector from the surface toward the camera.
+        position: Where the surface is.
+        light_position: Where the rectangle's center is.
+        half_width: From the center to the middle of a side.
+        half_height: From the center to the middle of the other side.
+        surface: The surface, from `physical_surface`.
+        clearcoat: How much clear coat there is; zero for none.
+        minv: The first LTC table's four numbers for the surface.
+        fresnel: The second table's four numbers for it.
+        coat_minv: The first table's numbers for the coat.
+        coat_fresnel: The second table's numbers for the coat.
+
+    Returns:
+        The four sums with this light added.
+    """
+    var added = rect_area_light(
+        normal,
+        toward_eye,
+        position,
+        light_position,
+        half_width,
+        half_height,
+        surface.diffuse,
+        surface.specular,
+        surface.f90,
+        minv,
+        fresnel,
+    )
+    var coat = sum.clearcoat
+    if clearcoat > 0:
+        var gloss = rect_area_light(
+            coat_normal,
+            toward_eye,
+            position,
+            light_position,
+            half_width,
+            half_height,
+            Vector3(0, 0, 0),
+            CLEARCOAT_F0,
+            1,
+            coat_minv,
+            coat_fresnel,
+        )
+        coat = coat + gloss.specular * radiance
+    return Reflected(
+        sum.diffuse + added.diffuse * radiance,
+        sum.specular + added.specular * radiance,
+        coat,
+        sum.sheen,
+    )
+
+
+struct Glance(ImplicitlyCopyable):
+    """How a fragment is seen, and how the pixels beside it are: the normal
+    and the way to the eye, here, one pixel right and one pixel up.
+
+    three.js measures how fast a reflection moves with `dFdx` and `dFdy`.
+    A rasterizer here works the neighbors out instead. A shading normal
+    that a map perturbed takes its neighbors from the change of the normal
+    before the map, so the change a normal map makes between two pixels is
+    not counted.
+    """
+
+    var normal: Vector3
+    var toward_eye: Vector3
+    var normal_x: Vector3
+    var toward_eye_x: Vector3
+    var normal_y: Vector3
+    var toward_eye_y: Vector3
+
+    def __init__(out self, normal: Vector3, toward_eye: Vector3):
+        """Create a glance at a surface that is the same at every pixel.
+
+        Args:
+            normal: The surface's unit normal.
+            toward_eye: Unit vector from the surface toward the camera.
+        """
+        self.normal = normal
+        self.toward_eye = toward_eye
+        self.normal_x = normal
+        self.toward_eye_x = toward_eye
+        self.normal_y = normal
+        self.toward_eye_y = toward_eye
+
+    def __init__(
+        out self,
+        normal: Vector3,
+        toward_eye: Vector3,
+        turn_x: Vector3,
+        toward_eye_x: Vector3,
+        turn_y: Vector3,
+        toward_eye_y: Vector3,
+    ):
+        """Create a glance from how the normal turns between pixels.
+
+        Args:
+            normal: The surface's unit normal.
+            toward_eye: Unit vector from the surface toward the camera.
+            turn_x: What the normal gains one pixel right.
+            toward_eye_x: The way to the eye one pixel right.
+            turn_y: What the normal gains one pixel up.
+            toward_eye_y: The way to the eye one pixel up.
+        """
+        self.normal = normal
+        self.toward_eye = toward_eye
+        var right = normal + turn_x
+        right.normalize()
+        var up = normal + turn_y
+        up.normalize()
+        self.normal_x = right
+        self.toward_eye_x = toward_eye_x
+        self.normal_y = up
+        self.toward_eye_y = toward_eye_y
+
+    def look(
+        self, roughness: Float32, layers: PhysicalLayers, back: Bool
+    ) -> Tuple[Vector3, Vector3, Vector3]:
+        """Return where a rough reflection looks, here, one pixel right and
+        one pixel up.
+
+        Args:
+            roughness: The floored roughness.
+            layers: The fragment's layers, whose stretch bends the normal;
+                `PhysicalLayers()` for a clear coat.
+            back: Whether to look back toward the eye, as a
+                retroreflective lobe does, rather than along the mirrored
+                view.
+
+        Returns:
+            The three unit directions.
+        """
+        return (
+            _look(self.toward_eye, self.normal, roughness, layers, back),
+            _look(self.toward_eye_x, self.normal_x, roughness, layers, back),
+            _look(self.toward_eye_y, self.normal_y, roughness, layers, back),
+        )
+
+
+def _look(
+    toward_eye: Vector3,
+    normal: Vector3,
+    roughness: Float32,
+    layers: PhysicalLayers,
+    back: Bool,
+) -> Vector3:
+    """Return where one rough reflection looks; see `Glance.look`."""
+    var bent = bent_normal(normal, toward_eye, layers, roughness)
+    if back:
+        return rough_retro_reflection(toward_eye, bent, roughness)
+    return rough_reflection(toward_eye, bent, roughness)
 
 
 struct Lighting(Movable):
@@ -2744,6 +3067,45 @@ struct Lighting(Movable):
         )
         return total.scaled(self.scale)
 
+    def radiance_at(
+        self,
+        look: Vector3,
+        look_x: Vector3,
+        look_y: Vector3,
+        roughness: Float32,
+    ) -> Vector3:
+        """Return what a rough reflection sees of the ambient and the
+        hemisphere lights: three.js r188's `getIndirectLightRadiance`.
+
+        A physical surface reflects these lights as a distant environment.
+        The ambient light is the same in every direction. A hemisphere
+        light is a sky and a ground, blurred by the roughness; see
+        `hemisphere_radiance_weight`. The light probes and the probe grid
+        are not in the sum, as they are not in three.js's.
+
+        Args:
+            look: The direction to look, `rough_reflection` of the eye.
+            look_x: The same direction one pixel across.
+            look_y: The same direction one pixel up.
+            roughness: The floored roughness.
+
+        Returns:
+            The radiance, linear and scaled.
+        """
+        var total = rgb_channels(self.ambient)
+        for index in range(len(self.sky_directions)):
+            ref up = self.sky_directions[index]
+            var along = look.dot(up)
+            var weight = hemisphere_radiance_weight(
+                along, look_x.dot(up) - along, look_y.dot(up) - along, roughness
+            )
+            ref sky = self.skies[index]
+            ref ground = self.grounds[index]
+            total = total + mix_delta3(
+                rgb_channels(ground), rgb_channels(sky), weight
+            )
+        return total * self.scale
+
     def physical_at[
         R: ShadowShape = Unshaped
     ](
@@ -2751,7 +3113,7 @@ struct Lighting(Movable):
         normal: Vector3,
         coat_normal: Vector3,
         position: Vector3,
-        surface: Reflected,
+        surface: PhysicalSurface,
         roughness: Float32,
         clearcoat: Float32,
         clearcoat_roughness: Float32,
@@ -2912,28 +3274,34 @@ struct Lighting(Movable):
             var uv = ltc_uv(dot_nv, roughness)
             var minv = ltc_lookup(self.ltc.first, uv)
             var fresnel = ltc_lookup(self.ltc.second, uv)
-            var diffuse = scaled.diffuse
-            var specular = scaled.specular
+            var coat_minv = SIMD[DType.float32, 4](1, 0, 0, 1)
+            var coat_fresnel = SIMD[DType.float32, 4](0)
+            if clearcoat > 0:
+                var coat_uv = ltc_uv(
+                    clamp(coat_normal.dot(toward_eye), 0, 1),
+                    clearcoat_roughness,
+                )
+                coat_minv = ltc_lookup(self.ltc.first, coat_uv)
+                coat_fresnel = ltc_lookup(self.ltc.second, coat_uv)
             for index in range(len(self.rect_positions)):  # pragma: no branch
-                var added = rect_area_light(
+                ref glow = self.rect_radiances[index]
+                scaled = physical_rect_light(
+                    scaled,
+                    rgb_channels(glow),
                     normal,
+                    coat_normal,
                     toward_eye,
                     position,
                     self.rect_positions[index],
                     self.rect_half_widths[index],
                     self.rect_half_heights[index],
-                    surface.diffuse,
-                    surface.specular,
+                    surface,
+                    clearcoat,
                     minv,
                     fresnel,
+                    coat_minv,
+                    coat_fresnel,
                 )
-                ref glow = self.rect_radiances[index]
-                var tint = rgb_channels(glow)
-                diffuse = diffuse + added.diffuse * tint
-                specular = specular + added.specular * tint
-            scaled = Reflected(
-                diffuse, specular, scaled.clearcoat, scaled.sheen
-            )
         return scaled
 
     def shade(
