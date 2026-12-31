@@ -7,7 +7,7 @@ This page covers the scene objects of three.js's `examples/jsm/objects/`. They a
 | `objects/reflector.mojo` | `Reflector`, `Refractor` |
 | `objects/water.mojo` | `Water` from `Water.js` |
 | `objects/water2.mojo` | `Water` from `Water2.js` |
-| `objects/sky.mojo` | `Sky` |
+| `objects/sky.mojo` | `Sky`, `SkyNode` |
 | `objects/clear_sky.mojo` | `Sky` of three.js r180 |
 | `objects/lensflare.mojo` | `Lensflare`, `LensflareElement` |
 | `objects/marching_cubes.mojo` | `MarchingCubes` |
@@ -123,7 +123,28 @@ sky.set_atmosphere(assets, mars_atmosphere())
 
 The clouds read their noise from a texture, which `sky_noise_texture` makes once for each sky. three.js draws the same texture on the GPU. The tests compare ten views with the colors that three.js r188 draws with WebGL. `assets/sky/three_sky.mjs` writes them.
 
-`SkyNode` of three.js gives the sky in a direction, to make an environment map. Here, put the sky in a scene of its own and draw it with `scene_cube`.
+### The sky in a direction
+
+`SkyNode` gives the sky in a direction, as a node of a [node graph](Node-materials). It is three.js r188's `sky( directionNode )`. It has the uniforms of `Sky` and runs the same shader source.
+
+```mojo
+var sky = SkyNode()
+var graph = NodeGraph()
+var look = graph.sub(graph.position_world(), graph.camera_position())
+var color = sky.build(graph, look)
+graph.set_output(COLOR_NODE, graph.swizzle(color, "xyz"))
+var program = graph.compile()
+sky.prepare(program, assets.textures.add(sky_noise_texture()))
+program.set_uniform("sunPosition", Vector3(0, 0.3, -1))
+```
+
+- Call `prepare` after `compile`. It sets the defaults of three.js and the noise of the clouds.
+- Give a reflected direction to `build`, and a surface mirrors the sky.
+- For two skies in one graph, give each a prefix: `SkyNode("mars_")` reads `mars_sunPosition`.
+- For a background, put the program on a large box that is seen from inside, as `Sky` does.
+- For an environment map, draw that box with `scene_cube`.
+- `time` is a uniform here. In three.js it is the clock of the renderer. Set it before each frame, and the clouds move.
+- The renderer has no background node and no environment node. A `Background` holds a color or a texture, because both rasterizers read it with no node program.
 
 ### The clear sky of r180
 
@@ -210,5 +231,5 @@ scene.update()
 
 ## What is not ported
 
-- `ReflectorForSSRPass`, and the node versions for WebGPU: `SkyMesh`, `WaterMesh`, `Water2Mesh` and `LensflareMesh`.
+- `ReflectorForSSRPass`, and the node versions for WebGPU: `SkyMesh` (its `SkyNode` is here), `WaterMesh`, `Water2Mesh` and `LensflareMesh`.
 - The textures that `Water2` loads by default. Pass the two normal maps.

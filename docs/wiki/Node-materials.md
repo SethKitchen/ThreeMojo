@@ -87,6 +87,21 @@ var screen = assets.materials.add(shader_material(assets.programs.add(toy^)))
 
 `fragCoord` is the pixel's center, in pixels from the bottom left. `iTime` is `Renderer.time`. Set the other inputs yourself: `iResolution`, `iTimeDelta`, `iFrameRate`, `iFrame`, `iMouse`, `iDate`, `iSampleRate`, `iChannelResolution[i]` and `iChannelTime[i]` with `set_uniform`. Set `iChannel0` to `iChannel3` with `set_texture`. The source must fit the [subset](#the-subset), and an error names the line of the source.
 
+### One GLSL function in a graph
+
+`glsl_fn(graph, source, name, args, prefix)` builds one GLSL function into a graph and returns its answer as a node. It is TSL's `glslFn`. The source can declare uniforms, constants and other functions. Each uniform becomes a uniform of the graph, with `prefix` before its name.
+
+```mojo
+var tint = glsl_fn(
+    graph,
+    "uniform float amount; vec3 tint(vec3 c) { return c * amount; }",
+    "tint",
+    [graph.vertex_color()],
+)
+```
+
+The function takes floats and vectors, and it returns a float or a vector. It cannot write `gl_FragColor`.
+
 ## Lights of its own
 
 A material can be lit by some of the scene's lights alone. This is three.js's `material.lightsNode = lights( [ light1, light2 ] )`. Set the material's `lights` to a `LightMask` from `lights_of`, with the lights' places in `scene.lights`:
