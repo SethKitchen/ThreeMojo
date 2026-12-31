@@ -597,6 +597,7 @@ def _named_maps(material: Material) -> List[TextureId]:
         material.clearcoat_map,
         material.clearcoat_roughness_map,
         material.clearcoat_normal_map,
+        material.diffuse_roughness_map,
         material.ao_map,
         material.light_map,
     ]
@@ -3075,6 +3076,11 @@ def _layer_factors(
     factors.clearcoat_normal_map = _checked_data_map(
         assets, material.clearcoat_normal_map, "A clearcoat normal map"
     )
+    factors.diffuse_roughness = material.diffuse_roughness
+    factors.retroreflectivity = material.retroreflectivity
+    factors.diffuse_roughness_map = _checked_data_map(
+        assets, material.diffuse_roughness_map, "A diffuse roughness map"
+    )
     if shading == SHADE_TEXTURE:
         factors.sheen_color_map = material.sheen_color_map
         factors.sheen_roughness_map = material.sheen_roughness_map
@@ -3087,6 +3093,7 @@ def _layer_factors(
         factors.clearcoat_map = NO_TEXTURE
         factors.clearcoat_roughness_map = NO_TEXTURE
         factors.clearcoat_normal_map = NO_TEXTURE
+        factors.diffuse_roughness_map = NO_TEXTURE
     return factors
 
 
@@ -3717,7 +3724,8 @@ struct _Ribbon(ImplicitlyCopyable):
     at its end's own depth: three.js moves the clip-space corner by an
     offset times `w`, which is the same move. With the width in the world,
     a corner is its end moved in camera space, across the segment and
-    square to the direction of its middle, three.js's `worldUp`. The caps
+    square to the direction of its middle, three.js's `worldUp`, or to the
+    view direction under an orthographic camera. The caps
     lie square to that direction too; three.js traces a capsule per
     fragment instead, whose outline this matches.
     """
@@ -3780,8 +3788,12 @@ struct _Ribbon(ImplicitlyCopyable):
         if along.length() == 0:
             along = Vector3(1, 0, 0)
         along.normalize()
-        # three.js's `tmpFwd`: toward the segment's middle from the eye.
+        # three.js's `tmpFwd`: toward the segment's middle from the eye, or
+        # straight ahead under an orthographic camera, whose rays are
+        # parallel. Such a camera's transform has no perspective row.
         var forward = (a.position + b.position) * 0.5
+        if to_screen.elements[11] == 0:
+            forward = Vector3(0, 0, -1)
         forward.normalize()
         var across = along
         across.cross(forward)
@@ -4951,11 +4963,10 @@ def _sky_seen(
     sky: CubeTexture, direction: Vector3, blurriness: Float32
 ) -> FloatColor:
     """Return what a cube background shows in a direction: its faces, or
-    above a blurriness of zero the environment read at that roughness,
-    from its PMREM when it has one, as three.js's `backgroundCube` shader
-    reads `textureCubeUV` at `backgroundBlurriness`."""
+    above a blurriness of zero the image blurred for it, as three.js's
+    `backgroundCube` shader does."""
     if blurriness > 0:
-        return sky.sample_rough(direction, blurriness)
+        return sky.sample_blurred(direction, blurriness)
     return sky.sample(direction)
 
 

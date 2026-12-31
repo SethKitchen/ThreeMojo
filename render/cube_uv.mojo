@@ -4,61 +4,45 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """How a prefiltered environment is laid out and read, from three.js's
-`cube_uv_reflection_fragment`.
+`envmap_common_pars_fragment` and `PMREMGenerator`.
 
-A PMREM holds one environment many times over, each copy blurred for one
-roughness, in a single flat image three.js calls the cube UV layout. Each
-copy is six square tiles, three across and two up. The sharpest copy is
-`2^lod_max` texels a side and sits at the bottom left; each copy above it
-is half the size, down to sixteen texels; six more copies of sixteen
-texels sit beside the last one, each blurrier than the one before, for the
-roughest surfaces. So the whole image is `3 * max(2^lod_max, 112)` texels
-wide and `4 * 2^lod_max` tall.
+A PMREM holds one environment many times over, each copy filtered for one
+roughness. three.js r188 keeps the copies as the mip levels of a cube
+render target, and the hardware filters across the edges between faces.
+Neither rasterizer here has such a sampler, so the copies are packed into
+one flat image that any bilinear read can use.
 
-A "mip" here counts the other way from a mip chain: it is the base-two
-logarithm of a tile's size, so `lod_max` is the sharpest copy and four the
-first sixteen-texel one. Mips below four, down to minus two, name the six
-extra copies. `roughness_to_mip` is three.js's table from a roughness to a
-mip, and `textureCubeUV` reads the two copies either side of it and mixes
-them, which is `cube_uv_taps` here.
+Each copy is six square tiles, three across and two up. The sharpest copy
+is `2^lod_max` texels a side and sits at the bottom left. Each copy above
+it is half the size, down to eight texels, three.js's `LOD_MIN`. Every
+tile has a border of one texel, which holds the texels of the faces next
+to it. So a bilinear read near an edge mixes the two faces as the hardware
+of a cube texture does. The whole image is `3 * (2^lod_max + 2)` texels
+wide and as tall as the tiles are, `cube_uv_height`.
 
-Every tile keeps a one-texel border of what lies past its edge, in the
-directions the next face holds, which `generate` fills because it writes
-every texel from its own direction. `cube_uv_coordinate` maps a face onto
-the inner `size - 2` texels, three.js's "#25071", so the bilinear filter
-never reads a neighbor tile.
+A "mip" counts from the sharpest copy, zero, to the last one, `lod_max`
+less three. `roughness_to_mip` is three.js's curve from a roughness to a
+mip, and `cube_uv_taps` names the two copies either side of it.
 
-**One image, three.js's orientation.** Each tile's orientation is three.js's
-own, `getUV` and `getDirection`, not `render.cube_texture`'s: the layout is
-internal to a PMREM, and matching three.js exactly keeps its arithmetic
-comparable line by line. The directions are world directions; the faces
-are what the environment looks like in them.
-
-Pure arithmetic, shared by both rasterizers: the host samples the image
-with `Texture.sample` at the coordinates these return, and the kernel with
-its own `_sample_at`, and both mix with `mix_color`.
+**The faces.** The six tiles are in the order and the orientation that
+three.js's own flat layout used before r188. The layout is internal to a
+PMREM. The directions are world directions, and each tile holds what the
+environment looks like in them.
 """
 
 from math.vector2 import Vector2
 from math.vector3 import Vector3
 from render.framebuffer import FloatColor
 from render.texture import Texture, mix_color
-from std.math import exp2, floor, log2, max, min
+from std.math import floor, max, min
 
-# The smallest tile, as a mip and in texels: three.js's
-# `cubeUV_minMipLevel` and `cubeUV_minTileSize`.
-comptime CUBE_UV_MIN_MIP = 4
-comptime CUBE_UV_MIN_TILE = 16
-# The blurriest copy's mip, three.js's `cubeUV_m0`: roughness one.
-comptime CUBE_UV_LOWEST_MIP = Float32(-2)
-# How many sixteen-texel copies the layout holds past the halvings: the
-# length of three.js's `EXTRA_LOD_SIGMA`.
-comptime CUBE_UV_EXTRA_COPIES = 6
+# The base-two logarithm of the last copy's tile size, three.js's `LOD_MIN`.
+comptime CUBE_UV_LOD_MIN = 3
 
 
 def cube_uv_face(direction: Vector3) -> Int:
     """Return which face a direction lands on in the cube UV layout:
-    three.js's `getFace`.
+    three.js r187's `getFace`.
 
     Zero to five for positive x, positive y, positive z, negative x,
     negative y, negative z: three.js's PMREM order, not
@@ -85,7 +69,7 @@ def cube_uv_face(direction: Vector3) -> Int:
 
 def cube_uv_face_uv(direction: Vector3, face: Int) -> Vector2:
     """Return where a direction lands on one face, from zero to one:
-    three.js's `getUV`.
+    three.js r187's `getUV`.
 
     Args:
         direction: Any vector; it need not be unit length.
@@ -117,8 +101,8 @@ def cube_uv_face_uv(direction: Vector3, face: Int) -> Vector2:
 
 
 def cube_uv_direction(u: Float32, v: Float32, face: Int) -> Vector3:
-    """Return the direction through a place on one face: three.js's
-    `getDirection` in the PMREM vertex shader, the inverse of
+    """Return the direction through a place on one face: three.js
+    r187's `getDirection` in the PMREM vertex shader, the inverse of
     `cube_uv_face_uv`.
 
     Args:
@@ -144,61 +128,78 @@ def cube_uv_direction(u: Float32, v: Float32, face: Int) -> Vector3:
     return Vector3(s, t, -1)
 
 
-def roughness_to_mip(roughness: Float32) -> Float32:
-    """Return the mip a roughness reads, before it is clamped: three.js's
-    `roughnessToMip`.
+def roughness_to_mip(roughness: Float32, lod_max: Int) -> Float32:
+    """Return the mip a roughness reads: three.js's `roughnessToMip`.
 
-    Straight lines between five knots from roughness 0.21 to one, and below
-    0.21 the curve `-2 * log2(1.16 * roughness)`, which is where the halving
-    copies are. Roughness one reads mip minus two, the blurriest copy, and
-    roughness zero reads infinity, which the caller clamps to the sharpest.
+    The inverse of `render.pmrem.lod_to_roughness`, `m * r * (2 - r)` with
+    `m` the last mip.
 
     Args:
-        roughness: From zero to one.
+        roughness: Held between zero and one.
+        lod_max: The base-two logarithm of the sharpest copy's tile size.
 
     Returns:
-        The mip, which can be infinite at zero.
+        The mip, zero for a mirror and the last one for roughness one.
     """
-    if roughness >= 0.8:
-        return (1.0 - roughness) * (-1.0 - -2.0) / (1.0 - 0.8) + -2.0
-    if roughness >= 0.4:
-        return (0.8 - roughness) * (2.0 - -1.0) / (0.8 - 0.4) + -1.0
-    if roughness >= 0.305:
-        return (0.4 - roughness) * (3.0 - 2.0) / (0.4 - 0.305) + 2.0
-    if roughness >= 0.21:
-        return (0.305 - roughness) * (4.0 - 3.0) / (0.305 - 0.21) + 3.0
-    return -2.0 * log2(1.16 * roughness)
+    var rough = min(max(roughness, Float32(0)), Float32(1))
+    return Float32(lod_max - CUBE_UV_LOD_MIN) * rough * (2 - rough)
+
+
+def cube_uv_height(lod_max: Int) -> Int:
+    """Return how tall a layout image is: two tiles and their borders for
+    every copy, from the sharpest to the last.
+
+    Args:
+        lod_max: The base-two logarithm of the sharpest copy's tile size,
+            at least three. Two gives zero, a layout with no copies.
+
+    Returns:
+        The height in texels.
+    """
+    return (4 << lod_max) - 16 + 4 * (lod_max - CUBE_UV_LOD_MIN + 1)
+
+
+def cube_uv_width(lod_max: Int) -> Int:
+    """Return how wide a layout image is: three of the sharpest copy's
+    tiles and their borders.
+
+    Args:
+        lod_max: The base-two logarithm of the sharpest copy's tile size.
+
+    Returns:
+        The width in texels.
+    """
+    return 3 * ((1 << lod_max) + 2)
 
 
 def cube_uv_lod_max(height: Int) -> Int:
-    """Return the sharpest copy's mip from the layout's height, which is
-    four of its tiles: three.js's `CUBEUV_MAX_MIP`.
+    """Return the base-two logarithm of the sharpest copy's tile size from
+    the layout's height, the inverse of `cube_uv_height`.
 
     Args:
-        height: The layout image's height in texels, `4 * 2^lod_max`.
+        height: The layout image's height in texels.
 
     Returns:
-        `lod_max`, the base-two logarithm of a quarter of the height,
-        rounded down. A height past the sizes an integer can name reads
-        as sixty.
+        The logarithm, rounded down, and at least three. A height past the
+        sizes an integer can name reads as sixty.
     """
-    var lod = 0
+    var lod = CUBE_UV_LOD_MIN
     # `4 << 61` wraps, so a larger shift is not a taller image.
-    while lod < 60 and (4 << (lod + 1)) <= height:
+    while lod < 60 and cube_uv_height(lod + 1) <= height:
         lod += 1
     return lod
 
 
 def cube_uv_coordinate(
-    direction: Vector3, mip: Float32, lod_max: Int, width: Int, height: Int
+    direction: Vector3, mip: Int, lod_max: Int, width: Int, height: Int
 ) -> Vector2:
     """Return where one copy holds a direction, as a texture coordinate on
-    the layout image: three.js's `bilinearCubeUV` up to the read.
+    the layout image.
 
     Args:
         direction: Any vector.
-        mip: A whole mip, from minus two to `lod_max`.
-        lod_max: The sharpest copy's mip, `cube_uv_lod_max`.
+        mip: The copy, zero for the sharpest.
+        lod_max: The base-two logarithm of the sharpest copy's tile size.
         width: The layout image's width in texels.
         height: The layout image's height in texels.
 
@@ -206,101 +207,139 @@ def cube_uv_coordinate(
         `u` from the left and `v` from the bottom, both zero to one, as
         `Texture.sample` reads them.
     """
-    return cube_uv_copy(mip, lod_max, width, height).coordinate(direction)
+    var face = cube_uv_face(direction)
+    var uv = cube_uv_face_uv(direction, face)
+    var size = 1 << (lod_max - mip)
+    var tile = size + 2
+    var across = (face % 3) * tile + 1
+    var up = cube_uv_height(lod_max) - cube_uv_height(lod_max - mip) + 1
+    if face > 2:
+        up += tile
+    return Vector2(
+        (Float32(across) + uv.x * Float32(size)) / Float32(width),
+        (Float32(up) + uv.y * Float32(size)) / Float32(height),
+    )
+
+
+def cube_blur_width(size: Int) -> Int:
+    """Return how wide the image of a blurred background is: three tiles
+    and their borders.
+
+    Args:
+        size: The tiles' size in texels.
+
+    Returns:
+        The width in texels.
+    """
+    return 3 * (size + 2)
+
+
+def cube_blur_height(size: Int) -> Int:
+    """Return how tall the image of a blurred background is: two tiles and
+    their borders.
+
+    Args:
+        size: The tiles' size in texels.
+
+    Returns:
+        The height in texels.
+    """
+    return 2 * (size + 2)
+
+
+def _blur_read(image: Texture, face: Int, u: Float32, v: Float32) -> FloatColor:
+    """Return a blurred background read at a place on the plane of a face,
+    which can be past the face's edge: the direction there then lands on
+    the next face."""
+    var direction = cube_uv_direction(u, v, face)
+    var on = cube_uv_face(direction)
+    var place = cube_uv_face_uv(direction, on)
+    var tile = image.height // 2
+    var size = Float32(tile - 2)
+    var left = Float32((on % 3) * tile + 1)
+    var low = Float32((on // 3) * tile + 1)
+    return image.sample(
+        (left + place.x * size) / Float32(image.width),
+        (low + place.y * size) / Float32(image.height),
+    )
+
+
+def sample_cube_blur(image: Texture, direction: Vector3) -> FloatColor:
+    """Return a blurred background in a direction through a cubic filter:
+    `sampleBlurred` of three.js's `backgroundCube` shader. Alpha is one.
+
+    The four weights of a cubic B-spline fold into two bilinear reads each
+    way.
+
+    Args:
+        image: `CubeTexture.blurred`.
+        direction: Any vector.
+
+    Returns:
+        The light, linear.
+    """
+    var face = cube_uv_face(direction)
+    var uv = cube_uv_face_uv(direction, face)
+    var size = Float32(image.height // 2 - 2)
+    var across = _spline_reads(uv.x, size)
+    var up = _spline_reads(uv.y, size)
+    var low = mix_color(
+        _blur_read(image, face, across.near, up.near),
+        _blur_read(image, face, across.far, up.near),
+        across.share,
+    )
+    var high = mix_color(
+        _blur_read(image, face, across.near, up.far),
+        _blur_read(image, face, across.far, up.far),
+        across.share,
+    )
+    var mixed = mix_color(low, high, up.share)
+    return FloatColor(mixed.r, mixed.g, mixed.b, 1.0)
 
 
 @fieldwise_init
-struct CubeUvCopy(ImplicitlyCopyable):
-    """One copy of a layout image, with every number `cube_uv_coordinate`
-    needs that does not depend on the direction worked out once.
+struct _SplineReads(ImplicitlyCopyable):
+    """Where a cubic B-spline reads one axis twice, and the second read's
+    share."""
 
-    A PMREM blur reads the same copy up to forty times per texel, so it
-    keeps one of these for the pass. `cube_uv_coordinate` makes one per
-    read, so there is one arithmetic and not two.
-    """
-
-    # The copy's tile size in texels, as a float: `2^mip`, at least sixteen.
-    var face_size: Float32
-    # How far right the copy sits, in texels: forty-eight a step past mip
-    # four.
-    var shift: Float32
-    # How far up the copy sits, in texels.
-    var rise: Float32
-    # One over the layout image's width and height.
-    var inverse_width: Float32
-    var inverse_height: Float32
-
-    def coordinate(self, direction: Vector3) -> Vector2:
-        """Return where this copy holds a direction: `cube_uv_coordinate`.
-
-        Args:
-            direction: Any vector.
-
-        Returns:
-            `u` from the left and `v` from the bottom, both zero to one.
-        """
-        var face = cube_uv_face(direction)
-        var uv = cube_uv_face_uv(direction, face)
-        var x = uv.x * (self.face_size - 2) + 1
-        var y = uv.y * (self.face_size - 2) + 1
-        var column = face
-        if face > 2:
-            y += self.face_size
-            column -= 3
-        x += Float32(column) * self.face_size
-        x += self.shift
-        y += self.rise
-        return Vector2(x * self.inverse_width, y * self.inverse_height)
+    var near: Float32
+    var far: Float32
+    var share: Float32
 
 
-def cube_uv_copy(
-    mip: Float32, lod_max: Int, width: Int, height: Int
-) -> CubeUvCopy:
-    """Return one copy of a layout image, ready to read many directions:
-    the part of three.js's `bilinearCubeUV` that depends only on the mip.
-
-    Args:
-        mip: A whole mip, from minus two to `lod_max`.
-        lod_max: The sharpest copy's mip, `cube_uv_lod_max`.
-        width: The layout image's width in texels.
-        height: The layout image's height in texels.
-
-    Returns:
-        The copy, for `CubeUvCopy.coordinate`.
-    """
-    var filter_int = max(Float32(CUBE_UV_MIN_MIP) - mip, Float32(0))
-    var level = max(mip, Float32(CUBE_UV_MIN_MIP))
-    var face_size = exp2(level)
-    return CubeUvCopy(
-        face_size,
-        filter_int * 3 * Float32(CUBE_UV_MIN_TILE),
-        4 * (exp2(Float32(lod_max)) - face_size),
-        1 / Float32(width),
-        1 / Float32(height),
+def _spline_reads(at: Float32, size: Float32) -> _SplineReads:
+    """Return the two bilinear reads that make a cubic B-spline at a place
+    from zero to one across `size` texels."""
+    var place = at * size - 0.5
+    var whole = floor(place)
+    var f = place - whole
+    var q = 1 - f
+    var share = (1 + f * (3 + f * (3 - 2 * f))) / 6
+    return _SplineReads(
+        (whole + 0.5 - q * q * q / (6 * (1 - share))) / size,
+        (whole + 1.5 + f * f * f / (6 * share)) / size,
+        share,
     )
 
 
 @fieldwise_init
 struct CubeUvTaps(ImplicitlyCopyable):
-    """The one or two places `textureCubeUV` reads, and how far to mix."""
+    """The one or two places a PMREM is read, and how far to mix them."""
 
     # Where the copy at the mip rounded down holds the direction.
     var near: Vector2
-    # Where the next sharper copy holds it. Read only when `blend` is not
-    # zero, as three.js skips the second read.
+    # Where the next blurrier copy holds it. Read only when `blend` is not
+    # zero, because the last copy has no next one.
     var far: Vector2
-    # How far from `near` toward `far`, three.js's `mipF`.
+    # How far from `near` toward `far`, the fraction of the mip.
     var blend: Float32
 
 
 def cube_uv_taps(
     direction: Vector3, roughness: Float32, width: Int, height: Int
 ) -> CubeUvTaps:
-    """Return where a direction is read at a roughness: three.js's
-    `textureCubeUV` up to the reads.
-
-    The mip `roughness_to_mip` gives, clamped between minus two and the
-    sharpest copy, then split into a whole part and a fraction.
+    """Return where a direction is read at a roughness: a trilinear read of
+    three.js's PMREM at `roughnessToMip`.
 
     Args:
         direction: Any vector.
@@ -312,14 +351,12 @@ def cube_uv_taps(
         The two places and the mix between them.
     """
     var lod_max = cube_uv_lod_max(height)
-    var mip = min(
-        max(roughness_to_mip(roughness), CUBE_UV_LOWEST_MIP),
-        Float32(lod_max),
-    )
+    var mip = roughness_to_mip(roughness, lod_max)
     var whole = floor(mip)
+    var level = Int(whole)
     return CubeUvTaps(
-        cube_uv_coordinate(direction, whole, lod_max, width, height),
-        cube_uv_coordinate(direction, whole + 1, lod_max, width, height),
+        cube_uv_coordinate(direction, level, lod_max, width, height),
+        cube_uv_coordinate(direction, level + 1, lod_max, width, height),
         mip - whole,
     )
 
@@ -328,7 +365,8 @@ def sample_cube_uv(
     image: Texture, direction: Vector3, roughness: Float32
 ) -> FloatColor:
     """Return the environment a roughness sees in a direction: three.js's
-    `textureCubeUV`, on the host.
+    `textureLod( envMap, direction, roughnessToMip( roughness ) )`, on the
+    host.
 
     The kernel's `_sample_cube_uv` reads the same taps from the same
     image. Alpha is one, as three.js's is.

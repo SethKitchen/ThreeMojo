@@ -135,8 +135,8 @@ A track on the scene itself is refused, since the scene is not a node.
 `mapping`. A flat texture with an equirectangular mapping, named as an
 `envMap`, the `environment` or a blurred background, becomes a cube that
 reads it directly, with its PMREM where a standard or physical surface
-reflects it or the background is blurred, as three.js's `WebGLCubeUVMaps`
-builds one. A material reads its `envMapRotation`, a basic, lambert or
+reflects it, as three.js's `WebGLEnvironments` builds one. A blurred
+background is blurred as `render.background_blur` does it. A material reads its `envMapRotation`, a basic, lambert or
 phong material its `refractionRatio`, and a material with a normal map
 its `normalMapType`. The scene reads its `backgroundBlurriness`,
 `backgroundIntensity`, `backgroundRotation`, `environmentIntensity` and
@@ -300,6 +300,7 @@ from objects.points import Points
 from objects.skeleton import Bone, Skeleton, bind_skeleton
 from objects.skinned_mesh import ATTACHED, DETACHED, BindMode, SkinnedMesh
 from objects.sprite import Sprite
+from render.background_blur import blur_background
 from render.cube_texture import (
     SEEN_FROM_OUTSIDE,
     cube_of_panorama,
@@ -1668,8 +1669,8 @@ struct _Loader(Movable):
         reads the panorama directly, as `cube_of_panorama` builds it.
 
         With `prefilter`, the cube gets its PMREM, as three.js's
-        `WebGLCubeUVMaps` prefilters a panorama that a standard or
-        physical surface reflects or a blurred background shows.
+        `WebGLEnvironments` prefilters a panorama that a standard or
+        physical surface reflects.
         """
         var at = self.textures[uuid]
         var item = self.document.at(self.library("textures"), at)
@@ -1818,9 +1819,24 @@ struct _Loader(Movable):
         var light_map_intensity = Float32(1)
         if light_map != NO_TEXTURE:
             light_map_intensity = self.number(item, "lightMapIntensity", 1)
+        # r187 replaced the range by two numbers. A range still wins, as in
+        # three.js.
         var film = self.numbers(item, "iridescenceThicknessRange", 2)
         if len(film) == 0:
-            film = [100, 400]
+            film = [
+                self.number(item, "iridescenceThicknessMinimum", 100),
+                self.number(item, "iridescenceThicknessMaximum", 400),
+            ]
+        # A map of a diffuse roughness of zero multiplies nothing.
+        var chalk = self.number(item, "diffuseRoughness", 0)
+        var chalk_map = NO_TEXTURE
+        if chalk > 0:
+            chalk_map = self.map(item, "diffuseRoughnessMap", IGNORED, assets)
+        # JSON has no infinity: three.js writes it as null.
+        var reach = inf[DType.float32]()
+        var written = self.document.get(item, "attenuationDistance")
+        if written != NO_NODE and not self.document.is_null(written):
+            reach = self.number(item, "attenuationDistance", reach)
         var built = Material(
             color,
             map=self.map(item, "map", COVERAGE, assets),
@@ -1878,10 +1894,7 @@ struct _Loader(Movable):
             thickness=Length(self.number(item, "thickness", 0), METER),
             thickness_map=self.map(item, "thicknessMap", IGNORED, assets),
             attenuation_color=self.color(item, "attenuationColor", 0xFFFFFF),
-            attenuation_distance=Length(
-                self.number(item, "attenuationDistance", inf[DType.float32]()),
-                METER,
-            ),
+            attenuation_distance=Length(reach, METER),
             dispersion=self.number(item, "dispersion", 0),
             depth_packing=DepthPacking(
                 self.integer(item, "depthPacking", BASIC_DEPTH_PACKING.value)
@@ -1921,6 +1934,9 @@ struct _Loader(Movable):
                 item, "clearcoatNormalMap", IGNORED, assets
             ),
             clearcoat_normal_scale=Vector2(coat_scale[0], coat_scale[1]),
+            diffuse_roughness=chalk,
+            diffuse_roughness_map=chalk_map,
+            retroreflectivity=self.number(item, "retroreflectivity", 0),
             env_map_rotation=env_map_rotation,
             refraction_ratio=refraction_ratio,
             normal_map_type=normal_map_type,
@@ -2141,14 +2157,20 @@ struct _Loader(Movable):
         if background != NO_NODE:
             if self.document.kind(background) == STRING:
                 var uuid = self.document.string(background)
-                # A blurred background is read from its PMREM, which
-                # three.js's `WebGLBackground` builds for a cube or a
-                # panorama: here the panorama becomes a cube to hold one.
+                # three.js's `WebGLBackground` blurs a cube or a panorama
+                # by itself: here the panorama becomes a cube to hold the
+                # blurred image.
                 var blurred = scene.background_blurriness > 0
                 if self.is_cube(uuid) or (blurred and self.is_panorama(uuid)):
-                    scene.background = cube_background(
-                        self.cube(uuid, blurred, assets)
-                    )
+                    var sky = self.cube(uuid, False, assets)
+                    if blurred:
+                        assets.cube_textures.textures[
+                            sky.value
+                        ] = blur_background(
+                            assets.cube_textures.get(sky),
+                            scene.background_blurriness,
+                        )
+                    scene.background = cube_background(sky)
                 else:
                     scene.background = texture_background(
                         self.texture(uuid, COVERAGE, assets)

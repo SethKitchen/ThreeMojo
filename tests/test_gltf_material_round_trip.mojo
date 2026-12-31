@@ -544,6 +544,8 @@ def check_glass(trip: Trip) raises:
     assert_equal(material.attenuation_color.g, 200)
     assert_equal(material.attenuation_color.b, 255)
     assert_almost_equal(material.dispersion, 3, atol=TOLERANCE)
+    assert_almost_equal(material.diffuse_roughness, 0.625, atol=TOLERANCE)
+    assert_true(material.diffuse_roughness_map != NO_TEXTURE)
     ref through = trip.assets.textures.get(material.transmission_map)
     assert_equal(through.color_space, LINEAR)
     assert_equal(through.alpha, IGNORED)
@@ -569,6 +571,8 @@ def test_every_physical_extension_survives_two_trips() raises:
             attenuation_color=Color(64, 200, 255),
             attenuation_distance=Length(2.0, METER),
             dispersion=3,
+            diffuse_roughness=0.625,
+            diffuse_roughness_map=deep,
         ),
     )
     var first = Trip(scene, assets)
@@ -580,6 +584,7 @@ def test_every_physical_extension_survives_two_trips() raises:
         "KHR_materials_transmission",
         "KHR_materials_volume",
         "KHR_materials_dispersion",
+        "KHR_materials_diffuse_roughness",
     ]:
         assert_true(uses(document, name), name)
     check_glass(first)
@@ -606,6 +611,7 @@ def physical_names(material: Material) raises -> List[String]:
         "KHR_materials_sheen",
         "KHR_materials_iridescence",
         "KHR_materials_anisotropy",
+        "KHR_materials_diffuse_roughness",
     ]:
         if document.has(extensions, name):
             names.append(name)
@@ -630,6 +636,11 @@ def test_each_extension_is_written_only_when_it_says_something() raises:
         physical_material(Color(9, 9, 9), clearcoat_roughness=0.5)
     )
     assert_equal(only[0], "KHR_materials_clearcoat")
+    only = physical_names(
+        physical_material(Color(9, 9, 9), diffuse_roughness=0.5)
+    )
+    assert_equal(len(only), 1)
+    assert_equal(only[0], "KHR_materials_diffuse_roughness")
     only = physical_names(physical_material(Color(9, 9, 9), transmission=0.5))
     assert_equal(len(only), 1)
     assert_equal(only[0], "KHR_materials_transmission")

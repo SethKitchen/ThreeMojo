@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""A scene voxelized into a lit volume: three.js r186's
+"""A scene voxelized into a lit volume: three.js r188's
 `examples/jsm/lighting/vxgi/VXGIVolume.js`.
 
 **The grid.** The longest axis of the bounds gets `resolution` voxels. Each
@@ -16,7 +16,9 @@ triangle is projected along its dominant axis and rasterized
 conservatively into sub-voxels: a column is covered when its center is
 within half a sub-voxel of every edge, and the depth range of the
 triangle's plane over the column is filled. A voxel keeps a bit for each
-sub-voxel that a triangle covers, and the last triangle that covers it.
+sub-voxel that a triangle covers, and the triangle that covers it nearest
+to the voxel's center. The inside of a closed mesh is opaque too, so a cone
+that starts inside an object is blocked; see `lights.vxgi_solid_voxels`.
 
 **Opacity.** A voxel's opacity along each axis is a quarter for each of
 the four sub-voxel columns along that axis that holds a bit. Its
@@ -25,7 +27,7 @@ children along each axis, `1 - (1 - a)(1 - b)`, and averages across it.
 The opacity is stored as eight-bit texels, as three.js's is.
 
 **Light.** Each occupied voxel is lit by up to `max_lights` directional,
-point and spot lights, through the plane of its last triangle. Each light
+point and spot lights, through the plane of its triangle. Each light
 is seen through a cone traced toward it through the opacity. The voxel's
 radiance is its albedo times the irradiance over pi, plus its emissive
 color, times its occupancy. Each bounce traces eight cosine-weighted cones
@@ -58,7 +60,6 @@ from core.scene import Scene
 from lights.light import DIRECTIONAL, POINT, SPOT, Light
 from lights.lighting import falloff
 from lights.vxgi_cone_tracer import (
-    GOLDEN_STEP,
     Lanes,
     UNBOUNDED,
     Untracked,
@@ -70,11 +71,13 @@ from lights.vxgi_cone_tracer import (
     half_rounded,
     ints_of,
     pcg_hash,
+    r1_sequence,
     tangent_frame,
     trace_cone,
     unorm8,
     voxel_at,
 )
+from lights.vxgi_solid_voxels import compute_solid_voxels
 from lights.vxgi_scene_collector import (
     MAX_EDGE_SUBVOXELS,
     TRIANGLE_STRIDE,
@@ -84,9 +87,9 @@ from lights.vxgi_scene_collector import (
 from math.bounds import Box3
 from math.finite import require_finite, require_positive_finite
 from math.smoothstep import smoothstep
-from math.utils import glsl_sign, max3
+from math.utils import glsl_sign, max3, saturate
 from math.vector3 import Vector3
-from std.math import ceil, cos, floor, isfinite, log2, pi, tan
+from std.math import ceil, cos, floor, isfinite, log2, pi, sqrt, tan
 from units.si import Angle, DEGREE, Length, METER
 
 
@@ -117,6 +120,14 @@ comptime MIN_RESOLUTION = 8
 
 # three.js's `PI`, which the irradiance is divided by.
 comptime VXGI_PI = Float32(3.141592653589793)
+
+
+# How many steps the distance from a voxel's center to a triangle is told
+# apart in, three.js's `CLOSENESS_LEVELS`.
+comptime CLOSENESS_LEVELS = 63
+
+# From a voxel's center to its corner, in sub-voxels: the root of three.
+comptime HALF_DIAGONAL = Float32(1.7320508075688772)
 
 
 def require_vxgi_bounces(bounces: Int) raises:
@@ -309,6 +320,8 @@ struct VoxelTriangle(ImplicitlyCopyable):
     var half_extent: Float32
     var low_k: Float32
     var high_k: Float32
+    # One over the normal's length.
+    var per_length: Float32
     # The columns of the triangle's box, and the last sub-voxel along `k`.
     var i0: Int
     var i1: Int
@@ -390,7 +403,9 @@ struct VoxelTriangle(ImplicitlyCopyable):
         self.e1 = _edge(q1[0], q1[1], q2[0], q2[1], area_sign)
         self.e2 = _edge(q2[0], q2[1], q0[0], q0[1], area_sign)
         self.half_extent = Float32(0)
+        self.per_length = Float32(0)
         if self.usable:
+            self.per_length = 1 / sqrt(n[0] * n[0] + n[1] * n[1] + n[2] * n[2])
             self.half_extent = (
                 Float32(0.5) * (abs(n[0]) + abs(n[1])) / abs(n[2])
             )
@@ -423,6 +438,38 @@ struct VoxelTriangle(ImplicitlyCopyable):
             _grid_index(min(depth + self.half_extent, self.high_k)), self.top_k
         )
         return (inside, k0, k1)
+
+    def closeness(self, x: Int, y: Int, z: Int) -> Int32:
+        """Return how near the triangle's plane is to a voxel's center, in
+        `CLOSENESS_LEVELS` steps. The nearest triangle gives the voxel its
+        surface, whatever the order the triangles are read in.
+
+        Args:
+            x: The voxel's column.
+            y: Its row.
+            z: Its slice.
+
+        Returns:
+            From zero, a voxel's half diagonal away, to `CLOSENESS_LEVELS`.
+        """
+        var center = _swizzled(
+            self.is_z,
+            self.is_y,
+            Float32(2 * x + 1),
+            Float32(2 * y + 1),
+            Float32(2 * z + 1),
+        )
+        var distance = (
+            abs(
+                self.nx * (center[0] - self.q0x)
+                + self.ny * (center[1] - self.q0y)
+                + self.nz * (center[2] - self.q0z)
+            )
+            * self.per_length
+        )
+        return Int32(
+            saturate(1 - distance / HALF_DIAGONAL) * Float32(CLOSENESS_LEVELS)
+        )
 
     def covers(self, sx: Int, sy: Int, sz: Int) -> Bool:
         """Return True if the triangle covers a sub-voxel: what the host's
@@ -497,7 +544,7 @@ def voxel_bits(
     y: Int,
     z: Int,
 ) -> Tuple[Int, Int]:
-    """Return one voxel's occupancy and last triangle, asked of every
+    """Return one voxel's occupancy and nearest triangle, asked of every
     triangle in turn: how a kernel voxelizes, a thread a voxel, where
     three.js's kernel runs a thread a triangle.
 
@@ -510,11 +557,13 @@ def voxel_bits(
         z: Its slice.
 
     Returns:
-        The eight bits, and one more than the last triangle that set one,
-        or zero.
+        The eight bits, and one more than the triangle nearest to the
+        voxel's center of those that set one, or zero. The later of two as
+        near wins.
     """
     var bits = 0
-    var last = 0
+    var nearest = 0
+    var best = Int32(-1)
     for triangle in range(triangle_count):
         var setup = VoxelTriangle(triangles, triangle, grid)
         var mine = 0
@@ -526,8 +575,11 @@ def voxel_bits(
                 mine |= sub_voxel_bit(sx, sy, sz)
         if mine != 0:
             bits |= mine
-            last = triangle + 1
-    return (bits, last)
+            var near = setup.closeness(x, y, z)
+            if near >= best:
+                best = near
+                nearest = triangle + 1
+    return (bits, nearest)
 
 
 def _coverage(bits: Int, m0: Int, m1: Int, m2: Int, m3: Int) -> Float32:
@@ -714,7 +766,7 @@ def radiance_mip_voxel(
 
 @fieldwise_init
 struct VoxelSurface(ImplicitlyCopyable):
-    """What a voxel reads of its last triangle: three.js's `_surface`."""
+    """What a voxel reads of its triangle: three.js's `_surface`."""
 
     # The voxel's center, in the world.
     var position: Vector3
@@ -734,7 +786,7 @@ def voxel_surface(
     y: Int,
     z: Int,
 ) -> VoxelSurface:
-    """Return the surface of a voxel's last triangle.
+    """Return the surface of a voxel's triangle.
 
     Args:
         triangles: The records.
@@ -881,7 +933,7 @@ def inject_voxel(
         light_count: How many lights.
         opacity: The opacity chain, whole.
         bits: The voxel's sub-voxel bits.
-        triangle_id: One more than its last triangle, or zero.
+        triangle_id: One more than its triangle, or zero.
         x: The voxel's column.
         y: Its row.
         z: Its slice.
@@ -937,7 +989,7 @@ def bounce_voxel(
         source: The radiance chain of the pass before.
         opacity: The opacity chain.
         bits: The voxel's sub-voxel bits.
-        triangle_id: One more than its last triangle, or zero.
+        triangle_id: One more than its triangle, or zero.
         x: The voxel's column.
         y: Its row.
         z: Its slice.
@@ -964,7 +1016,7 @@ def bounce_voxel(
     var blue = Float32(0)
     for cone in range(BOUNCE_CONE_COUNT):  # pragma: no branch
         var u1 = (Float32(cone) + 0.5) / Float32(BOUNCE_CONE_COUNT)
-        var u2 = fract(Float32(cone) * GOLDEN_STEP + rotation)
+        var u2 = fract(r1_sequence(cone) + rotation)
         var direction = cosine_direction(
             frame[0], frame[1], surface.normal, u1, u2
         )
@@ -1053,9 +1105,12 @@ struct VXGIVolume(Movable):
     # The light records, `LIGHT_FLOATS` floats each.
     var lights: List[Float32]
     # Each voxel of level zero: its sub-voxel bits and one more than its
-    # last triangle.
+    # nearest triangle.
     var occupancy: List[Int32]
     var triangle_ids: List[Int32]
+    # The sub-voxel bits inside the closed meshes, three.js's
+    # `computeSolidVoxels`. They are opaque and hold no light.
+    var solid: List[Int32]
     # The opacity chain and the radiance chain, four floats a voxel.
     var opacity: List[Float32]
     var radiance: List[Float32]
@@ -1090,6 +1145,7 @@ struct VXGIVolume(Movable):
         self.lights = List[Float32]()
         self.occupancy = List[Int32]()
         self.triangle_ids = List[Int32]()
+        self.solid = List[Int32]()
         self.opacity = List[Float32]()
         self.radiance = List[Float32]()
         self.direct = List[Float32]()
@@ -1219,6 +1275,7 @@ struct VXGIVolume(Movable):
         var count = self.grid.level_count(0)
         self.occupancy = List[Int32](length=count, fill=0)
         self.triangle_ids = List[Int32](length=count, fill=0)
+        self.solid = compute_solid_voxels(scene, assets, self.grid, self.layers)
         self.opacity = List[Float32](
             length=self.grid.total() * VOXEL_FLOATS, fill=0
         )
@@ -1237,22 +1294,29 @@ struct VXGIVolume(Movable):
         and `VXGI.OpacityMip` kernels. `prepare_voxels` must run first.
         """
         var records = floats_of(self.triangles)
+        var best = List[Int32](length=self.grid.level_count(0), fill=-1)
         for triangle in range(self.triangle_count()):
             var setup = VoxelTriangle(records, triangle, self.grid)
             if setup.usable:
-                self._rasterize(setup, triangle)
+                self._rasterize(setup, triangle, best)
         for index in range(self.grid.level_count(0)):  # pragma: no branch
-            var texel = resolve_voxel(Int(self.occupancy[index]))
+            var texel = resolve_voxel(
+                Int(self.occupancy[index] | self.solid[index])
+            )
             _store(self.opacity, index, texel)
         _fill_coarser_levels(self.opacity, self.grid, True)
 
-    def _rasterize(mut self, setup: VoxelTriangle, triangle: Int):
+    def _rasterize(
+        mut self, setup: VoxelTriangle, triangle: Int, mut best: List[Int32]
+    ):
         """Walk the columns of one triangle's box, three.js's loops."""
         for i in range(setup.i0, setup.i1 + 1):
             for j in range(setup.j0, setup.j1 + 1):
                 var found = setup.column(i, j)
                 if found[0]:
-                    self._fill_column(setup, triangle, i, j, found[1], found[2])
+                    self._fill_column(
+                        setup, triangle, i, j, found[1], found[2], best
+                    )
 
     def _fill_column(
         mut self,
@@ -1262,8 +1326,10 @@ struct VXGIVolume(Movable):
         j: Int,
         k0: Int,
         k1: Int,
+        mut best: List[Int32],
     ):
-        """Set the bits of one covered column's sub-voxels."""
+        """Set the bits of one covered column's sub-voxels, and keep the
+        triangle where it is the nearest so far."""
         for k in range(k0, k1 + 1):
             var s = setup.sub_voxel(i, j, k)
             var voxel = s[0] // 2 + self.grid.size_x * (
@@ -1272,7 +1338,10 @@ struct VXGIVolume(Movable):
             self.occupancy[voxel] = self.occupancy[voxel] | Int32(
                 sub_voxel_bit(s[0], s[1], s[2])
             )
-            self.triangle_ids[voxel] = Int32(triangle + 1)
+            var near = setup.closeness(s[0] // 2, s[1] // 2, s[2] // 2)
+            if near >= best[voxel]:
+                best[voxel] = near
+                self.triangle_ids[voxel] = Int32(triangle + 1)
 
     def voxels_done(mut self):
         """Mark the scene voxelized, and the light out of date."""

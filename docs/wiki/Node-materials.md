@@ -130,7 +130,7 @@ graph.set_output(
 renderer.shadow_map_transmitted = True
 ```
 
-The map's alpha and the alpha map's green multiply the alpha. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
+The alpha map's green multiplies the alpha. The map's alpha multiplies it only for a material that uses its alpha: one that is transparent, or that has an alpha test or alpha hash. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
 
 A surface in the shadow then gets `mix( 1, mix( color, 1, shadow ), intensity * alpha )` of the light, per channel. The color is the texel's, read with a linear filter. So an opaque red caster lets red through, and a caster with no alpha casts no shadow. An opaque black caster casts the shadow that the depths alone cast. See `lights.shadow.transmitted_shadow`.
 
@@ -406,7 +406,7 @@ Each gives one or zero per component. `select` gives `a` where the condition is 
 
 The noise is MaterialX's gradient noise, with the same hash and the same order of operations as three.js. The point is a `vec2` or a `vec3`. The fractal noise adds a zero to a `vec2`, as three.js converts it.
 
-- `perlin_noise_vec3` grades each component by one byte of each corner's hash. `mx_noise_vec4` adds the Perlin noise of one component at the point moved by (19, 73). A `vec3` point moves by (19, 73, 0).
+- `perlin_noise_vec3` grades each component by one byte of each corner's hash. `mx_noise_vec4` adds the Perlin noise of one component at the point moved by (19, 73). A `vec3` point moves by (19, 73, 29).
 - Cell noise gives one value from zero to one for each cell of whole numbers. The point is a `float` to a `vec4`.
 - Worley noise gives the squared distances to the nearest points that jitter each cell, nearest first. `MaterialXNodes` always asks for this metric, so the others are not ported.
 

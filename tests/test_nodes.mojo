@@ -2318,7 +2318,7 @@ def test_the_other_materialx_noises_are_three_js_s() raises:
     var moved = graph.perlin_noise(graph.vec2(19.3, 73.7))
     assert_almost_equal(one(graph, graph.swizzle(four, "w")), one(graph, moved))
     var deep = graph.mx_noise_vec4(point)
-    var shifted = graph.perlin_noise(graph.vec3(19.3, 73.7, 0.2))
+    var shifted = graph.perlin_noise(graph.vec3(19.3, 73.7, 29.2))
     assert_almost_equal(
         one(graph, graph.swizzle(deep, "w")), one(graph, shifted)
     )

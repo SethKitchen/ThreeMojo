@@ -19,7 +19,7 @@ from lights.lighting import (
     DIELECTRIC_F0,
     ROUGHNESS_FLOOR,
     Lighting,
-    Reflected,
+    PhysicalSurface,
     physical_surface,
 )
 from lights.ltc import (
@@ -83,8 +83,8 @@ def counting_table() -> List[Float32]:
     return table^
 
 
-def a_chalk() -> Reflected:
-    """Return a white dielectric's three colors."""
+def a_chalk() -> PhysicalSurface:
+    """Return a white dielectric."""
     return physical_surface(Vector3(1, 1, 1), DIELECTRIC_F0, 0, 1)
 
 
@@ -388,6 +388,7 @@ def test_the_rect_terms_take_the_identity_for_diffuse_and_the_table_for_specular
         Vector3(0, 1, 0),
         chalk.diffuse,
         chalk.specular,
+        chalk.f90,
         IDENTITY,
         SIMD[DType.float32, 4](1, 0, 0, 0),
     )
@@ -402,11 +403,27 @@ def test_the_rect_terms_take_the_identity_for_diffuse_and_the_table_for_specular
         Vector3(0, 1, 0),
         chalk.diffuse,
         chalk.specular,
+        chalk.f90,
         IDENTITY,
         SIMD[DType.float32, 4](0, 1, 0, 0),
     )
     assert_almost_equal(grazing.specular.x, flat * 0.96, atol=1e-2)
     assert_almost_equal(grazing.diffuse.x, head_on.diffuse.x, atol=1e-7)
+    # A dull dielectric's grazing reflectance is its specular intensity.
+    var dull = rect_terms(
+        UP,
+        UP,
+        ORIGIN,
+        Vector3(0, 0, 1),
+        Vector3(1, 0, 0),
+        Vector3(0, 1, 0),
+        chalk.diffuse,
+        chalk.specular,
+        0.5,
+        IDENTITY,
+        SIMD[DType.float32, 4](0, 1, 0, 0),
+    )
+    assert_almost_equal(dull.specular.x, flat * 0.46, atol=1e-2)
     # The table's first texel, a mirror seen head on, flattens the
     # rectangle onto the horizon: the mirror direction lands inside it
     # and the whole lobe is reflected, while the diffuse is unchanged.
@@ -419,6 +436,7 @@ def test_the_rect_terms_take_the_identity_for_diffuse_and_the_table_for_specular
         Vector3(0, 1, 0),
         chalk.diffuse,
         chalk.specular,
+        chalk.f90,
         SIMD[DType.float32, 4](1, 0, 0, 2e-5),
         SIMD[DType.float32, 4](1, 0, 0, 0),
     )
@@ -434,6 +452,7 @@ def test_the_rect_terms_take_the_identity_for_diffuse_and_the_table_for_specular
         Vector3(0, 1, 0),
         chalk.diffuse,
         chalk.specular,
+        chalk.f90,
         IDENTITY,
         SIMD[DType.float32, 4](1, 0, 0, 0),
     )
@@ -523,19 +542,21 @@ def test_a_rect_area_light_is_resolved_through_its_nodes_world_matrix() raises:
 def test_a_physical_surface_under_a_rectangle_takes_its_form_factor() raises:
     # A two-meter square one meter over a white chalk: the diffuse is the
     # closed-form factor, and the specular a rough surface's small share;
-    # a smooth surface reflects the square's image more strongly. No
-    # coat is lit by it, as three.js lights none.
+    # a smooth surface reflects the square's image more strongly. A coat
+    # reflects it through its own roughness, four percent head on.
     var lighting = lit_rect(rect_scene(0, 0, 1))
     var rough = lighting.physical_at(UP, UP, ORIGIN, a_chalk(), 1, 1, 0.5)
     assert_almost_equal(rough.diffuse.x, axis_form_factor(1, 1), atol=1e-2)
     assert_almost_equal(rough.diffuse.y, rough.diffuse.x, atol=1e-7)
     assert_true(rough.specular.x > 0, "a rough chalk reflected nothing")
     assert_true(rough.specular.x < 0.1, "a rough chalk reflected too much")
-    assert_equal(rough.clearcoat.x, Float32(0))
+    assert_true(rough.clearcoat.x > rough.specular.x, "the coat was dark")
+    assert_true(rough.clearcoat.x < 0.05, "the coat reflected too much")
     var smooth = lighting.physical_at(
         UP, UP, ORIGIN, a_chalk(), ROUGHNESS_FLOOR, 0, ROUGHNESS_FLOOR
     )
     assert_true(smooth.specular.x > rough.specular.x, "smooth was duller")
+    assert_equal(smooth.clearcoat.x, Float32(0))
     assert_almost_equal(smooth.diffuse.x, rough.diffuse.x, atol=1e-6)
     # Twice the intensity is twice the light.
     var bright = lit_rect(rect_scene(0, 0, 1, 2)).physical_at(
@@ -559,7 +580,7 @@ def test_a_physical_surface_under_a_rectangle_takes_its_form_factor() raises:
     var both = lit_rect(scene).physical_at(
         UP, UP, ORIGIN, a_chalk(), 1, 0, ROUGHNESS_FLOOR
     )
-    assert_almost_equal(both.diffuse.x, 1 + rough.diffuse.x, atol=1e-2)
+    assert_almost_equal(both.diffuse.x, 0.96 + rough.diffuse.x, atol=1e-2)
     # And the other lit sums leave it out.
     var lambert = lighting.intensity_at(UP, ORIGIN)
     assert_equal(lambert.r, Float32(0))

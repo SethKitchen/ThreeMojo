@@ -4133,8 +4133,9 @@ struct Renderer(Movable):
         Args:
             scene: The transform hierarchy, updated, with its lights.
             assets: The geometry and materials the casters name.
-            visible: The camera's layers. A light or caster on none of
-                them is left out, as in three.js's shadow pass.
+            visible: The camera's layers. A light on none of them is left
+                out, and so is a caster, unless the light's shadow has
+                layers of its own; see `LightShadow.drawn_layers`.
             kept: Maps drawn before, each naming its light. Only a frozen
                 light's is used; the rest are dropped.
 
@@ -4183,7 +4184,7 @@ struct Renderer(Movable):
                     shadow.far,
                 )
                 camera.place(at, aimed)
-                camera.layers = visible
+                camera.layers = shadow.drawn_layers(visible)
                 target = self._casters(
                     scene,
                     assets,
@@ -4198,7 +4199,7 @@ struct Renderer(Movable):
                 var camera = _spot_camera(
                     light, at, aimed, projector_aspect(light, assets.textures)
                 )
-                camera.layers = visible
+                camera.layers = shadow.drawn_layers(visible)
                 target = self._casters(
                     scene,
                     assets,
@@ -4258,7 +4259,7 @@ struct Renderer(Movable):
             )
             camera.up = cube_up(face)
             camera.place(at, at + cube_direction(face))
-            camera.layers = visible
+            camera.layers = shadow.drawn_layers(visible)
             var target = self._casters(
                 scene,
                 assets,
@@ -4628,9 +4629,9 @@ struct Renderer(Movable):
         without turning it changes no pixel of the sky.
 
         The direction is turned by `Scene.background_rotation` before it
-        is read. Above a `background_blurriness` of zero a cube is read at
-        that roughness, from its PMREM when it has one, and a panorama
-        down its chain; see `CubeTexture.sample_rough`. Every background
+        is read. Above a `background_blurriness` of zero a cube is read
+        blurred, and a panorama down its chain; see
+        `CubeTexture.sample_blurred`. Every background
         image is multiplied by `background_intensity` before it is
         encoded, as three.js's shaders multiply it.
 

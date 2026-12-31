@@ -14,6 +14,7 @@ binning (`bin_triangles`, `flatten`, `flatten_textures`, `flatten_lights`,
 from core.extent import positive_extent
 from core.fog import FogView
 from lights.light_probe_grid import GRID_HEADER
+from lights.dfg import DFG_FLOATS, append_dfg_table
 from lights.lighting import Lighting
 from lights.ltc import LTC_FLOATS
 from lights.shadow import NODE_BLEND, SHADOW_HEADER, SPOT_MAP_FLOATS
@@ -191,11 +192,15 @@ comptime LANE_SPECULAR_COLOR_G = 70
 comptime LANE_SPECULAR_COLOR_B = 71
 comptime LANE_CLEARCOAT_NORMAL_SCALE_X = 72
 comptime LANE_CLEARCOAT_NORMAL_SCALE_Y = 73
+# How rough a physical surface's diffuse lobe is, and how much of its
+# highlight goes back toward the light. Per triangle, like the sheen.
+comptime LANE_DIFFUSE_ROUGHNESS = LANE_CLEARCOAT_NORMAL_SCALE_Y + 1
+comptime LANE_RETROREFLECTIVITY = LANE_DIFFUSE_ROUGHNESS + 1
 # A triangle's `TextureFrames`: the nine numbers of the matrix that turns
 # an environment lookup, the refraction ratio, and the nine of the mesh's
 # normal matrix an object-space normal map is turned by, each in
 # `Basis3`'s order. Its normal map type rides in the state table.
-comptime LANE_ENV_ROTATION = LANE_CLEARCOAT_NORMAL_SCALE_Y + 1
+comptime LANE_ENV_ROTATION = LANE_RETROREFLECTIVITY + 1
 comptime LANE_REFRACTION_RATIO = LANE_ENV_ROTATION + 9
 comptime LANE_OBJECT_NORMAL = LANE_REFRACTION_RATIO + 1
 # The constant color the constant blend factors read, three.js's
@@ -337,7 +342,9 @@ comptime STATE_SCATTER_MAP = STATE_FACING + 1
 # Where the triangle's light block starts in the light buffer: zero for
 # the frame's own lights; see `flatten_frame_lights`.
 comptime STATE_LIGHTS = STATE_SCATTER_MAP + 1
-comptime STATE_PER_TRIANGLE = STATE_LIGHTS + 1
+# The map whose red multiplies the diffuse roughness, or `NO_TEXTURE`.
+comptime STATE_DIFFUSE_ROUGHNESS_MAP = STATE_LIGHTS + 1
+comptime STATE_PER_TRIANGLE = STATE_DIFFUSE_ROUGHNESS_MAP + 1
 # How the transmission target rides in the backdrop buffer, after the
 # backdrop's own pixels: a header of floats, then the chain's floats, each
 # four little-endian bytes as a float texture's texels are. The kernel has
@@ -399,7 +406,10 @@ comptime LIGHTS_COUNTS = LIGHTS_BACK + 3
 # for none: `LightProbeGrid.flatten`, after the spot profiles. See
 # `lights.light_probe_grid`.
 comptime LIGHTS_GRID = LIGHTS_COUNTS + 4
-comptime LIGHTS_FIRST = LIGHTS_GRID + 1
+# Where the split-sum table begins, `DFG_FLOATS` numbers that every physical
+# surface reads; see `lights.dfg`.
+comptime LIGHTS_DFG = LIGHTS_GRID + 1
+comptime LIGHTS_FIRST = LIGHTS_DFG + DFG_FLOATS
 # How the depth buffer is laid out: one float of depth a pixel, then the
 # attachments a `RenderTarget` holds, each a plane of its own, so the
 # kernel leaves a whole target behind with no argument more. Metal binds
@@ -923,6 +933,8 @@ def _write_corner(
     _put(dest, at, corner.layers.specular_color.z)
     _put(dest, at, corner.layers.clearcoat_normal_scale.x)
     _put(dest, at, corner.layers.clearcoat_normal_scale.y)
+    _put(dest, at, corner.layers.diffuse_roughness)
+    _put(dest, at, corner.layers.retroreflectivity)
     _put_basis(dest, at, corner.frames.env_rotation)
     _put(dest, at, corner.frames.refraction_ratio)
     _put_basis(dest, at, corner.frames.object_normal)
@@ -1115,6 +1127,7 @@ def flatten_lights(lighting: Lighting) -> List[Float32]:
     flat.append(Float32(lighting.hemisphere_count()))
     flat.append(Float32(lighting.spot_count()))
     flat.append(grid_start)
+    append_dfg_table(flat)
     for index in range(lighting.count()):
         ref direction = lighting.directions[index]
         flat.append(direction.x)
@@ -1860,6 +1873,7 @@ def triangle_state(
         state.append(
             Int32(light_starts[named]) if named < len(light_starts) else 0
         )
+        state.append(Int32(layers.diffuse_roughness_map.value))
     return state^
 
 

@@ -345,6 +345,7 @@ from loaders.gltf_format import (
     MATERIALS_ANISOTROPY,
     MATERIALS_BUMP,
     MATERIALS_CLEARCOAT,
+    MATERIALS_DIFFUSE_ROUGHNESS,
     MATERIALS_DISPERSION,
     MATERIALS_IOR,
     MATERIALS_IRIDESCENCE,
@@ -2248,8 +2249,9 @@ struct _Loader(Movable):
         when `KHR_materials_ior`, `KHR_materials_specular`,
         `KHR_materials_clearcoat`, `KHR_materials_transmission`,
         `KHR_materials_volume`, `KHR_materials_dispersion`,
-        `KHR_materials_sheen`, `KHR_materials_iridescence` or
-        `KHR_materials_anisotropy` is on it, with the emissive scaled by
+        `KHR_materials_sheen`, `KHR_materials_iridescence`,
+        `KHR_materials_diffuse_roughness` or `KHR_materials_anisotropy` is
+        on it, with the emissive scaled by
         `KHR_materials_emissive_strength` and the occlusion texture read as
         its ao map; see `occlusion_of`.
 
@@ -2466,6 +2468,17 @@ struct _Loader(Movable):
                 anisotropy_map = self.data_map_of(
                     stretch, "anisotropyTexture", assets
                 )
+        # three.js's `GLTFMaterialsDiffuseRoughnessExtension`.
+        var diffuse_roughness = Float32(0)
+        var diffuse_roughness_map = NO_TEXTURE
+        var chalk = self.extension(material, MATERIALS_DIFFUSE_ROUGHNESS)
+        if chalk != NO_NODE:
+            kind = PHYSICAL
+            diffuse_roughness = self.number(chalk, "diffuseRoughnessFactor", 0)
+            if diffuse_roughness > 0:
+                diffuse_roughness_map = self.data_map_of(
+                    chalk, "diffuseRoughnessTexture", assets
+                )
         return Material(
             color,
             map=map,
@@ -2518,6 +2531,8 @@ struct _Loader(Movable):
             clearcoat_roughness_map=clearcoat_roughness_map,
             clearcoat_normal_map=clearcoat_normal_map,
             clearcoat_normal_scale=clearcoat_normal_scale,
+            diffuse_roughness=diffuse_roughness,
+            diffuse_roughness_map=diffuse_roughness_map,
         )
 
     def material_for(

@@ -5,11 +5,15 @@
 
 """TSL's utility functions on a `NodeGraph`: triplanar mapping, sprite
 sheets, oscillators, `remapClamp`, `rotate`, the equirectangular and matcap
-coordinates, and the normal packings.
+coordinates, the normal packings, a basis around a normal, the half float
+guard, the dither, and box-projected directions.
 
 three.js: `src/nodes/utils/TriplanarTextures.js`, `SpriteSheetUV.js`,
 `Oscillators.js`, `Remap.js`, `RotateNode.js`, `EquirectUV.js`,
-`MatcapUV.js` and `Packing.js`.
+`MatcapUV.js` and `Packing.js`; `src/nodes/math/MathUtils.js`,
+`src/nodes/utils/PostProcessingUtils.js`,
+`src/nodes/display/DitherFunctions.js` and
+`src/nodes/functions/material/getParallaxCorrectNormal.js`.
 
 Each function builds the nodes of three.js's function, in three.js's
 order of operations, from the nodes `NodeGraph` already has. None adds an
@@ -29,6 +33,7 @@ from materials.nodes import (
     NODE_SAMPLER,
     NODE_VEC2,
     NODE_VEC3,
+    NODE_VEC4,
     NodeGraph,
     NodeRef,
 )
@@ -582,3 +587,184 @@ def unpack_normal(mut g: NodeGraph, xy: NodeRef) raises -> NodeRef:
     _expect(g, xy, NODE_VEC2, "unpackNormal")
     var z = g.sqrt(g.saturate(g.sub(g.float(1), g.dot(xy, xy))))
     return g.join([xy, z])
+
+
+def _signs(mut g: NodeGraph, x: NodeRef) raises -> NodeRef:
+    """Return one where `x` is zero or above and minus one below, per
+    component."""
+    var zero = g.sub(x, x)
+    return g.select(g.greater_than_equal(x, zero), g.float(1), g.float(-1))
+
+
+def pack_normal_to_octahedral(
+    mut g: NodeGraph, normal: NodeRef
+) raises -> NodeRef:
+    """Return a direction as signed octahedral coordinates, three.js's
+    `packNormalToOctahedral` (Cigolle et al., 2014).
+
+    The direction is projected on the octahedron `|x| + |y| + |z| = 1`,
+    and the lower half is folded over the diagonals. A zero component
+    counts as positive, so the two poles stay apart.
+
+    Args:
+        g: The graph to build the nodes in.
+        normal: A `vec3` that is not zero. It does not have to be a unit
+            vector.
+
+    Returns:
+        A `vec2` from minus one to one.
+
+    Raises:
+        Error: If `normal` is not a `vec3` of this graph.
+    """
+    _expect(g, normal, NODE_VEC3, "packNormalToOctahedral")
+    var size = g.dot(g.abs(normal), g.vec3(1, 1, 1))
+    var p = g.div(g.swizzle(normal, "xy"), size)
+    var folded = g.mul(g.one_minus(g.abs(g.swizzle(p, "yx"))), _signs(g, p))
+    return g.select(g.less_than(g.swizzle(normal, "z"), g.float(0)), folded, p)
+
+
+def unpack_octahedral_to_normal(
+    mut g: NodeGraph, encoded: NodeRef
+) raises -> NodeRef:
+    """Return the unit vector that signed octahedral coordinates hold,
+    three.js's `unpackOctahedralToNormal`.
+
+    Args:
+        g: The graph to build the nodes in.
+        encoded: A `vec2` from minus one to one.
+
+    Returns:
+        A `vec3`.
+
+    Raises:
+        Error: If `encoded` is not a `vec2` of this graph.
+    """
+    _expect(g, encoded, NODE_VEC2, "unpackOctahedralToNormal")
+    var z = g.one_minus(g.dot(g.abs(encoded), g.vec2(1, 1)))
+    var below = g.max(g.negate(z), g.float(0))
+    var flat = g.sub(encoded, g.mul(_signs(g, encoded), below))
+    return g.normalize(g.join([flat, z]))
+
+
+# --- frames, colors and boxes -------------------------------------------------
+
+
+def orthonormal_basis(mut g: NodeGraph, normal: NodeRef) raises -> NodeRef:
+    """Return a right-handed basis around a normal, three.js's
+    `orthonormalBasis` (Duff et al., 2017).
+
+    Args:
+        g: The graph to build the nodes in.
+        normal: A unit `vec3`.
+
+    Returns:
+        A `mat3` whose columns are the tangent, the bitangent and the
+        normal.
+
+    Raises:
+        Error: If `normal` is not a `vec3` of this graph.
+    """
+    _expect(g, normal, NODE_VEC3, "orthonormalBasis")
+    var x = g.swizzle(normal, "x")
+    var y = g.swizzle(normal, "y")
+    var z = g.swizzle(normal, "z")
+    var turn = _signs(g, z)
+    var a = g.div(g.float(-1), g.add(turn, z))
+    var b = g.mul(g.mul(x, y), a)
+    var tangent = g.join(
+        [
+            g.add(g.mul(g.mul(g.mul(x, x), a), turn), g.float(1)),
+            g.mul(b, turn),
+            g.negate(g.mul(x, turn)),
+        ]
+    )
+    var bitangent = g.join([b, g.add(g.mul(g.mul(y, y), a), turn), g.negate(y)])
+    return g.mat3(tangent, bitangent, normal)
+
+
+def safe_half_float(mut g: NodeGraph, color: NodeRef) raises -> NodeRef:
+    """Return a color that a half float target can hold, three.js's
+    `safeHalfFloat`: what is negative or not a number becomes zero, and
+    what is above the half float range becomes 65504.
+
+    Args:
+        g: The graph to build the nodes in.
+        color: A `vec4`.
+
+    Returns:
+        A `vec4`.
+
+    Raises:
+        Error: If `color` is not a `vec4` of this graph.
+    """
+    _expect(g, color, NODE_VEC4, "safeHalfFloat")
+    return g.select(
+        g.greater_than(color, g.float(0)),
+        g.min(color, g.float(65504)),
+        g.float(0),
+    )
+
+
+def dither(mut g: NodeGraph, color: NodeRef) raises -> NodeRef:
+    """Return a color with up to half a step of 8 bits of noise added to
+    its red, green and blue, three.js's `dither`. It removes the bands of
+    a smooth gradient. Apply it to the final color.
+
+    Args:
+        g: The graph to build the nodes in.
+        color: A `vec4`.
+
+    Returns:
+        A `vec4` with the alpha of `color`.
+
+    Raises:
+        Error: If `color` is not a `vec4` of this graph.
+    """
+    _expect(g, color, NODE_VEC4, "dither")
+    var place = g.frag_coord()
+    var wave = g.dot(g.vec2(171, 231), g.swizzle(place, "xy"))
+    var noise = g.div(
+        g.sub(g.fract(g.div(wave, g.vec3(103, 71, 97))), g.float(0.5)),
+        g.float(255),
+    )
+    return g.join(
+        [g.add(g.swizzle(color, "xyz"), noise), g.swizzle(color, "w")]
+    )
+
+
+def get_parallax_correct_normal(
+    mut g: NodeGraph, normal: NodeRef, cube_size: NodeRef, cube_pos: NodeRef
+) raises -> NodeRef:
+    """Return where a direction from the fragment meets the walls of a
+    box, from the middle of the box: three.js's `getParallaxCorrectNormal`
+    for box-projected cube mapping. Read a room's cube texture with it.
+
+    Args:
+        g: The graph to build the nodes in.
+        normal: The direction, a `vec3` that is not zero.
+        cube_size: The size of the box, a `vec3`, in meters.
+        cube_pos: The middle of the box in the world, a `vec3`, in meters.
+
+    Returns:
+        A `vec3`, not a unit vector. A direction along an axis is safe.
+
+    Raises:
+        Error: If one of the three is not a `vec3` of this graph.
+    """
+    var name = "getParallaxCorrectNormal"
+    _expect(g, normal, NODE_VEC3, name)
+    _expect(g, cube_size, NODE_VEC3, name)
+    _expect(g, cube_pos, NODE_VEC3, name)
+    var toward = g.normalize(normal)
+    var turn = _signs(g, toward)
+    # An axis-aligned direction is kept away from zero, so that the
+    # distances stay finite.
+    var safe = g.mul(turn, g.max(g.abs(toward), g.float(1e-6)))
+    var wall = g.add(g.mul(turn, g.mul(cube_size, g.float(0.5))), cube_pos)
+    var spot = g.position_world()
+    var far = g.div(g.sub(wall, spot), safe)
+    var nearest = g.min(
+        g.swizzle(far, "x"), g.min(g.swizzle(far, "y"), g.swizzle(far, "z"))
+    )
+    return g.sub(g.add(spot, g.mul(toward, nearest)), cube_pos)

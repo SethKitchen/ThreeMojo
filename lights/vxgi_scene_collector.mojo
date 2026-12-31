@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """A scene's triangles as flat world-space records for voxelization:
-three.js r186's `examples/jsm/lighting/vxgi/VXGISceneCollector.js`.
+three.js r188's `examples/jsm/lighting/vxgi/VXGISceneCollector.js`.
 
 **What is collected.** Every mesh, instanced mesh and skinned mesh on a
 visible node whose layers pass the volume's `layers`. A mesh of a batch is
