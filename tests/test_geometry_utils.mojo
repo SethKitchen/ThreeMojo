@@ -33,6 +33,7 @@ from geometries.utils import (
 )
 from math.path import Path, Shape
 from math.vector2 import Vector2
+from math.vector3 import Vector3
 from std.math import inf, nan, sqrt
 from std.testing import (
     TestSuite,
@@ -305,6 +306,28 @@ def test_a_mirrored_texture_gives_a_left_handed_tangent() raises:
     ref tangents = geometry.attribute_view(String(TANGENT))
     assert_almost_equal(tangents.component(0, 0), -1, atol=NEAR)
     assert_equal(tangents.component(0, 3), -1)
+
+
+def test_coordinates_with_no_direction_give_a_tangent_across_the_normal() raises:
+    # three.js 0.188 picks one, since a zero tangent draws as NaN. Every
+    # coordinate here is the same. The normal crossed with +x is +y, and
+    # one near x is crossed with +y, which gives +z.
+    for normal in [Vector3(0, 0, 1), Vector3(1, 0, 0)]:
+        var geometry = BufferGeometry()
+        geometry.set_attribute(
+            "position", BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+        )
+        var normals = List[Float32]()
+        for _ in range(3):
+            normals.extend([normal.x, normal.y, normal.z])
+        geometry.set_attribute("normal", BufferAttribute(normals^, 3))
+        geometry.set_attribute("uv", BufferAttribute([0, 0, 0, 0, 0, 0], 2))
+        geometry.compute_tangents()
+        ref tangents = geometry.attribute_view("tangent")
+        for vertex in range(3):
+            var tangent = tangents.vector3(vertex)
+            var want = Vector3(0, 1, 0) if normal.z == 1 else Vector3(0, 0, 1)
+            assert_almost_equal((tangent - want).length(), Float32(0))
 
 
 def test_a_tangent_is_square_to_the_normal() raises:
