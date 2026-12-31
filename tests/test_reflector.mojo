@@ -33,6 +33,7 @@ from objects.reflector import (
     Refractor,
     VirtualCamera,
     default_virtual_camera,
+    follow_camera,
     projective_matrix,
     refractor_plane,
     replace_texture,
@@ -44,10 +45,11 @@ from objects.water2 import Water2, water2_fragment
 from render.framebuffer import Color, Framebuffer
 from render.raster_state import REVERSED_DEPTH
 from render.rasterizer import SHADE_LIT
-from render.texture import CLAMP, REPEAT, Texture, data_texture
+from render.target import FLOAT_TARGET, RenderTarget
+from render.texture import BILINEAR, CLAMP, REPEAT, Texture, data_texture
 from render.texture_store import NO_TEXTURE, TextureId
 from renderers.renderer import Renderer
-from std.math import inf, nan, pi
+from std.math import cos, inf, nan, pi, sin
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -529,6 +531,28 @@ def test_the_objects_refuse_what_they_cannot_draw() raises:
         replace_texture(assets, TextureId(999), Texture())
 
 
+def test_a_mirror_flips_a_frustum_that_is_not_symmetric() raises:
+    # three.js r187: the third column's x, and the last column's x, of the
+    # reflection's projection have the other sign.
+    var assets = Assets()
+    var scene = Scene()
+    var node = reference_node(scene)
+    var mirror = Reflector(
+        assets, square(assets, 2), node, texture_width=8, texture_height=8
+    )
+    scene.add_mesh(mirror.mesh)
+    scene.update()
+    var camera = reference_camera()
+    camera.set_view_offset(100, 80, 60, 10, 40, 40)
+    assert_true(mirror.update(Renderer(8, 8), scene, assets, camera))
+    var own = camera.projection_matrix()
+    var flipped = mirror.camera.projection_matrix()
+    assert_true(abs(own.elements[8]) > 0.1)
+    assert_equal(flipped.elements[8], -own.elements[8])
+    assert_equal(flipped.elements[9], own.elements[9])
+    assert_equal(flipped.elements[0], own.elements[0])
+
+
 # --- water ------------------------------------------------------------------------
 
 
@@ -603,7 +627,9 @@ def test_a_water_reflects_the_scene() raises:
     for y in range(SIZE // 2, SIZE):
         for x in range(SIZE):
             var c = image.get_pixel(x, y)
-            if c.r > c.g + 30:
+            # r188 reflects 0.02 of the light seen straight down, where r180
+            # reflected 0.3. So the reflection is weaker.
+            if c.r > c.g + 4:
                 reflected += 1
     assert_true(reflected > 10)
     # From below the water there is nothing to reflect.
@@ -612,6 +638,99 @@ def test_a_water_reflects_the_scene() raises:
     )
     below.place(Vector3(0, -2, 4), Vector3(0, 0, 0))
     assert_false(water.update(renderer, scene, assets, below))
+
+
+def wave_map(picture: Bool) raises -> Texture:
+    """Return the waves, or the reflection, that `three_water.mjs` draws
+    with."""
+    var data = List[Float32]()
+    for index in range(16):
+        var i = Float32(index)
+        if picture:
+            data.extend([i / 16, Float32(index % 4) / 4, 1 - i / 16, 1])
+        else:
+            data.extend(
+                [0.5 + 0.2 * sin(i * 1.7), 0.5 + 0.2 * cos(i * 2.3), 0.9, 1]
+            )
+    var map = data_texture(4, 4, data, wrap=REPEAT)
+    map.flip_y = False
+    map.mag_filter = BILINEAR
+    map.min_filter = BILINEAR
+    return map^
+
+
+def test_a_water_has_three_js_colors() raises:
+    # `assets/water/three_water.mjs` writes the colors: r188's shader, which
+    # bends the reflection by the slope of the wave that the camera sees.
+    var doc = parse_json(open("assets/water/three.json", "r").read())
+    var size = Int(doc.number(doc.get(0, "size")))
+    var cases = doc.get(0, "cases")
+    for index in range(doc.length(cases)):
+        var one = doc.at(cases, index)
+        var place = doc.get(one, "eye")
+        var eye = Vector3(
+            Float32(doc.number(doc.at(place, 0))),
+            Float32(doc.number(doc.at(place, 1))),
+            Float32(doc.number(doc.at(place, 2))),
+        )
+        var assets = Assets()
+        var scene = Scene()
+        var water = Water(
+            assets,
+            square(assets, 6),
+            floor_node(scene),
+            assets.textures.add(wave_map(False)),
+            sun_color=Color(0xFF, 0xC0, 0x80),
+            water_color=Color(0x20, 0x40, 0x60),
+            time=Duration(1.5, SECOND),
+            distortion_scale=3.7,
+            eye=eye,
+        )
+        scene.add_mesh(water.mesh)
+        scene.update()
+        var camera = PerspectiveCamera(
+            Angle(40.0, DEGREE), 1.0, meters(0.1), meters(100)
+        )
+        camera.place(eye, Vector3(0, 0, 0))
+        var picture = assets.textures.add(wave_map(True))
+        ref program = assets.programs.get(water.program)
+        program.set_texture("mirrorSampler", picture)
+        program.set_uniform("size", Float32(50))
+        program.set_uniform(
+            "textureMatrix",
+            projective_matrix(follow_camera(camera, camera.view_matrix())),
+        )
+        var target = RenderTarget(size, size, Color(0, 0, 0, 255), FLOAT_TARGET)
+        var renderer = Renderer(size, size)
+        renderer.set_antialias(False)
+        renderer.set_background(Color(0, 0, 0, 0))
+        renderer.render_into(target, scene, assets, camera)
+        var colors = doc.get(one, "colors")
+        var at = 0
+        for y in range(1, size, 3):
+            for x in range(1, size, 3):
+                var got = target.light_at(y * size + x)
+                var found: List[Float32] = [got.r, got.g, got.b]
+                for channel in range(3):
+                    var want = doc.number(doc.at(colors, at + channel))
+                    # The slope of a wave is steep, so a small difference in
+                    # where the texture is read shows.
+                    assert_almost_equal(
+                        Float64(found[channel]), want, atol=1e-3 + 0.02 * want
+                    )
+                at += 3
+
+
+def test_a_water_is_see_through_only_below_an_alpha_of_one() raises:
+    var assets = Assets()
+    var scene = Scene()
+    var node = floor_node(scene)
+    var quad = square(assets, 1)
+    var map = assets.textures.add(normals_map())
+    var solid = Water(assets, quad, node, map)
+    assert_false(assets.materials.get(solid.mesh.material).transparent)
+    var glass = Water(assets, quad, node, map, alpha=0.5)
+    assert_true(assets.materials.get(glass.mesh.material).transparent)
 
 
 def test_a_water_keeps_its_time() raises:
@@ -732,6 +851,33 @@ def test_a_flow_map_steers_the_flow() raises:
         _ = program.uniform("flowDirection")
     assert_true("tFlowMap" in water2_fragment(True))
     assert_false("tFlowMap" in water2_fragment(False))
+
+
+def test_a_flowing_water_tints_only_what_it_lets_through() raises:
+    # A black water over a white floor under a white sky: r188 reflects the
+    # white, and tints only the light from below.
+    var assets = Assets()
+    var scene = Scene()
+    var water = flowing(assets, scene, floor_node(scene))
+    scene.add_mesh(water.mesh)
+    scene.update()
+    ref program = assets.programs.get(water.program)
+    var white = assets.textures.add(
+        data_texture(1, 1, List[Float32](length=4, fill=1), wrap=REPEAT)
+    )
+    program.set_texture("tReflectionMap", white)
+    program.set_texture("tRefractionMap", white)
+    program.set_uniform("color", Color(0, 0, 0))
+    program.set_uniform("reflectivity", Float32(0.25))
+    var camera = PerspectiveCamera(
+        Angle(5.0, DEGREE), 1.0, meters(0.1), meters(100)
+    )
+    camera.place(Vector3(0, 2, 0.001), Vector3(0, 0, 0))
+    var target = RenderTarget(3, 3, Color(0, 0, 0, 255), FLOAT_TARGET)
+    Renderer(3, 3).render_into(target, scene, assets, camera)
+    var light = target.light_at(4)
+    assert_almost_equal(light.r, 0.25, atol=1e-3)
+    assert_almost_equal(light.g, 0.25, atol=1e-3)
 
 
 def test_a_flowing_water_refuses_what_it_cannot_draw() raises:
