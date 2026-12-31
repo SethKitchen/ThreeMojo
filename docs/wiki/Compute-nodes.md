@@ -1,6 +1,6 @@
 # Compute nodes
 
-`materials/compute_nodes.mojo` runs compute programs over storage buffers, on the host and on the GPU. It ports three.js's compute nodes from `src/nodes/gpgpu/`: `ComputeNode`, `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode` and `SubgroupFunctionNode`. It also ports the storage buffers and textures that they read and write. `render/gpgpu_sort.mojo` ports `BitonicSort` and `CountingSort` from `examples/jsm/gpgpu/`.
+`materials/compute_nodes.mojo` runs compute programs over storage buffers, on the host and on the GPU. It ports three.js's compute nodes from `src/nodes/gpgpu/`: `ComputeNode`, `AtomicFunctionNode`, `BarrierNode`, `WorkgroupInfoNode` and `SubgroupFunctionNode`. It also ports the storage buffers and textures that they read and write. `render/gpgpu_sort.mojo` ports `BitonicSort`, `CountingSort` and `PrefixSum` from `examples/jsm/gpgpu/`.
 
 ![A compute kernel walks points around a sphere](out/computenodes.png)
 
@@ -101,11 +101,13 @@ A workgroup array has one copy for each workgroup. Each copy starts as zeros at 
 
 A subgroup is one invocation. `subgroup_size()` is one. Each subgroup function gives what one invocation gives it: `subgroup_add(x)` is `x`, `subgroup_exclusive_add(x)` is zero, and `subgroup_ballot(p)` sets one bit.
 
-## Sorts
+## Sorts and sums
 
 `BitonicSort(store, data, workgroup_size)` sorts a buffer of floats in place, the smallest value first. The count must be a power of two. `sort.compute(runner, store)` runs every step. `sort.compute_step(runner, store)` runs one step.
 
 `CountingSort(store, count, bin_count, workgroup_size)` orders the places `0` to `count - 1` by a bin. Set the bin with `set_bin_node(bin_node)`. The bin node is a function that builds the bin from the kernel. `sort.order` holds the sorted places after `compute`. `compute_cpu(store, bins)` gives the same order without a compute program. A place count or a bin count above 16777216 is refused.
+
+`PrefixSum(store, input, output, is_inclusive, workgroup_size)` writes the running total of a buffer of floats. `sum.output` holds the totals after `compute`. An inclusive total counts its own number. An exclusive total does not. Give an output buffer, or let the sum add one. three.js selects a serial sum or a reduce and scan from the subgroups of the device. This port always runs one scan of `log2(count)` passes, and the totals are the same.
 
 The prefix pass of a counting sort is one invocation with two statements for each bin. The default of 4096 bins takes a few seconds to build.
 
