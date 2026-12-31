@@ -529,6 +529,10 @@ struct Renderer(Movable):
     # `outputColorSpace`: sRGB unless `set_output_color_space` says
     # otherwise. See `render.color_spaces.output_encoding`.
     var output_color_space: ColorSpaceId
+    # Whether the finished image takes noise of half a byte before it goes
+    # to bytes, three.js's `WebGPURenderer.dithering`: False by default.
+    # A material's `dithering` is another thing.
+    var dithering: Bool
     # Where on the target the camera's image lands: three.js's
     # `setViewport`. The whole target by default. Folded into the screen
     # matrix by `prepare` and `prepare_lines`, so both backends draw the
@@ -661,6 +665,7 @@ struct Renderer(Movable):
         self.tone_mapping = NO_TONE_MAPPING
         self.tone_mapping_exposure = 1.0
         self.output_color_space = SRGB_COLOR_SPACE
+        self.dithering = False
         self.override_material = None
         self.viewport = Rect.whole(width, height)
         self.scissor = Rect.whole(width, height)
@@ -815,6 +820,7 @@ struct Renderer(Movable):
         other.tone_mapping = self.tone_mapping
         other.tone_mapping_exposure = self.tone_mapping_exposure
         other.output_color_space = self.output_color_space
+        other.dithering = self.dithering
         other.override_material = self.override_material
         # The planes cut in camera space, and the shadow filter reads the
         # light's own map, so neither changes with the frame's size.
@@ -3210,6 +3216,7 @@ struct Renderer(Movable):
                 self.tone_mapping_exposure,
                 self.curve_program(assets),
                 self.output_encoding(),
+                self.dithering,
             )
         var target = RenderTarget(self.width, self.height, self.background)
         self.render_into_with(hooks, target, scene, assets, camera)
@@ -3225,6 +3232,7 @@ struct Renderer(Movable):
             self.tone_mapping_exposure,
             self.curve_program(assets),
             self.output_encoding(),
+            self.dithering,
         )
 
     def render_array(
@@ -3273,6 +3281,7 @@ struct Renderer(Movable):
                 self.tone_mapping_exposure,
                 self.curve_program(assets),
                 self.output_encoding(),
+                self.dithering,
             )
         var target = RenderTarget(self.width, self.height, self.background)
         self.render_array_into(target, scene, assets, array)
@@ -3282,6 +3291,7 @@ struct Renderer(Movable):
             self.tone_mapping_exposure,
             self.curve_program(assets),
             self.output_encoding(),
+            self.dithering,
         )
 
     def _require_target_size(self, target: RenderTarget) raises:

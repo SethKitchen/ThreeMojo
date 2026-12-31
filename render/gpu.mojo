@@ -11288,7 +11288,12 @@ struct GpuComposer(Movable):
                 self._keep_outside_mask()
         if device_current:
             self.download(frame)
-        return frame.resolve(renderer.workers, NO_TONE_MAPPING, 1.0)
+        return frame.resolve(
+            renderer.workers,
+            NO_TONE_MAPPING,
+            1.0,
+            dithering=renderer.dithering,
+        )
 
 
 def compute_kernel(

@@ -35,7 +35,9 @@ from render.color_spaces import (
     output_encoding,
     output_from,
 )
+from render.fragment_flags import dither_output
 from render.framebuffer import Color, FloatColor
+from render.target import RenderTarget
 from renderers.renderer import Renderer
 from std.pathlib import Path
 from std.testing import (
@@ -204,6 +206,93 @@ def test_data_is_written_as_it_is_in_any_space() raises:
         assert_equal(Int(other.r), Int(srgb.r))
         assert_equal(Int(other.g), Int(srgb.g))
         assert_equal(Int(other.b), Int(srgb.b))
+
+
+def test_the_output_noise_is_three_js_s() raises:
+    # `fract( dot( ( 171, 231 ), fragCoord ) / ( 103, 71, 97 ) ) - 0.5`,
+    # over 255, worked out in Node from r188's `dither`.
+    var places: List[Tuple[Int, Int]] = [(0, 0), (1, 0), (7, 3), (31, 20)]
+    var want: List[Vector3] = [
+        Vector3(0.00177042, 0.00129798, -0.00167778),
+        Vector3(0.00043785, -0.00102182, 0.00131393),
+        Vector3(-0.00078051, -0.00019332, 0.00022236),
+        Vector3(-0.00089473, 0.00024855, -0.00058621),
+    ]
+    for at in range(4):
+        var x = places[at][0]
+        var y = places[at][1]
+        var seen = dither_output(FloatColor(0.5, 0.5, 0.5, 1), x, y)
+        assert_almost_equal(seen.r - 0.5, want[at].x, atol=2e-6)
+        assert_almost_equal(seen.g - 0.5, want[at].y, atol=2e-6)
+        assert_almost_equal(seen.b - 0.5, want[at].z, atol=2e-6)
+        # Straight color takes twice the noise at half the alpha, as the
+        # premultiplied color takes it once.
+        seen = dither_output(FloatColor(0.5, 0.5, 0.5, 0.5), x, y)
+        assert_almost_equal(seen.r - 0.5, want[at].x * 2, atol=2e-6)
+        assert_equal(seen.a, 0.5)
+    # The premultiplied color stays at or below its alpha, and a pixel of
+    # no alpha keeps its color.
+    assert_equal(dither_output(FloatColor(1, 1, 1, 0.5), 0, 0).r, 1)
+    assert_equal(dither_output(FloatColor(0.25, 0, 0, 0), 0, 0).r, 0.25)
+
+
+def test_dithering_keeps_a_level_between_two_bytes() raises:
+    # A level of 100.4 bytes is 100 everywhere without the noise. With it,
+    # four pixels in ten are 101, so the eye sees the level.
+    var linear = output_encoding(LINEAR_SRGB_COLOR_SPACE)
+    var level = Float32(100.4 / 255)
+    var target = RenderTarget(64, 64, Color(0, 0, 0))
+    for slot in range(64 * 64):
+        target.colors[slot] = FloatColor(level, level, level, 1)
+    var flat = target.resolve(output=linear)
+    var noisy = target.resolve(output=linear, dithering=True)
+    var bands = target.resolve(3, output=linear, dithering=True)
+    var total = 0
+    for slot in range(64 * 64):
+        var x = slot % 64
+        var y = slot // 64
+        assert_equal(flat.get_pixel(x, y).g, 100)
+        var byte = noisy.get_pixel(x, y).g
+        assert_true(byte == 100 or byte == 101)
+        assert_equal(bands.get_pixel(x, y).g, byte)
+        total += Int(byte)
+    assert_almost_equal(Float64(total) / 4096, 100.4, atol=0.05)
+    # An sRGB output takes the noise after the curve, and so does a data
+    # pixel, which always goes through the curve.
+    var encoded = OutputEncoding().texel(FloatColor(level, level, level, 1))
+    target.data[9] = True
+    var data = target.resolve(output=linear, dithering=True).get_pixel(9, 0)
+    var light = target.resolve(dithering=True).get_pixel(9, 0)
+    var shown = dither_output(encoded, 9, 0).quantize()
+    assert_equal(data.r, shown.r)
+    assert_equal(light.b, shown.b)
+
+
+def test_a_renderer_dithers_its_image_when_asked() raises:
+    var renderer = Renderer(32, 32)
+    # sRGB 95 is 29.18 bytes of light, so 18 pixels in a hundred take 30.
+    renderer.set_background(Color(95, 95, 95))
+    renderer.set_output_color_space(LINEAR_SRGB_COLOR_SPACE)
+    var camera = PerspectiveCamera(
+        Angle(50.0, DEGREE), 1, Length(0.1, METER), Length(10.0, METER)
+    )
+    var scene = Scene()
+    var assets = Assets()
+    assert_false(renderer.dithering)
+    for antialias in range(2):
+        renderer.antialias = antialias == 1
+        renderer.dithering = False
+        var flat = renderer.render(scene, assets, camera)
+        renderer.dithering = True
+        var noisy = renderer.render(scene, assets, camera)
+        var other = 0
+        for slot in range(32 * 32):
+            var x = slot % 32
+            var y = slot // 32
+            assert_equal(flat.get_pixel(x, y).r, 29)
+            if noisy.get_pixel(x, y).r == 30:
+                other += 1
+        assert_true(other > 140 and other < 230)
 
 
 def main() raises:

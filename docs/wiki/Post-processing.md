@@ -984,7 +984,6 @@ The sharpen, CRT and radial blur passes run on the device in a `GpuComposer` fra
 - **The retro materials.** three.js swaps each material for a Phong one unless it is basic. It mixes a standard material's environment into its color, and can map textures without the perspective divide. This port draws each material as it is.
 - **The packed targets.** three.js packs the SSGI's light into 11, 11 and 10 bits and the OIT's revealage into eight. This port keeps both as floats.
 - **The diffuse color.** The SSGI's example reads a diffuse color attachment. The frame's own color stands in for it. A stochastic SSR node pass uses white.
-- **Output dithering.** `WebGPURenderer.dithering` adds noise to the image before it goes to eight bits. The port dithers a material, and not the output.
 
 ## Renderer effects
 

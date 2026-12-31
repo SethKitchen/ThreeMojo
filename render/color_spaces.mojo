@@ -45,6 +45,7 @@ from core.ordinal import ordinal_valid
 from std.benchmark import black_box
 from math.vector3 import vector3_from_float64
 from render.framebuffer import Color, FloatColor, SrgbBytes
+from render.srgb import linear_to_srgb
 from std.math import pow
 
 
@@ -617,6 +618,26 @@ struct OutputEncoding(ImplicitlyCopyable):
             color.r * m[2] + color.g * m[5] + color.b * m[8],
             color.a,
         )
+
+    def texel(self, color: FloatColor) -> FloatColor:
+        """Return light encoded for the output space, before it goes to
+        bytes: three.js's `workingToColorSpace`.
+
+        Args:
+            color: Straight linear light in the working space.
+
+        Returns:
+            The encoded color. Alpha is never encoded.
+        """
+        var out = self.light(color)
+        if self.srgb:
+            return FloatColor(
+                linear_to_srgb(out.r),
+                linear_to_srgb(out.g),
+                linear_to_srgb(out.b),
+                out.a,
+            )
+        return out
 
     def encode(self, color: FloatColor) -> Color:
         """Return the eight-bit color the output space stores for light.

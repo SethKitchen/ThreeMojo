@@ -164,6 +164,21 @@ A space with sRGB's primaries has the identity matrix, and the matrix is skipped
 
 `set_output_color_space` refuses `NO_COLOR_SPACE`, which three.js cannot write out, and a value that names no space. A caller that resolves its own target, such as a stereo effect or a composer, passes `renderer.output_encoding()` to `resolve`.
 
+### Output dithering
+
+```mojo
+renderer.dithering = True
+```
+
+A slow gradient shows bands, because a byte has only 256 levels. `dithering` hides them. It is three.js r188's `WebGPURenderer.dithering`, and it is off by default.
+
+`resolve` adds noise of up to half a byte to each channel of each pixel, after the curve and the output space, and before the bytes. `dither_output` in `render/fragment_flags.mojo` gives the noise. It is the same in each frame. An `EffectComposer`, a `GpuComposer` and the stereo effects read the flag too.
+
+- Every pixel takes the noise, the background and the data pixels included.
+- three.js holds premultiplied color at its alpha. This image has straight color, so the noise is divided by the alpha, and the color is held at one.
+- An image that `GpuRenderer.read_back` gives has no noise. Its bytes are written on the device. Read back a target and resolve it with `dithering=True`.
+- A material's [`dithering`](Renderer-hooks-and-material-flags#material-flags) is another flag. It moves the light of that material only.
+
 ## What prepare does
 
 First, read the scene as draws. A mesh is one draw. An instanced or batched mesh is one draw per instance, kept together as one group. An LOD is one draw, the level its distance from the camera picks. See [Meshes and assets](Meshes-and-assets#instancedmesh).

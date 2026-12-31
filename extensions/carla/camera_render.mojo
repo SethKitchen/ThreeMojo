@@ -1112,6 +1112,7 @@ struct CarlaRenderer(Movable):
             NO_TONE_MAPPING,
             1.0,
             output=self.renderer.output_encoding(),
+            dithering=self.renderer.dithering,
         )
 
     def _perspective(

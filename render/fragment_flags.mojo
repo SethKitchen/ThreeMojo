@@ -18,6 +18,10 @@ encoded value and decodes the sum again. With no tone mapping, the
 resolved byte is the one three.js writes. With a curve, the shift is
 applied before the curve and not after it.
 
+**Output dithering** is the renderer's own flag, and not a material's.
+`dither_output` adds it to the finished image, after the curve, before it
+goes to bytes. `RenderTarget.resolve` calls it.
+
 **Alpha hash** is three.js's `alphahash_pars_fragment`: the hashed alpha
 test of Wyman and McGuire. three.js hashes the object-space position. A
 corner here carries its world position and not its object-space one, so
@@ -113,6 +117,37 @@ def dither(color: FloatColor, x: Int, y: Int, height: Int) -> FloatColor:
         srgb_to_linear(linear_to_srgb(color.r) + shift),
         srgb_to_linear(linear_to_srgb(color.g) - shift),
         srgb_to_linear(linear_to_srgb(color.b) + shift),
+        color.a,
+    )
+
+
+@always_inline
+def dither_output(color: FloatColor, x: Int, y: Int) -> FloatColor:
+    """Return an encoded color with the noise of three.js r188's
+    `WebGPURenderer.dithering`: `dither` in `DitherFunctions.js`.
+
+    The noise is up to half a byte each way, and each channel has its own.
+    three.js adds it to premultiplied color, and holds that at the alpha
+    so that the color stays valid. This takes and gives straight color, so
+    the noise is divided by the alpha.
+
+    Args:
+        color: The pixel's straight color, encoded for the output.
+        x: The pixel's column.
+        y: Its row, down from the top, as WebGPU counts it.
+
+    Returns:
+        The color for `quantize`, alpha kept. A pixel of no alpha is not
+        changed.
+    """
+    if color.a <= 0:
+        return color
+    var across = 171 * (Float32(x) + 0.5) + 231 * (Float32(y) + 0.5)
+    var scale = 1 / (255 * color.a)
+    return FloatColor(
+        min(color.r + (fraction(across / 103) - 0.5) * scale, 1),
+        min(color.g + (fraction(across / 71) - 0.5) * scale, 1),
+        min(color.b + (fraction(across / 97) - 0.5) * scale, 1),
         color.a,
     )
 

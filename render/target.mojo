@@ -106,6 +106,7 @@ from render.raster_state import (
     test_fragment,
     window_depth,
 )
+from render.fragment_flags import dither_output
 from render.framebuffer import (
     TRANSPARENT_BLACK,
     Color,
@@ -624,6 +625,7 @@ def _encode_run(
     program: Pointer[List[Float32], ImmAnyOrigin],
     output: OutputEncoding,
     bytes: Pointer[SrgbBytes, ImmAnyOrigin],
+    dithered: Int,
 ):
     """Encode the pixels in `[first, past)` from linear light to bytes.
 
@@ -639,11 +641,16 @@ def _encode_run(
     frames is background, and three `pow` calls a pixel were the second
     largest cost of a frame; the bytes are the ones the steps would give,
     because they are the ones the steps gave.
+
+    `dithered` is zero, or the image's width to add `dither_output`'s noise
+    to every pixel. The noise then differs from pixel to pixel, so the
+    clear color is encoded at each.
     """
     # A run is never empty: `resolve` never makes more bands than pixels.
     for slot in range(first, past):  # pragma: no branch
         var shown: Color
-        if not data[unsafe_offset=slot] and colors[unsafe_offset=slot] == clear:
+        var plain = dithered == 0 and not data[unsafe_offset=slot]
+        if plain and colors[unsafe_offset=slot] == clear:
             shown = clear_shown
         else:
             var curve = tone_mapping
@@ -658,7 +665,14 @@ def _encode_run(
             # A data pixel skips the output space, as three.js's normal
             # and depth materials skip `linearToOutputTexel`: it is stored
             # so that sRGB's curve gives back its bytes.
-            if data[unsafe_offset=slot]:
+            if dithered > 0:
+                var way = output
+                if data[unsafe_offset=slot]:
+                    way = OutputEncoding()
+                shown = dither_output(
+                    way.texel(mapped), slot % dithered, slot // dithered
+                ).quantize()
+            elif data[unsafe_offset=slot]:
                 shown = mapped.encode_with(bytes[])
             else:
                 shown = output.encode_with(mapped, bytes[])
@@ -682,6 +696,7 @@ __async def _encode_band(
     program: Pointer[List[Float32], ImmAnyOrigin],
     output: OutputEncoding,
     bytes: Pointer[SrgbBytes, ImmAnyOrigin],
+    dithered: Int,
 ):
     """`_encode_run` as a task, one per worker; see `resolve`."""
     _encode_run(
@@ -697,6 +712,7 @@ __async def _encode_band(
         program,
         output,
         bytes,
+        dithered,
     )
 
 
@@ -1580,6 +1596,7 @@ struct RenderTarget(Movable, SampleSource):
         exposure: Float32 = 1.0,
         program: List[Float32] = List[Float32](),
         output: OutputEncoding = OutputEncoding(),
+        dithering: Bool = False,
     ) raises -> Framebuffer:
         """Return the finished image, encoded for a display.
 
@@ -1617,6 +1634,10 @@ struct RenderTarget(Movable, SampleSource):
             output: How the light is written out, three.js's
                 `outputColorSpace`; see `render.color_spaces.
                 output_encoding`. sRGB by default.
+            dithering: Whether to add noise of half a byte before the
+                bytes, three.js's `dithering` of a `WebGPURenderer`, so
+                that a slow gradient has no bands. See
+                `render.fragment_flags.dither_output`.
 
         Returns:
             The image as eight-bit color in the output space, sRGB unless
@@ -1649,6 +1670,7 @@ struct RenderTarget(Movable, SampleSource):
             .unsafe_mut_cast[False]()
             .unsafe_origin_cast[ImmAnyOrigin]()
         )
+        var noise_width = self.width if dithering else 0
         var bands = min(workers, count)
         if bands == 1:
             _encode_run(
@@ -1664,6 +1686,7 @@ struct RenderTarget(Movable, SampleSource):
                 words,
                 output,
                 table,
+                noise_width,
             )
         else:
             var group = TaskGroup()
@@ -1687,6 +1710,7 @@ struct RenderTarget(Movable, SampleSource):
                         words,
                         output,
                         table,
+                        noise_width,
                     )
                 )
             group.wait()
