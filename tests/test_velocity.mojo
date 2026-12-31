@@ -404,7 +404,7 @@ def test_a_displaced_morph_leaves_its_velocity() raises:
     scene.add_mesh(
         Mesh(
             assets.geometries.add(a_sliding_square()),
-            assets.materials.add(material^),
+            assets.materials.add(material),
             scene.add(Object3D()),
         )
     )
