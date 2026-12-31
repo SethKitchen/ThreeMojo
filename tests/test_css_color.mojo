@@ -130,6 +130,10 @@ def test_rgb_percent() raises:
         "color(srgb-linear 1.000 0.214 0.000)",
     )
     assert_color(parse_style("rgba(200%, 0%, 0%, .25)"), 1, 0, 0)
+    # Fractions of a percent, since three.js r187.
+    assert_color(
+        parse_style("rgb(50.5%,0%,.5%)"), 0.21869827709174905, 0, 0.000386996904
+    )
 
 
 def test_hsl() raises:
@@ -159,6 +163,22 @@ def test_hsl() raises:
         "rgb(92,61,61)",
         "5c3d3d",
         "color(srgb-linear 0.107 0.047 0.047)",
+    )
+
+
+def test_a_hue_can_have_a_sign() raises:
+    """three.js r187 reads `hsl(-120,50%,50%)`."""
+    assert_color(
+        parse_style("hsl(-120,50%,50%)"),
+        0.050876088164650994,
+        0.050876088164650994,
+        0.5225215539594343,
+    )
+    assert_color(
+        parse_style("hsl(+30,50%,50%)"),
+        0.5225215539594343,
+        0.214041140471588,
+        0.050876088164650994,
     )
 
 
@@ -265,6 +285,9 @@ def test_refuses_what_three_js_ignores() raises:
         "hsl(120,50,50%)",
         "hsl(120,50%,50)",
         "hsl(1.,50%,50%)",
+        "hsl(+-1,50%,50%)",
+        "hsl(1,-50%,50%)",
+        "rgb(-1%,0%,0%)",
         "hsl(x,50%,50%)",
         "hsl(120 50% 50%)",
         "hsl(120,50% 50%)",

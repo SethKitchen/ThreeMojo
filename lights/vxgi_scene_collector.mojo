@@ -465,7 +465,7 @@ def _add_geometry(
         var group_end = count
         if not whole:
             group_start = geometry.groups[run].start
-            group_end = group_start + geometry.groups[run].count
+            group_end = geometry.groups[run].end(count)
         var worn = materials[0] if whole else materials[run]
         if not Bool(worn):
             continue

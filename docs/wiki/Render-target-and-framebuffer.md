@@ -52,8 +52,8 @@ The table gives the same bytes as `encode`. The encoded byte never falls as the 
 `render/css_color.mojo` reads and writes CSS color strings, as three.js's `Color` does. These functions are not methods of `FloatColor`, so a module that only draws does not build the CSS reader. `parse_style(style, space=SRGB)` returns a `FloatColor`. It reads every form that three.js's `setStyle` reads:
 
 - `rgb(255, 0, 0)` and `rgba(255, 0, 0, 0.5)`. Each number is a whole number. A number above 255 becomes 255.
-- `rgb(100%, 0%, 0%)` and `rgba(...)`. Each share is a whole number. A share above 100 becomes 100.
-- `hsl(120, 50%, 50%)` and `hsla(...)`. Each number can have a fraction.
+- `rgb(100%, 0%, 0%)` and `rgba(...)`. Each share can have a fraction. A share above 100 becomes 100.
+- `hsl(120, 50%, 50%)` and `hsla(...)`. Each number can have a fraction, and the hue can have a sign.
 - `#ff0` and `#ff0000`.
 - The 148 CSS color names, in any case. `COLOR_NAMES` and `COLOR_NAME_HEXES` hold them, in three.js's order. `color_name_hex(name)` looks one up.
 

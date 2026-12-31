@@ -29,8 +29,7 @@ A color is converted to linear and back to sRGB as three.js converts it,
 and written as `rgb(r,g,b)`.
 
 **Where three.js's quirks are kept.** The ambient lights are summed
-without their intensity. A directional light shines from its node's
-position toward the origin, whatever its target. A point light's falloff
+without their intensity. A point light's falloff
 is measured from the face to the unit direction toward the light, not to
 the light, as three.js reuses one vector for both. A face of another
 material, such as a toon or a depth material, takes the color of the last
@@ -62,6 +61,7 @@ from math.norm import (
 from cameras.camera import Camera
 from core.assets import Assets
 from core.background import COLOR_BACKGROUND
+from core.object3d import NO_PARENT
 from core.scene import Scene
 from lights.light import AMBIENT, DIRECTIONAL, POINT, Light
 from loaders.js_number import (
@@ -743,7 +743,13 @@ def _light(scene: Scene, light: Light, center: Vec, normal: Vec) raises -> Vec:
     )
     var amount: Float64
     if light.kind == DIRECTIONAL:
-        amount = wide_dot(normal, _unit(place))
+        # Toward the light from its target, three.js r188's; a light with
+        # no target aims at the origin.
+        var aim = Vec(0)
+        if light.target != NO_PARENT:
+            var at = scene.world_position(light.target)
+            aim = Vec(Float64(at.x), Float64(at.y), Float64(at.z), 0)
+        amount = wide_dot(normal, _unit(place - aim))
         if amount <= 0:
             return Vec(0)
     else:
