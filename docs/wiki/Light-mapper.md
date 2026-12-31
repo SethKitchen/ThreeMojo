@@ -59,6 +59,21 @@ Only the colors of the materials are read. A texture map is not read. All surfac
 - `LightMapper(size, variance=True)` keeps the noise. `variance_texture` returns the variance of each texel's mean luminance, and minus one for a texel with no sample.
 - `LightMapper(size, guides=True)` keeps the surface. `position_texture` returns the position, with the number of the chart in alpha. `normal_texture` returns the normal.
 
+## Stitch the seams and fill the gutters
+
+A smooth surface that is cut into two charts shows a line at the cut. `renderers/seam_stitch.mojo` removes it. It is three.js r188's `SeamStitchGenerator`. Empty texels between the charts make dark lines when a mip level reads them. `render/gutter_fill.mojo` fills them. It is three.js r188's `GutterFillGenerator`.
+
+```mojo
+var seams = find_seams(scene, assets, [floor, wall])
+var stitched = stitch_seams(mapper.texture(), seams)
+var map = assets.textures.add(fill_gutters(stitched, mipmapped=True))
+```
+
+- `find_seams` takes places in `scene.meshes`. A seam is an edge of two triangles that is at two places of the map. The normals must be within 26 degrees.
+- `stitch_seams` changes the texels near a seam until both sides read the same. `iterations` is 64 by default.
+- `fill_gutters` gives each texel outside of the charts the color of the nearest charts. A covered texel does not change.
+- Find the seams once. Use them again for each map of the same meshes.
+
 ## The triangle hierarchy
 
 `math/triangle_bvh.mojo` finds what a ray hits. It takes the place of the `three-mesh-bvh` package. `TriangleBvh(corners)` takes three corners for each triangle. `first_hit` returns the closest hit. `any_hit` returns whether something is in the way.
