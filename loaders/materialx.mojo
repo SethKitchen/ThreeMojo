@@ -86,6 +86,7 @@ from render.texture_store import TextureId
 from std.collections import Dict
 from math.utils import clamp
 from std.math import max, min, pi
+from std.memory import OpaquePointer
 from std.pathlib import Path
 from units.si import METER, NANOMETER, RADIAN, Angle, Length
 
@@ -147,6 +148,9 @@ comptime _DEFAULTS = (
     "thin_film_ior=1.4;emission_luminance=0;geometry_opacity=1;"
     "geometry_thin_walled=0"
 )
+
+# The origin of a pointer that lives only while a resolver is called.
+comptime _Untracked = UntrackedOrigin[mut=True]
 
 # How far a number can be from one that three.js leaves out.
 comptime _NEAR = Float32(1e-6)
@@ -221,6 +225,11 @@ def _channel(port: String) -> Int:
     if port == "outw" or port == "outa":
         return 3
     return -1
+
+
+def _separates(tag: String) -> Bool:
+    """Return whether a node's outputs are the parts of its input."""
+    return tag == "separate2" or tag == "separate3" or tag == "separate4"
 
 
 def _component(index: Int) -> String:
@@ -338,6 +347,132 @@ struct _Scope(Copyable, Movable):
     var parent: Int
 
 
+struct MaterialXNode(Movable):
+    """The node of a document that a resolver is asked for, three.js's
+    `nodeX`: its attributes, its inputs and the graph to build in. Use it
+    only inside the resolver's call."""
+
+    var _reader: Pointer[_Reader, _Untracked]
+    var _element: Int
+
+    @doc_hidden
+    def __init__(out self, reader: Pointer[_Reader, _Untracked], element: Int):
+        self._reader = reader
+        self._element = element
+
+    def tag(self) raises -> String:
+        """Return what kind of node this is, three.js's `nodeX.element`.
+
+        Returns:
+            The element's name, such as `custom_double`.
+
+        Raises:
+            Error: Never: the document has the element.
+        """
+        return self._reader[].tag(self._element)
+
+    def attribute(self, key: String) raises -> String:
+        """Return an attribute of the node, three.js's `getAttribute`.
+
+        Args:
+            key: The attribute, such as `name` or `type`.
+
+        Returns:
+            Its text, or an empty string when the node does not have it.
+
+        Raises:
+            Error: Never: the document has the element.
+        """
+        return self._reader[].attr(self._element, key)
+
+    def value(self, name: String) raises -> Optional[String]:
+        """Return the text of an input that is a value, through the
+        `interfacename` that names it.
+
+        Args:
+            name: The input.
+
+        Returns:
+            The text, or nothing when the node does not have the input or
+            a graph drives it.
+
+        Raises:
+            Error: Never: the document has the element.
+        """
+        ref reader = self._reader[]
+        var child = reader.child_named(self._element, name)
+        if child < 0:
+            return None
+        var held = reader.value_input(child)
+        if not reader.has(held, "value"):
+            return None
+        return reader.attr(held, "value")
+
+    def input(self, name: String) raises -> NodeRef:
+        """Return the graph node of an input, three.js's `getNodeByName`.
+        An input that is left out takes the default of the document's
+        `nodedef`, or else of the MaterialX standard library.
+
+        Args:
+            name: The input.
+
+        Returns:
+            The graph node.
+
+        Raises:
+            Error: If the input is left out and has no default, or it uses
+                a node that is not read.
+        """
+        ref reader = self._reader[]
+        var found = reader.input(self._element, name)
+        if found.value >= 0:
+            return found
+        var definition = reader.definition(self._element, False)
+        if definition >= 0:
+            found = reader.input(definition, name)
+            if found.value >= 0:
+                return found
+        var tag = self.tag()
+        if name in reader.defaults or tag + "." + name in reader.defaults:
+            return reader.default(tag, name)
+        raise Error("MaterialX: " + tag + " has no input " + name)
+
+    def graph(self) -> ref[_Untracked] NodeGraph:
+        """Return the graph of the material, to build the node in.
+
+        Returns:
+            The graph.
+        """
+        return self._reader[].graph
+
+
+# A resolver, its type erased: the closure, and the function that calls it.
+comptime _Ask = def(
+    OpaquePointer[_Untracked], OpaquePointer[_Untracked], Int, String
+) raises thin -> Optional[NodeRef]
+
+
+@fieldwise_init
+struct _Resolver(ImplicitlyCopyable):
+    """The caller's resolver, held so that the reader has one type."""
+
+    var closure: OpaquePointer[_Untracked]
+    var ask: _Ask
+
+
+def _ask[
+    F: def(MaterialXNode, String) raises -> Optional[NodeRef]
+](
+    closure: OpaquePointer[_Untracked],
+    reader: OpaquePointer[_Untracked],
+    element: Int,
+    port: String,
+) raises -> Optional[NodeRef]:
+    """Call a resolver of type `F` for an element."""
+    var node = MaterialXNode(reader.unsafe_bitcast[_Reader](), element)
+    return closure.unsafe_bitcast[F]()[](node, port)
+
+
 struct _Reader(Movable):
     """One document's elements by path, three.js's `nodesXLib`, and the
     graph being built for one material, with each element's node once it
@@ -364,6 +499,9 @@ struct _Reader(Movable):
     var scope: Int
     # Whether the graph moves vertices, and does not color a surface.
     var vertex: Bool
+    # The caller's resolver, and whether it made the node made last.
+    var resolver: Optional[_Resolver]
+    var resolved: Bool
 
     def __init__(
         out self, var document: XmlDocument, base: String, first_texture: Int
@@ -385,6 +523,8 @@ struct _Reader(Movable):
         self.scope_keys = Dict[String, Int]()
         self.scope = -1
         self.vertex = False
+        self.resolver = None
+        self.resolved = False
         self._index(self.document.root(), "")
         self._index_implementations()
 
@@ -873,9 +1013,14 @@ struct _Reader(Movable):
             picked = -1
         # Found again while it is being made, it feeds itself.
         self.made[key] = -1
-        var built = self.make(element, "" if picked >= 0 else port)
+        var built = self.make(element, "" if picked >= 0 else port, port)
         var type = self.attr(element, "type")
-        if tag.startswith("separate"):
+        var resolved = self.resolved
+        self.resolved = False
+        if resolved and picked >= 0:
+            # The channel is of the resolver's own node.
+            pass
+        elif _separates(tag):
             # It has no width of its own: its outputs are its components.
             picked = max(picked, 0)
         elif type == "boolean":
@@ -941,8 +1086,12 @@ struct _Reader(Movable):
             return self.graph.vec3(values[0], values[1], values[2])
         return self.graph.vec4(values[0], values[1], values[2], values[3])
 
-    def make(mut self, element: Int, port: String) raises -> NodeRef:
-        """Make an element's node, three.js's `getNode` before its cast."""
+    def make(
+        mut self, element: Int, port: String, asked: String
+    ) raises -> NodeRef:
+        """Make an element's node, three.js's `getNode` before its cast.
+        `asked` is the output as the connection names it, with a channel
+        that `port` leaves out."""
         var tag = self.tag(element)
         var name = self.attr(element, "name")
         var type = self.attr(element, "type")
@@ -979,6 +1128,18 @@ struct _Reader(Movable):
             return self.node(self.paths[target], wanted)
         if tag == "input" and self.has(element, "defaultgeomprop"):
             return self.geometric(self.attr(element, "defaultgeomprop"))
+        # Before the document's graphs and the library, as in three.js, which
+        # does not ask for the parts of a vector.
+        if self.resolver and not _separates(tag):
+            var held = self.resolver.value()
+            var here = OpaquePointer[_Untracked](
+                unsafe_from_address=Int(Pointer(to=self))
+            )
+            var found = held.ask(held.closure, here, element, asked)
+            if found:
+                _ = self.graph.type_of(found.value())
+                self.resolved = True
+                return found.value()
         if tag == "input" and name == "texcoord" and type == "vector2":
             return self.graph.uv()
         var definition = self.definition(element, True)
@@ -2630,6 +2791,51 @@ def read_materialx(
             be read.
     """
     var reader = _Reader(parse_xml(text), base, assets.textures.count())
+    return _read(reader, assets)
+
+
+def read_materialx[
+    F: def(MaterialXNode, String) raises -> Optional[NodeRef], //
+](
+    text: String, mut assets: Assets, base: String, resolver: F
+) raises -> MaterialXMaterials:
+    """Read a MaterialX document's materials with a resolver for the nodes
+    of the caller, three.js's `parse` with a `nodeResolver`.
+
+    The loader asks the resolver for each node before it reads the node
+    itself: before a graph of the document that implements the node, and
+    before the library. It does not ask for a `separate` node, for a value
+    or for a connection. It asks once for each output that is connected.
+
+    Args:
+        text: The `.mtlx` document.
+        assets: Where the materials, their programs and their textures go.
+        base: What each image's path is read after: the document's folder,
+            with its slash, or an empty string.
+        resolver: Takes the node and the output that is asked for, empty
+            for the default output. Returns a node of `graph()`, or nothing
+            to leave the node to the loader. For an output such as `outx`,
+            the loader takes that channel of the node.
+
+    Returns:
+        Each material's name and id.
+
+    Raises:
+        Error: Everything `read_materialx` raises with no resolver, what
+            the resolver raises, and if its node is not in the graph.
+    """
+    var reader = _Reader(parse_xml(text), base, assets.textures.count())
+    reader.resolver = _Resolver(
+        OpaquePointer[_Untracked](
+            unsafe_from_address=Int(Pointer(to=resolver))
+        ),
+        _ask[F],
+    )
+    return _read(reader, assets)
+
+
+def _read(mut reader: _Reader, mut assets: Assets) raises -> MaterialXMaterials:
+    """Add a document's materials to the store."""
     var names = List[String]()
     var programs = List[NodeGraph]()
     var shaded = List[Bool]()
@@ -2709,3 +2915,26 @@ def load_materialx(
             read.
     """
     return read_materialx(Path(path).read_text(), assets, path_directory(path))
+
+
+def load_materialx[
+    F: def(MaterialXNode, String) raises -> Optional[NodeRef], //
+](path: String, mut assets: Assets, resolver: F) raises -> MaterialXMaterials:
+    """Read a `.mtlx` file's materials with a resolver for the nodes of the
+    caller. See `read_materialx`.
+
+    Args:
+        path: The file.
+        assets: Where the materials, their programs and their textures go.
+        resolver: What `read_materialx` takes.
+
+    Returns:
+        Each material's name and id.
+
+    Raises:
+        Error: Everything `read_materialx` raises, and if the file cannot be
+            read.
+    """
+    return read_materialx(
+        Path(path).read_text(), assets, path_directory(path), resolver
+    )

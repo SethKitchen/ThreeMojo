@@ -7,12 +7,18 @@
 and graphs, unlit node graphs, images, and what is refused."""
 
 from core.assets import Assets
-from loaders.materialx import load_materialx, mtlx_numbers, read_materialx
+from loaders.materialx import (
+    MaterialXNode,
+    load_materialx,
+    mtlx_numbers,
+    read_materialx,
+)
 from materials.material import (
     BASIC,
     DOUBLE_SIDE,
     PHYSICAL,
     Material,
+    MaterialId,
     custom_blending,
 )
 from materials.node_vm import (
@@ -38,6 +44,7 @@ from materials.nodes import (
     ROUGHNESS_NODE,
     NodeContext,
     NodeInputs,
+    NodeRef,
     NodeOutput,
     NodeProgram,
     NodeSource,
@@ -1841,9 +1848,8 @@ def spot(x: Float32, y: Float32, z: Float32 = 0) -> SIMD[DType.float32, 4]:
 
 
 def test_each_noise_has_a_width() raises:
-    var at = spot(1, 2, 3)
     var place = input_of("position", "vector3", "1.3,2.6,3.2")
-    at = spot(1.3, 2.6, 3.2)
+    var at = spot(1.3, 2.6, 3.2)
     var three = perlin_noise_vec3(at, 3)
     var bias = input_of("amplitude", "float", "2") + input_of(
         "pivot", "float", "0.5"
@@ -3189,6 +3195,188 @@ def test_a_matrix_is_made_of_its_columns() raises:
     )
     with assert_raises(contains="creatematrix makes a matrix"):
         _ = shown(node_of("creatematrix", "vector3", ""))
+
+
+def hosted(nodes: String, port: String = "", more: String = "") -> String:
+    """Return a document whose color is its node `n`."""
+    return (
+        "<materialx>"
+        + more
+        + '<nodegraph name="G">'
+        + nodes
+        + '<output name="out" type="color3" nodename="n"'
+        + (' output="' + port + '"' if port != "" else String(""))
+        + " /></nodegraph></materialx>"
+    )
+
+
+def first_color(
+    assets: Assets, material: Material
+) raises -> SIMD[DType.float32, 4]:
+    """Return a material's color at (0.25, 0.5)."""
+    ref program = assets.programs.get(material.nodes)
+    return run_nodes(_Echo(program), COLOR_NODE, at_uv(0.25, 0.5))
+
+
+# three.js's own test of the resolver.
+comptime DOUBLED = (
+    '<custom_double name="doubled" type="float">'
+    '<input name="in" type="float" value="0.25" /></custom_double>'
+    '<add name="n" type="float">'
+    '<input name="in1" type="float" nodename="doubled" />'
+    '<input name="in2" type="float" value="0.5" /></add>'
+)
+
+
+def test_a_resolver_makes_the_nodes_of_a_host() raises:
+    var asked = List[String]()
+
+    def twice(
+        node: MaterialXNode, output: String
+    ) raises {mut asked} -> Optional[NodeRef]:
+        asked.append(node.tag() + ":" + output)
+        if node.tag() != "custom_double":
+            return None
+        assert_equal(node.attribute("name"), "doubled")
+        assert_equal(node.value("in").value(), "0.25")
+        assert_false(Bool(node.value("missing")))
+        var x = node.input("in")
+        ref g = node.graph()
+        return g.mul(x, g.float(2))
+
+    var assets = Assets()
+    var read = read_materialx(hosted(DOUBLED), assets, "", twice)
+    var material = assets.materials.get(read.ids[0]).copy()
+    near(first_color(assets, material), 1, 1, 1, "doubled")
+    # Every node is asked for, from the output back, and once.
+    assert_equal(len(asked), 2)
+    assert_equal(asked[0], "add:")
+    assert_equal(asked[1], "custom_double:")
+    # Without the resolver the node is not read.
+    with assert_raises(contains="the node custom_double is not read"):
+        _ = read_materialx(hosted(DOUBLED), assets)
+    # From a file too.
+    var path = temporary_path("threemojo_resolver.mtlx")
+    Path(path).write_text(hosted(DOUBLED))
+    read = load_materialx(path, assets, twice)
+    material = assets.materials.get(read.ids[0]).copy()
+    near(first_color(assets, material), 1, 1, 1, "from a file")
+
+
+def test_a_channel_is_of_the_resolved_node() raises:
+    var asked = List[String]()
+
+    def three(
+        node: MaterialXNode, output: String
+    ) raises {mut asked} -> Optional[NodeRef]:
+        asked.append(output)
+        ref g = node.graph()
+        return g.vec3(1, 2, 3)
+
+    var assets = Assets()
+    # The node says it is a float, and the resolver makes a vector.
+    var text = hosted(node_of("host", "float", ""), "outy")
+    var read = read_materialx(text, assets, "", three)
+    var material = assets.materials.get(read.ids[0]).copy()
+    near(first_color(assets, material), 2, 2, 2, "outy")
+    assert_equal(len(asked), 1)
+    assert_equal(asked[0], "outy")
+    # With no channel, the node takes its type.
+    text = hosted(node_of("host", "float", ""))
+    read = read_materialx(text, assets, "", three)
+    material = assets.materials.get(read.ids[0]).copy()
+    near(first_color(assets, material), 1, 1, 1, "cast")
+
+
+def test_a_resolver_comes_before_the_loader() raises:
+    # A node of the library, and one that a graph implements.
+    var graphs = (
+        '<nodedef name="ND_h" node="host"><input name="in" type="float"'
+        ' value="0.75" /><output name="out" type="float" /></nodedef>'
+        '<nodegraph name="NG_h" nodedef="ND_h"><constant name="c"'
+        ' type="float"><input name="value" type="float" value="0.125"'
+        ' /></constant><output name="out" type="float" nodename="c" />'
+        "</nodegraph>"
+    )
+    var take = String("nothing")
+
+    def picks(
+        node: MaterialXNode, output: String
+    ) raises {imm take} -> Optional[NodeRef]:
+        if node.tag() != take:
+            return None
+        ref g = node.graph()
+        if take == "host":
+            # Left out, so the document's default.
+            return node.input("in")
+        # Left out, so the library's default, which is one.
+        return g.mul(node.input("in2"), g.float(3))
+
+    var assets = Assets()
+    var host = hosted(node_of("host", "float", ""), "", graphs)
+    var multiply = hosted(node_of("multiply", "float", ""))
+    var ids = List[MaterialId]()
+    ids.append(read_materialx(host, assets, "", picks).ids[0])
+    ids.append(read_materialx(multiply, assets, "", picks).ids[0])
+    take = "host"
+    ids.append(read_materialx(host, assets, "", picks).ids[0])
+    take = "multiply"
+    ids.append(read_materialx(multiply, assets, "", picks).ids[0])
+    var wanted: List[Float32] = [0.125, 0, 0.75, 3]
+    for index in range(4):
+        var material = assets.materials.get(ids[index]).copy()
+        var want = wanted[index]
+        near(first_color(assets, material), want, want, want, String(index))
+
+
+def test_what_a_resolver_cannot_do_is_refused() raises:
+    var assets = Assets()
+    var text = hosted(
+        '<time name="t" type="float" />'
+        + node_of(
+            "host",
+            "float",
+            '<input name="in" type="float" nodename="t" />',
+        )
+    )
+
+    def driven(
+        node: MaterialXNode, output: String
+    ) raises {} -> Optional[NodeRef]:
+        if node.tag() != "host":
+            return None
+        # A graph drives the input, so it has no text.
+        assert_false(Bool(node.value("in")))
+        return node.input("missing")
+
+    with assert_raises(contains="host has no input missing"):
+        _ = read_materialx(text, assets, "", driven)
+
+    def lost(
+        node: MaterialXNode, output: String
+    ) raises {} -> Optional[NodeRef]:
+        return NodeRef(100000)
+
+    with assert_raises(contains="no node with that ref"):
+        _ = read_materialx(text, assets, "", lost)
+
+    def silent(
+        node: MaterialXNode, output: String
+    ) raises {} -> Optional[NodeRef]:
+        assert_true(not node.tag().startswith("separate"))
+        return None
+
+    # It is not asked for the parts of a vector, and nothing leaves the
+    # node to the loader, which refuses it.
+    with assert_raises(contains="the node host is not read"):
+        _ = read_materialx(text, assets, "", silent)
+    var parts = hosted(
+        node_of("separate2", "multioutput", input_of("in", "vector2", "3,4")),
+        "outy",
+    )
+    var read = read_materialx(parts, assets, "", silent)
+    var material = assets.materials.get(read.ids[0]).copy()
+    near(first_color(assets, material), 4, 4, 4, "separate")
 
 
 def main() raises:

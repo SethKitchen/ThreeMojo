@@ -715,6 +715,31 @@ An input that a node leaves out takes the default of the MaterialX standard libr
 
 A document can declare a node with a `nodedef`, and implement it with a `nodegraph` or an `implementation`. The loader reads such a node as its graph, with the node's own inputs. A shader can be such a node too.
 
+### Nodes that your program makes
+
+Give a resolver to read a node of your own, or to replace one of the loader's. It is three.js's `nodeResolver`.
+
+```mojo
+def twice(
+    node: MaterialXNode, output: String
+) raises {} -> Optional[NodeRef]:
+    if node.tag() != "custom_double":
+        return None
+    var x = node.input("in")
+    ref g = node.graph()
+    return g.mul(x, g.float(2))
+
+var read = read_materialx(text, assets, "", twice)
+```
+
+- The loader asks the resolver for each node before it reads the node itself. So a resolver can replace a node of the library, or one that the document implements.
+- `None` leaves the node to the loader.
+- `output` is the output that the connection names. It is empty for the default output.
+- For an output such as `outx`, the loader takes that channel of the resolver's node.
+- The loader does not ask for a `separate2`, `separate3` or `separate4` node, or for a surface shader.
+
+`node.input(name)` gives the graph node of an input or of its default. `node.value(name)` gives the text of an input that is a value. `node.attribute(key)` gives an attribute, and `node.graph()` gives the graph. Use the node only inside the call. `load_materialx` takes a resolver too.
+
 ### Which nodes are read
 
 The library is three.js's:
@@ -744,7 +769,6 @@ The loader differs from three.js here:
 - three.js warns about a node that it does not know, and reads it as zero. This port refuses it.
 - An extract index that is not a whole number from zero to three is refused.
 - A fractal octave count that is not a whole number from zero to 1024 is refused.
-- There is no `setNodeResolver`.
 
 ## In a file
 
