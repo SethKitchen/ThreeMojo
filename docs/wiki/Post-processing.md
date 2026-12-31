@@ -668,7 +668,9 @@ A box blur above 2047 taps from the center is refused.
 
 The near field's circle is blurred by `gaussianBlur(coc, 1, 2)` and halved in size. Then each field blurs the frame at half size with 64 taps on a golden-angle spiral, spread by its circle. It spreads the brightest of 16 more taps of that. The composite mixes the far blur over the frame and the near blur over that, each by twice its circle, at most one.
 
-`denoise_pass` is three.js r186's `DenoiseNode` over the frame. three.js r188 replaced that node by an SVGF filter, which `svgf_pass` runs. See [SVGF denoiser](#svgf-denoiser). The composer draws its frame with a normal attachment while the pass is on. Each pixel that holds a surface averages 16 taps on a disk, which a noise texture turns. Each tap weighs by how like the pixel it is in luminance, in depth along the normal, and in normal. The noise is a 64 by 64 grid. A shorter list is refused.
+`denoise_pass` is three.js r186's `DenoiseNode` over the frame. three.js r188 replaced that node by an SVGF filter, which `svgf_pass` runs. See [SVGF denoiser](#svgf-denoiser). The composer draws its frame with a normal attachment while the pass is on.
+
+Each pixel that holds a surface averages 16 taps on a disk, which a noise texture turns. Each tap weighs by how like the pixel it is in luminance, in depth along the normal, and in normal. The noise is a 64 by 64 grid. A shorter list is refused.
 
 The node's texture coordinate grows down the image, so its disk is upside down against the WebGL `PoissonDenoiseShader`. The node reads the noise as the angle itself, where the shader multiplies it by two pi. This port does both as the node does. The noise is seeded, as the [GTAO pass's](#gtao) is.
 
@@ -692,7 +694,9 @@ The motion blur runs on the device in a `GpuComposer` frame, with the velocities
 
 `ssr_node_pass` is three.js r188's `SSRNode`, in `postprocessing/ssr_node.mojo`. It adds the reflections to the frame, as a material's indirect specular light. The default is the node's mirror mode. `stochastic=True` is its [stochastic mode](#stochastic-ssr). The composer draws its frame with a normal attachment and a [metalness attachment](Render-target-and-framebuffer#metalness-and-roughness) while the pass is on.
 
-Each pixel with a surface and some metalness sends a ray along its reflection. The ray is `max_distance` long along the view and stops at the near plane. The ray is also cut at the border of the image. Its place on the image and its window depth are linear along it. `trace_linear` in `postprocessing/trace_linear.mojo` marches it, one pixel at a time, times `quality`. The ray hits where it is not in front of the depth, and the surface there is within `thickness` of the ray. A surface that faces away from the ray is passed over.
+Each pixel with a surface and some metalness sends a ray along its reflection. The ray is `max_distance` long along the view and stops at the near plane. The ray is also cut at the border of the image. Its place on the image and its window depth are linear along it. `trace_linear` in `postprocessing/trace_linear.mojo` marches it, one pixel at a time, times `quality`.
+
+The ray hits where it is not in front of the depth, and the surface there is within `thickness` of the ray. A surface that faces away from the ray is passed over.
 
 A hit reads the frame's color there, with a coverage of one in alpha. The light and the coverage fade by the square of the part of `max_distance` that is left. A hit farther from the pixel's plane than `max_distance` is a miss. The light is capped at `max_luminance`. `intensity` scales the light and the coverage. A miss is zero.
 
@@ -814,7 +818,9 @@ Two things differ from three.js. A texel past the edge of the image is the edge 
 
 `taau_pass` is three.js's `TAAUNode`, with the scene pass that it reads. Each frame, the pass draws the scene at `resolution_scale` of the frame's size. The camera moves by the next of 32 Halton offsets, less a half, in input pixels. The pass draws with `Renderer.resized`, which shares the velocity history of the composer's renderer.
 
-Each output pixel finds the nearest jittered input sample. The 3 by 3 taps round it give the depths and the velocity, as [TRAA](#traa) reads them. The same nine taps rebuild the color. `lanczos2_approx`, FSR 2's form of a Lanczos kernel, weighs each tap. While the history is kept, the kernel is as wide as an output pixel. The color is held between the least and the most of the taps. The taps also give the box that the history is clipped to.
+Each output pixel finds the nearest jittered input sample. The 3 by 3 taps round it give the depths and the velocity, as [TRAA](#traa) reads them. The same nine taps rebuild the color. `lanczos2_approx`, FSR 2's form of a Lanczos kernel, weighs each tap.
+
+While the history is kept, the kernel is as wide as an output pixel. The color is held between the least and the most of the taps. The taps also give the box that the history is clipped to.
 
 `current_frame_weight` is scaled by how well the taps cover the output pixel. So a pixel with no sample near it keeps more of its history. A thin feature locks the history against the clip where the depth did not change. The history is seeded with the input read bilinear at the output's pixels.
 
@@ -939,7 +945,7 @@ For a reflection, give the frame's roughness and each ray's hit distance. The hi
 
 `svgf_denoise_texture` filters a map, such as a light map. A `SvgfTexture` holds the world position, the normal and the surface id of each texel, and its variance if known. A texel without data takes the mean of its neighbors.
 
-`check_svgf` refuses a preset or an alpha that is not named, a number that is not finite, and a number of passes outside one through 11. The expected values of the tests come from `assets/svgf/reference.py`, a Python transcription of the node.
+`check_svgf` refuses a preset or an alpha that is not named, and a number that is not finite. It also refuses a number of passes outside one through 11. The expected values of the tests come from `assets/svgf/reference.py`, a Python transcription of the node.
 
 ### Lens dirt
 
