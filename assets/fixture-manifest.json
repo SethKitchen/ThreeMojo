@@ -5,12 +5,12 @@
     {
       "family": "animation",
       "generator": "assets/animation/three_paths.mjs",
-      "generator_sha256": "7d84ae67a5875cc19063489e596eb0416e7e591ee6be065f73cdc8e718edc5b3",
-      "three_version": "0.180.0",
+      "generator_sha256": "4b0ecc12cd26b2e04985db1c5ab8f32c8beb18400f2ece80fa20953419957642",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/animation",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_paths.mjs > three.json"
       ],
       "notes": [
@@ -18,7 +18,7 @@
       ],
       "artifacts": {
         "assets/animation/clips.json": "042eb3da88569c9dd53867c8c70be13f80fd0c44d683008fd0efc325b2db0ae1",
-        "assets/animation/three.json": "d2a217f1f415bd58f25c9f7717c9482de51822fe04b7f7b19e9bded96309dc80"
+        "assets/animation/three.json": "79de51caf547d61a89789948180e836b184e5c62cf515697f4abe8f91ad3eaf1"
       }
     },
     {
@@ -70,19 +70,19 @@
     {
       "family": "curve_json",
       "generator": "assets/curve_json/three_curves.mjs",
-      "generator_sha256": "1cfbe936575738f1936e801156e5a308c47b43ff63efc1155980096800597a85",
-      "three_version": "0.180.0",
+      "generator_sha256": "cd6ebe79702b9f8891e944fb9e501d5b09fa457d425d0e20d518b2d62cd52921",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/curve_json",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_curves.mjs > curves.json"
       ],
       "notes": [
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/curve_json/curves.json": "756e540558e9614c934bbbfdb95c18d59a2af68419a4f78a0b4b73ae2d01c105"
+        "assets/curve_json/curves.json": "c9a76b3416746d0c0a6a6dab53d98102559f96a84e1caa06b14bd50f1845b90d"
       }
     },
     {
@@ -145,19 +145,19 @@
     {
       "family": "exporters",
       "generator": "assets/exporters/three_exporters.mjs",
-      "generator_sha256": "bc1814a7b8e93838dc5c905291c1a57b55fcdf8360a4016223ccbb3dbc7b437d",
-      "three_version": "0.180.0",
+      "generator_sha256": "d3cdbd59efb955de2ebd4436784fb4793fe2b70357e97c8e713fef0e810e19c8",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/exporters",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_exporters.mjs > three.json"
       ],
       "notes": [
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/exporters/three.json": "8eeb990ad874424a07933ca0623cf33553180408c2b3064c1669206a4615c02b"
+        "assets/exporters/three.json": "443255b2855e8a4410642217dc9095346811dd953555140c2189f333fbf05e87"
       }
     },
     {
@@ -217,48 +217,48 @@
     {
       "family": "geometries",
       "generator": "assets/geometries/three_geometries.mjs",
-      "generator_sha256": "19ae555f797ae63fecb871bed246401a7c454caa526533e6b19e511190a80209",
-      "three_version": "0.180.0",
+      "generator_sha256": "8e10e48d90eb4b905d95620b58243bb2200b1a85c94c1503e2cf53e5b11a7acb",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/geometries",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_geometries.mjs > three_geometries.json"
       ],
       "notes": [
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/geometries/three_geometries.json": "2cf97579a5676139eac93ca05a06a4036b63dc4779a4cdb04126ec01f3d6db8e"
+        "assets/geometries/three_geometries.json": "738fc9519a6f93886589d4a45567b853cfac31fee3448110bc4ac7b965486e2a"
       }
     },
     {
       "family": "geometry_json",
       "generator": "assets/geometry_json/three_scene.mjs",
-      "generator_sha256": "45ff8b60a0e48252d8ae6e10a1cdc69f0ff7c6481fac1b75489073f22e0e9320",
-      "three_version": "0.180.0",
+      "generator_sha256": "1c9a109db7948ee7f4801cc031f935c0bfa0e829bfd27b1647b2d198c20f37bf",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/geometry_json",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_scene.mjs > scene.json"
       ],
       "notes": [
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/geometry_json/scene.json": "7173932af0820e6c1cc37501ba4e81124b9a8503e656d343de5dcafcfc245fcb"
+        "assets/geometry_json/scene.json": "07e5e2f3aa242fe16be36eceb677be155926ace8570576b681427d259dc43bce"
       }
     },
     {
       "family": "geometry_tools",
       "generator": "assets/geometry_tools/three_tools.mjs",
-      "generator_sha256": "9218878647269dbafe51efb2f09d6b93fb09b205c7a19dcb982d0df18b450ec5",
-      "three_version": "0.180.0",
+      "generator_sha256": "4bcc60327ae78e52f91bad0d4c2a78734b6e3b4998826ae8e3acf6f6cc75ee0c",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/geometry_tools",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_tools.mjs > three.json",
         "node three_tools.mjs coaster > coaster.json"
       ],
@@ -266,19 +266,19 @@
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/geometry_tools/coaster.json": "93eedf08b83a2cd128434883986aad91b1714d5e83700bb37099ccddc2d1aafd",
-        "assets/geometry_tools/three.json": "476ef999be2d963ec9fa095881f7a92121398cb4d37ccdb5729ced139e99c553"
+        "assets/geometry_tools/coaster.json": "231f3679f2c9bf309f81423a87f24b46b98f91ca00b36e6861792125cb7bd3cf",
+        "assets/geometry_tools/three.json": "f3d0786d86aac3c3c92989a882392842b5f2f49bd7eb42d3a3f8825195e904df"
       }
     },
     {
       "family": "gltf",
       "generator": "assets/gltf/three_export.mjs",
-      "generator_sha256": "614f87385d5ee06e60c20ce2edad1ef9ba4f1d37090482492c5d1a2c26fa6934",
-      "three_version": "0.180.0",
+      "generator_sha256": "b9ee24cb58ead97105235142b46dd4aabb351fae2f67b43079ee6af84141663b",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/gltf",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_export.mjs > three_export.gltf"
       ],
       "notes": [
@@ -290,7 +290,7 @@
         "assets/gltf/box.gltf": "b011ec96594466321ba91bbd43e32bdbf2d11ece3263b054ac61f3825566881c",
         "assets/gltf/checker.png": "7f2538a6e81af23e034f8ca2efc2cb5f1d7d709f502fa30bdccfebe774e4ecab",
         "assets/gltf/embedded.gltf": "5dc84e82e8fe281c17d882cef7efca4c67dc2f2317991723655dece843c38d63",
-        "assets/gltf/three_export.gltf": "34576b9805ebd282e458732713c4efbe6cf7c2de60c2144e412431a570480af6"
+        "assets/gltf/three_export.gltf": "44489d4ee6a050dbe2fe869459d5a31c3b035d37289158fd3ed98ef05ef3deb4"
       }
     },
     {
@@ -469,6 +469,24 @@
         "assets/lwo/physical.lwo": "0abc13b035775b1b5cb712f0b439add1be9c3d713750411028cc1c31a60ddaba",
         "assets/lwo/scene.lwo": "f6a4de9c6692dd2687f8e27e2bf378e2e4c597cbdac382753065decdbb48f16b",
         "assets/lwo/standard.lwo": "cf00af43b1883f920985a58e785e523273c4958b38f71e7c271510e8e76289bb"
+      }
+    },
+    {
+      "family": "marching_cubes",
+      "generator": "assets/marching_cubes/three_marching_cubes.mjs",
+      "generator_sha256": "5306d0b7b2ad6c5a4f137627b64c46de6981d58ad3b5f075984d9feeeb328b7e",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/marching_cubes",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_marching_cubes.mjs > surfaces.json"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/marching_cubes/surfaces.json": "402e2dbde79f6278db720df33c76dfdd10a4b9781af4def3e2b0f9b48a1efd62"
       }
     },
     {
@@ -702,12 +720,12 @@
     {
       "family": "sort",
       "generator": "assets/sort/three_sort.mjs",
-      "generator_sha256": "bc51494a80275390f5eab5bbf22332e75576ea0ad8e215e37c7471a8ab78acfd",
-      "three_version": "0.180.0",
+      "generator_sha256": "608c95aaf92f475f11e4493ab612ce86510274eefc5e9b09a07dd5feff0738aa",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/sort",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_sort.mjs > three.json"
       ],
       "notes": [
@@ -720,12 +738,12 @@
     {
       "family": "svg_renderer",
       "generator": "assets/svg_renderer/three_svg.mjs",
-      "generator_sha256": "c4ddda96fb3d22bf1935a6913dc2901969f890edfdde3e332238646abccf56b6",
-      "three_version": "0.180.0",
+      "generator_sha256": "1f3e49c019a1e12940adb10a334270f7adb9e74cc9b0a2d3d5daec822a398cea",
+      "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/svg_renderer",
       "commands": [
-        "npm install --no-save --package-lock=false three@0.180.0",
+        "npm install --no-save --package-lock=false three@0.188.0",
         "node three_svg.mjs"
       ],
       "notes": [

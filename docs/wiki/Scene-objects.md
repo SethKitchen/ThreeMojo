@@ -111,7 +111,7 @@ Each element is a square with a shader material, drawn with additive blending. A
 
 ## Marching cubes
 
-`MarchingCubes` holds a cube of cells, each with a number. `update` finds the surface where the numbers pass `isolation`, and makes triangles by Paul Bourke's tables. The gradient of the field gives the normals.
+`MarchingCubes` holds a cube of cells, each with a number. `update` finds the surface where the numbers pass `isolation`, and makes triangles by Paul Bourke's tables. The triangles that meet at a vertex share it. The gradient of the field gives the normals.
 
 ![Two colored metaballs join into one surface](out/blobs.png)
 
@@ -131,10 +131,12 @@ var id = assets.geometries.add(cubes.geometry())
 | `add_ball(x, y, z, strength, subtract, color)` | `addBall` |
 | `add_plane_x`, `add_plane_y`, `add_plane_z` | `addPlaneX`, `addPlaneY`, `addPlaneZ` |
 | `set_cell`, `get_cell`, `blur`, `reset`, `update` | same names |
-| `isolation`, `flat_shading`, `count` | `isolation`, `material.flatShading`, `count` |
+| `isolation`, `count`, `index` | `isolation`, the vertices made, and the triangles that join them |
 | `geometry()`, `replace_geometry(assets, id)` | the geometry and its `needsUpdate` |
 
-The arithmetic is three.js's, step by step, in doubles, and the field, the normals and the vertices are stored as floats. So each vertex, normal, color and coordinate is the float that three.js makes. The normals stay cached between updates, as in three.js. Call `reset` before you build a new field. A resolution whose normal buffer does not fit in an integer is refused.
+The arithmetic is three.js's, step by step, in doubles, and the field, the normals and the vertices are stored as floats. So each vertex, normal, color, coordinate and index is the one that three.js r188 makes. The normals have unit length. Where balls overlap, their colors are blended. A ball leaves its color only while `enable_colors` is on.
+
+`blur(intensity)` moves each cell to the mean of itself and its 26 neighbors. Call `reset` before you build a new field. For flat faces, set `flat_shading` on the material. A resolution whose palette does not fit in an integer is refused.
 
 ## Grounded skybox
 

@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""A surface drawn through a field of numbers, from three.js
+"""A surface drawn through a field of numbers, from three.js r188's
 `examples/jsm/objects/MarchingCubes.js`.
 
 A marching cubes object holds a cube of `resolution` cells a side, each
@@ -11,7 +11,9 @@ with a number. `update` finds the surface where the numbers cross
 `isolation` and turns it into triangles: each cube of eight neighboring
 cells looks up which of its edges the surface crosses, places a vertex on
 each by linear interpolation, and joins them by Paul Bourke's tables. The
-field's gradient, interpolated the same way, is the vertex normal.
+cubes that share an edge share its vertex, so the surface is closed and
+indexed. The field's gradient, interpolated the same way and made unit
+length, is the vertex normal.
 
 `add_ball` adds a metaball and `add_plane_x`, `add_plane_y` and
 `add_plane_z` add a wall at one side. `blur` smooths the field. The
@@ -20,22 +22,24 @@ to size it.
 
 The arithmetic is three.js's, operation by operation. JavaScript computes
 in doubles and stores the field, the normals, the colors and the vertices
-in `Float32Array`s. This port does the same, so the vertices match
-three.js's one for one.
+in `Float32Array`s. This port does the same, so the vertices and the
+index match three.js's one for one. three.js finds the cubes that the
+surface crosses with bit masks, 32 cells at a time. Here each cube looks
+at its own corners, in the same order.
 
 Where the port differs:
 
-- **A full buffer raises.** three.js keeps writing past `maxPolyCount`
-  into nothing and warns. `update` raises instead.
+- **A full buffer raises.** three.js stops at `maxPolyCount` and warns.
+  `update` raises instead.
 - **A cell outside the cube raises.** three.js reads `undefined` and
   writes nowhere.
 - **The surface is a new geometry.** three.js writes into one geometry and
   sets its draw range. `geometry` returns the surface as a geometry of
   exactly the triangles made; `replace_geometry` puts it in the store.
-- **The bound is computed.** three.js sets a bounding sphere of radius one,
-  which does not hold the cube's corners.
-- **The flat normals are asked for.** three.js reads its material's
-  `flatShading`. Set `flat_shading` here.
+- **The bound is computed.** three.js sets a bounding sphere that holds
+  the whole cube.
+- **The resolution is fixed.** three.js's `init` changes it. Make a new
+  field here.
 """
 
 from core.assets import Assets
@@ -47,27 +51,39 @@ from core.ordinal import index_in_count, require_positive
 from math.norm import squared_length3
 from render.framebuffer import FloatColor
 from math.finite import require_finite
-from std.math import floor, isfinite, sqrt
+from std.math import ceil, floor, isfinite, max, sqrt
 
 # three.js's `maxPolyCount` default.
 comptime DEFAULT_MAX_POLY_COUNT = 10000
 # three.js's `isolation` default.
 comptime DEFAULT_ISOLATION = Float64(80.0)
+# three.js's `_inv3`.
+comptime _INV3 = Float64(1.0) / Float64(3.0)
 
 
-def _sign(value: Float64) -> Float64:
-    """Return JavaScript's `Math.sign` of a finite number."""
-    if value > 0:
-        return 1
-    if value < 0:
-        return -1
-    return value
+struct _EdgeLayers:
+    """The vertices already placed on the edges around one layer of cubes,
+    -1 for none: three.js's `_edgeX0`, `_edgeX1`, `_edgeY0`, `_edgeY1` and
+    `_edgeZ0`."""
 
+    # Per cell of a layer: the edge along x, then the edge along y.
+    var low: List[Int]
+    var high: List[Int]
+    # Per cell: the edge along z from the low layer to the high one.
+    var up: List[Int]
 
-def _lerp(a: Float32, b: Float32, t: Float64) -> Float32:
-    """Return three.js's `lerp` of two stored floats, in doubles."""
-    var start = Float64(a)
-    return Float32(start + (Float64(b) - start) * t)
+    def __init__(out self, cells: Int):
+        self.low = List[Int](length=cells * 2, fill=-1)
+        self.high = List[Int](length=cells * 2, fill=-1)
+        self.up = List[Int](length=cells, fill=-1)
+
+    def advance(mut self):
+        """Go one layer up: the high edges become the low ones."""
+        swap(self.low, self.high)
+        for at in range(len(self.up)):  # pragma: no branch
+            self.high[at * 2] = -1
+            self.high[at * 2 + 1] = -1
+            self.up[at] = -1
 
 
 struct MarchingCubes(Movable):
@@ -79,22 +95,19 @@ struct MarchingCubes(Movable):
     # The value the surface passes through, three.js's `isolation`.
     var isolation: Float64
     # Whether the geometry has coordinates and colors, three.js's
-    # `enableUvs` and `enableColors`.
+    # `enableUvs` and `enableColors`. A ball leaves its color only while
+    # `enable_colors` is set.
     var enable_uvs: Bool
     var enable_colors: Bool
-    # Whether each triangle's three normals are their mean, three.js's
-    # `material.flatShading`.
-    var flat_shading: Bool
     # How many triangles `update` may make, three.js's `maxPolyCount`.
     var max_poly_count: Int
     # The field, a number a cell, x fastest: three.js's `field`.
     var field: List[Float32]
-    # The field's gradient at each cell, three.js's `normal_cache`. A cell
-    # whose first number is zero has not been worked out.
-    var normal_cache: List[Float32]
-    # A color a cell, three.js's `palette`.
+    # The colors the balls left at each cell, each by its weight there, and
+    # the sum of the weights: three.js's `palette` and `_paletteWeight`.
     var palette: List[Float32]
-    # How many vertices the last `update` made, three.js's `count`.
+    var palette_weights: List[Float32]
+    # How many vertices the last `update` made, three.js's `_vertexCount`.
     var count: Int
     # The vertices the last `update` made: three.js's `positionArray`,
     # `normalArray`, `uvArray` and `colorArray`.
@@ -102,6 +115,8 @@ struct MarchingCubes(Movable):
     var normals: List[Float32]
     var uvs: List[Float32]
     var colors: List[Float32]
+    # The triangles that join them, three.js's `indexArray`.
+    var index: List[Int]
     # Paul Bourke's tables: which edges each of the 256 corner patterns
     # cuts, and the triangles that join them.
     var _edges: List[Int]
@@ -126,7 +141,7 @@ struct MarchingCubes(Movable):
 
         Raises:
             Error: If the resolution or the triangle count is not positive,
-                or the field's normal buffer does not fit in an integer.
+                or the field's palette does not fit in an integer.
         """
         require_positive(
             resolution, "A marching cubes field needs a positive resolution"
@@ -134,8 +149,8 @@ struct MarchingCubes(Movable):
         require_positive(
             max_poly_count, "A marching cubes field needs room for a triangle"
         )
-        # Three floats a cell, for the normal cache and the palette. A
-        # resolution near 2^21 wraps that product, so the field looks small.
+        # Three floats a cell, for the palette. A resolution near 2^21
+        # wraps that product, so the field looks small.
         if resolution > (Int.max // 3) // resolution // resolution:
             raise Error(
                 "A marching cubes field is larger than this port builds"
@@ -144,23 +159,19 @@ struct MarchingCubes(Movable):
         self.isolation = DEFAULT_ISOLATION
         self.enable_uvs = enable_uvs
         self.enable_colors = enable_colors
-        self.flat_shading = False
         self.max_poly_count = max_poly_count
         var cells = resolution * resolution * resolution
         self.field = List[Float32](length=cells, fill=0)
-        self.normal_cache = List[Float32](length=cells * 3, fill=0)
         self.palette = List[Float32](length=cells * 3, fill=0)
+        self.palette_weights = List[Float32](length=cells, fill=0)
         self.count = 0
         self.positions = List[Float32]()
         self.normals = List[Float32]()
         self.uvs = List[Float32]()
         self.colors = List[Float32]()
+        self.index = List[Int]()
         self._edges = _edge_table()
         self._triangles = _triangle_table()
-
-    def _delta(self) -> Float64:
-        """Return the width of a cell in the -1 to 1 cube."""
-        return 2.0 / Float64(self.resolution)
 
     def _index(self, x: Int, y: Int, z: Int) raises -> Int:
         """Return a cell's index, three.js's `size2 * z + size * y + x`.
@@ -216,8 +227,9 @@ struct MarchingCubes(Movable):
 
         Each cell near the ball gains `strength / d² - subtract`, where `d`
         is its distance from the center as a fraction of the cube, while
-        that is positive. A negative strength takes the ball away. The
-        palette gains the ball's color, faded smoothly to its edge.
+        that is positive. A negative strength takes the ball away. With
+        `enable_colors`, a ball that adds leaves its color, faded smoothly
+        to its edge.
 
         Args:
             ball_x: The center's x, from 0 to 1 across the cube.
@@ -226,7 +238,7 @@ struct MarchingCubes(Movable):
             strength: How strong the ball is. Its sign says whether it adds
                 or takes away.
             subtract: What is taken from every cell's share, which sets the
-                ball's reach.
+                ball's reach. Zero or less adds no ball.
             color: The ball's color in linear light, three.js's `colors` as
                 a `Color`. `None` takes the center's coordinates as a
                 color, as three.js does.
@@ -236,8 +248,13 @@ struct MarchingCubes(Movable):
         """
         if not _finite_ball(ball_x, ball_y, ball_z, strength, subtract):
             raise Error("A metaball's numbers must be finite")
-        var sign = _sign(strength)
+        if strength == 0 or subtract <= 0:
+            return
         var power = abs(strength)
+        var reach2 = power / subtract
+        var limit = reach2 - 0.000001
+        if limit <= 0:
+            return
         var red = ball_x
         var green = ball_y
         var blue = ball_z
@@ -245,50 +262,42 @@ struct MarchingCubes(Movable):
             red = Float64(color.value().r)
             green = Float64(color.value().g)
             blue = Float64(color.value().b)
-        var size = Float64(self.resolution)
-        var radius = size * sqrt(power / subtract)
-        # A negative `subtract` has no reach. three.js's loops run from
-        # not-a-number and stop at once.
-        if not (radius >= 0):
-            return
-        var zs = ball_z * size
-        var ys = ball_y * size
-        var xs = ball_x * size
-        var z_range = _cells(zs, radius, size)
-        var y_range = _cells(ys, radius, size)
-        var x_range = _cells(xs, radius, size)
-        var size2 = self.resolution * self.resolution
+        var cells = self.resolution
+        var size = Float64(cells)
+        var inverse = 1.0 / size
+        var reach = sqrt(reach2)
+        var radius = size * reach
+        var z_range = _cells(ball_z * size, radius, size)
+        var y_range = _cells(ball_y * size, radius, size)
+        var x_range = _cells(ball_x * size, radius, size)
+        var tinted = self.enable_colors and strength > 0
+        var taken = subtract if strength > 0 else -subtract
         for z in range(z_range[0], z_range[1]):
-            var z_offset = size2 * z
-            var fz = Float64(z) / size - ball_z
+            var fz = Float64(z) * inverse - ball_z
             var fz2 = fz * fz
             for y in range(y_range[0], y_range[1]):
-                var y_offset = z_offset + self.resolution * y
-                var fy = Float64(y) / size - ball_y
-                var fy2 = fy * fy
+                var fy = Float64(y) * inverse - ball_y
+                var fy2fz2 = fy * fy + fz2
+                var row = (z * cells + y) * cells
                 for x in range(x_range[0], x_range[1]):
-                    var fx = Float64(x) / size - ball_x
-                    var val = (
-                        power / (0.000001 + fx * fx + fy2 + fz2) - subtract
+                    var fx = Float64(x) * inverse - ball_x
+                    var d2 = fx * fx + fy2fz2
+                    if d2 >= limit:
+                        continue
+                    var at = row + x
+                    self._add(at, strength / (0.000001 + d2) - taken)
+                    if not tinted:
+                        continue
+                    var ratio = sqrt(d2) * (1.0 / reach)
+                    var share = 1.0 - ratio * ratio * ratio * (
+                        ratio * (ratio * 6.0 - 15.0) + 10.0
                     )
-                    if val > 0.0:
-                        var at = y_offset + x
-                        self.field[at] = Float32(
-                            Float64(self.field[at]) + val * sign
-                        )
-                        var dx = Float64(x) - xs
-                        var dy = Float64(y) - ys
-                        var dz = Float64(z) - zs
-                        var ratio = (
-                            sqrt(squared_length3[DType.float64](dx, dy, dz))
-                            / radius
-                        )
-                        var contrib = 1 - ratio * ratio * ratio * (
-                            ratio * (ratio * 6 - 15) + 10
-                        )
-                        self._tint(at * 3, red * contrib)
-                        self._tint(at * 3 + 1, green * contrib)
-                        self._tint(at * 3 + 2, blue * contrib)
+                    self._tint(at * 3, red * share)
+                    self._tint(at * 3 + 1, green * share)
+                    self._tint(at * 3 + 2, blue * share)
+                    self.palette_weights[at] = Float32(
+                        Float64(self.palette_weights[at]) + share
+                    )
 
     def _tint(mut self, at: Int, amount: Float64):
         """Add to one palette channel, in doubles, stored as a float."""
@@ -298,153 +307,137 @@ struct MarchingCubes(Movable):
         """Add to one cell, in doubles, stored as a float."""
         self.field[at] = Float32(Float64(self.field[at]) + amount)
 
-    def _reach(self, strength: Float64, subtract: Float64) raises -> Float64:
-        """Return how many cells a wall reaches, three.js's `dist`.
+    def _wall(
+        self, strength: Float64, subtract: Float64
+    ) raises -> List[Float32]:
+        """Return what a wall adds at each step from its side, three.js's
+        `_computePlaneValues`.
 
         Raises:
             Error: If a number is not finite.
         """
         if not _finite_pair(strength, subtract):
             raise Error("A wall's strength and subtract must be finite")
-        var size = Float64(self.resolution)
-        var dist = size * sqrt(strength / subtract)
-        if dist > size:
-            dist = size
-        return dist
-
-    def _wall(self, step: Int, strength: Float64, subtract: Float64) -> Float64:
-        """Return what a wall adds at `step` cells from its side."""
-        var fraction = Float64(step) / Float64(self.resolution)
-        return strength / (0.0001 + fraction * fraction) - subtract
+        var values = List[Float32]()
+        if strength <= 0 or subtract <= 0:
+            return values^
+        # A share that is not positive ends the wall. It also ends it no
+        # later than three.js's `limit`, where the share without the
+        # 0.0001 would.
+        for step in range(self.resolution):  # pragma: no branch
+            var d = Float64(step) * (1.0 / Float64(self.resolution))
+            var share = strength / (0.0001 + d * d) - subtract
+            if share <= 0:
+                break
+            values.append(Float32(share))
+        return values^
 
     def add_plane_x(mut self, strength: Float64, subtract: Float64) raises:
         """Add a wall at the cube's x = 0 side, three.js's `addPlaneX`.
 
         Args:
             strength: How strong the wall is.
-            subtract: What is taken from every cell's share.
+            subtract: What is taken from every cell's share. Zero or less
+                adds no wall.
 
         Raises:
             Error: If a number is not finite.
         """
-        var dist = self._reach(strength, subtract)
-        var size = self.resolution
-        var x = 0
-        while Float64(x) < dist:
-            var val = self._wall(x, strength, subtract)
-            if val > 0.0:
-                for y in range(size):  # pragma: no branch
-                    var cxy = x + y * size
-                    for z in range(size):  # pragma: no branch
-                        self._add(size * size * z + cxy, val)
-            x += 1
+        self._add_wall(self._wall(strength, subtract), 1)
 
     def add_plane_y(mut self, strength: Float64, subtract: Float64) raises:
         """Add a wall at the cube's y = 0 side, three.js's `addPlaneY`.
 
         Args:
             strength: How strong the wall is.
-            subtract: What is taken from every cell's share.
+            subtract: What is taken from every cell's share. Zero or less
+                adds no wall.
 
         Raises:
             Error: If a number is not finite.
         """
-        var dist = self._reach(strength, subtract)
-        var size = self.resolution
-        var y = 0
-        while Float64(y) < dist:
-            var val = self._wall(y, strength, subtract)
-            if val > 0.0:
-                var cy = y * size
-                for x in range(size):  # pragma: no branch
-                    var cxy = cy + x
-                    for z in range(size):  # pragma: no branch
-                        self._add(size * size * z + cxy, val)
-            y += 1
+        self._add_wall(self._wall(strength, subtract), self.resolution)
 
     def add_plane_z(mut self, strength: Float64, subtract: Float64) raises:
         """Add a wall at the cube's z = 0 side, three.js's `addPlaneZ`.
 
         Args:
             strength: How strong the wall is.
-            subtract: What is taken from every cell's share.
+            subtract: What is taken from every cell's share. Zero or less
+                adds no wall.
 
         Raises:
             Error: If a number is not finite.
         """
-        var dist = self._reach(strength, subtract)
-        var size = self.resolution
-        var z = 0
-        while Float64(z) < dist:
-            var val = self._wall(z, strength, subtract)
-            if val > 0.0:
-                var cz = size * size * z
-                for y in range(size):  # pragma: no branch
-                    var cyz = cz + y * size
-                    for x in range(size):  # pragma: no branch
-                        self._add(cyz + x, val)
-            z += 1
+        self._add_wall(
+            self._wall(strength, subtract), self.resolution * self.resolution
+        )
+
+    def _add_wall(mut self, values: List[Float32], stride: Int):
+        """Add a wall's shares to every cell, by its step along the axis
+        whose neighbors are `stride` cells apart."""
+        for at in range(len(self.field)):  # pragma: no branch
+            var step = at // stride % self.resolution
+            if step < len(values):
+                self._add(at, Float64(values[step]))
 
     def blur(mut self, intensity: Float64 = 1) raises:
-        """Smooth the field, three.js's `blur`.
-
-        Each cell moves toward its corner neighbors, one at a time, in
-        three.js's order.
+        """Smooth the field, three.js's `blur`: the mean of each cell and
+        its 26 neighbors, blended with the field. At a side of the cube the
+        mean is of the cells there are.
 
         Args:
-            intensity: How far each step moves, from 0 for none to 1.
+            intensity: How far each cell moves to the mean, from 0 for not
+                at all to 1.
 
         Raises:
             Error: If the intensity is not finite.
         """
         require_finite(Float64(intensity), "A blur's intensity must be finite")
-        var copy = self.field.copy()
         var size = self.resolution
-        var size2 = size * size
-        for x in range(size):  # pragma: no branch
-            for y in range(size):  # pragma: no branch
-                for z in range(size):  # pragma: no branch
-                    var index = size2 * z + size * y + x
-                    var val = Float64(copy[index])
-                    var count = 1
-                    for x2 in range(-1, 2, 2):  # pragma: no branch
-                        var x3 = x2 + x
-                        if not index_in_count(x3, size):
-                            continue
-                        for y2 in range(-1, 2, 2):  # pragma: no branch
-                            var y3 = y2 + y
-                            if not index_in_count(y3, size):
-                                continue
-                            for z2 in range(-1, 2, 2):  # pragma: no branch
-                                var z3 = z2 + z
-                                if not index_in_count(z3, size):
-                                    continue
-                                var val2 = Float64(
-                                    copy[size2 * z3 + size * y3 + x3]
-                                )
-                                count += 1
-                                val += intensity * (val2 - val) / Float64(count)
-                    self.field[index] = Float32(val)
+        if size == 1 or intensity == 0:
+            return
+        # Along x, then y, each stored as floats, and then z.
+        var smooth = self._mean(self.field, 1)
+        smooth = self._mean(smooth, size)
+        for at in range(len(self.field)):  # pragma: no branch
+            var mean = self._mean_at(smooth, at, size * size)
+            if intensity != 1:
+                var old = Float64(self.field[at])
+                mean = old + intensity * (mean - old)
+            self.field[at] = Float32(mean)
+
+    def _mean_at(self, values: List[Float32], at: Int, stride: Int) -> Float64:
+        """Return the mean of a cell and its neighbors along one axis."""
+        var step = at // stride % self.resolution
+        var here = Float64(values[at])
+        if step == 0:
+            return (here + Float64(values[at + stride])) * 0.5
+        var before = Float64(values[at - stride])
+        if step == self.resolution - 1:
+            return (before + here) * 0.5
+        return (before + here + Float64(values[at + stride])) * _INV3
+
+    def _mean(self, values: List[Float32], stride: Int) -> List[Float32]:
+        """Return the means of every cell along one axis."""
+        var out = List[Float32](capacity=len(values))
+        for at in range(len(values)):  # pragma: no branch
+            out.append(Float32(self._mean_at(values, at, stride)))
+        return out^
 
     def reset(mut self):
-        """Clear the field, the palette and the normals, three.js's `reset`.
-
-        As in three.js, only the first number of each cached normal is
-        cleared: that zero is what marks it as not worked out.
-        """
+        """Clear the field and the palette, three.js's `reset`."""
         for i in range(len(self.field)):  # pragma: no branch
-            self.normal_cache[i * 3] = 0.0
             self.field[i] = 0.0
-            self.palette[i * 3] = 0.0
-            self.palette[i * 3 + 1] = 0.0
-            self.palette[i * 3 + 2] = 0.0
+            self.palette_weights[i] = 0.0
+            for k in range(3):  # pragma: no branch
+                self.palette[i * 3 + k] = 0.0
 
     def update(mut self) raises:
         """Find the surface, three.js's `update`.
 
         The outer layer of cells is left out, because the gradient there
-        reads past the cube. The normals are cached between updates, as in
-        three.js: call `reset` before building a new field.
+        reads past the cube.
 
         Raises:
             Error: If the surface needs more than `max_poly_count`
@@ -455,222 +448,211 @@ struct MarchingCubes(Movable):
         self.normals = List[Float32]()
         self.uvs = List[Float32]()
         self.colors = List[Float32]()
+        self.index = List[Int]()
         var size = self.resolution
-        var half = Float64(size) / 2.0
+        var layers = _EdgeLayers(size * size)
         var last = size - 2
         # The three ranges are one range, so an inner loop runs whenever
         # the loop around it does.
         for z in range(1, last):
-            var z_offset = size * size * z
-            var fz = (Float64(z) - half) / half
             for y in range(1, last):  # pragma: no branch
-                var y_offset = z_offset + size * y
-                var fy = (Float64(y) - half) / half
                 for x in range(1, last):  # pragma: no branch
-                    var fx = (Float64(x) - half) / half
-                    self._polygonize(fx, fy, fz, y_offset + x)
-        if self.count // 3 > self.max_poly_count:
+                    self._polygonize(layers, x, y, z)
+            layers.advance()
+        if len(self.index) // 3 > self.max_poly_count:
             raise Error(
                 "A marching cubes surface needs more triangles than"
                 " max_poly_count"
             )
 
-    def _normal(mut self, q: Int):
-        """Work out a cell's gradient unless it is cached, three.js's
-        `compNorm`."""
-        var q3 = q * 3
-        if self.normal_cache[q3] == 0.0:
-            var yd = self.resolution
-            var zd = yd * yd
-            self.normal_cache[q3] = Float32(
-                Float64(self.field[q - 1]) - Float64(self.field[q + 1])
-            )
-            self.normal_cache[q3 + 1] = Float32(
-                Float64(self.field[q - yd]) - Float64(self.field[q + yd])
-            )
-            self.normal_cache[q3 + 2] = Float32(
-                Float64(self.field[q - zd]) - Float64(self.field[q + zd])
-            )
-
-    def _cut(
-        self,
-        mut vertices: List[Float32],
-        mut normals: List[Float32],
-        mut colors: List[Float32],
-        axis: Int,
-        offset: Int,
-        corner: SIMD[DType.float64, 4],
-        a: Int,
-        b: Int,
-    ):
-        """Place the vertex where an edge crosses the isolation, three.js's
-        `VIntX`, `VIntY` and `VIntZ`.
-
-        `corner` holds the edge's start in the cube and the isolation's
-        share along it is worked out from the two cells `a` and `b`.
-        """
-        var start = Float64(self.field[a])
-        var mu = (self.isolation - start) / (Float64(self.field[b]) - start)
-        for k in range(3):  # pragma: no branch
-            var place = corner[k]
-            if k == axis:
-                place = place + mu * self._delta()
-            vertices[offset + k] = Float32(place)
-            normals[offset + k] = _lerp(
-                self.normal_cache[a * 3 + k], self.normal_cache[b * 3 + k], mu
-            )
-            colors[offset + k] = _lerp(
-                self.palette[a * 3 + k], self.palette[b * 3 + k], mu
-            )
-
-    def _polygonize(mut self, fx: Float64, fy: Float64, fz: Float64, q: Int):
-        """Add the triangles of one cube, three.js's `polygonize`."""
+    def _normal(self, q: Int) -> SIMD[DType.float64, 4]:
+        """Return a cell's gradient, made unit length and stored as floats,
+        three.js's `ensureNormal`."""
         var yd = self.resolution
         var zd = yd * yd
-        var q1 = q + 1
-        var qy = q + yd
-        var qz = q + zd
-        var q1y = q1 + yd
-        var q1z = q1 + zd
-        var qyz = q + yd + zd
-        var q1yz = q1 + yd + zd
-        var isol = self.isolation
+        var x = Float64(self.field[q - 1]) - Float64(self.field[q + 1])
+        var y = Float64(self.field[q - yd]) - Float64(self.field[q + yd])
+        var z = Float64(self.field[q - zd]) - Float64(self.field[q + zd])
+        var out = _unit(x, y, z)
+        return SIMD[DType.float64, 4](
+            Float64(Float32(out[0])),
+            Float64(Float32(out[1])),
+            Float64(Float32(out[2])),
+            0,
+        )
+
+    def _cut(
+        mut self, a: Int, var place: SIMD[DType.float64, 4], axis: Int
+    ) -> Int:
+        """Place the vertex where an edge crosses the isolation, three.js's
+        `_emitEdge`.
+
+        Args:
+            a: The cell the edge starts at.
+            place: Where that cell is in the -1 to 1 cube.
+            axis: The axis the edge is along: 0, 1 or 2.
+
+        Returns:
+            The vertex's place.
+        """
+        var size = self.resolution
+        var strides: SIMD[DType.int, 4] = [1, size, size * size, 0]
+        var b = a + Int(strides[axis])
+        var start = Float64(self.field[a])
+        var mu = (self.isolation - start) / (Float64(self.field[b]) - start)
+        place[axis] += mu * (2.0 / Float64(size))
+        var n1 = self._normal(a)
+        var n2 = self._normal(b)
+        var mixed = n1 + (n2 - n1) * mu
+        var normal = _unit(mixed[0], mixed[1], mixed[2])
+        for k in range(3):  # pragma: no branch
+            self.positions.append(Float32(place[k]))
+            self.normals.append(Float32(normal[k]))
+        if self.enable_uvs:
+            self.uvs.append(Float32(place[0]))
+            self.uvs.append(Float32(place[2]))
+        if self.enable_colors:
+            # Where balls overlap the colors are blended, not summed.
+            var share1 = 1.0 / max(Float64(self.palette_weights[a]), 1.0)
+            var share2 = 1.0 / max(Float64(self.palette_weights[b]), 1.0)
+            for k in range(3):  # pragma: no branch
+                var c1 = Float64(self.palette[a * 3 + k]) * share1
+                var c2 = Float64(self.palette[b * 3 + k]) * share2
+                self.colors.append(Float32(c1 + (c2 - c1) * mu))
+        self.count += 1
+        return self.count - 1
+
+    def _polygonize(mut self, mut layers: _EdgeLayers, x: Int, y: Int, z: Int):
+        """Add the triangles of one cube, three.js's `_polygonizeCell`."""
+        var size = self.resolution
+        var cell = y * size + x
+        var q = z * size * size + cell
+        var yd = size
+        var zd = size * size
+        # The corners in the order of the tables' bits.
+        var corners: SIMD[DType.int, 8] = [
+            q,
+            q + 1,
+            q + 1 + yd,
+            q + yd,
+            q + zd,
+            q + 1 + zd,
+            q + 1 + yd + zd,
+            q + yd + zd,
+        ]
         var cube = 0
-        if Float64(self.field[q]) < isol:
-            cube |= 1
-        if Float64(self.field[q1]) < isol:
-            cube |= 2
-        if Float64(self.field[qy]) < isol:
-            cube |= 8
-        if Float64(self.field[q1y]) < isol:
-            cube |= 4
-        if Float64(self.field[qz]) < isol:
-            cube |= 16
-        if Float64(self.field[q1z]) < isol:
-            cube |= 32
-        if Float64(self.field[qyz]) < isol:
-            cube |= 128
-        if Float64(self.field[q1yz]) < isol:
-            cube |= 64
+        for corner in range(8):  # pragma: no branch
+            if Float64(self.field[Int(corners[corner])]) < self.isolation:
+                cube |= 1 << corner
         var bits = self._edges[cube]
         if bits == 0:
             return
-        var d = self._delta()
-        var fx2 = fx + d
-        var fy2 = fy + d
-        var fz2 = fz + d
-        var vertices = List[Float32](length=36, fill=0)
-        var normals = List[Float32](length=36, fill=0)
-        var colors = List[Float32](length=36, fill=0)
-        comptime Corner = SIMD[DType.float64, 4]
-        # The twelve edges, in three.js's order: each edge's axis, the cells
-        # at its two ends, and its start.
-        var axes: List[Int] = [0, 1, 0, 1, 0, 1, 0, 1, 2, 2, 2, 2]
-        var starts: List[Int] = [q, q1, qy, q, qz, q1z, qyz, qz, q, q1, q1y, qy]
-        var ends: List[Int] = [
-            q1,
-            q1y,
-            q1y,
-            qy,
-            q1z,
-            q1yz,
-            q1yz,
-            qyz,
-            qz,
-            q1z,
-            q1yz,
-            qyz,
+        # The twelve edges, in the order of the tables: each edge's axis,
+        # and the step from the cube's cell to the cell it starts at.
+        var axes: SIMD[DType.int, 16] = [
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            0,
+            1,
+            2,
+            2,
+            2,
+            2,
+            0,
+            0,
+            0,
+            0,
         ]
-        var corners: List[Corner] = [
-            Corner(fx, fy, fz, 0),
-            Corner(fx2, fy, fz, 0),
-            Corner(fx, fy2, fz, 0),
-            Corner(fx, fy, fz, 0),
-            Corner(fx, fy, fz2, 0),
-            Corner(fx2, fy, fz2, 0),
-            Corner(fx, fy2, fz2, 0),
-            Corner(fx, fy, fz2, 0),
-            Corner(fx, fy, fz, 0),
-            Corner(fx2, fy, fz, 0),
-            Corner(fx2, fy2, fz, 0),
-            Corner(fx, fy2, fz, 0),
+        var right: SIMD[DType.int, 16] = [
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+            0,
         ]
+        var down: SIMD[DType.int, 16] = [
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            0,
+            0,
+            0,
+            1,
+            1,
+            0,
+            0,
+            0,
+            0,
+        ]
+        var delta = 2.0 / Float64(size)
+        var base = SIMD[DType.float64, 4](
+            Float64(x) * delta - 1.0,
+            Float64(y) * delta - 1.0,
+            Float64(z) * delta - 1.0,
+            0,
+        )
+        var made = SIMD[DType.int, 16](-1)
         for edge in range(12):  # pragma: no branch
-            if bits & (1 << edge) != 0:
-                self._normal(starts[edge])
-                self._normal(ends[edge])
-                self._cut(
-                    vertices,
-                    normals,
-                    colors,
-                    axes[edge],
-                    edge * 3,
-                    corners[edge],
-                    starts[edge],
-                    ends[edge],
+            if bits & (1 << edge) == 0:
+                continue
+            var axis = Int(axes[edge])
+            var column = Int(right[edge])
+            var row = Int(down[edge])
+            var at = cell + row * size + column
+            # The edges 4 to 7 are on the high layer.
+            var above = 4 <= edge < 8
+            var found: Int
+            if axis == 2:
+                found = layers.up[at]
+            elif above:
+                found = layers.high[at * 2 + axis]
+            else:
+                found = layers.low[at * 2 + axis]
+            if found < 0:
+                var steps = SIMD[DType.float64, 4](
+                    Float64(column), Float64(row), Float64(Int(above)), 0
                 )
-        var row = cube * 16
-        var i = 0
-        while self._triangles[row + i] != -1:
-            self._emit(
-                vertices,
-                normals,
-                colors,
-                3 * self._triangles[row + i],
-                3 * self._triangles[row + i + 1],
-                3 * self._triangles[row + i + 2],
-            )
-            i += 3
-
-    def _emit(
-        mut self,
-        vertices: List[Float32],
-        normals: List[Float32],
-        colors: List[Float32],
-        o1: Int,
-        o2: Int,
-        o3: Int,
-    ):
-        """Add one triangle, three.js's `posnormtriv`."""
-        var corners: List[Int] = [o1, o2, o3]
-        for corner in corners:  # pragma: no branch
-            for k in range(3):  # pragma: no branch
-                self.positions.append(vertices[corner + k])
-        if self.flat_shading:
-            for _ in range(3):  # pragma: no branch
-                for k in range(3):  # pragma: no branch
-                    self.normals.append(
-                        Float32(
-                            (
-                                Float64(normals[o1 + k])
-                                + Float64(normals[o2 + k])
-                                + Float64(normals[o3 + k])
-                            )
-                            / 3
-                        )
-                    )
-        else:
-            for corner in corners:  # pragma: no branch
-                for k in range(3):  # pragma: no branch
-                    self.normals.append(normals[corner + k])
-        if self.enable_uvs:
-            for corner in corners:  # pragma: no branch
-                self.uvs.append(vertices[corner])
-                self.uvs.append(vertices[corner + 2])
-        if self.enable_colors:
-            for corner in corners:  # pragma: no branch
-                for k in range(3):  # pragma: no branch
-                    self.colors.append(colors[corner + k])
-        self.count += 3
+                found = self._cut(
+                    z * zd + at + Int(above) * zd, base + steps * delta, axis
+                )
+                if axis == 2:
+                    layers.up[at] = found
+                elif above:
+                    layers.high[at * 2 + axis] = found
+                else:
+                    layers.low[at * 2 + axis] = found
+            made[edge] = found
+        var i = cube * 16
+        while self._triangles[i] != -1:
+            self.index.append(Int(made[self._triangles[i]]))
+            i += 1
 
     def geometry(self) raises -> BufferGeometry:
         """Return the surface the last `update` made.
 
         Returns:
-            A geometry of `count` vertices, three to a triangle, with no
-            index: `position` and `normal`, and `uv` and `color` when they
-            are enabled. The normals are the field's gradient, not made
-            unit length; the renderer makes them so.
+            An indexed geometry of `count` vertices: `position` and
+            `normal`, and `uv` and `color` when they are enabled. The
+            normals are the field's gradient, of unit length.
 
         Raises:
             Error: If the surface holds no triangle.
@@ -689,6 +671,7 @@ struct MarchingCubes(Movable):
             geometry.set_attribute(
                 String(COLOR), BufferAttribute(self.colors.copy(), 3)
             )
+        geometry.set_index(self.index.copy())
         return geometry^
 
     def replace_geometry(self, mut assets: Assets, id: GeometryId) raises:
@@ -704,6 +687,15 @@ struct MarchingCubes(Movable):
         """
         _ = assets.geometries.get(id)
         assets.geometries.geometries[id.value] = self.geometry()
+
+
+def _unit(x: Float64, y: Float64, z: Float64) -> SIMD[DType.float64, 4]:
+    """Return a direction of unit length, or zeros as they are."""
+    var squared = squared_length3[DType.float64](x, y, z)
+    var unit = SIMD[DType.float64, 4](x, y, z, 0)
+    if squared > 0:
+        unit *= 1.0 / sqrt(squared)
+    return unit
 
 
 def _in_cube(x: Int, y: Int, z: Int, size: Int) -> Bool:
@@ -734,14 +726,14 @@ def _finite_ball(
 
 
 def _cells(center: Float64, radius: Float64, size: Float64) -> Tuple[Int, Int]:
-    """Return the cells a ball reaches along one axis, three.js's `min_z`
-    and `max_z`: from the floor of `center - radius`, at least one, to the
-    floor of `center + radius`, at most `size - 1`, the last one left out.
+    """Return the cells a ball reaches along one axis, three.js's `minZ`
+    and `maxZ`: from the floor of `center - radius`, at least one, to the
+    ceiling of `center + radius`, at most `size - 1`, the last one left out.
     """
     var low = floor(center - radius)
     if low < 1:
         low = 1
-    var high = floor(center + radius)
+    var high = ceil(center + radius)
     if high > size - 1:
         high = size - 1
     # Clamped on the other side too, where the loop is empty either way,
