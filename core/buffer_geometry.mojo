@@ -1903,8 +1903,8 @@ struct BufferGeometry(Movable):
         A triangle whose texture coordinates have no area gives no
         direction, and is skipped. A vertex whose triangles give no
         direction gets one perpendicular to its normal, as in three.js
-        r188. A vertex no triangle uses gets a tangent of four zeros. With groups, only the triangles in them are visited,
-        as in three.js.
+        r188. A vertex no triangle uses gets a tangent of four zeros. With groups,
+        only the triangles in them are visited, as in three.js.
 
         three.js refuses a geometry without an index. This reads one
         without an index three corners at a time, as the renderer does.

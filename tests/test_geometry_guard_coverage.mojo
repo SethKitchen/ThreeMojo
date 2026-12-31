@@ -108,7 +108,10 @@ def test_tangents_recover_a_zero_or_conditioned_projected_direction() raises:
         assert_equal(
             tangent.component(0, 1), Float32(0) if y == 0 else Float32(-1)
         )
-        assert_equal(tangent.component(0, 2), Float32(0))
+        # With no direction left, r188 crosses the normal with +y.
+        assert_equal(
+            tangent.component(0, 2), Float32(1) if y == 0 else Float32(0)
+        )
     var geometry = triangle()
     geometry.set_attribute(
         UV, BufferAttribute([0, 0, 1, 1, 1, 1 + ldexp(Float32(1), -20)], 2)
@@ -140,7 +143,8 @@ def test_wide_tangents_validate_runs_and_empty_or_nonfinite_uvs() raises:
     var skipped = _wide_tangents(bad_uv)
     for vertex in range(3):
         assert_equal(skipped[vertex * 4], Float32(0))
-        assert_equal(skipped[vertex * 4 + 1], Float32(0))
+        # r188 crosses the normal with +x here, and gives +y.
+        assert_equal(skipped[vertex * 4 + 1], Float32(1))
         assert_equal(skipped[vertex * 4 + 2], Float32(0))
 
 
