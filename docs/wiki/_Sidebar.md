@@ -16,6 +16,7 @@
 - [Write documentation](How-to-write-documentation)
 
 **Reference**
+- [Three.js parity](Three.js-parity)
 - [Scene graph](Scene-graph)
 - [Rotations](Rotations)
 - [Cameras](Cameras)

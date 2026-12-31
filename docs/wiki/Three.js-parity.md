@@ -1,0 +1,43 @@
+# Three.js parity
+
+ThreeMojo follows three.js r188. A feature that three.js r187 or r188 added or corrected is here, unless this page names it.
+
+The port covers the parts of three.js that do not need a browser. The [README](https://github.com/SethKitchen/ThreeMojo#out-of-scope) lists what is out of scope.
+
+## What changed for r188
+
+| Area | Changes | Page |
+|---|---|---|
+| Materials | EON diffuse roughness, multiple scattering, multi-bounce occlusion, PMREM | [Materials](Materials) |
+| Renderer | Background blur, dithering | [Renderer](Renderer) |
+| Volumes | Emission, anisotropy, adaptive steps | [Node materials](Node-materials#volume-rendering) |
+| Sky and water | Clouds, planet presets, sun size, water shading | [Scene objects](Scene-objects#sky) |
+| Light probes | Overlapping grids, voxel baker | [Lighting addons](Lighting-addons#light-probe-grid) |
+| Light maps | Light mapper, radiosity, seams, gutters | [Light mapper](Light-mapper) |
+| Post-processing | GTAO, SSR, SVGF denoiser, TRAA, TAAU | [Post-processing](Post-processing) |
+| Splats | Mip-splatting | [Gaussian splats](Gaussian-splats) |
+| Objects | Pivot, LOD crossfade, impostors | [Meshes and assets](Meshes-and-assets) |
+| Files | Corrections to most loaders and exporters, more MaterialX nodes | [Model files](Model-files) |
+
+A picture can differ from one that an older version of this port drew. r188 changed how materials reflect their environment, how occlusion darkens them, and how the Sky and small splats look.
+
+## What is not here yet
+
+These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
+
+- `SkyNode`, the sky sampled by direction in the node graph. Draw the `Sky` into a cube texture instead.
+- `storageStruct`. A storage buffer holds one type.
+- Uniform arrays that hold nodes. A uniform array holds numbers.
+- The builtin contexts for indirect light in the node graph.
+- `MaterialXLoader.setNodeResolver`. A MaterialX node that the port cannot read is refused with a message.
+
+## What three.js removed and this port keeps
+
+three.js r188 removed these addons. They stay here, because they work and other code can use them.
+
+- `SSRPass`, `GTAOPass`, `SAOPass`, `SSAOPass`, `TAARenderPass` and `SavePass`
+- `Refractor`, `Water2` and `ReflectorForSSRPass`
+- `ProgressiveLightMap`
+- The shaders that only those passes used
+
+New code can use the node passes. They get the corrections of later releases.

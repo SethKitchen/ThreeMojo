@@ -29,6 +29,7 @@ Get a task done.
 
 Look something up.
 
+- [Three.js parity](Three.js-parity)
 - [Scene graph](Scene-graph)
 - [Rotations](Rotations)
 - [Cameras](Cameras)
