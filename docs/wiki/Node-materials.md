@@ -303,6 +303,7 @@ A `float` next to a vector is repeated into every component, as in GLSL. A condi
 | `uniform_uint(name, value)` | unsigned scalar or vector | `uniform()` | Exact unsigned values. Update with `set_uniform_uint`; read with `read_unsigned`. |
 | `color(Color)` | `vec3` | `color()` | A constant color, decoded from sRGB to linear. |
 | `uniform(name, value)` | as the value | `uniform()` | A named value the caller can change between frames. The value is a `Float32`, a `Vector2`, a `Vector3`, a `Vector4`, a `Color`, a `Matrix3` or a `Matrix4`. |
+| `uniform_array(graph, name, values)` | array | `uniformArray(values)` | A list of uniforms. See [Uniform arrays](#uniform-arrays). |
 | `texture_uniform(name, map)` | `texture` | `texture(map)` | A named texture the caller can change with `set_texture`. |
 | `uv()` | `vec2` | `uv()` | The coordinate the material's `map` is read at, through its transform. |
 | `position_world()` | `vec3` | `positionWorld` | The fragment's position in world space, in meters. |
@@ -335,6 +336,27 @@ A `float` next to a vector is repeated into every component, as in GLSL. A condi
 | `texture_load(map, at, level)` | `vec4` | `textureLoad(map, at, level)` | The texel of a texture uniform at a column and a row, counted as `uv` counts. A coordinate outside the image wraps, and a level outside the chain is held inside it. |
 | `texture_size(map, level)` | `vec2` | `textureSize(map, level)` | A texture uniform's width and height at a level, held inside the chain. |
 | `lit()` | `vec3` | `output` | The color that the material's own shading made. An output node only. |
+
+### Uniform arrays
+
+`uniform_array` in `materials/uniform_array.mojo` adds one uniform for each value. The values are numbers, vectors, colors or nodes.
+
+```mojo
+var tints = uniform_array(
+    graph, "tints", [graph.color(red), graph.uniform("accent", blue)]
+)
+var tint = tints.element(graph, index)
+...
+program.set_uniform("tints[1]", Vector3(1, 1, 0))
+```
+
+- Element `i` is the uniform `name[i]`, as in a GLSL uniform array.
+- A node gives the array the value that it holds now. The array does not follow a uniform that changes later.
+- Give a constant or a uniform. A node that works its value out is refused. three.js takes the last constant in such a node.
+- `element(index)` with an `Int` returns one uniform. `element(graph, index)` with a node selects one where the program runs. A `float` index is truncated. An index that is not in the array reads the first element.
+- `uniform_array(graph, name, type, count)` makes an array of zeros.
+
+An element that a node selects costs two instructions for each element of the array.
 
 ### Math
 

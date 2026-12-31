@@ -27,7 +27,6 @@ These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/Th
 
 - `SkyNode`, the sky sampled by direction in the node graph. Draw the `Sky` into a cube texture instead.
 - `storageStruct`. A storage buffer holds one type.
-- Uniform arrays that hold nodes. A uniform array holds numbers.
 - The builtin contexts for indirect light in the node graph.
 - `MaterialXLoader.setNodeResolver`. A MaterialX node that the port cannot read is refused with a message.
 
