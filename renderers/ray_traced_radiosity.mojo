@@ -270,7 +270,7 @@ struct RayTracedRadiosity(IrradianceSource, Movable):
     # The bounced light, or a blank texture.
     var _cache: Texture
     # The scene's background.
-    var _sky: _Sky
+    var _sky: SkyLight
     # The number of the first ray of the next sample, and of this one.
     var _next_ray: Int
     var _first_ray: Int
@@ -311,7 +311,7 @@ struct RayTracedRadiosity(IrradianceSource, Movable):
         self._emitters = List[_Emitter]()
         self._lamps = List[_Lamp]()
         self._cache = Texture()
-        self._sky = _Sky()
+        self._sky = SkyLight()
         self._next_ray = rays
         self._first_ray = 0
 
@@ -331,7 +331,7 @@ struct RayTracedRadiosity(IrradianceSource, Movable):
         self._cache = Texture()
         var mapped = self._collect(scene, assets)
         self._lamps = _collect_lamps(scene)
-        self._sky = _Sky(scene, assets)
+        self._sky = SkyLight(scene, assets)
         if self.bounces == 0:
             return
         # The bounces hold the direct light of the lights, so that it is
@@ -695,7 +695,7 @@ def _collect_lamps(scene: Scene) raises -> List[_Lamp]:
 
 
 @fieldwise_init
-struct _SkyPick(ImplicitlyCopyable):
+struct SkyPick(ImplicitlyCopyable):
     """A direction of the sky, and how often it is picked over the sphere."""
 
     var direction: Vector3
@@ -714,7 +714,7 @@ def _sky_direction(column: Float32, height: Float32) -> Vector3:
     return Vector3(radius * cos(phi), height, radius * sin(phi))
 
 
-struct _Sky(Movable):
+struct SkyLight(Movable):
     """The scene's background as light: three.js's `_createSky`. Its table
     is dark, with a `total` of zero, for a scene with no sky."""
 
@@ -744,7 +744,16 @@ struct _Sky(Movable):
         self.total = 0
 
     def __init__(out self, scene: Scene, assets: Assets) raises:
-        """Measure the power of a scene's background."""
+        """Measure the power of a scene's background.
+
+        Args:
+            scene: The scene.
+            assets: Where its background is.
+
+        Raises:
+            Error: If the background is not in the assets, or its rotation
+                is not finite.
+        """
         self = Self()
         ref background = scene.background
         if background.kind == CUBE_BACKGROUND:
@@ -808,11 +817,25 @@ struct _Sky(Movable):
         return Vector3(seen.r, seen.g, seen.b)
 
     def light(self, direction: Vector3) -> Vector3:
-        """Return the sky's light in a direction of the world."""
+        """Return the sky's light in a direction of the world.
+
+        Args:
+            direction: The unit direction.
+
+        Returns:
+            Its linear light. Ask only when `total` is above zero.
+        """
         return self._texel(self.rotation.turn(direction)) * self.intensity
 
     def density(self, direction: Vector3) -> Float32:
-        """Return how often `pick` gives a direction of the world."""
+        """Return how often `pick` gives a direction of the world.
+
+        Args:
+            direction: The unit direction.
+
+        Returns:
+            The density over the solid angle.
+        """
         var at = equirect_uv(self.rotation.turn(direction))
         var column = min(Int(at.x * SKY_COLUMNS), SKY_COLUMNS - 1)
         var row = min(Int(at.y * SKY_ROWS), SKY_ROWS - 1)
@@ -825,9 +848,15 @@ struct _Sky(Movable):
         ) * (2 * PI / SKY_COLUMNS)
         return self.powers[row * SKY_COLUMNS + column] / (self.total * solid)
 
-    def pick(self, v: Vector3) -> _SkyPick:
+    def pick(self, v: Vector3) -> SkyPick:
         """Return a direction of the world, its cell picked by its power
         with the first number, and its place in the cell with the others.
+
+        Args:
+            v: Three numbers from zero up to one.
+
+        Returns:
+            The direction and its density.
         """
         var goal = v.x * self.total
         var row = _search(self.row_sums, 0, SKY_ROWS, goal)
@@ -840,7 +869,7 @@ struct _Sky(Movable):
         )
         # The turn is a rotation, so its transpose turns back.
         ref r = self.rotation
-        return _SkyPick(
+        return SkyPick(
             Vector3(
                 r.e0 * own.x + r.e1 * own.y + r.e2 * own.z,
                 r.e3 * own.x + r.e4 * own.y + r.e5 * own.z,

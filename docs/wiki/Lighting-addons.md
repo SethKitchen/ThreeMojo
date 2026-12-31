@@ -154,6 +154,28 @@ A sun's shadow is fit to one view camera, and a cube has six. So `replace_sun_li
 
 Replacement reads all suns before it changes the scene. A failed replacement leaves all suns unchanged.
 
+### The bake from voxels
+
+`renderers/light_probe_voxel_baker.mojo` is three.js r188's `LightProbeGridVoxelBaker`. It fills a box of voxels with the colors of the scene, and walks rays from each probe through them. It draws nothing, so its cost does not grow with the triangles. Use it for a city or a hall.
+
+```mojo
+var baker = LightProbeGridVoxelBaker(grid)
+baker.voxelize_scene(grid, scene, assets)
+baker.start_bake(scene, assets)
+while baker.baking:
+    baker.step(grid)
+renderer.set_light_probe_grid(grid)
+```
+
+- It reads the first directional light or sun, the background, the surfaces that give light, and the diffuse bounces. It does not read the other lights. Use `bake_light_probe_grid` for them.
+- `voxelize_boxes(grid, boxes)` takes a list of `VoxelBox` in place of a scene. Each tower of a [city](Procedural-generators) has such a box: `box_center`, `box_size` and `color`.
+- `voxel_size` is the grid's longest side over 128 by default. `rays` is 128 and `bounces` is 2.
+- A voxel is solid when a triangle goes through it. A thin railing blocks light as a wall does. Put it on another layer, and give `layers` to `voxelize_scene`.
+- A probe in a solid voxel traces no ray. It takes the light of the probes around it.
+- `seeds` are points in open air. With seeds, a probe that their air does not reach is filled in the same way.
+- `step` traces `layers_per_step` level layers. Call it once a frame to spread the bake. `progress` returns how much is done.
+- To light the probes with a `Sky`, draw it with `scene_cube` and give the cube to `start_bake`. Hide the sun's disc first, because the sun is a light of its own.
+
 ### The lookup
 
 The lookup is three.js's `LightProbeGridNode`:
