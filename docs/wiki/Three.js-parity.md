@@ -22,6 +22,8 @@ The port covers the parts of three.js that do not need a browser. The [README](h
 
 A picture can differ from one that an older version of this port drew. r188 changed how materials reflect their environment, how occlusion darkens them, and how the Sky and small splats look.
 
+The pictures in this wiki are from before r188, except the picture of the Sky. Run an example to see what it draws now.
+
 ## What is not here yet
 
 These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
