@@ -314,6 +314,24 @@
       }
     },
     {
+      "family": "impostor",
+      "generator": "assets/impostor/three_impostor.mjs",
+      "generator_sha256": "8b652328e1f83426ea4de637405494d0278ef9f5a96008bafad69a8160e8147e",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/impostor",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_impostor.mjs > three.json"
+      ],
+      "notes": [
+        "The layout and the cameras come from three.js's own bake. The card and the blends are its node functions in plain JavaScript, because only a GPU runs them."
+      ],
+      "artifacts": {
+        "assets/impostor/three.json": "4c6e9e2c3c1d8471136201ced9e9574394c26f530073c3284fe65d4c09bf3c3e"
+      }
+    },
+    {
       "family": "js_number",
       "generator": "assets/js_number/srgb.mjs",
       "generator_sha256": "43ff409c9e16aff3139ffa244444994ae31642a61be5aac47f8154c01a8eff41",

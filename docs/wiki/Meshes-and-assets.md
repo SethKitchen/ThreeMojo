@@ -251,6 +251,52 @@ A distance is a `Length`. A bare number does not compile. A negative distance ra
 
 `raycaster.intersect_lod(scene, assets, index)` is three.js's `LOD.raycast`. It tests the meshes on the node of the level that the ray's origin picks. `intersect_scene` finds the level meshes as meshes, once.
 
+## Impostors
+
+An impostor is a card of two triangles that shows baked views of an object. Use it as the last level of an LOD, or for each tree of a far forest. `objects/impostor_atlas.mojo` bakes the views, and `objects/impostor.mojo` draws the card. three.js: `ImpostorAtlas`, `Impostor` and `ImpostorUtils`.
+
+```mojo
+scene.update()
+var atlas = ImpostorAtlas(scene, assets, tree)      # bake the node and all under it
+var far = scene.add(Object3D())
+var impostor = Impostor(scene, assets, atlas, far)  # hang a card on a node
+scene.add_lod_level(lod, far, Length(80.0, METER), 0)
+
+scene.update()                                      # before each frame
+impostor.face(scene, assets, atlas, view_of(camera, scene))
+```
+
+The atlas has one column of views for each azimuth around the y axis of the object, and one row for each elevation. The bake writes two textures: the unlit color with the coverage in its alpha, and the normal in the space of the object. So the scene's lights light the card.
+
+| `ImpostorOptions` field | Meaning | Default |
+|---|---|---|
+| `azimuths` | The views around the y axis. | 8 |
+| `elevations` | The rows, from the horizon up. | 3 |
+| `max_elevation` | The elevation of the highest row, an `Angle`. | 0.8 radians |
+| `tile_width` | The width of a view in texels. The height follows the shape of the object. | 128 |
+| `samples` | The samples of each texel: 0, 1, 4 or 16. | 4 |
+| `alpha_test` | The alpha test of the material. | 0.5 |
+| `blend` | `IMPOSTOR_LINEAR` blends the four nearest views. `IMPOSTOR_DITHER` picks one of the two rows for each pixel, and reads half the views. | `IMPOSTOR_LINEAR` |
+
+| Function | Meaning |
+|---|---|
+| `ImpostorAtlas(scene, assets, node, options)` | Bake a node. A mesh on a node that is not visible is left out. A skinned mesh is baked at rest, and an instanced mesh as one instance. |
+| `atlas.bake(scene, assets)` | Bake again, after a change of the object or of `atlas.options`. The ids stay the same. |
+| `atlas.material`, `atlas.albedo`, `atlas.normal` | The material of the cards and the two textures. |
+| `atlas.layout` | The size and the place of each view, an `ImpostorLayout`. |
+| `impostor.face(scene, assets, atlas, view)` | Turn the card toward a camera. |
+| `impostor.cast(scene, assets, atlas, view)` | Turn a second card toward a light. It casts the shadow, and draws nothing. |
+| `view_of(camera, scene)` | Where a camera sees impostors from. For a directional light, use `ImpostorView(toward_the_light, False)`. |
+
+Make a material of your own with `impostor_sample(graph, layout, albedo, map, blend)` from `materials/impostor_nodes.mojo`. It is three.js's `ImpostorAtlas.sample`. Set `atlas.material` before you make the impostors.
+
+### Differences from three.js
+
+- three.js bakes an atlas and turns its cards while it draws. This renderer does not change the scene or the assets it draws. Bake before a frame, and call `face` for each camera.
+- One card casts a shadow for one light.
+- The bake has no other outputs. three.js's `outputs` adds atlases of nodes.
+- `screenRadius` and `shadowScreenRadius` are not here. Only the WebGPU meshlet pipeline of three.js reads them.
+
 ## Rules
 
 - The node must exist in the scene when `add_mesh` is called.

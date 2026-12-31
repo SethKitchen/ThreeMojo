@@ -468,6 +468,19 @@ struct NodeProgram(Copyable, Movable):
         require_node_output(output)
         return self.code[output.value * 2 + 1] > 0
 
+    def clear_output(mut self, output: NodeOutput) raises:
+        """Take an output away, as a graph that never set it.
+
+        Args:
+            output: One of the twenty-five outputs.
+
+        Raises:
+            Error: If the output is none of the twenty-five.
+        """
+        require_node_output(output)
+        self.code[output.value * 2] = 0
+        self.code[output.value * 2 + 1] = 0
+
     def _find(self, name: String, type: ValueType) raises -> Int:
         """Return where a uniform's floats are.
 
