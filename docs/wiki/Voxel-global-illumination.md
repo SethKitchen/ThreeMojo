@@ -56,7 +56,9 @@ A triangle is cut to the bounds before it is split, so an edge past the volume d
 
 ## Voxelization
 
-Each voxel has two by two by two sub-voxels. A triangle is projected along its dominant axis and rasterized conservatively. A sub-voxel column is covered when its center is within half a sub-voxel of each edge. The triangle's plane then fills the column's depth range. A voxel keeps a bit for each covered sub-voxel. It also keeps the triangle whose plane is nearest to its center. A coordinate that does not fit in an integer lies past the grid.
+Each voxel has two by two by two sub-voxels. A triangle is projected along its dominant axis and rasterized conservatively. A sub-voxel column is covered when its center is within half a sub-voxel of each edge. The triangle's plane then fills the column's depth range.
+
+A voxel keeps a bit for each covered sub-voxel. It also keeps the triangle whose plane is nearest to its center. A coordinate that does not fit in an integer lies past the grid.
 
 The inside of a closed mesh is opaque too. Thus a cone that starts inside an object, near a place where two objects touch, is blocked. `compute_solid_voxels` in `lights/vxgi_solid_voxels.mojo` marks the sub-voxels inside, as three.js r188 does. These conditions make a mesh solid:
 

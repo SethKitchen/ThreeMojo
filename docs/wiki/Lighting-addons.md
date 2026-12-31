@@ -115,7 +115,9 @@ bake_light_probe_grid(grid, renderer, scene, assets)
 renderer.set_light_probe_grid(grid^)
 ```
 
-three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, depthProbes )`. A count left at `AUTO_PROBES` is `max( 1, round( size ) )`, as in three.js. The box is split into one cell for each probe. `get_probe_position(x, y, z)` gives where a probe stands: in the middle of its cell. So the outermost probes are half a cell inside the box, and not in the walls that the box follows. This changed in r187. `index(x, y, z)` gives the place of a probe in `probes`, with x fastest.
+three.js: `new LightProbeGrid( width, height, depth, widthProbes, heightProbes, depthProbes )`. A count left at `AUTO_PROBES` is `max( 1, round( size ) )`, as in three.js. The box is split into one cell for each probe.
+
+`get_probe_position(x, y, z)` gives where a probe stands: in the middle of its cell. So the outermost probes are half a cell inside the box, and not in the walls that the box follows. This changed in r187. `index(x, y, z)` gives the place of a probe in `probes`, with x fastest.
 
 | Member | three.js | Meaning |
 |---|---|---|

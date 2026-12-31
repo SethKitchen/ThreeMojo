@@ -130,7 +130,7 @@ graph.set_output(
 renderer.shadow_map_transmitted = True
 ```
 
-The alpha map's green multiplies the alpha. The map's alpha multiplies it only for a material that uses its alpha: one that is transparent, or that has an alpha test or alpha hash. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
+The alpha map's green multiplies the alpha. The map's alpha multiplies it only for a material that uses its alpha. Such a material is transparent, or has an alpha test or alpha hash. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
 
 A surface in the shadow then gets `mix( 1, mix( color, 1, shadow ), intensity * alpha )` of the light, per channel. The color is the texel's, read with a linear filter. So an opaque red caster lets red through, and a caster with no alpha casts no shadow. An opaque black caster casts the shadow that the depths alone cast. See `lights.shadow.transmitted_shadow`.
 
@@ -192,7 +192,9 @@ The material is drawn from its back faces, blended, with no depth test and no de
 6. The step gathers its light times its density. `SCATTERING_EMISSIVE_NODE` adds the light that the volume gives off, times 0.01 per meter. It reads the position of the step too.
 7. What the ray lets through is multiplied by `exp(-density * step)` at each step, which is Beer's law. The density absorbs, with light or with no light. The ray stops when less than 0.0001 gets through.
 
-The color is the light that the ray gathers, plus `EMISSIVE_NODE`. The alpha is one minus what the ray lets through, times the material's alpha. So a dense volume hides what is behind it. The light has the alpha in it already, and `premultiplied_alpha` is on. A volume with no density can thus give off light and hide nothing. A volume refuses an emissive color and an emissive map, because three.js's material has neither. The functions are in `materials.volume_node_material`.
+The color is the light that the ray gathers, plus `EMISSIVE_NODE`. The alpha is one minus what the ray lets through, times the material's alpha. So a dense volume hides what is behind it.
+
+The light has the alpha in it already, and `premultiplied_alpha` is on. A volume with no density can thus give off light and hide nothing. A volume refuses an emissive color and an emissive map, because three.js's material has neither. The functions are in `materials.volume_node_material`.
 
 An exactly zero-width or zero-height rectangle contributes no volume light.
 Its area is zero. The shared CPU and GPU helper returns zero before evaluating
@@ -232,7 +234,7 @@ The length of a step stays the same. When the captured distance is before the
 box around the geometry, the volume does not draw the fragment.
 
 The port compares distances along the camera's axis for each camera and each
-depth mode. three.js reads its scene depth as a perspective depth, so an
+depth mode. three.js reads its scene depth as a perspective depth. So an
 orthographic camera or a reversed depth can end a ray at a wrong distance
 there. The independent projection tests hold this correction.
 
@@ -606,7 +608,7 @@ The reference is three.js r180, which passes shader source to WebGL, and the [GL
 
 A custom attribute is a geometry attribute that a program reads by its name. A graph declares one with `attribute(name, type)`, and a vertex shader with `attribute` or `in`. Each corner carries 8 floats for the custom attributes, so all of them together can hold at most 8 floats.
 
-The renderer reads each attribute from the geometry for each vertex. A missing component is zero, and a missing fourth component is one. A geometry without the attribute gives zeros and one. WebGL fills a missing attribute in the same way.
+The renderer reads each attribute from the geometry for each vertex. A missing component is zero, and a missing fourth component is one. A geometry without the attribute gives zeros and one. WebGL fills a missing attribute in the same way. `attribute(name, type, default)` gives `default` for such a geometry instead.
 
 A custom attribute is carried through a cut at the near plane, as the other attributes are. A position node cannot read one: the host moves each vertex before the corners are made.
 
@@ -722,14 +724,22 @@ The library is three.js's:
 - `place2d`, `rotate2d`, `rotate3d`, `checkerboard`, `circle`, `blackbody` and `artistic_ior`
 - the geometry nodes, `facingratio`, `viewdirection` and `geompropvalue`
 - `image`, `tiledimage` and `triplanarprojection`
+- `normalmap`, `bump`, `heighttonormal`, `tangent` and `bitangent`
+- `ramp` and `ramp_gradient`
+- `transformmatrix`, `creatematrix`, `transpose`, `determinant` and `invertmatrix`
+- `transformnormal`, `transformpoint` and `transformvector` inside one space
+
+A `geompropvalue` that names an attribute gives the node's `default` for a geometry without that attribute.
 
 The loader differs from three.js here:
 
 - `position` and `normal` in object space read the world ones in a surface. A fragment here has no object space, and for a mesh at the origin the two are the same. In a displacement they read the object ones.
 - A displacement that is a vector moves along the normal only.
-- A `geompropvalue` of an attribute that the geometry does not have is zero. three.js gives the node's `default`.
-- `normalmap`, `bump`, `heighttonormal`, `tangent`, `bitangent`, `frame`, `ramp` and `ramp_gradient` are refused.
-- The unified noises, the hexagon tiles, the `gltf_` images, the transforms and the matrix nodes are refused. A Worley noise whose `style` is not zero is refused.
+- The `default` of a `geompropvalue` that names an attribute must be a value. The loader refuses a graph that drives it. It also refuses two different defaults for one attribute.
+- The tangent and the bitangent come from the texture coordinates, as in three.js for a geometry with no tangents. The loader does not read a geometry's own tangents. It refuses both in object space.
+- A transform from one space to another is refused, because a graph has no model matrix.
+- The `type`, the `interpolation` and the interval counts of a ramp must be values.
+- `frame`, the unified noises, the hexagon tiles and the `gltf_` images are refused. A Worley noise whose `style` is not zero is refused.
 - The normal of a coat is refused.
 - three.js warns about a node that it does not know, and reads it as zero. This port refuses it.
 - An extract index that is not a whole number from zero to three is refused.
@@ -740,7 +750,7 @@ The loader differs from three.js here:
 
 `object_to_json` writes a node material's program in the material's `nodes` field, and `read_object_json` reads it back into `assets.programs`. three.js's loaders read the other fields of the material and ignore this one.
 
-three.js writes each node of the graph with its type and its inputs. This port writes the compiled program instead: its words, its uniforms and its custom attributes. It also writes where the program keeps the id of each texture and cube that it reads. Each texture and cube goes to the file's `textures` or `images` list, and the program names it by its uuid. So the loader gives the program the ids that the textures get in its own store. A texture uniform that names no texture is written as `null`.
+three.js writes each node of the graph with its type and its inputs. This port writes the compiled program instead: its words, its uniforms and its custom attributes with their defaults. It also writes where the program keeps the id of each texture and cube that it reads. Each texture and cube goes to the file's `textures` or `images` list, and the program names it by its uuid. So the loader gives the program the ids that the textures get in its own store. A texture uniform that names no texture is written as `null`.
 
 Programs with exact integer data use `codeBits`, an array of unsigned 32-bit JSON integers. This preserves subnormal, infinity-shaped and NaN-shaped integer payloads. Float-only programs retain the `code` array. The reader accepts either form and rejects a file that supplies both. Integer constant instructions carry a checked type tag in their unused B word. This tag is separate from operand registers.
 
