@@ -43,8 +43,10 @@ gamut output had the wrong colors. `output_encoding` follows r187.
 from core.ordinal import ordinal_valid
 
 from std.benchmark import black_box
+from math.sine import fraction
 from math.vector3 import vector3_from_float64
 from render.framebuffer import Color, FloatColor, SrgbBytes
+from render.srgb import linear_to_srgb
 from std.math import pow
 
 
@@ -563,8 +565,8 @@ def convert(
 
 # How many floats an `OutputEncoding` crosses to the device as: the nine
 # numbers of its matrix, whether it encodes sRGB, whether the matrix is
-# the identity.
-comptime OUTPUT_FLOATS = 11
+# the identity, and whether it dithers.
+comptime OUTPUT_FLOATS = 12
 
 
 @fieldwise_init
@@ -587,6 +589,9 @@ struct OutputEncoding(ImplicitlyCopyable):
     var srgb: Bool
     # True when the matrix is the identity, and is skipped.
     var identity: Bool
+    # True to add noise of half a byte before the bytes are rounded, three.js
+    # r188's `WebGPURenderer.dithering`; see `output_noise`.
+    var dithers: Bool
 
     def __init__(out self):
         """Return three.js's default output: sRGB."""
@@ -596,6 +601,7 @@ struct OutputEncoding(ImplicitlyCopyable):
         self.elements[8] = 1
         self.srgb = True
         self.identity = True
+        self.dithers = False
 
     def light(self, color: FloatColor) -> FloatColor:
         """Return light carried into the output space's primaries, before
@@ -633,6 +639,36 @@ struct OutputEncoding(ImplicitlyCopyable):
             return out.encode()
         return out.quantize()
 
+    def encode_at(
+        self, color: FloatColor, x: Int, y: Int, height: Int
+    ) -> Color:
+        """Return what `encode` returns, with `output_noise` added before
+        the bytes are rounded where the output dithers.
+
+        Args:
+            color: Straight linear light in the working space.
+            x: The pixel's column.
+            y: The pixel's row, counted from the top.
+            height: The image's height in pixels.
+
+        Returns:
+            The bytes. Alpha has no noise.
+        """
+        if not self.dithers:
+            return self.encode(color)
+        var out = self.light(color)
+        if self.srgb:
+            out = FloatColor(
+                linear_to_srgb(out.r),
+                linear_to_srgb(out.g),
+                linear_to_srgb(out.b),
+                out.a,
+            )
+        var noise = output_noise(x, y, height)
+        return FloatColor(
+            out.r + noise.r, out.g + noise.g, out.b + noise.b, out.a
+        ).quantize()
+
     def encode_with(self, color: FloatColor, bytes: SrgbBytes) -> Color:
         """Return what `encode` returns, with an sRGB output's bytes read
         from a table rather than worked out with a power.
@@ -657,7 +693,34 @@ struct OutputEncoding(ImplicitlyCopyable):
             flat.append(self.elements[at])
         flat.append(Float32(1) if self.srgb else Float32(0))
         flat.append(Float32(1) if self.identity else Float32(0))
+        flat.append(Float32(1) if self.dithers else Float32(0))
         return flat^
+
+
+@always_inline
+def output_noise(x: Int, y: Int, height: Int) -> FloatColor:
+    """Return what the output's dither adds to a pixel's encoded color:
+    three.js r188's `dither`, up to half a byte either way.
+
+    three.js counts the rows as its backend does, from the top under WebGPU
+    and from the bottom under WebGL. This port counts them from the bottom,
+    as `NodeGraph.frag_coord` does.
+
+    Args:
+        x: The pixel's column.
+        y: The pixel's row, counted from the top.
+        height: The image's height in pixels.
+
+    Returns:
+        The red, green and blue to add, with an alpha of zero.
+    """
+    var wave = (Float32(x) + 0.5) * 171 + (Float32(height - y) - 0.5) * 231
+    return FloatColor(
+        (fraction(wave / 103) - 0.5) / 255,
+        (fraction(wave / 71) - 0.5) / 255,
+        (fraction(wave / 97) - 0.5) / 255,
+        0,
+    )
 
 
 # Fold device address-space casts into these loads before a call boundary.
@@ -682,6 +745,7 @@ def output_from(
         elements,
         floats[unsafe_offset=start + 9] != 0,
         floats[unsafe_offset=start + 10] != 0,
+        floats[unsafe_offset=start + 11] != 0,
     )
 
 
@@ -727,5 +791,5 @@ def output_encoding(space: ColorSpaceId) raises -> OutputEncoding:
             if value != (Float32(1) if row == column else Float32(0)):
                 identity = False
     return OutputEncoding(
-        elements, transfer_of(space) == SRGB_TRANSFER, identity
+        elements, transfer_of(space) == SRGB_TRANSFER, identity, False
     )

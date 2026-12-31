@@ -186,7 +186,7 @@ from materials.mesh_sss_node_material import (
     subsurface_diffuse,
     thickness_of,
 )
-from materials.volume_node_material import LitRay, volumetric_light
+from materials.volume_node_material import VolumeBounds
 from lights.physical_layers import (
     NO_ANISOTROPY_TEXEL,
     clearcoat_of,
@@ -1227,12 +1227,11 @@ struct RasterVertex(ImplicitlyCopyable):
     # `Renderer.light_masks` order. See `rasterize_frame`'s `lightings`.
     var lights: Int
     # A `VOLUME` triangle's ray: how many steps it takes, three.js's
-    # `steps`, and the mesh's bounding radius in world space, three.js's
-    # `modelRadius`. Per-triangle, read from the first corner. Set after
+    # `steps`, and the box around the mesh's geometry. Per-triangle, read from the first corner. Set after
     # construction, by `Renderer.prepare`; see
     # `materials.volume_node_material`.
     var steps: Int
-    var model_radius: Float32
+    var volume_bounds: VolumeBounds
     var volume_scene_depth: Bool
 
     def __init__(
@@ -1415,7 +1414,7 @@ struct RasterVertex(ImplicitlyCopyable):
         self.lights = 0
         self.steps = DEFAULT_STEPS
         self.volume_scene_depth = False
-        self.model_radius = 0
+        self.volume_bounds = VolumeBounds.nowhere()
 
 
 @fieldwise_init
@@ -1700,12 +1699,11 @@ struct Surface(ImplicitlyCopyable):
     # `Renderer.light_masks` order. See `rasterize_frame`'s `lightings`.
     var lights: Int
     # A `VOLUME` triangle's ray: how many steps it takes, three.js's
-    # `steps`, and the mesh's bounding radius in world space, three.js's
-    # `modelRadius`. Per-triangle, read from the first corner. Set after
+    # `steps`, and the box around the mesh's geometry. Per-triangle, read from the first corner. Set after
     # construction, by `Renderer.prepare`; see
     # `materials.volume_node_material`.
     var steps: Int
-    var model_radius: Float32
+    var volume_bounds: VolumeBounds
     var volume_scene_depth: Bool
 
 
@@ -1801,7 +1799,7 @@ def joined(corner: Corner, surface: Surface) -> RasterVertex:
     vertex.lights = surface.lights
     vertex.steps = surface.steps
     vertex.volume_scene_depth = surface.volume_scene_depth
-    vertex.model_radius = surface.model_radius
+    vertex.volume_bounds = surface.volume_bounds
     return vertex^
 
 
@@ -1913,7 +1911,7 @@ def surface_of(vertex: RasterVertex) -> Surface:
         vertex.scatter_scale,
         vertex.lights,
         vertex.steps,
-        vertex.model_radius,
+        vertex.volume_bounds,
         vertex.volume_scene_depth,
     )
 

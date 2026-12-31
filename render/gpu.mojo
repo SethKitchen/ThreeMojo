@@ -74,6 +74,7 @@ from lights.lighting import (
     physical_light,
     scattering_through,
     rect_volume_light,
+    phase_toward,
     shadowed_twice,
     physical_outgoing,
     physical_surface,
@@ -307,7 +308,12 @@ from materials.mesh_sss_node_material import (
     thickness_from,
     thickness_output,
 )
-from materials.volume_node_material import RayLights, volumetric_light
+from materials.volume_node_material import (
+    RayLights,
+    VolumeBounds,
+    anisotropy_of,
+    volumetric_light,
+)
 from render.cube_texture import (
     FACE_COUNT,
     Basis3,
@@ -359,7 +365,7 @@ from materials.nodes import (
     OUTPUT_NODE,
     RECEIVED_SHADOW_NODE,
     OFFSET_NODE,
-    SCATTERING_NODE,
+    SCATTERING_ANISOTROPY_NODE,
     ProgramShape,
     NodeContext,
     NodeInputs,
@@ -901,13 +907,16 @@ def _shadow_at(
     )
 
 
-def _unweakened_shadow_at(
+def _unweakened_shadow_at[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
     normal: Vector3,
 ) -> Float32:
-    """Return what one light's shadow map lets through at full intensity."""
+    """Return what one light's shadow map lets through at full intensity.
+    `single` reads one sample; see `ShadowMap.through`."""
     var size = Int(lights[unsafe_offset=block])
     var bias = lights[unsafe_offset=block + 1]
     var normal_bias = lights[unsafe_offset=block + 2]
@@ -922,7 +931,9 @@ def _unweakened_shadow_at(
         return 1
     var depths = block + SHADOW_HEADER
     var kind = Int(lights[unsafe_offset=block + SHADOW_TYPE_AT])
-    if kind == BASIC_SHADOW_MAP.value:
+    if kind == BASIC_SHADOW_MAP.value or (
+        single and kind != VSM_SHADOW_MAP.value
+    ):
         return shadow_tap(
             lights[
                 unsafe_offset=depths + shadow_texel(place, CENTER_TAP, 0, size)
@@ -984,7 +995,9 @@ def _cube_shadow_at(
     )
 
 
-def _unweakened_cube_at(
+def _unweakened_cube_at[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
@@ -1010,7 +1023,7 @@ def _unweakened_cube_at(
     var way = Vector3(
         toward.x / distance, toward.y / distance, toward.z / distance
     )
-    if Int(lights[unsafe_offset=block + SHADOW_TYPE_AT]) == (
+    if single or Int(lights[unsafe_offset=block + SHADOW_TYPE_AT]) == (
         BASIC_SHADOW_MAP.value
     ):
         return cube_tap(
@@ -1129,7 +1142,9 @@ def _through(
     return _shadow_at(lights, Int(block), position, normal)
 
 
-def _square_through(
+def _square_through[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
@@ -1139,7 +1154,10 @@ def _square_through(
     past its square map: the device counterpart of `ShadowMap.through`."""
     var colors = Int(lights[unsafe_offset=block + SHADOW_COLORS_AT])
     if colors == 0:
-        var through = _shadow_at(lights, block, position, normal)
+        var through = shadow_strength(
+            _unweakened_shadow_at[single](lights, block, position, normal),
+            lights[unsafe_offset=block + SHADOW_INTENSITY_AT],
+        )
         return Vector3(through, through, through)
     var size = Int(lights[unsafe_offset=block])
     var frame = SIMD[DType.float32, 16](0)
@@ -1163,7 +1181,7 @@ def _square_through(
         blue_alpha[corner] = lights[unsafe_offset=texel + 2]
         blue_alpha[corner + 4] = lights[unsafe_offset=texel + 3]
     return transmitted_shadow(
-        _unweakened_shadow_at(lights, block, position, normal),
+        _unweakened_shadow_at[single](lights, block, position, normal),
         SIMD[DType.float32, 4](
             bilinear(red_green, 0, across, down),
             bilinear(red_green, 4, across, down),
@@ -1174,7 +1192,9 @@ def _square_through(
     )
 
 
-def _cube_through(
+def _cube_through[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
@@ -1185,7 +1205,10 @@ def _cube_through(
     on a cube."""
     var colors = Int(lights[unsafe_offset=block + SHADOW_COLORS_AT])
     if colors == 0:
-        var through = _cube_shadow_at(lights, block, position, normal)
+        var through = shadow_strength(
+            _unweakened_cube_at[single](lights, block, position, normal),
+            lights[unsafe_offset=block + SHADOW_INTENSITY_AT],
+        )
         return Vector3(through, through, through)
     var near = lights[unsafe_offset=block + 7]
     var far = lights[unsafe_offset=block + 8]
@@ -1217,14 +1240,14 @@ def _cube_through(
     for lane in range(4):
         transmitted[lane] = lights[unsafe_offset=texel + lane]
     return transmitted_shadow(
-        _unweakened_cube_at(lights, block, position, normal),
+        _unweakened_cube_at[single](lights, block, position, normal),
         transmitted,
         lights[unsafe_offset=block + SHADOW_INTENSITY_AT],
     )
 
 
 def _shaped_through[
-    R: ShadowShape
+    R: ShadowShape, //, single: Bool = False
 ](
     lights: DevicePointer[Float32],
     at: Int,
@@ -1240,11 +1263,13 @@ def _shaped_through[
     var block = lights[unsafe_offset=at]
     if block < 0 or not receives:
         return Vector3(1, 1, 1)
-    return shape.shaped(_square_through(lights, Int(block), position, normal))
+    return shape.shaped(
+        _square_through[single](lights, Int(block), position, normal)
+    )
 
 
 def _point_shaped[
-    R: ShadowShape
+    R: ShadowShape, //, single: Bool = False
 ](
     lights: DevicePointer[Float32],
     at: Int,
@@ -1259,7 +1284,9 @@ def _point_shaped[
     var block = lights[unsafe_offset=at]
     if block < 0 or not receives:
         return Vector3(1, 1, 1)
-    return shape.shaped(_cube_through(lights, Int(block), position, normal))
+    return shape.shaped(
+        _cube_through[single](lights, Int(block), position, normal)
+    )
 
 
 # The kinds `_light_slot` names, in the order the lighting functions sum
@@ -2045,6 +2072,8 @@ def _volume_light(
     place: Vector3,
     normal: Vector3,
     receives: Bool,
+    way: Vector3,
+    anisotropy: Float32,
 ) -> Vector3:
     """Return the light that one step of a volume's ray gathers: the device
     counterpart of `Lighting.volume_light_at`: points and spots use
@@ -2053,26 +2082,29 @@ def _volume_light(
     var first_point = LIGHTS_FIRST + count * DIRECTIONAL_FLOATS
     for index in range(points):
         var at = first_point + index * POINT_FLOATS
-        var distance = (
+        var ray = light_vector(
             Vector3(
                 lights[unsafe_offset=at],
                 lights[unsafe_offset=at + 1],
                 lights[unsafe_offset=at + 2],
-            )
-            - place
-        ).length()
+            ),
+            place,
+        )
         total = total + shadowed_twice(
             Vector3(
                 lights[unsafe_offset=at + 3],
                 lights[unsafe_offset=at + 4],
                 lights[unsafe_offset=at + 5],
-            ),
+            )
+            * phase_toward(ray[0], ray[2], way, anisotropy),
             falloff(
-                distance,
+                ray[1],
                 lights[unsafe_offset=at + 6],
                 lights[unsafe_offset=at + 7],
             ),
-            _point_shaped(lights, at + 8, receives, place, normal, Unshaped()),
+            _point_shaped[single=True](
+                lights, at + 8, receives, place, normal, Unshaped()
+            ),
         )
     var first_spot = (
         first_point + points * POINT_FLOATS + hemispheres * HEMISPHERE_FLOATS
@@ -2115,14 +2147,15 @@ def _volume_light(
                 lights[unsafe_offset=at + 6] * tint.x,
                 lights[unsafe_offset=at + 7] * tint.y,
                 lights[unsafe_offset=at + 8] * tint.z,
-            ),
+            )
+            * phase_toward(toward, direction_length, way, anisotropy),
             rim
             * falloff(
                 distance,
                 lights[unsafe_offset=at + 9],
                 lights[unsafe_offset=at + 10],
             ),
-            _shaped_through(
+            _shaped_through[single=True](
                 lights, at + 13, receives, place, normal, Unshaped()
             ),
         )
@@ -2179,6 +2212,8 @@ struct _DeviceRay[origin: Origin[mut=True]](ImplicitlyCopyable, RayLights):
     var spots: Int
     var normal: Vector3
     var receives: Bool
+    var way: Vector3
+    var anisotropy: Float32
 
     def __init__(
         out self,
@@ -2192,9 +2227,13 @@ struct _DeviceRay[origin: Origin[mut=True]](ImplicitlyCopyable, RayLights):
         spots: Int,
         normal: Vector3,
         receives: Bool,
+        way: Vector3,
+        anisotropy: Float32,
     ):
-        """Read the lights of the light buffer, for a ray that starts at a
+        """Read the lights of the light buffer, for a ray that ends at a
         fragment with this normal."""
+        self.way = way
+        self.anisotropy = anisotropy
         self.lights = lights
         self.texels = texels
         self.ramp = ramp
@@ -2227,7 +2266,42 @@ struct _DeviceRay[origin: Origin[mut=True]](ImplicitlyCopyable, RayLights):
             position,
             self.normal,
             self.receives,
+            self.way,
+            self.anisotropy,
         )
+
+
+def _volume_bounds(corners: DevicePointer[Float32], at: Int) -> VolumeBounds:
+    """Return the box a volume's rays enter, from the sixteen lanes that
+    `gpu_packing` wrote at `at`."""
+    return VolumeBounds(
+        Vector3(
+            corners[unsafe_offset=at + 0],
+            corners[unsafe_offset=at + 1],
+            corners[unsafe_offset=at + 2],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 3],
+            corners[unsafe_offset=at + 4],
+            corners[unsafe_offset=at + 5],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 6],
+            corners[unsafe_offset=at + 7],
+            corners[unsafe_offset=at + 8],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 9],
+            corners[unsafe_offset=at + 10],
+            corners[unsafe_offset=at + 11],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 12],
+            corners[unsafe_offset=at + 13],
+            corners[unsafe_offset=at + 14],
+        ),
+        corners[unsafe_offset=at + 15],
+    )
 
 
 def _world_at(
@@ -4724,7 +4798,7 @@ def _behind(
 # How many maps `rasterize_kernel` reads in its one loop, and how many outputs
 # of a node graph it runs in the other before the fragment is lit.
 comptime _MAPS = 21
-comptime _EARLY_OUTPUTS = 11
+comptime _EARLY_OUTPUTS = 12
 
 
 def rasterize_kernel(
@@ -5698,7 +5772,9 @@ def rasterize_kernel(
             var covered = state.alpha_to_coverage and mode != Int32(
                 SHADE_UV.value
             )
-            if not shades(test, tested or hashed or covered or masked):
+            # The opaque scene can hide a volume's fragment.
+            var gated = corners[unsafe_offset=base + LANE_VOLUME + 1] != 0
+            if not shades(test, tested or hashed or covered or masked or gated):
                 stencil = test.stencil
                 continue
             var shares = perspective_shares_over(inv_w, wa, wb, wc, aw, bw, cw)
@@ -6158,6 +6234,7 @@ def rasterize_kernel(
                     FRAGMENT_NODE,
                     OFFSET_NODE,
                     AO_NODE,
+                    SCATTERING_ANISOTROPY_NODE,
                 ]
                 for output in range(_EARLY_OUTPUTS + THICKNESS_OUTPUTS):
                     var layer = output - _EARLY_OUTPUTS
@@ -7513,7 +7590,7 @@ def rasterize_kernel(
                         textured,
                     )
                     var scene_depth = inf[DType.float32]()
-                    if corners[unsafe_offset=base + LANE_VOLUME + 2] != 0:
+                    if corners[unsafe_offset=base + LANE_VOLUME + 1] != 0:
                         var start = Int(width) * Int(height) * 4
                         var offset_depth = Int(
                             _float_at(backdrop, start + TRANSMISSION_DEPTH * 4)
@@ -7534,24 +7611,42 @@ def rasterize_kernel(
                             Int(spot_count),
                             Vector3(nx, ny, nz),
                             receives,
+                            -toward_eye_at(
+                                Vector3(
+                                    lights[unsafe_offset=LIGHTS_EYE],
+                                    lights[unsafe_offset=LIGHTS_EYE + 1],
+                                    lights[unsafe_offset=LIGHTS_EYE + 2],
+                                ),
+                                Vector3(
+                                    lights[unsafe_offset=LIGHTS_TOWARD],
+                                    lights[unsafe_offset=LIGHTS_TOWARD + 1],
+                                    lights[unsafe_offset=LIGHTS_TOWARD + 2],
+                                ),
+                                Vector3(wx, wy, wz),
+                            ),
+                            anisotropy_of(ran[11][0]),
                         ),
                         nodes,
-                        noded and has_output(nodes, SCATTERING_NODE),
+                        noded,
                         given,
                         Vector3(
                             lights[unsafe_offset=LIGHTS_EYE],
                             lights[unsafe_offset=LIGHTS_EYE + 1],
                             lights[unsafe_offset=LIGHTS_EYE + 2],
                         ),
-                        corners[unsafe_offset=base + LANE_VOLUME + 1],
+                        _volume_bounds(corners, base + LANE_VOLUME + 2),
                         Int(corners[unsafe_offset=base + LANE_VOLUME]),
                         ran[9][0],
                         Length(scene_depth, METER),
                         view_back,
                     )
-                    red = ray.x + glow_r
-                    green = ray.y + glow_g
-                    blue = ray.z + glow_b
+                    if not ray.visible:
+                        continue
+                    # The light is multiplied by the coverage already.
+                    red = ray.light.x * alpha + glow_r
+                    green = ray.light.y * alpha + glow_g
+                    blue = ray.light.z * alpha + glow_b
+                    alpha = alpha * ray.coverage
                 # A fragment node's color in place of the material's, as the
                 # host takes it.
                 if fragmented:
@@ -7654,7 +7749,9 @@ def rasterize_kernel(
             # A source-over fragment that covers nothing contributes no color
             # and no answer about what the pixel holds. `RenderTarget.blend`
             # returns early for the same reason; see `render.target`.
-            if mixes and policy == NORMAL_MODE and share == 0:
+            # A volume's light is weighed already, and is added all the same.
+            var weighed = kind == Int32(VOLUME.value)
+            if mixes and policy == NORMAL_MODE and share == 0 and not weighed:
                 continue
             found = True
             if not mixes:
@@ -7739,6 +7836,7 @@ def rasterize_kernel(
                     policy,
                     state.premultiplied_alpha,
                     _blend_constant(corners, base),
+                    weighed,
                 )
                 mixed_r = out[0]
                 mixed_g = out[1]
@@ -7777,7 +7875,7 @@ def rasterize_kernel(
     if not data:
         shown = output_from(
             fog.unsafe_address_space_cast[AddressSpace.generic](), FOG_OUTPUT
-        ).encode(mapped)
+        ).encode_at(mapped, x, y, Int(height))
     var word = pack(shown)
     if solid:
         nearest_depth = nearest
@@ -8211,6 +8309,7 @@ struct GpuRenderer(Movable):
         output_color_space: ColorSpaceId = SRGB_COLOR_SPACE,
         lightings: List[Lighting] = List[Lighting](),
         splats: List[ProjectedSplat] = List[ProjectedSplat](),
+        dithering: Bool = False,
     ) raises:
         """Rasterize prepared triangles, lines and points into the device
         target.
@@ -8286,6 +8385,8 @@ struct GpuRenderer(Movable):
                 goes up as a block of its own; see
                 `flatten_frame_lights`.
             splats: Projected Gaussian splats referenced by DRAW_SPLATS runs.
+            dithering: Whether the image is dithered as it is written,
+                `Renderer.dithering`.
 
         Raises:
             Error: If the corner count is not a multiple of three, a
@@ -8328,6 +8429,7 @@ struct GpuRenderer(Movable):
         # made here, before the launch, by the same functions.
         check_tone_mapping(tone_mapping, exposure)
         var output = output_encoding(output_color_space)
+        output.dithers = dithering
         fog.validate()
         # Where the custom curve's program starts in the fog buffer, or -1
         # for none; the kernel reads it from the fog's header.
@@ -8724,6 +8826,7 @@ struct GpuRenderer(Movable):
                 programs=programs,
                 custom_tone_mapping=custom_tone_mapping,
                 output_color_space=output_color_space,
+                dithering=dithering,
             )
 
         if triangles > self.capacity:

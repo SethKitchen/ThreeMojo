@@ -1828,7 +1828,7 @@ def has_output[S: NodeSource](source: S, output: NodeOutput) -> Bool:
 
     Args:
         source: The program.
-        output: One of the twenty-five outputs; the caller names it by its constant.
+        output: One of the twenty-seven outputs; the caller names it by its constant.
 
     Returns:
         Whether any instruction computes it.
@@ -1852,7 +1852,7 @@ def run_nodes[
     Args:
         source: The program, where its textures are sampled, and its
             triangle.
-        output: One of the twenty-five outputs, one `has_output` answers True for;
+        output: One of the twenty-seven outputs, one `has_output` answers True for;
             the caller names it by its constant.
         inputs: The fragment's or the vertex's attributes.
 

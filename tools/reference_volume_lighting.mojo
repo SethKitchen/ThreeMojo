@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Generate or check independent three.js r186 volume-light fixtures.
+"""Generate or check independent three.js r188 volume-light fixtures.
 
     mojo run -I . --fp-mode contract=off tools/reference_volume_lighting.mojo [--check | --write]
 
@@ -12,14 +12,13 @@ does not claim to execute WebGPU/TSL. The fetched upstream Git blob IDs
 identify the equations transcribed here. Native tests use Float32 tolerances
 against these independent constants.
 
-`--write` replaces `assets/volume_lighting/r186.json`. `--check` verifies it,
+`--write` replaces `assets/volume_lighting/r188.json`. `--check` verifies it,
 and is the default. A float in the fixture must agree within a relative and
-an absolute tolerance of 2e-14; every other token must be equal. Native
-output is 1 - transmittance. Actual r186 outgoing-ray recurrence is also
-recorded, but is outside issue #616's accepted scope and is deliberately not
-asserted as the native final color.
+an absolute tolerance of 2e-14; every other token must be equal. The rays are
+those of r188's WebGPU backend: they start at the box around the volume,
+end at the fragment or the opaque scene, and take steps of one length.
 
-The fixture is the one that the Python reference wrote. Each number
+Each number
 remembers whether Python held it as an int, because the fixture writes an
 int without a fraction and Python's `sum` adds an int without compensation.
 Built with `--fp-mode contract=off`, `--write` gives the same bytes.
@@ -34,7 +33,7 @@ from tools._python_float import parse_float
 from tools._python_math import cos, exp, power, py_sum
 from tools._cli import finish
 
-comptime FIXTURE = "assets/volume_lighting/r186.json"
+comptime FIXTURE = "assets/volume_lighting/r188.json"
 """The fixture, relative to the repository root."""
 comptime TOLERANCE = 2e-14
 """The relative and absolute tolerance of a float in `--check`."""
@@ -504,7 +503,7 @@ def rectangle_direct(
 ) raises -> Tuple[N, List[N]]:
     """Return the rectangle's form factor and direct light at a position.
 
-    Use absolute view positions as r186 does. Native code cancels the common
+    Use absolute view positions as three.js does. Native code cancels the common
     camera translation before rotation; no native helper is used.
 
     Args:
@@ -585,7 +584,7 @@ def direct(light: Light, position: List[N], view: Camera) raises -> Term:
         var result = rectangle_direct(light, position, view)
         return Term(light.kind, result[0], result[1].copy())
     if light.kind == "directional":
-        # r186 direct() ignores lights without a distance property.
+        # three.js's direct() ignores lights without a distance property.
         return Term(light.kind, f(0.0), floats(0.0, 0.0, 0.0))
     var toward = sub(light.position, position)
     var distance = length(toward)
@@ -618,8 +617,6 @@ struct Scene(Copyable, Movable):
     """`inside` or `outside`: where the camera is."""
     var fragment: List[N]
     """The volume fragment that the ray ends at."""
-    var model_radius: N
-    """The volume's bounding radius, in meters."""
     var steps: Int
     """The ray-march steps."""
     var offset: N
@@ -663,7 +660,6 @@ def scene(
         camera([i(0), i(0), f(0.5)] if inside else ints(0, 0, 4)),
         "inside" if inside else "outside",
         ints(0, 0, -1),
-        f(sqrt(Float64(3))),
         4,
         f(0.0) if inside else f(0.25),
         f(0.75),
@@ -789,31 +785,50 @@ def evaluate(mut out: JsonWriter, item: Scene) raises:
     """
     var view = item.view.copy()
     var eye = view.eye.copy()
-    var front_to_back = (
-        length(sub(eye, item.fragment)).value > item.model_radius.value * 2
-    )
-    var start = eye.copy() if front_to_back else item.fragment.copy()
-    var end = item.fragment.copy() if front_to_back else eye.copy()
-    var ray = sub(end, start)
-    var step_size = length(ray) / i(item.steps)
-    var direction = normalize(ray)
-    var transmittance = floats(1.0, 1.0, 1.0)
+    var whole = sub(item.fragment, eye)
+    # Where the ray enters the cube from -1 to 1, or the camera inside it.
+    var near = Float64(0)
+    for axis in range(3):
+        var speed = whole[axis].value
+        if speed != 0:
+            near = max(
+                near,
+                min(
+                    (-1 - eye[axis].value) / speed,
+                    (1 - eye[axis].value) / speed,
+                ),
+            )
+    var far = Float64(1)
+    if item.has_depth:
+        var axial = dot(sub(eye, item.fragment), view.back).value
+        far = min(item.depth / axial, 1.0)
+    var visible = far > near
+    var ray_length = length(whole).value * max(far - near, 0.0)
+    # The cube's diagonal over the steps.
+    var step_size = 2 * sqrt(Float64(3)) / Float64(item.steps)
+    var direction = normalize(whole)
+    var start = add(eye, scale(whole, f(near)))
+    var transmittance = Float64(1)
     var outgoing = floats(0.0, 0.0, 0.0)
     out.begin_object()
-    out.key("front_to_back")
-    out.boolean(front_to_back)
+    out.key("visible")
+    out.boolean(visible)
+    out.key("near")
+    out.number(near)
+    out.key("far")
+    out.number(far)
     out.key("step_size_m")
-    write_number(out, step_size)
+    out.number(step_size)
     out.key("samples")
     out.begin_array()
-    for index in range(item.steps):
-        var position = add(
-            start, scale(direction, (i(index) + item.offset) * step_size)
-        )
-        var distance = dot(sub(eye, position), view.back)
-        # linearDepth(viewZToPerspectiveDepth(z)) simplifies to this
-        # monotonic camera-axis distance comparison for perspective cameras.
-        var accepted = not item.has_depth or item.depth >= distance.value
+    var index = 0
+    while (
+        visible
+        and index < item.steps
+        and Float64(index) * step_size < ray_length
+    ):
+        var travelled = (Float64(index) + item.offset.value) * step_size
+        var position = add(start, scale(direction, f(travelled)))
         var terms = List[Term]()
         for light in item.lights:
             terms.append(direct(light, position, view))
@@ -823,61 +838,41 @@ def evaluate(mut out: JsonWriter, item: Scene) raises:
             for term in terms:
                 column.append(term.rgb[channel])
             summed.append(total(column))
-        var density = scale(
-            summed, item.scattering_scale if accepted else f(0.0)
-        )
-        var falloff = List[N]()
-        for value in density:
-            falloff.append(f(exp((-value.value) * 0.01 * step_size.value)))
-        var step_light = scale(density, f(0.01))
-        var next = List[N]()
+        # A jittered last step can lie past the end of the ray.
+        var span = step_size if travelled < ray_length else 0.0
+        var density = item.scattering_scale.value * 0.01
+        var optical = density * span
+        var falloff = exp(-optical)
+        var leaves = span
+        if optical > 1e-3:
+            leaves = (1 - falloff) / optical * span
         for channel in range(3):
-            if front_to_back:
-                next.append(
-                    outgoing[channel]
-                    + step_light[channel] * transmittance[channel] * step_size
-                )
-            else:
-                next.append(
-                    outgoing[channel] * falloff[channel]
-                    + step_light[channel] * step_size
-                )
-            transmittance[channel] = transmittance[channel] * falloff[channel]
-        outgoing = next^
+            outgoing[channel] = outgoing[channel] + summed[channel] * f(
+                density * leaves * transmittance
+            )
+        transmittance *= falloff
         out.begin_object()
         out.key("index")
         out.integer(index)
         out.key("position")
         write_vector(out, position)
-        out.key("camera_axis_depth_m")
-        write_number(out, distance)
-        out.key("linear_depth")
-        write_number(out, (distance - f(0.1)) / (f(100.0) - f(0.1)))
-        out.key("depth_gate")
-        out.boolean(accepted)
         out.key("direct_terms")
         out.begin_array()
         for term in terms:
             write_term(out, term)
         out.end()
-        out.key("ungated_light")
+        out.key("light")
         write_vector(out, summed)
-        out.key("scattering_density")
-        write_vector(out, density)
         out.key("transmittance_after")
-        write_vector(out, transmittance)
-        out.key("r186_outgoing_after_out_of_scope")
+        out.number(transmittance)
+        out.key("outgoing_after")
         write_vector(out, outgoing)
         out.end()
+        index += 1
     out.end()
-    out.key("native_transmittance")
-    write_vector(out, transmittance)
-    var accepted_output = List[N]()
-    for value in transmittance:
-        accepted_output.append(i(1) - larger(i(0), smaller(i(1), value)))
-    out.key("native_accepted_output")
-    write_vector(out, accepted_output)
-    out.key("r186_outgoing_out_of_scope")
+    out.key("transmittance")
+    out.number(transmittance)
+    out.key("outgoing")
     write_vector(out, outgoing)
     out.end()
 
@@ -901,8 +896,6 @@ def write_scene(mut out: JsonWriter, item: Scene) raises:
     out.string(item.relation)
     out.key("fragment")
     write_vector(out, item.fragment)
-    out.key("model_radius")
-    write_number(out, item.model_radius)
     out.key("steps")
     out.integer(item.steps)
     out.key("offset")
@@ -993,7 +986,7 @@ def scenes() -> List[Scene]:
         ("depth_constant_outside_inside", "inside", False, 3.5),
         ("depth_constant_outside_behind", "behind", False, 6.0),
         ("depth_constant_inside", "inside", True, 0.5),
-        ("depth_constant_oblique", "inside", False, 1.7),
+        ("depth_constant_oblique", "inside", False, 3.5),
     ]
     for entry in constant:
         var item = scene(
@@ -1006,7 +999,6 @@ def scenes() -> List[Scene]:
         if entry[0] == "depth_constant_oblique":
             item.view = camera(ints(3, 0, 4))
             item.fragment = ints(0, 0, 0)
-            item.model_radius = f(1.0)
         item.steps = 5
         item.offset = f(0.0)
         item.scattering_scale = f(1.0)
@@ -1030,35 +1022,33 @@ def build_fixture() raises -> Tuple[String, Int, Int]:
     out.key("schema_version")
     out.integer(1)
     out.key("upstream")
-    out.string("three.js r186")
+    out.string("three.js r188")
     out.key("issue")
     out.integer(616)
     out.key("generation")
-    out.string(
-        "Independent Python Float64 scalar equations, not a WebGPU capture"
-    )
+    out.string("Independent Float64 scalar equations, not a WebGPU capture")
     out.key("sources")
     out.begin_array()
     var blobs: List[Tuple[String, String]] = [
         (
             "src/nodes/functions/BSDF/LTC.js",
-            "6030b42b22794eb87711bfd5d1e65f974abf1eba",
+            "0d496fc6cd7a99fc829a117838c0dffff971d585",
         ),
         (
             "src/nodes/functions/VolumetricLightingModel.js",
-            "d37d3a6c2362170e043b8624958afbe16ae87137",
+            "682f97390bc89f2ff9794ffb3434ab4f15ff8c03",
         ),
         (
             "src/nodes/lighting/RectAreaLightNode.js",
-            "d0b31a4575fe98021cd529f776c617dafaeac91d",
+            "5ee46b3ab4af5bd6d71f83f01ec54f1c85a09124",
         ),
         (
             "src/nodes/display/ViewportDepthNode.js",
-            "7e96a52c22bbc0bc356a241b38c2e409da0740fc",
+            "8e1f49a9157dd1fbcca2d635484f7d5b5234228b",
         ),
         (
             "src/nodes/lighting/LightUtils.js",
-            "f0498b00e6284876d4a264eaca1fe7ced97739d0",
+            "b701cde3c113e000cdd7f251c1ec5df018bc552b",
         ),
         (
             "src/nodes/lighting/SpotLightNode.js",
@@ -1072,7 +1062,7 @@ def build_fixture() raises -> Tuple[String, Int, Int]:
         out.key("git_blob_sha")
         out.string(blob[1])
         out.key("url")
-        out.string("https://github.com/mrdoob/three.js/blob/r186/" + blob[0])
+        out.string("https://github.com/mrdoob/three.js/blob/r188/" + blob[0])
         out.end()
     out.end()
     out.key("scope")
@@ -1080,28 +1070,15 @@ def build_fixture() raises -> Tuple[String, Int, Int]:
     var scope: List[Tuple[String, String]] = [
         (
             "accepted",
-            (
-                "r186 rectangle direct light and scattering-depth gate;"
-                " native 1-transmittance output retained"
-            ),
-        ),
-        (
-            "out_of_scope",
-            "r186 outgoingRayLight recurrence and scatteringEmissiveNode port",
+            "r188 direct light, ray ends, step length, light and coverage",
         ),
         (
             "depth",
-            (
-                "Opaque positive camera-axis distance; equality accepted;"
-                " original ray samples unchanged"
-            ),
+            "Opaque positive camera-axis distance, where the ray ends",
         ),
         (
-            "before_blocker",
-            (
-                "Outside-camera samples before the volume and blocker can"
-                " contribute, as in r186"
-            ),
+            "out_of_scope",
+            "scatteringEmissiveNode, scatteringAnisotropyNode and shadows",
         ),
         (
             "normalization",

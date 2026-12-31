@@ -221,10 +221,10 @@ comptime LANE_SCATTER = LANE_GOURAUD_INDIRECT + 3
 # velocity attachment reads.
 comptime LANE_CURRENT = LANE_SCATTER + 8
 comptime LANE_PREVIOUS = LANE_CURRENT + 3
-# A `VOLUME` triangle's ray: its steps, bounding radius in world space,
-# and explicit scene-depth switch; see `RasterVertex.steps`.
+# A `VOLUME` triangle's ray: its steps, its explicit scene-depth switch,
+# and the sixteen floats of its `VolumeBounds`; see `RasterVertex.steps`.
 comptime LANE_VOLUME = LANE_PREVIOUS + 3
-comptime FLOATS_PER_VERTEX = LANE_VOLUME + 3
+comptime FLOATS_PER_VERTEX = LANE_VOLUME + 18
 comptime FLOATS_PER_TRIANGLE = FLOATS_PER_VERTEX * 3
 
 # How a triangle's metadata is laid out in the state buffer beside the
@@ -965,8 +965,24 @@ def _write_corner(
     _put(dest, at, corner.previous.y)
     _put(dest, at, corner.previous.z)
     _put(dest, at, Float32(corner.steps))
-    _put(dest, at, corner.model_radius)
     _put(dest, at, Float32(1) if corner.volume_scene_depth else Float32(0))
+    ref bounds = corner.volume_bounds
+    _put(dest, at, bounds.across.x)
+    _put(dest, at, bounds.across.y)
+    _put(dest, at, bounds.across.z)
+    _put(dest, at, bounds.up.x)
+    _put(dest, at, bounds.up.y)
+    _put(dest, at, bounds.up.z)
+    _put(dest, at, bounds.back.x)
+    _put(dest, at, bounds.back.y)
+    _put(dest, at, bounds.back.z)
+    _put(dest, at, bounds.low.x)
+    _put(dest, at, bounds.low.y)
+    _put(dest, at, bounds.low.z)
+    _put(dest, at, bounds.high.x)
+    _put(dest, at, bounds.high.y)
+    _put(dest, at, bounds.high.z)
+    _put(dest, at, bounds.diagonal)
 
 
 @always_inline
