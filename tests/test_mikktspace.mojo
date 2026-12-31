@@ -947,7 +947,7 @@ def test_every_edge_is_paired_as_three_r187_pairs_it() raises:
 
 
 def test_quantized_normals_get_quantized_tangents() raises:
-    """three.js r187 stores the tangents as the normals are stored."""
+    """Upstream three.js r187 stores the tangents as the normals are stored."""
     var geometry = spokes()
     var up = List[Int]()
     for _ in range(27):

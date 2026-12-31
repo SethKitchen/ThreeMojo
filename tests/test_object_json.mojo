@@ -1803,7 +1803,7 @@ def test_an_instanced_mesh() raises:
 
 
 def test_instances_keep_their_colors_and_morphs() raises:
-    """three.js r188 reads `instanceColor` and `morphTexture`."""
+    """Upstream three.js r188 reads `instanceColor` and `morphTexture`."""
     var assets = Assets()
     var shape = BufferGeometry()
     shape.set_attribute(
@@ -1854,8 +1854,8 @@ def test_instances_keep_their_colors_and_morphs() raises:
 
 
 def test_a_spot_lights_picture_and_shadow_settings_are_kept() raises:
-    """three.js r187 reads `SpotLight.map`, and r188 writes the shadow's
-    `autoUpdate`."""
+    """Upstream three.js r187 reads `SpotLight.map`, and r188 writes the
+    shadow's `autoUpdate`."""
     var assets = Assets()
     var scene = Scene()
     var light = spot_light(WHITE, scene.add(Object3D()), 2)

@@ -170,7 +170,7 @@ def test_a_perspective_zoom_to_the_cursor_moves_toward_it() raises:
 
 
 def test_a_dolly_drag_keeps_its_aim_between_updates() raises:
-    """three.js r187 aims each move of the drag at where it started."""
+    """Upstream three.js r187 aims each move of the drag at where it started."""
     var camera = _perspective()
     var controls = OrbitControls()
     controls.zoom_to_cursor = True
@@ -191,7 +191,7 @@ def test_a_dolly_drag_keeps_its_aim_between_updates() raises:
 
 
 def test_a_reset_drops_what_damping_has_left() raises:
-    """three.js r188: the camera stays where the reset puts it."""
+    """Upstream three.js r188: the camera stays where the reset puts it."""
     var camera = _perspective()
     var controls = OrbitControls()
     controls.enable_damping = True

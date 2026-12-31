@@ -936,7 +936,7 @@ def test_a_worn_mesh_gives_the_normal_it_is_drawn_with() raises:
     )
     geometry.morph_normals = [BufferAttribute([2, 0, 0, 2, 0, 0, 2, 0, 0], 3)]
     mesh.geometry = assets.geometries.add(geometry^)
-    scene.add_mesh(mesh^)
+    scene.add_mesh(mesh)
     scene.update()
     var onto = Raycaster(Vector3(5.25, 0.25, 1), Vector3(0, 0, -1))
     var met = onto.intersect_mesh(scene, assets, 0)

@@ -167,7 +167,7 @@ def test_hsl() raises:
 
 
 def test_a_hue_can_have_a_sign() raises:
-    """three.js r187 reads `hsl(-120,50%,50%)`."""
+    """Upstream three.js r187 reads `hsl(-120,50%,50%)`."""
     assert_color(
         parse_style("hsl(-120,50%,50%)"),
         0.050876088164650994,

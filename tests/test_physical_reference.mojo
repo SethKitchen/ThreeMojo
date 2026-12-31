@@ -177,7 +177,7 @@ def shown(
     # three.js's materials all reflect the scene's environment.
     if lit & SKY:
         material.env_map = SCENE_ENVIRONMENT
-    scene.meshes.append(Mesh(shape, assets.materials.add(material^), node))
+    scene.meshes.append(Mesh(shape, assets.materials.add(material), node))
     if lit & SKY:
         scene.environment = assets.cube_textures.add(
             CubeTexture(copy=sky.value())
