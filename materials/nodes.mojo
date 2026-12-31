@@ -15,7 +15,7 @@ reads it out of a device buffer, through the `NodeSource` trait, so the two
 backends run the same arithmetic in the same order. `materials.glsl`
 compiles GLSL source to the same graphs.
 
-A graph sets up to twenty-seven outputs, each three.js's property of the same name:
+A graph sets up to twenty-nine outputs, each three.js's property of the same name:
 
 - `COLOR_NODE`, a `vec3`: the surface's diffuse color, three.js's
   `colorNode`. It replaces the material's color, its vertex colors and its
@@ -77,6 +77,14 @@ A graph sets up to twenty-seven outputs, each three.js's property of the same na
   ray, with the world position at that step. It moves the ray's start by the
   offset, and scatters forward or backward by the anisotropy.
   See `materials.volume_node_material`.
+- `INDIRECT_DIFFUSE_NODE` and `INDIRECT_SPECULAR_NODE`, `vec4`s: three.js
+  r188's `builtinIndirectDiffuseContext` and
+  `builtinIndirectSpecularContext`. The first three components are light
+  that another pass gathered, such as a screen-space one, and the fourth is
+  its coverage. The surface's own indirect light is scaled by one minus the
+  coverage and the light is added, without the ambient occlusion on the
+  diffuse one. A surface that blends does not read them. See
+  `lights.lighting.covered_light`.
 
 A graph refuses a type error as it is built: a `vec3` added to a `vec2`, a
 `float` output given a `vec3`, a swizzle of a component the value lacks. A
@@ -138,6 +146,8 @@ from materials.node_program import (
     CAST_SHADOW_NODE,
     DEPTH_NODE,
     FRAGMENT_NODE,
+    INDIRECT_DIFFUSE_NODE,
+    INDIRECT_SPECULAR_NODE,
     Lanes,
     MASK_NODE,
     METALNESS_NODE,
@@ -720,13 +730,13 @@ struct NodeGraph(Copyable, Movable):
         """Return the node that feeds an output, or `NodeRef(-1)` for none.
 
         Args:
-            output: One of the twenty-seven outputs.
+            output: One of the twenty-nine outputs.
 
         Returns:
             The node's ref.
 
         Raises:
-            Error: If the output is none of the twenty-seven.
+            Error: If the output is none of the twenty-nine.
         """
         require_node_output(output)
         return NodeRef(self._outputs[output.value])
@@ -4999,13 +5009,13 @@ struct NodeGraph(Copyable, Movable):
         does.
 
         Args:
-            output: Which output: one of the twenty-seven.
+            output: Which output: one of the twenty-nine.
             node: The node, of the type the output takes: a `float` for the
                 opacity, the mask, the ambient occlusion and the depth, and
                 a `vec3` for the rest.
 
         Raises:
-            Error: If the output is none of the twenty-seven, the node is not in
+            Error: If the output is none of the twenty-nine, the node is not in
                 this graph, or its type is not the output's.
         """
         require_node_output(output)

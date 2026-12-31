@@ -121,6 +121,7 @@ from math.vector4 import Vector4
 from render.texture_store import NO_TEXTURE
 from std.math import isfinite, trunc
 from std.memory import bitcast
+from materials.uniform_array import index_constant, pick_element
 from materials.glsl_lexer import (
     MAX_ARRAY_SIZE,
     MAX_WHILE_COUNT,
@@ -2808,26 +2809,12 @@ struct _Compiler(Movable):
     def index_literal(mut self, index: NodeRef, number: Int) raises -> NodeRef:
         """Return a small index constant in the index's exact register family.
         """
-        var type = self.graph.type_of(index)
-        if type.is_unsigned():
-            return self.graph.uint(UInt32(number))
-        if type.is_signed():
-            return self.graph.int32(Int32(number))
-        return self.graph.float(Float32(number))
+        return index_constant(self.graph, index, number)
 
     def pick(mut self, values: List[NodeRef], index: NodeRef) raises -> NodeRef:
         """Return the value an index picks where the shader runs, the first
         where it picks none."""
-        var picked = values[0]
-        # A vector's lanes, its halves and a matrix's columns: at least
-        # two, so the loop runs.
-        for at in range(1, len(values)):  # pragma: no branch
-            picked = self.graph.select(
-                self.graph.equal(index, self.index_literal(index, at)),
-                values[at],
-                picked,
-            )
-        return picked
+        return pick_element(self.graph, values, index)
 
     def draw(mut self, target: _Value, value: _Value) raises:
         """Take `gl_Position`: `projectionMatrix * modelViewMatrix * vec4(p,

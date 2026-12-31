@@ -37,6 +37,7 @@ from postprocessing.vxgi_node import (
     VxgiDebug,
     VxgiFrame,
     vxgi_light,
+    vxgi_light_texture,
     vxgi_pixel,
 )
 from render.framebuffer import Color, FloatColor
@@ -416,6 +417,26 @@ def test_the_pass_is_laid_over_the_frame() raises:
     assert_almost_equal(pixel.g, 0.1, atol=1e-6)
     assert_almost_equal(pixel.b, 0.05, atol=1e-6)
     assert_equal(pixel.a, 1)
+
+
+def test_the_pass_is_a_texture_of_light_and_its_coverage() raises:
+    # The complement of the occlusion covers, and a pixel that nothing
+    # covers keeps its light.
+    var gathered = VxgiFrame(2, 1)
+    gathered.add(SIMD[DType.float32, 4](3, 2, 1, 0.25))
+    gathered.add(SIMD[DType.float32, 4](6, 5, 4, 1))
+    var texture = vxgi_light_texture(gathered)
+    var left = texture.sample(0.25, 0.5)
+    assert_equal(left.r, 3)
+    assert_equal(left.g, 2)
+    assert_equal(left.b, 1)
+    assert_equal(left.a, 0.75)
+    var right = texture.sample(0.75, 0.5)
+    assert_equal(right.r, 6)
+    assert_equal(right.b, 4)
+    assert_equal(right.a, 0)
+    with assert_raises():
+        _ = vxgi_light_texture(VxgiFrame(2, 2))
 
 
 def test_a_pass_of_another_size_is_refused() raises:

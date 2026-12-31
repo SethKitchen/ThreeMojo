@@ -141,11 +141,13 @@ comptime STATEMENT_STORE = 9
 comptime STATEMENT_HOLD = 10
 # How a buffer or an array is laid out in a run's memory: where its first
 # float is, how many elements it has (a workgroup's copy, for an array),
-# and how many floats an element has.
+# how many floats an element has, and how many from one element to the
+# next: more than it has where a struct pads a `vec3`.
 comptime REGION_START = 0
 comptime REGION_COUNT = 1
 comptime REGION_SIZE = 2
-comptime REGION_INTS = 3
+comptime REGION_STRIDE = 3
+comptime REGION_INTS = 4
 # The most invocations a workgroup can have, as a GPU launch allows.
 comptime MAX_WORKGROUP_SIZE = 1024
 
@@ -166,11 +168,21 @@ def _width(type: ValueType) raises -> Int:
 struct StorageBuffer(Copyable, Movable):
     """A buffer of elements a compute program reads and writes, three.js's
     `StorageBufferAttribute`: `count` elements of one type, one to four
-    floats each, one after another in `array`."""
+    floats each, one after another in `array`.
+
+    A member of a `StorageStruct` is one of these too, with no floats of its
+    own: `owner` is the buffer that holds them, and `offset` and `stride`
+    say where."""
 
     var type: ValueType
     var count: Int
     var array: List[Float32]
+    # Which buffer of the store holds a struct member's floats, or -1 for a
+    # buffer that holds its own; where the first one is; and how many floats
+    # there are from one element to the next.
+    var owner: Int
+    var offset: Int
+    var stride: Int
 
     def __init__(out self, count: Int, type: ValueType) raises:
         """Create a buffer of zeros, three.js's `new
@@ -192,6 +204,9 @@ struct StorageBuffer(Copyable, Movable):
         self.type = type
         self.count = count
         self.array = List[Float32](length=count * width, fill=0)
+        self.owner = -1
+        self.offset = 0
+        self.stride = width
 
     def __init__(out self, var array: List[Float32], type: ValueType) raises:
         """Hold floats as a buffer, three.js's `new StorageBufferAttribute(
@@ -215,6 +230,35 @@ struct StorageBuffer(Copyable, Movable):
         self.type = type
         self.count = len(array) // width
         self.array = array^
+        self.owner = -1
+        self.offset = 0
+        self.stride = width
+
+    def __init__(
+        out self,
+        type: ValueType,
+        count: Int,
+        *,
+        owner: Int,
+        offset: Int,
+        stride: Int,
+    ):
+        """Name a struct's member, whose floats are in another buffer. Only
+        `StorageBufferStore.storage_struct` makes one.
+
+        Args:
+            type: What an element is: a `float` or a vector.
+            count: How many elements.
+            owner: The buffer of the store that holds the floats.
+            offset: The first float's place in it.
+            stride: How many floats from one element to the next.
+        """
+        self.type = type
+        self.count = count
+        self.array = List[Float32]()
+        self.owner = owner
+        self.offset = offset
+        self.stride = stride
 
 
 @fieldwise_init
@@ -225,6 +269,171 @@ struct StorageBufferNode(Equatable, ImplicitlyCopyable, Writable):
     var buffer: StorageBufferId
     var type: ValueType
     var count: Int
+
+
+def _rounded_up(value: Int, step: Int) -> Int:
+    """Return the first multiple of `step` that is `value` or more."""
+    return (value + step - 1) // step * step
+
+
+struct StorageStructMember(Copyable, Movable):
+    """One member of a `StorageStruct`: a name, an element type and how many
+    elements."""
+
+    var name: String
+    var type: ValueType
+    # How many elements, or zero for a runtime-sized array.
+    var count: Int
+    # Whether it is an array, which can have one element.
+    var is_array: Bool
+
+    def __init__(out self, name: String, type: ValueType):
+        """Name a single value, WGSL's `name : type`.
+
+        Args:
+            name: The member's name.
+            type: Its type: a `float` or a vector.
+        """
+        self.name = name
+        self.type = type
+        self.count = 1
+        self.is_array = False
+
+    def __init__(out self, name: String, type: ValueType, *, count: Int) raises:
+        """Name an array of a fixed size, WGSL's `name : array<type, count>`.
+
+        Args:
+            name: The member's name.
+            type: An element's type: a `float` or a vector.
+            count: How many elements, one or more.
+
+        Raises:
+            Error: If the count is not positive.
+        """
+        require_positive(count, "A struct's array needs one element or more")
+        self.name = name
+        self.type = type
+        self.count = count
+        self.is_array = True
+
+    @staticmethod
+    def runtime_array(name: String, type: ValueType) raises -> Self:
+        """Name an array that fills what is left of the buffer, WGSL's
+        `name : array<type>`. Only the last member can be one.
+
+        Args:
+            name: The member's name.
+            type: An element's type: a `float` or a vector.
+
+        Returns:
+            The member.
+
+        Raises:
+            Error: Never; the constructor raises for other callers.
+        """
+        var member = Self(name, type, count=1)
+        member.count = 0
+        return member^
+
+
+struct StorageStruct(Copyable, Movable):
+    """The members of a storage buffer, three.js's `struct( { ... } )` as
+    `storageStruct` binds it. The floats are laid out as WGSL lays them out:
+    a `vec2` starts at an even float, and a `vec3` or a `vec4` at a multiple
+    of four, so an array of `vec3` has an unused float after each element.
+    """
+
+    var members: List[StorageStructMember]
+    # Where each member's first float is, and how many floats there are from
+    # one of its elements to the next.
+    var offsets: List[Int]
+    var strides: List[Int]
+    # How many floats a buffer needs, with one element of a runtime array.
+    var least: Int
+
+    def __init__(out self, var members: List[StorageStructMember]) raises:
+        """Lay out members, in order.
+
+        Args:
+            members: The members, one or more.
+
+        Raises:
+            Error: If there is none, a name is empty or repeated, a type is
+                not a `float` or a vector, a runtime-sized array is not the
+                last, or the floats do not fit in an integer.
+        """
+        require_positive(len(members), "A storage struct needs a member")
+        var offsets = List[Int]()
+        var strides = List[Int]()
+        var names = List[String]()
+        var at = 0
+        var widest = 1
+        for index in range(len(members)):  # pragma: no branch
+            ref member = members[index]
+            if member.name == "" or member.name in names:
+                raise Error("A storage struct's members need their own names")
+            names.append(member.name)
+            if member.count == 0 and index + 1 < len(members):
+                raise Error(
+                    "Only the last member of a storage struct can be a"
+                    " runtime-sized array"
+                )
+            var width = _width(member.type)
+            var align = 4 if width == 3 else width
+            widest = max(widest, align)
+            at = _rounded_up(at, align)
+            offsets.append(at)
+            strides.append(align)
+            var elements = max(member.count, 1)
+            if elements > (Int.max - at - 8) // align:
+                raise Error("A storage struct is larger than this port stores")
+            at += elements * align if member.is_array else width
+        self.offsets = offsets^
+        self.strides = strides^
+        self.least = _rounded_up(at, widest)
+        # A binding must reach the runtime array's first element, and no
+        # further.
+        if members[len(members) - 1].count == 0:
+            self.least = at
+        self.members = members^
+
+
+struct StorageStructNode(Copyable, Movable):
+    """A storage buffer that is one struct, three.js r188's
+    `StorageStructNode`. Read and write a member through `member`."""
+
+    var buffer: StorageBufferId
+    var names: List[String]
+    var members: List[StorageBufferNode]
+
+    def __init__(out self, buffer: StorageBufferId):
+        """Name a buffer with no members yet.
+
+        Args:
+            buffer: The buffer that holds the floats.
+        """
+        self.buffer = buffer
+        self.names = List[String]()
+        self.members = List[StorageBufferNode]()
+
+    def member(self, name: String) raises -> StorageBufferNode:
+        """Return a member as a buffer that a kernel reads and writes,
+        three.js's `node.get( name )`. A single value is element zero.
+
+        Args:
+            name: The member's name.
+
+        Returns:
+            The buffer. Its `count` is the member's, which is WGSL's
+            `arrayLength` for a runtime-sized array.
+
+        Raises:
+            Error: If the struct has no such member.
+        """
+        for index in range(len(self.names)):  # pragma: no branch
+            if self.names[index] == name:
+                return self.members[index]
+        raise Error("A storage struct has no member named " + name)
 
 
 @fieldwise_init
@@ -321,6 +530,53 @@ struct StorageBufferStore(Movable):
         """
         return self.storage(StorageBuffer(array^, type))
 
+    def storage_struct(
+        mut self, var array: List[Float32], type: StorageStruct
+    ) raises -> StorageStructNode:
+        """Take floats as one struct, three.js r188's `storageStruct(
+        attribute, struct )`. The last member can be a runtime-sized array,
+        whose count follows the floats: a queue with its length ahead of its
+        elements.
+
+        Args:
+            array: The struct's floats, laid out as `StorageStruct` says.
+            type: The struct.
+
+        Returns:
+            The node.
+
+        Raises:
+            Error: If there are fewer floats than the struct needs.
+        """
+        if len(array) < type.least:
+            raise Error(
+                "A storage struct needs "
+                + String(type.least)
+                + " floats, not "
+                + String(len(array))
+            )
+        var floats = len(array)
+        var owner = self.storage(StorageBuffer(array^, NODE_FLOAT)).buffer
+        var node = StorageStructNode(owner)
+        for index in range(len(type.members)):  # pragma: no branch
+            ref member = type.members[index]
+            var count = member.count
+            if count == 0:
+                count = (floats - type.offsets[index]) // type.strides[index]
+            node.names.append(member.name)
+            node.members.append(
+                self.storage(
+                    StorageBuffer(
+                        member.type,
+                        count,
+                        owner=owner.value,
+                        offset=type.offsets[index],
+                        stride=type.strides[index],
+                    )
+                )
+            )
+        return node^
+
     def storage_texture(
         mut self, width: Int, height: Int
     ) raises -> StorageTexture:
@@ -360,7 +616,8 @@ struct StorageBufferStore(Movable):
 
     def array(self, node: StorageBufferNode) raises -> List[Float32]:
         """Return a copy of a buffer's floats, three.js's `attribute.array`
-        after a compute program ran.
+        after a compute program ran. A struct member's come without the
+        floats that pad them.
 
         Args:
             node: The buffer.
@@ -372,7 +629,61 @@ struct StorageBufferStore(Movable):
             Error: If the store has no such buffer of that type.
         """
         self._check(node)
-        return self.buffers[node.buffer.value].array.copy()
+        ref buffer = self.buffers[node.buffer.value]
+        if buffer.owner < 0:
+            return buffer.array.copy()
+        ref floats = self.buffers[buffer.owner].array
+        var width = buffer.type.value
+        var out = List[Float32](capacity=buffer.count * width)
+        for element in range(buffer.count):  # pragma: no branch
+            for lane in range(width):  # pragma: no branch
+                out.append(
+                    floats[buffer.offset + element * buffer.stride + lane]
+                )
+        return out^
+
+    def array(self, node: StorageStructNode) raises -> List[Float32]:
+        """Return a copy of all the floats of a struct, the padding too:
+        three.js's `attribute.array`.
+
+        Args:
+            node: The struct.
+
+        Returns:
+            Its floats, as `storage_struct` took them.
+
+        Raises:
+            Error: If the store has no such buffer.
+        """
+        return self.array(self._floats_of(node))
+
+    def _floats_of(self, node: StorageStructNode) raises -> StorageBufferNode:
+        """Return a struct's floats as the buffer that holds them.
+
+        Raises:
+            Error: If the store has no such buffer.
+        """
+        var id = node.buffer.value
+        if not index_in_count(id, len(self.buffers)):
+            raise Error("A storage buffer store has no buffer " + String(id))
+        return StorageBufferNode(
+            node.buffer, NODE_FLOAT, self.buffers[id].count
+        )
+
+    def set_array(
+        mut self, node: StorageStructNode, var array: List[Float32]
+    ) raises:
+        """Replace all the floats of a struct.
+
+        Args:
+            node: The struct.
+            array: The new floats, as many as it holds.
+
+        Raises:
+            Error: If the store has no such buffer, or the count of floats
+                differs.
+        """
+        self.set_array(self._floats_of(node), array^)
 
     def set_array(
         mut self, node: StorageBufferNode, var array: List[Float32]
@@ -389,9 +700,20 @@ struct StorageBufferStore(Movable):
                 count of floats differs.
         """
         self._check(node)
-        if len(array) != len(self.buffers[node.buffer.value].array):
+        var id = node.buffer.value
+        var width = node.type.value
+        if len(array) != self.buffers[id].count * width:
             raise Error("A storage buffer keeps its size")
-        self.buffers[node.buffer.value].array = array^
+        var owner = self.buffers[id].owner
+        if owner < 0:
+            self.buffers[id].array = array^
+            return
+        var offset = self.buffers[id].offset
+        var stride = self.buffers[id].stride
+        for at in range(len(array)):  # pragma: no branch
+            self.buffers[owner].array[
+                offset + at // width * stride + at % width
+            ] = array[at]
 
     def texture(self, texture: StorageTexture) raises -> Texture:
         """Return a storage texture as a float texture for a material to
@@ -1966,7 +2288,7 @@ struct ComputeSource(ImplicitlyCopyable, NodeSource):
             element += (self.index // self.workgroup_size) * count
         return Int(
             self.regions[unsafe_offset=row + REGION_START]
-        ) + element * Int(self.regions[unsafe_offset=row + REGION_SIZE])
+        ) + element * Int(self.regions[unsafe_offset=row + REGION_STRIDE])
 
     def storage_element(self, slot: Int, index: Float32) -> Lanes:
         """Return an element as the step began, zeros off the buffer.
@@ -2197,9 +2519,18 @@ def pack_storage(
     var regions = List[Int32]()
     for at in range(store.count()):
         ref buffer = store.buffers[at]
-        regions.append(Int32(len(memory)))
+        # A struct's member is where its owner's floats are. The owner comes
+        # first in the store, so its region is there.
+        var start = len(memory)
+        if buffer.owner >= 0:
+            start = (
+                Int(regions[buffer.owner * REGION_INTS + REGION_START])
+                + buffer.offset
+            )
+        regions.append(Int32(start))
         regions.append(Int32(buffer.count))
         regions.append(Int32(buffer.type.value))
+        regions.append(Int32(buffer.stride))
         memory.extend(Span(buffer.array))
     for at in range(len(node.array_types)):
         var width = node.array_types[at].value
@@ -2211,6 +2542,7 @@ def pack_storage(
             raise Error("A workgroup array is larger than this port stores")
         regions.append(Int32(len(memory)))
         regions.append(Int32(elements))
+        regions.append(Int32(width))
         regions.append(Int32(width))
         memory.extend(List[Float32](length=elements * width * groups, fill=0))
     return (memory^, regions^)

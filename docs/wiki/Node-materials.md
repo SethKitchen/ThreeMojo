@@ -270,7 +270,7 @@ each step, the light of the ray, and what the ray lets through.
 
 ## Outputs
 
-A graph sets one to twenty-seven outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
+A graph sets one to twenty-nine outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
 
 | Output | Type | three.js | What it replaces |
 |---|---|---|---|
@@ -301,8 +301,40 @@ A graph sets one to twenty-seven outputs. Each output replaces one part of the m
 | `OFFSET_NODE` | `float` | `offsetNode` | Nothing. It moves the start of a `VOLUME` surface's ray by a part of one step. |
 | `SCATTERING_EMISSIVE_NODE` | `vec3` | `scatteringEmissiveNode` | Nothing. It is the light that a `VOLUME` surface gives off at each step of its ray. |
 | `SCATTERING_ANISOTROPY_NODE` | `float` | `scatteringAnisotropyNode` | Nothing. It makes the light of a `VOLUME` surface scatter forward or backward. |
+| `INDIRECT_DIFFUSE_NODE` | `vec4` | `builtinIndirectDiffuseContext` | The irradiance that a lit surface gathered, by its coverage. See [Light from another pass](#light-from-another-pass). |
+| `INDIRECT_SPECULAR_NODE` | `vec4` | `builtinIndirectSpecularContext` | The radiance that a standard or physical surface reflects, by its coverage. |
 
 The alpha of the finished color stays what the fragment had. An output node changes only its color.
+
+### Light from another pass
+
+Two outputs put the light of another pass in the place of a surface's own indirect light. Use them for screen-space global illumination, voxel global illumination and screen-space reflections. They are three.js r188's `builtinIndirectDiffuseContext` and `builtinIndirectSpecularContext`.
+
+```mojo
+var light = assets.textures.add(vxgi_light_texture(gathered))
+var graph = NodeGraph()
+graph.set_output(
+    INDIRECT_DIFFUSE_NODE, graph.texture(light, graph.screen_uv())
+)
+var context = assets.programs.add(graph.compile())
+material.nodes = context
+```
+
+Each node is a `vec4`. The first three components are the light. The fourth is the coverage, from zero to one.
+
+1. The surface's own light is multiplied by one minus the coverage.
+2. The given light is added. It is not multiplied by the coverage.
+3. The material reflects the sum.
+
+`INDIRECT_DIFFUSE_NODE` is an irradiance. All lit surfaces read it. The ambient occlusion dims the surface's own irradiance and not the given one. A sheen reflects the sum too.
+
+`INDIRECT_SPECULAR_NODE` is a radiance. Only `STANDARD` and `PHYSICAL` surfaces read it. The specular occlusion dims the sum. A clear coat keeps its own reflection.
+
+A surface that blends reads neither, and an unlit surface reads neither. The direct lights do not change.
+
+three.js sets a context on a pass, a renderer or a material. Here it is an output of a material's graph. To light a whole pass, give one program to all the materials that have no graph. A material that has a graph sets the outputs in its own graph.
+
+To use only the occlusion of a pass, set `AO_NODE`. It replaces an ambient occlusion map. three.js's `builtinAOContext` multiplies the two.
 
 ## Nodes
 
@@ -318,6 +350,7 @@ A `float` next to a vector is repeated into every component, as in GLSL. A condi
 | `uniform_uint(name, value)` | unsigned scalar or vector | `uniform()` | Exact unsigned values. Update with `set_uniform_uint`; read with `read_unsigned`. |
 | `color(Color)` | `vec3` | `color()` | A constant color, decoded from sRGB to linear. |
 | `uniform(name, value)` | as the value | `uniform()` | A named value the caller can change between frames. The value is a `Float32`, a `Vector2`, a `Vector3`, a `Vector4`, a `Color`, a `Matrix3` or a `Matrix4`. |
+| `uniform_array(graph, name, values)` | array | `uniformArray(values)` | A list of uniforms. See [Uniform arrays](#uniform-arrays). |
 | `texture_uniform(name, map)` | `texture` | `texture(map)` | A named texture the caller can change with `set_texture`. |
 | `uv()` | `vec2` | `uv()` | The coordinate the material's `map` is read at, through its transform. |
 | `position_world()` | `vec3` | `positionWorld` | The fragment's position in world space, in meters. |
@@ -350,6 +383,27 @@ A `float` next to a vector is repeated into every component, as in GLSL. A condi
 | `texture_load(map, at, level)` | `vec4` | `textureLoad(map, at, level)` | The texel of a texture uniform at a column and a row, counted as `uv` counts. A coordinate outside the image wraps, and a level outside the chain is held inside it. |
 | `texture_size(map, level)` | `vec2` | `textureSize(map, level)` | A texture uniform's width and height at a level, held inside the chain. |
 | `lit()` | `vec3` | `output` | The color that the material's own shading made. An output node only. |
+
+### Uniform arrays
+
+`uniform_array` in `materials/uniform_array.mojo` adds one uniform for each value. The values are numbers, vectors, colors or nodes.
+
+```mojo
+var tints = uniform_array(
+    graph, "tints", [graph.color(red), graph.uniform("accent", blue)]
+)
+var tint = tints.element(graph, index)
+...
+program.set_uniform("tints[1]", Vector3(1, 1, 0))
+```
+
+- Element `i` is the uniform `name[i]`, as in a GLSL uniform array.
+- A node gives the array the value that it holds now. The array does not follow a uniform that changes later.
+- Give a constant or a uniform. A node that works its value out is refused. three.js takes the last constant in such a node.
+- `element(index)` with an `Int` returns one uniform. `element(graph, index)` with a node selects one where the program runs. A `float` index is truncated. An index that is not in the array reads the first element.
+- `uniform_array(graph, name, type, count)` makes an array of zeros.
+
+An element that a node selects costs two instructions for each element of the array.
 
 ### Math
 

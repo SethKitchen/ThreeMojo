@@ -43,11 +43,11 @@ from units.si import (
 )
 
 
-# How a program begins: where each of the twenty-seven outputs starts and how many
+# How a program begins: where each of the twenty-nine outputs starts and how many
 # instructions it holds, then the frame's time in seconds, then the view
 # matrix, sixteen floats, column-major. The renderer writes the last two
 # every frame, as three.js updates its `time` and `cameraViewMatrix` nodes.
-comptime NODE_OUTPUT_COUNT = 27
+comptime NODE_OUTPUT_COUNT = 29
 
 
 comptime PROGRAM_TIME = NODE_OUTPUT_COUNT * 2
@@ -224,7 +224,7 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
     var value: Int
 
     def is_valid(self) -> Bool:
-        """Return True if this is one of the twenty-seven outputs there are.
+        """Return True if this is one of the twenty-nine outputs there are.
 
         Returns:
             Whether the value names an output.
@@ -238,7 +238,8 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
             `NODE_FLOAT` for the opacity, the mask, the ambient occlusion,
             the depth, the size, the backdrop's alpha, the roughness, the
             metalness, the five thickness numbers, the scattering, the
-            offset and the scattering's anisotropy, `NODE_VEC4` for the fragment and the cast shadow, and
+            offset and the scattering's anisotropy, `NODE_VEC4` for the
+            fragment, the cast shadow and the two indirect lights, and
             `NODE_VEC3` for the rest.
         """
         return NODE_FLOAT if (
@@ -260,7 +261,9 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
             or self == SCATTERING_ANISOTROPY_NODE
         ) else (
             NODE_VEC4 if self == FRAGMENT_NODE
-            or self == CAST_SHADOW_NODE else NODE_VEC3
+            or self == CAST_SHADOW_NODE
+            or self == INDIRECT_DIFFUSE_NODE
+            or self == INDIRECT_SPECULAR_NODE else NODE_VEC3
         )
 
 
@@ -326,8 +329,17 @@ comptime SCATTERING_EMISSIVE_NODE = NodeOutput(25)
 comptime SCATTERING_ANISOTROPY_NODE = NodeOutput(26)
 
 
+# three.js r188's `builtinIndirectDiffuseContext` and
+# `builtinIndirectSpecularContext`: light in the first three components and
+# how much of the surface's own it replaces in the fourth.
+comptime INDIRECT_DIFFUSE_NODE = NodeOutput(27)
+
+
+comptime INDIRECT_SPECULAR_NODE = NodeOutput(28)
+
+
 def require_node_output(output: NodeOutput) raises:
-    """Refuse a node output that is none of the twenty-seven.
+    """Refuse a node output that is none of the twenty-nine.
 
     Nothing. The call returns when the output is named.
 
@@ -335,10 +347,10 @@ def require_node_output(output: NodeOutput) raises:
         output: The output.
 
     Raises:
-        Error: If the output is none of the twenty-seven.
+        Error: If the output is none of the twenty-nine.
     """
     require_valid(
-        output.is_valid(), "A node output that is none of the twenty-seven"
+        output.is_valid(), "A node output that is none of the twenty-nine"
     )
 
 
@@ -470,13 +482,13 @@ struct NodeProgram(Copyable, Movable):
         """Return True if the program sets an output.
 
         Args:
-            output: One of the twenty-seven outputs.
+            output: One of the twenty-nine outputs.
 
         Returns:
             Whether a graph node feeds it.
 
         Raises:
-            Error: If the output is none of the twenty-seven.
+            Error: If the output is none of the twenty-nine.
         """
         require_node_output(output)
         return self.code[output.value * 2 + 1] > 0

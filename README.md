@@ -77,7 +77,8 @@ The port follows three.js r188. [Three.js parity](https://github.com/SethKitchen
 - [x] [Gaussian mip-splatting](https://github.com/SethKitchen/ThreeMojo/wiki/Gaussian-splats): the filter that keeps small splats stable at every distance [#1169](https://github.com/SethKitchen/ThreeMojo/issues/1169)
 - [x] [Pivot, LOD crossfade and impostors](https://github.com/SethKitchen/ThreeMojo/wiki/Meshes-and-assets#impostors): `Object3D.pivot`, LOD transitions, ImpostorAtlas, the Sculptor mirror axis, the MarchingCubes rewrite, Halton and PrefixSum [#1170](https://github.com/SethKitchen/ThreeMojo/issues/1170)
 - [x] [r188 loaders and exporters](https://github.com/SethKitchen/ThreeMojo/wiki/Node-materials#materialx): the r188 corrections, more MaterialX nodes, and USDZ meshes with several materials [#1171](https://github.com/SethKitchen/ThreeMojo/issues/1171)
-- [ ] [r188 node features](https://github.com/SethKitchen/ThreeMojo/wiki/Three.js-parity#what-is-not-here-yet): SkyNode, `storageStruct`, uniform arrays of nodes, builtin light contexts and `setNodeResolver` [#1172](https://github.com/SethKitchen/ThreeMojo/issues/1172)
+- [x] [r188 node features](https://github.com/SethKitchen/ThreeMojo/wiki/Node-materials#light-from-another-pass): `SkyNode`, `glsl_fn`, uniform arrays, storage structs, indirect light nodes and a MaterialX resolver [#1173](https://github.com/SethKitchen/ThreeMojo/issues/1173)
+- [ ] [Remaining limits](https://github.com/SethKitchen/ThreeMojo/wiki/Three.js-parity#what-is-not-here-yet): background nodes, pass-wide light contexts, and the `lights` option of `LightMapper` [#1172](https://github.com/SethKitchen/ThreeMojo/issues/1172)
 
 ### Navigation safety
 
