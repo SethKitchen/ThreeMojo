@@ -39,13 +39,16 @@ from postprocessing.ssgi import (
     check_sss,
     gtao_fast_acos,
     occluded_sectors,
+    nearest_of_four,
     ssgi_composite,
+    ssgi_jitter,
     ssgi_pixel,
     ssgi_signal,
     ssgi_temporal,
     sss_light,
     sss_light_direction,
     sss_pixel,
+    widened,
 )
 from render.framebuffer import Color
 from render.target import (
@@ -257,7 +260,7 @@ def test_the_crease_is_darkened_and_lit() raises:
     assert_true(occluded > 10)
     assert_true(lit > 0)
     # The sky has no surface: white, with no light.
-    assert_equal(ssgi_pixel(inputs, 0, 0, settings).a, 1)
+    assert_equal(ssgi_pixel(inputs, 0, 0, settings, SIZE, SIZE).a, 1)
     # A count the march cannot finish returns the unoccluded pixel.
     var surface = -1
     for slot in range(SIZE * SIZE):
@@ -267,11 +270,15 @@ def test_the_crease_is_darkened_and_lit() raises:
     assert_true(surface >= 0)
     var huge = SsgiSettings()
     huge.step_count = Int.max
-    var stopped = ssgi_pixel(inputs, surface % SIZE, surface // SIZE, huge)
+    var stopped = ssgi_pixel(
+        inputs, surface % SIZE, surface // SIZE, huge, SIZE, SIZE
+    )
     assert_equal(stopped.r, 0)
     huge.step_count = 12
     huge.slice_count = 16777217
-    stopped = ssgi_pixel(inputs, surface % SIZE, surface // SIZE, huge)
+    stopped = ssgi_pixel(
+        inputs, surface % SIZE, surface // SIZE, huge, SIZE, SIZE
+    )
     assert_equal(stopped.r, 0)
     # Every variant three.js has runs, and keeps the AO a share.
     var variants = List[SsgiSettings]()
@@ -310,6 +317,67 @@ def test_the_crease_is_darkened_and_lit() raises:
         frame.colors[12 * SIZE + 12].r,
         before.r * s.a + before.r * s.r,
         atol=1e-5,
+    )
+
+
+def test_a_reduced_signal_reads_the_nearest_depth() raises:
+    var assets = Assets()
+    var scene = a_scene(assets)
+    var frame = drawn(scene, assets)
+    var inputs = ScreenInputs(frame, view_of(frame))
+    var settings = SsgiSettings()
+    settings.resolution_scale = 0.5
+    var signal = ssgi_signal(inputs, settings)
+    assert_equal(len(signal), SIZE * SIZE // 4)
+    var full = widened(signal, SIZE // 2, SIZE // 2, SIZE, SIZE)
+    assert_equal(len(full), SIZE * SIZE)
+    var occluded = 0
+    for slot in range(SIZE * SIZE):
+        assert_true(full[slot].a >= 0 and full[slot].a <= 1)
+        if full[slot].a < 1:
+            occluded += 1
+    assert_true(occluded > 10)
+    ssgi_composite(frame, full)
+    with assert_raises(contains="one value a pixel"):
+        ssgi_composite(frame, signal)
+    with assert_raises(contains="one value a pixel"):
+        _ = widened(signal, 3, 3, SIZE, SIZE)
+    # The four depths around a corner of four texels, each in turn the
+    # nearest.
+    for near in range(4):
+        var stored = List[Float32](length=4, fill=0.8)
+        stored[near] = 0.2
+        var camera = centered(
+            Length(2.0, METER), 1.0, Length(0.1, METER), Length(10.0, METER)
+        )
+        var view = DepthView(
+            stored,
+            2,
+            2,
+            camera.projection_matrix(),
+            Length(0.1, METER),
+            Length(10.0, METER),
+        )
+        var four = nearest_of_four(view, 0.5, 0.5)
+        assert_almost_equal(four.nearest, 0.6, atol=1e-6)
+        assert_almost_equal(four.farthest, 0.9, atol=1e-6)
+        assert_almost_equal(four.u, 0.25 + 0.5 * Float32(near % 2), atol=1e-6)
+        assert_almost_equal(four.v, 0.25 + 0.5 * Float32(near // 2), atol=1e-6)
+    var bad = SsgiSettings()
+    bad.resolution_scale = 0
+    with assert_raises(contains="resolution scale"):
+        check_ssgi(bad)
+    with assert_raises(contains="resolution scale"):
+        _ = ssgi_pass(resolution_scale=1.5)
+
+
+def test_the_first_step_is_moved_both_ways() raises:
+    # `rand(uv + jitter) * 2 - 1`, worked out from the shader's formula in
+    # double precision. `rand` multiplies a sine by 43758, so a `Float32`
+    # keeps two digits of it.
+    assert_almost_equal(ssgi_jitter(0.01, 0.02, 0), 0.69815, atol=2e-2)
+    assert_almost_equal(
+        ssgi_jitter(0.01, 0.02, 0.02), -0.80493, atol=2e-2
     )
 
 
@@ -408,6 +476,10 @@ def test_an_orthographic_depth_reads_its_own_view_z() raises:
     left.normalize()
     assert_equal(sss_pixel(inputs, 2, 4, right, settings), 0)
     assert_equal(sss_pixel(inputs, 2, 4, left, settings), 1)
+    # A ray that ends past the camera's plane has no place to march to.
+    var flat = settings
+    flat.max_distance = Length(Float32.max_finite, METER)
+    assert_equal(sss_pixel(inputs, 2, 4, right, flat), 1)
     # A strip nearer than the thickness is passed over.
     var thin = settings
     thin.thickness = Length(0.1, METER)

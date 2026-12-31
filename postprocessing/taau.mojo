@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Temporal anti-aliasing with upscaling: three.js r186's `TAAUNode`, from
+"""Temporal anti-aliasing with upscaling: three.js r188's `TAAUNode`, from
 `examples/jsm/tsl/display/TAAUNode.js`, with the scene pass it reads.
 
 Each frame the scene is drawn at `resolution_scale` of the output's size,
@@ -15,21 +15,20 @@ pixel is resolved against the history, which is kept at the output's size:
   input sample is the closest tap.
 - The 3 by 3 taps round it give the closest and the farthest depth, and
   the velocity is read at the closest, as TRAA reads it.
-- The same nine taps rebuild the frame's color, each weighed by
-  `exp(-2.29 d^2)`, a Gaussian stand-in for a Blackman-Harris window of
-  its distance from the output pixel. They give the mean and the
-  deviation the history is clipped to.
+- The same nine taps rebuild the frame's color. Each is weighed by the
+  FSR 2 form of a Lanczos2 kernel, `(1 - d^2) (1 - d^2 / 4)^3`. While the
+  history is kept, the kernel is as wide as an output pixel, not an input
+  pixel. The color is held between the least and the most of the taps.
+- The taps give the mean and the deviation the history is clipped to.
 - A thin feature, whose color is unlike the mean, locks the history
   against the clip where the depth did not change.
-- At least `current_frame_weight` of the new frame goes in, more for fast
-  motion, and all of it where the history is not kept. three.js's flicker
-  reduction mixes the two.
+- The new frame goes in by `current_frame_weight` times how well its taps
+  cover the output pixel, more for fast motion, and all of it where the
+  history is not kept. three.js's flicker reduction mixes the two.
 
-**What three.js does that this keeps.** The resolve writes its lock to a
-target with one attachment, so the lock history stays at the seed's zero
-and the lock is the gated thin feature alone. The luminance ratio of a
-thin feature divides by the mean's luminance; where every tap is black,
-this port reads the ratio as zero where a GPU gives a NaN.
+**What differs from three.js.** The luminance ratio of a thin feature
+divides by the mean's luminance. Where every tap is black, this port reads
+the ratio as zero where a GPU gives a NaN.
 
 ## Numerical range correction
 
@@ -39,7 +38,7 @@ See `docs/wiki/Norm-consumers.md` for the changed operations, retained
 limits, and explicit zero and nonfinite rules.
 """
 
-from render.color_math import floor_channels
+from render.color_math import safe_half_float
 from cameras.camera import Camera
 from core.assets import Assets
 from core.scene import Scene
@@ -48,7 +47,7 @@ from math.utils import edge_index, rec709_luminance
 from math.norm import squared_length2
 from math.smoothstep import smoothstep
 from postprocessing.antialiasing import JitteredCamera
-from postprocessing.display_nodes import exp_f, scaled_size
+from postprocessing.display_nodes import scaled_size
 from postprocessing.sampling import LightView
 from postprocessing.screen_space import DepthView
 from postprocessing.traa import (
@@ -88,7 +87,8 @@ struct TaauSettings(Copyable, Movable):
     var depth_threshold: Float32
     var edge_depth_diff: Float32
     var max_velocity_length: Float32
-    # `currentFrameWeight`: the new frame's least share.
+    # `currentFrameWeight`: the new frame's share where its taps cover the
+    # output pixel fully.
     var current_frame_weight: Float32
     # The share of the output's size the scene is drawn at.
     var resolution_scale: Float32
@@ -274,6 +274,29 @@ def previous_window_depth(
     )
 
 
+def lanczos2_approx(squared: Float32) -> Float32:
+    """Return FSR 2's `Lanczos2ApproxSq` as three.js factors it:
+    `(1 - d^2) (1 - d^2 / 4)^3`.
+
+    Args:
+        squared: The squared distance from the kernel's middle, `d^2`.
+
+    Returns:
+        The weight: one in the middle, below zero past a distance of one,
+        and zero from a distance of two.
+    """
+    var taper = max(1 - squared * 0.25, Float32(0))
+    return (1 - squared) * taper * taper * taper
+
+
+def _tap_of(beauty: LightView, x: Int, y: Int) -> FloatColor:
+    """Return an input pixel, the edge pixel's past the edge, held to a
+    half float's range."""
+    return safe_half_float(
+        beauty.at(edge_index(x, beauty.width), edge_index(y, beauty.height))
+    )
+
+
 def taau_pixel(
     beauty: LightView,
     history: LightView,
@@ -333,7 +356,26 @@ def taau_pixel(
         frame.depth_threshold,
     )
     var inside = sample_inside(history_u, history_v)
-    # The nine taps, row by row, as three.js lists them.
+    # FSR 2 sizes the kernel in output pixels while the history is kept.
+    var scale_x = Float32(1)
+    var scale_y = Float32(1)
+    if kept:
+        scale_x = min(
+            Float32(history.width) / Float32(frame.in_width), Float32(1.99)
+        )
+        scale_y = min(
+            Float32(history.height) / Float32(frame.in_height), Float32(1.99)
+        )
+    var center = _tap_of(beauty, tap_x, tap_y)
+    var least_r = center.r
+    var least_g = center.g
+    var least_b = center.b
+    var least_a = center.a
+    var most_r = center.r
+    var most_g = center.g
+    var most_b = center.b
+    var most_a = center.a
+    # The nine taps, row by row.
     var sum_r = Float32(0)
     var sum_g = Float32(0)
     var sum_b = Float32(0)
@@ -356,15 +398,18 @@ def taau_pixel(
             var ty = tap_y + oy
             var cx = Float32(tx) + 0.5 + frame.jitter_x
             var cy = Float32(ty) + 0.5 + frame.jitter_y
-            var ddx = p_x - cx
-            var ddy = p_y - cy
-            var w = exp_f(squared_length2[DType.float32](ddx, ddy) * -2.29)
-            var c = floor_channels(
-                beauty.at(
-                    edge_index(tx, beauty.width),
-                    edge_index(ty, beauty.height),
-                )
-            )
+            var ddx = (p_x - cx) * scale_x
+            var ddy = (p_y - cy) * scale_y
+            var w = lanczos2_approx(squared_length2[DType.float32](ddx, ddy))
+            var c = _tap_of(beauty, tx, ty)
+            least_r = min(least_r, c.r)
+            least_g = min(least_g, c.g)
+            least_b = min(least_b, c.b)
+            least_a = min(least_a, c.a)
+            most_r = max(most_r, c.r)
+            most_g = max(most_g, c.g)
+            most_b = max(most_b, c.b)
+            most_a = max(most_a, c.a)
             sum_r += c.r * w
             sum_g += c.g * w
             sum_b += c.b * w
@@ -380,10 +425,18 @@ def taau_pixel(
             m2_a += c.a * c.a
     var m1 = FloatColor(m1_r, m1_g, m1_b, m1_a)
     var m2 = FloatColor(m2_r, m2_g, m2_b, m2_a)
-    var share = max(total, Float32(1e-5))
-    var current = FloatColor(
-        sum_r / share, sum_g / share, sum_b / share, sum_a / share
-    )
+    # The kernel's negative lobes can cancel its middle. Then the closest
+    # tap stands for the color and adds nothing to a kept history.
+    var current = center
+    var coverage = Float32(0)
+    if total > 1e-5:
+        current = FloatColor(
+            min(max(sum_r / total, least_r), most_r),
+            min(max(sum_g / total, least_g), most_g),
+            min(max(sum_b / total, least_b), most_b),
+            min(max(sum_a / total, least_a), most_a),
+        )
+        coverage = total * scale_x * scale_y
     var n = Float32(9)
     var mean = FloatColor(m1.r / n, m1.g / n, m1.b / n, m1.a / n)
     var motion = sample_motion(
@@ -397,9 +450,11 @@ def taau_pixel(
     )
     var gamma = variance_gamma(motion)
     var low, high = variance_box(mean, m2, n, gamma)
-    var past = history.tap(
-        history_u * Float32(history.width) - 0.5,
-        history_v * Float32(history.height) - 0.5,
+    var past = safe_half_float(
+        history.tap(
+            history_u * Float32(history.width) - 0.5,
+            history_v * Float32(history.height) - 0.5,
+        )
     )
     var clipped = clip_aabb(mean, past, low, high)
     var current_luma = rec709_luminance(current.r, current.g, current.b)
@@ -414,7 +469,9 @@ def taau_pixel(
     var locked = clipped.mix(past, lock)
     var weight = Float32(1)
     if kept:
-        weight = min(max(frame.current_frame_weight + motion, 0), 1)
+        weight = min(
+            max(coverage * frame.current_frame_weight + motion, 0), 1
+        )
     return flicker_reduction(current, locked, weight)
 
 

@@ -124,8 +124,10 @@ from postprocessing.ssgi import (
     check_sss,
     ssgi_composite,
     ssgi_signal,
+    ssgi_size,
     sss_light,
     sss_light_direction,
+    widened,
 )
 from postprocessing.temporal_denoise import (
     RAY_LENGTH_ALPHA,
@@ -2532,6 +2534,7 @@ def ssgi_pass(
     radius: Float32 = 12,
     thickness: Length = Length(1, METER),
     denoise: Bool = False,
+    resolution_scale: Float32 = 1,
 ) raises -> Pass:
     """Return a pass of three.js's `ssgi`, mixed into the frame. The
     composer draws its frame with a normal attachment while the pass is
@@ -2546,6 +2549,8 @@ def ssgi_pass(
         thickness: `thickness`.
         denoise: Whether the raw signal runs through
             `TemporalReprojectNode` and `RecurrentDenoiseNode` first.
+        resolution_scale: `resolutionScale`, in (0, 1]: the signal's size,
+            as a share of the frame's.
 
     Returns:
         The pass.
@@ -2561,6 +2566,7 @@ def ssgi_pass(
     step.ssgi.radius = radius
     step.ssgi.thickness = thickness
     step.ssgi.denoise = denoise
+    step.ssgi.resolution_scale = resolution_scale
     check_pass(step)
     return step^
 
@@ -3705,17 +3711,22 @@ def _ssgi[
     """Run an SSGI pass: the raw signal, through the denoiser when the pass
     asks, mixed into the frame."""
     var inputs = ScreenInputs(frame, _depth_view(frame, camera))
-    var signal = ssgi_signal(inputs, step.ssgi)
+    var width = ssgi_size(frame.width, step.ssgi)
+    var height = ssgi_size(frame.height, step.ssgi)
+    var raw = ssgi_signal(inputs, step.ssgi)
+    var signal = widened(raw, width, height, frame.width, frame.height)
     if step.ssgi.denoise:
         # The frame has velocities while the pass denoises; see
         # `frame_outputs`.
         var denoised = temporal_denoise(
-            signal,
+            raw,
             _depth_view(frame, camera),
             frame.normals,
             frame.velocities,
             camera.view_matrix_in(scene),
             step.temporal_denoise,
+            raw_width=width,
+            raw_height=height,
         )
         for slot in range(len(signal)):  # pragma: no branch
             var d = denoised[slot]

@@ -616,11 +616,9 @@ def hash_blur_light(mut frame: RenderTarget, settings: DisplaySettings):
 def motion_blur_pixel(
     source: LightView, x: Int, y: Int, velocity: Vector2, samples: Int
 ) -> FloatColor:
-    """Return one pixel of three.js's `motionBlur`: the pixel, and a tap
-    `i / (samples - 1) - 0.5` of the velocity along for each `i` from one
-    to `samples`, summed and divided by `samples`. The node's loop runs
-    one step more than its divisor, so the sum of an even frame is a
-    little above it, as three.js's is.
+    """Return one pixel of three.js's `motionBlur`: the mean of `samples`
+    taps. The taps run from minus a half to a half of the velocity, evenly
+    apart.
 
     Both the composer and the GPU composer call this.
 
@@ -631,7 +629,7 @@ def motion_blur_pixel(
         velocity: The pixel's velocity, scaled by the pass's amount, in
             texture coordinates: three.js adds it to the uv as it is, and
             its uv grows down.
-        samples: `numSamples`, at least two. A count above 16777216
+        samples: `numSamples`, at least one. A count above 16777216
             returns the pixel.
 
     Returns:
@@ -643,10 +641,13 @@ def motion_blur_pixel(
     if samples > MAX_DISPLAY_TAPS:
         return _stored(_tap(source, u, v, False), False)
     var count = Float32(samples)
-    var sum = _tap(source, u, v, False)
-    # At least two samples, so the loop runs.
-    for index in range(1, samples + 1):  # pragma: no branch
-        var along = Float32(index) / (count - 1) - 0.5
+    var center = (count - 1) * 0.5
+    # A single tap sits at the pixel.
+    var spacing = max(count - 1, Float32(1))
+    var sum = TRANSPARENT_BLACK
+    # At least one sample, so the loop runs.
+    for index in range(samples):  # pragma: no branch
+        var along = (Float32(index) - center) / spacing
         sum = _add(
             sum,
             _tap(source, u + velocity.x * along, v - velocity.y * along, False),

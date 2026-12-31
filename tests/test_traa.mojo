@@ -33,6 +33,7 @@ from postprocessing.traa import (
 )
 from render.framebuffer import Color, FloatColor
 from renderers.renderer import Renderer
+from std.memory import bitcast
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -128,12 +129,14 @@ def resolved(
     x: Int = 1,
     y: Int = 1,
     subpixel: Bool = True,
+    history_color: FloatColor = FloatColor(0, 0, 1, 1),
+    light: FloatColor = FloatColor(1, 0, 0, 1),
 ) raises -> FloatColor:
     """Return one pixel of the resolve over a red frame and a blue history,
     every pixel moving by the velocity, at one depth, and a last depth of
     zero seen through identity matrices."""
-    var beauty = colors(FloatColor(1, 0, 0, 1))
-    var history = colors(FloatColor(0, 0, 1, 1))
+    var beauty = colors(light)
+    var history = colors(history_color)
     var depths = floats(depth, 1)
     var previous = floats(0, 1)
     var moved = List[Float32]()
@@ -182,6 +185,18 @@ def test_the_resolve_keeps_the_history_it_can_trust() raises:
         var dropped = resolved(across[at], down[at])
         assert_almost_equal(dropped.r, 1, atol=1e-5)
         assert_almost_equal(dropped.b, 0, atol=1e-5)
+
+
+def test_a_nan_does_not_stay() raises:
+    # `safeHalfFloat` of the light and the history.
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    var out = resolved(0, 0, history_color=FloatColor(nan, -1, nan, 1))
+    assert_almost_equal(out.r, 1, atol=1e-3)
+    assert_equal(out.g, 0)
+    assert_almost_equal(out.b, 0, atol=1e-3)
+    out = resolved(0, 0, depth=1, light=FloatColor(1, nan, 1e30, 1))
+    assert_equal(out.g, 0)
+    assert_almost_equal(out.b, 65504, atol=1)
 
 
 def test_an_edge_keeps_the_history_of_an_uncovered_pixel() raises:

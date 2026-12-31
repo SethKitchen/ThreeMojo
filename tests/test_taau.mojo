@@ -27,12 +27,15 @@ from postprocessing.taau import (
     TaauFrame,
     TaauSettings,
     check_taau,
+    lanczos2_approx,
     taau_input_size,
     taau_pixel,
 )
 from postprocessing.traa import FloatPlane
 from render.framebuffer import Color, FloatColor
 from renderers.renderer import Renderer
+from std.math import isfinite
+from std.memory import bitcast
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -165,6 +168,60 @@ def test_the_resolve_clips_a_kept_history() raises:
     # So is an uncovered surface.
     var fresh = resolved(red, FloatColor(0, 0, 1, 1), 0, depth=1)
     assert_almost_equal(fresh.r, 1, atol=1e-5)
+
+
+def bumpy() -> List[FloatColor]:
+    """Return a gray slope with one bright pixel."""
+    var out = List[FloatColor](capacity=IN * IN)
+    for y in range(IN):
+        for x in range(IN):
+            var c = 0.2 + 0.1 * Float32(x) + 0.05 * Float32(y)
+            if x == 2 and y == 1:
+                c += 0.6
+            out.append(FloatColor(c, c, c, 1))
+    return out^
+
+
+def test_the_kernel_is_fsr_2_s_lanczos() raises:
+    assert_equal(lanczos2_approx(0), 1)
+    assert_equal(lanczos2_approx(1), 0)
+    assert_almost_equal(lanczos2_approx(2), -0.125, atol=1e-6)
+    assert_equal(lanczos2_approx(4), 0)
+    assert_equal(lanczos2_approx(9), 0)
+
+
+def test_the_taps_rebuild_the_frame() raises:
+    # The numbers are three.js r188's resolve, worked out apart from this
+    # port. With no history the kernel is an input pixel wide.
+    var slope = bumpy()
+    var gray = FloatColor(0.5, 0.5, 0.5, 1)
+    assert_almost_equal(
+        resolved(slope, gray, 0, depth=1).r, 0.4430300, atol=1e-5
+    )
+    # The kernel's ringing is held to the brightest tap.
+    assert_almost_equal(
+        resolved(slope, gray, 0, depth=1, x=4, y=2).r, 1.05, atol=1e-5
+    )
+    # With the history, the kernel is an output pixel wide, and its sum
+    # scales the new frame's weight: 0.0204939, not 0.025.
+    var still = Float32(0.9090909)
+    assert_almost_equal(
+        resolved(slope, gray, 0, depth=still, x=4, y=2).r, 0.509962, atol=1e-5
+    )
+    # Between the taps the kernel sums to less than nothing: the history
+    # alone.
+    assert_almost_equal(
+        resolved(slope, gray, 0, depth=still, x=5, y=3).r, 0.5, atol=1e-6
+    )
+
+
+def test_a_nan_does_not_stay() raises:
+    var nan = bitcast[DType.float32](UInt32(0x7FC00000))
+    var broken = bumpy()
+    broken[1 * IN + 1] = FloatColor(nan, -3, Float32.max * 2, 1)
+    var out = resolved(broken, FloatColor(nan, 0.5, 0.5, 1), 0)
+    assert_true(isfinite(out.r) and isfinite(out.g) and isfinite(out.b))
+    assert_true(out.g >= 0)
 
 
 def test_a_thin_feature_locks_the_history() raises:

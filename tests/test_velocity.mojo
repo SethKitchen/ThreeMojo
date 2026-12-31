@@ -379,27 +379,22 @@ def a_bright_column() raises -> RenderTarget:
 def test_a_motion_blur_spreads_light_along_the_velocity() raises:
     var frame = a_bright_column()
     var settings = DisplaySettings()
-    # Three samples, as three.js takes them: the pixel, then the pixel
-    # again, half the velocity ahead and the whole of it ahead, divided
-    # by three. The alpha is summed so too, to four thirds, and the frame
-    # holds the light scaled by it.
+    # Three samples, as three.js r188 takes them: half the velocity behind,
+    # the pixel, and half the velocity ahead, divided by three.
     settings.motion_samples = 3
     motion_blur_light(frame, settings)
-    var third = Float32(4) / 3
-    assert_almost_equal(frame.colors[4 * SIZE + 6].r, third, atol=1e-5)
-    assert_almost_equal(frame.colors[4 * SIZE + 7].r, third, atol=1e-5)
-    assert_almost_equal(frame.colors[4 * SIZE + 8].r, 2 * third, atol=1e-5)
-    assert_equal(frame.colors[4 * SIZE + 9].r, 0)
-    # An amount of zero takes the pixel seventeen times, over sixteen.
+    assert_equal(frame.colors[4 * SIZE + 6].r, 0)
+    assert_almost_equal(frame.colors[4 * SIZE + 7].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[4 * SIZE + 8].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[4 * SIZE + 8].a, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[4 * SIZE + 9].r, 1, atol=1e-5)
+    # An amount of zero gives the frame back.
     frame = a_bright_column()
     settings.motion_samples = 16
     settings.motion_amount = 0
     motion_blur_light(frame, settings)
-    var over = Float32(17) / 16
-    assert_almost_equal(
-        frame.colors[4 * SIZE + 8].r, 3 * over * over, atol=1e-5
-    )
-    # A velocity up the image reads the rows below, as three.js's does.
+    assert_almost_equal(frame.colors[4 * SIZE + 8].r, 3, atol=1e-5)
+    # A velocity up the image spreads the row up and down.
     frame = RenderTarget(SIZE, SIZE, Color(0, 0, 0), FLOAT_TARGET, moving())
     for x in range(SIZE):
         frame.colors[8 * SIZE + x] = FloatColor(3, 3, 3, 1)
@@ -408,8 +403,9 @@ def test_a_motion_blur_spreads_light_along_the_velocity() raises:
     settings.motion_samples = 3
     settings.motion_amount = 1
     motion_blur_light(frame, settings)
-    assert_almost_equal(frame.colors[7 * SIZE + 4].r, third, atol=1e-5)
-    assert_equal(frame.colors[9 * SIZE + 4].r, 0)
+    assert_almost_equal(frame.colors[7 * SIZE + 4].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[9 * SIZE + 4].r, 1, atol=1e-5)
+    assert_equal(frame.colors[6 * SIZE + 4].r, 0)
     # A frame with no velocities cannot be blurred by them.
     var plain = RenderTarget(SIZE, SIZE, Color(0, 0, 0))
     with assert_raises(contains="velocity attachment"):
