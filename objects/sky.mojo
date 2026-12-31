@@ -42,9 +42,10 @@ from core.assets import Assets
 from core.object3d import NodeId
 from core.scene import Scene
 from geometries.box import box
-from materials.glsl import compile_shader_material
+from materials.glsl import compile_shader_material, glsl_fn
 from materials.material import BACK_SIDE, shader_material
 from materials.node_program_id import NodeProgramId
+from materials.nodes import NodeGraph, NodeProgram, NodeRef
 from math.vector2 import Vector2
 from math.vector3 import Vector3
 from objects.mesh import Mesh
@@ -58,7 +59,10 @@ from units.si import Length, METER
 comptime NOISE_SIZE = 512
 comptime NOISE_CELLS = 32
 
-comptime SKY_VERTEX = """
+# The two shaders of three.js's `Sky`, in parts, so that `sky_node` can run
+# the same arithmetic in one function. The vertex shader finds what the sun
+# and the air are, and the fragment shader finds the color of a direction.
+comptime SKY_AIR_FUNCTIONS = """
 uniform vec3 sunPosition;
 uniform float rayleigh;
 uniform float turbidity;
@@ -67,14 +71,6 @@ uniform vec3 mieColor;
 uniform vec3 mieAlbedo;
 uniform float absorptionScale;
 uniform vec3 absorptionColor;
-
-varying vec3 vWorldPosition;
-varying vec3 vSunDirection;
-varying vec3 vBetaR;
-varying vec3 vBetaM;
-varying vec3 vBetaMExt;
-varying vec3 vSunE;
-varying vec3 vSunFex;
 
 // constants for atmospheric scattering
 const float pi = 3.141592653589793;
@@ -108,14 +104,19 @@ float totalMie( float T ) {
     float c = ( 0.2 * T ) * 10E-18;
     return 0.434 * c * MieConst;
 }
+"""
 
-void main() {
+comptime SKY_VARYINGS = """
+varying vec3 vWorldPosition;
+varying vec3 vSunDirection;
+varying vec3 vBetaR;
+varying vec3 vBetaM;
+varying vec3 vBetaMExt;
+varying vec3 vSunE;
+varying vec3 vSunFex;
+"""
 
-    vec4 worldPosition = modelMatrix * vec4( position, 1.0 );
-    vWorldPosition = worldPosition.xyz;
-
-    gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
-
+comptime SKY_AIR = """
     vSunDirection = normalize( sunPosition );
 
     // stratospheric ozone (Chappuis band) absorption along incoming sun path
@@ -139,19 +140,9 @@ void main() {
     float sunCloudCos = max( 0.0, vSunDirection.y + 0.03 );
     float sunCloudAirMass = 2.0 / ( sunCloudCos + sqrt( sunCloudCos * sunCloudCos + 0.012 ) );
     vSunFex = exp( -( ( vBetaR * 4600.0 + vBetaMExt * 190.0 ) * sunCloudAirMass ) );
-
-}
 """
 
-comptime SKY_FRAGMENT = """
-varying vec3 vWorldPosition;
-varying vec3 vSunDirection;
-varying vec3 vBetaR;
-varying vec3 vBetaM;
-varying vec3 vBetaMExt;
-varying vec3 vSunE;
-varying vec3 vSunFex;
-
+comptime SKY_FUNCTIONS = """
 uniform float mieDirectionalG;
 uniform float mieDirectionalGSpread;
 uniform float sunSize;
@@ -227,11 +218,9 @@ vec3 hgPhase( float cosTheta, vec3 g ) {
     vec3 invSqrt = inversesqrt( max( vec3( 1e-4 ), 1.0 - 2.0 * g * cosTheta + g2 ) );
     return ONE_OVER_FOURPI * ( 1.0 - g2 ) * ( invSqrt * invSqrt * invSqrt );
 }
+"""
 
-void main() {
-
-    vec3 direction = normalize( vWorldPosition - cameraPosition );
-
+comptime SKY_COLOR = """
     // optical length (rational Kasten-Young air mass fit, <0.06% error on [0, 1])
     float cosZenith = max( 0.0, direction.y );
     float inverse = 1.0 / ( cosZenith + 0.02739 / ( 1.0 + cosZenith * ( 18.6 + 26.0 * cosZenith ) ) );
@@ -456,11 +445,64 @@ void main() {
         }
 
     }
+"""
 
+comptime SKY_VERTEX = (
+    SKY_AIR_FUNCTIONS
+    + SKY_VARYINGS
+    + """
+void main() {
+
+    vec4 worldPosition = modelMatrix * vec4( position, 1.0 );
+    vWorldPosition = worldPosition.xyz;
+
+    gl_Position = projectionMatrix * modelViewMatrix * vec4( position, 1.0 );
+"""
+    + SKY_AIR
+    + "}"
+)
+
+comptime SKY_FRAGMENT = (
+    SKY_VARYINGS
+    + SKY_FUNCTIONS
+    + """
+void main() {
+
+    vec3 direction = normalize( vWorldPosition - cameraPosition );
+"""
+    + SKY_COLOR
+    + """
     gl_FragColor = vec4( texColor, 1.0 );
 
 }
 """
+)
+
+# three.js r188's `SkyNode`: both shaders in one function of a direction.
+comptime SKY_FUNCTION = (
+    SKY_AIR_FUNCTIONS
+    + SKY_FUNCTIONS
+    + """
+vec4 skyColor( vec3 viewDirection ) {
+
+    vec3 vSunDirection;
+    vec3 vBetaR;
+    vec3 vBetaM;
+    vec3 vBetaMExt;
+    vec3 vSunE;
+    vec3 vSunFex;
+"""
+    + SKY_AIR
+    + """
+    vec3 direction = normalize( viewDirection );
+"""
+    + SKY_COLOR
+    + """
+    return vec4( texColor, 1.0 );
+
+}
+"""
+)
 
 
 struct Atmosphere(ImplicitlyCopyable):
@@ -656,6 +698,141 @@ def sky_noise_texture() raises -> Texture:
     )
 
 
+struct SkyNode(Copyable, Movable):
+    """The sky as a function of a direction in a node graph: three.js r188's
+    `sky( directionNode )`.
+
+    ```mojo
+    var sky = SkyNode()
+    var graph = NodeGraph()
+    var color = sky.build(graph, graph.normal_world())
+    graph.set_output(COLOR_NODE, graph.swizzle(color, "xyz"))
+    var program = graph.compile()
+    sky.prepare(program, assets.textures.add(sky_noise_texture()))
+    program.set_uniform("sunPosition", Vector3(0, 0.3, -1))
+    ```
+
+    It has the uniforms of `Sky`, and runs the same arithmetic.
+    """
+
+    # What goes before the name of each uniform. Two skies of one graph need
+    # two prefixes.
+    var prefix: String
+
+    def __init__(out self, prefix: String = ""):
+        """Name a sky.
+
+        Args:
+            prefix: What goes before the name of each of its uniforms, such
+                as `"mars_"` for `mars_sunPosition`.
+        """
+        self.prefix = prefix
+
+    def build(self, mut graph: NodeGraph, direction: NodeRef) raises -> NodeRef:
+        """Build the sky into a graph.
+
+        Args:
+            graph: The graph.
+            direction: The direction to look in, a `vec3` in the world. It
+                can have any length but zero.
+
+        Returns:
+            The linear color, a `vec4` with an alpha of one.
+
+        Raises:
+            Error: If the direction is not a `vec3`, or the graph has a
+                uniform of one of the sky's names.
+        """
+        return glsl_fn(
+            graph, SKY_FUNCTION, "skyColor", [direction], self.prefix
+        )
+
+    def prepare(self, mut program: NodeProgram, noise: TextureId) raises:
+        """Set each uniform to three.js's default. Call it after `compile`,
+        and then set `sunPosition`: it starts at the origin.
+
+        Args:
+            program: The compiled graph.
+            noise: The `sky_noise_texture`, in the texture store.
+
+        Raises:
+            Error: If the graph does not read this sky.
+        """
+        program.set_uniform(self.prefix + "turbidity", Float32(2))
+        program.set_uniform(self.prefix + "sunPosition", Vector3(0, 0, 0))
+        program.set_uniform(self.prefix + "cloudScale", Float32(0.0002))
+        program.set_uniform(self.prefix + "cloudSpeed", Float32(0.00002))
+        program.set_uniform(self.prefix + "showSunDisc", Float32(1))
+        program.set_uniform(self.prefix + "time", Float32(0))
+        program.set_uniform(self.prefix + "pixelAngle", Float32(0.001))
+        program.set_uniform(self.prefix + "cameraDirection", Vector3(0, 0, -1))
+        program.set_texture(self.prefix + "noiseMap", noise)
+        # three.js's defaults are the Earth with clearer air.
+        var air = Atmosphere()
+        air.rayleigh = 1
+        air.mie_coefficient = 0.005
+        air.mie_directional_g = 0.8
+        self.set_atmosphere(program, air)
+
+    def set_atmosphere(self, mut program: NodeProgram, air: Atmosphere) raises:
+        """Set the uniforms that make one planet's air.
+
+        Args:
+            program: The compiled graph.
+            air: The air, such as `mars_atmosphere()`.
+
+        Raises:
+            Error: If the graph does not read this sky.
+        """
+        var at = self.prefix
+        program.set_uniform(at + "rayleigh", air.rayleigh)
+        program.set_uniform(at + "mieCoefficient", air.mie_coefficient)
+        program.set_uniform(at + "mieDirectionalG", air.mie_directional_g)
+        program.set_uniform(
+            at + "mieDirectionalGSpread", air.mie_directional_g_spread
+        )
+        program.set_uniform(at + "mieColor", air.mie_color)
+        program.set_uniform(at + "mieAlbedo", air.mie_albedo)
+        program.set_uniform(at + "absorptionScale", air.absorption_scale)
+        program.set_uniform(at + "absorptionColor", air.absorption_color)
+        program.set_uniform(at + "sunSize", air.sun_size)
+        program.set_uniform(at + "cloudCoverage", air.cloud_coverage)
+        program.set_uniform(at + "cloudDensity", air.cloud_density)
+        program.set_uniform(at + "cloudElevation", air.cloud_elevation)
+
+    def update[
+        C: Camera
+    ](
+        self, mut program: NodeProgram, scene: Scene, camera: C, height: Int
+    ) raises:
+        """Fit the clouds' detail to a view, as `Sky.update` does.
+
+        Parameters:
+            C: The camera type.
+
+        Args:
+            program: The compiled graph.
+            scene: The scene the camera is in, updated.
+            camera: The camera the frame is drawn through.
+            height: The number of pixels in a column of the picture.
+
+        Raises:
+            Error: If `height` is not positive, the camera has no view of the
+                scene, or the graph does not read this sky.
+        """
+        if height <= 0:
+            raise Error("A sky's picture must have a positive height")
+        var view = camera.view_matrix_in(scene)
+        var zoom = camera.projection_matrix().get(1, 1)
+        program.set_uniform(
+            self.prefix + "pixelAngle", 2 / (zoom * Float32(height))
+        )
+        program.set_uniform(
+            self.prefix + "cameraDirection",
+            Vector3(-view.get(2, 0), -view.get(2, 1), -view.get(2, 2)),
+        )
+
+
 struct Sky(ImplicitlyCopyable):
     """A daylight sky with clouds on a box seen from inside, three.js's `Sky`.
 
@@ -691,15 +868,7 @@ struct Sky(ImplicitlyCopyable):
         """
         self.noise = assets.textures.add(sky_noise_texture())
         var program = compile_shader_material(SKY_VERTEX, SKY_FRAGMENT)
-        program.set_uniform("turbidity", Float32(2))
-        program.set_uniform("sunPosition", Vector3(0, 0, 0))
-        program.set_uniform("cloudScale", Float32(0.0002))
-        program.set_uniform("cloudSpeed", Float32(0.00002))
-        program.set_uniform("showSunDisc", Float32(1))
-        program.set_uniform("time", Float32(0))
-        program.set_uniform("pixelAngle", Float32(0.001))
-        program.set_uniform("cameraDirection", Vector3(0, 0, -1))
-        program.set_texture("noiseMap", self.noise)
+        SkyNode().prepare(program, self.noise)
         self.program = assets.programs.add(program^)
         var material = shader_material(self.program, side=BACK_SIDE)
         material.depth_write = False
@@ -709,12 +878,6 @@ struct Sky(ImplicitlyCopyable):
             assets.materials.add(material),
             node,
         )
-        # three.js's defaults are the Earth with clearer air.
-        var air = Atmosphere()
-        air.rayleigh = 1
-        air.mie_coefficient = 0.005
-        air.mie_directional_g = 0.8
-        self.set_atmosphere(assets, air)
 
     def set_atmosphere(self, mut assets: Assets, air: Atmosphere) raises:
         """Set the uniforms that make one planet's air.
@@ -726,21 +889,7 @@ struct Sky(ImplicitlyCopyable):
         Raises:
             Error: If the program is not in the stores.
         """
-        ref program = assets.programs.get(self.program)
-        program.set_uniform("rayleigh", air.rayleigh)
-        program.set_uniform("mieCoefficient", air.mie_coefficient)
-        program.set_uniform("mieDirectionalG", air.mie_directional_g)
-        program.set_uniform(
-            "mieDirectionalGSpread", air.mie_directional_g_spread
-        )
-        program.set_uniform("mieColor", air.mie_color)
-        program.set_uniform("mieAlbedo", air.mie_albedo)
-        program.set_uniform("absorptionScale", air.absorption_scale)
-        program.set_uniform("absorptionColor", air.absorption_color)
-        program.set_uniform("sunSize", air.sun_size)
-        program.set_uniform("cloudCoverage", air.cloud_coverage)
-        program.set_uniform("cloudDensity", air.cloud_density)
-        program.set_uniform("cloudElevation", air.cloud_elevation)
+        SkyNode().set_atmosphere(assets.programs.get(self.program), air)
 
     def update[
         C: Camera
@@ -763,13 +912,6 @@ struct Sky(ImplicitlyCopyable):
             Error: If `height` is not positive, or the camera has no view of
                 the scene.
         """
-        if height <= 0:
-            raise Error("A sky's picture must have a positive height")
-        var view = camera.view_matrix_in(scene)
-        var zoom = camera.projection_matrix().get(1, 1)
-        ref program = assets.programs.get(self.program)
-        program.set_uniform("pixelAngle", 2 / (zoom * Float32(height)))
-        program.set_uniform(
-            "cameraDirection",
-            Vector3(-view.get(2, 0), -view.get(2, 1), -view.get(2, 2)),
+        SkyNode().update(
+            assets.programs.get(self.program), scene, camera, height
         )

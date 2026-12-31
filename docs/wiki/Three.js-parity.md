@@ -25,10 +25,11 @@ A picture can differ from one that an older version of this port drew. r188 chan
 
 These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
 
-- `SkyNode`, the sky sampled by direction in the node graph. Draw the `Sky` into a cube texture instead.
+- `backgroundNode` and `environmentNode` of a scene. Both rasterizers read a background without a node program. Draw the nodes on a box that is seen from inside, or into a cube texture with `scene_cube`.
 - `storageStruct`. A storage buffer holds one type.
 - Uniform arrays that hold nodes. A uniform array holds numbers.
 - The builtin contexts for indirect light in the node graph.
+- The `lights` option of `LightMapper`. Use `analytic_lights` of `RayTracedRadiosity`.
 
 ## What three.js removed and this port keeps
 
@@ -37,6 +38,7 @@ three.js r188 removed these addons. They stay here, because they work and other 
 - `SSRPass`, `GTAOPass`, `SAOPass`, `SSAOPass`, `TAARenderPass` and `SavePass`
 - `Refractor`, `Water2` and `ReflectorForSSRPass`
 - `ProgressiveLightMap`
+- `vxgiIrradiance`, which is `VxgiIrradiance` here
 - The shaders that only those passes used
 
 New code can use the node passes. They get the corrections of later releases.

@@ -15,11 +15,13 @@ from core.object3d import Object3D
 from core.scene import Scene
 from loaders.json import NUMBER, JsonDocument, parse_json
 from materials.material import BACK_SIDE
+from materials.nodes import COLOR_NODE, NodeGraph
 from math.vector3 import Vector3
 from objects.sky import (
     NOISE_CELLS,
     NOISE_SIZE,
     Sky,
+    SkyNode,
     earth_atmosphere,
     mars_atmosphere,
     sky_noise,
@@ -28,6 +30,7 @@ from objects.sky import (
 )
 from render.framebuffer import Color
 from render.target import FLOAT_TARGET, RenderTarget
+from renderers.environment import scene_cube
 from renderers.renderer import Renderer
 from std.testing import (
     TestSuite,
@@ -89,7 +92,19 @@ def test_the_noise_tiles() raises:
     assert_equal(texture.width, NOISE_SIZE)
 
 
-def draw(name: String) raises:
+def node_sky(mut assets: Assets, sky: Sky) raises:
+    """Put a `SkyNode` that looks from the camera in the place of a sky's
+    program."""
+    var graph = NodeGraph()
+    var way = graph.sub(graph.position_world(), graph.camera_position())
+    var node = SkyNode()
+    graph.set_output(COLOR_NODE, graph.swizzle(node.build(graph, way), "xyz"))
+    var program = graph.compile()
+    node.prepare(program, sky.noise)
+    assets.programs.get(sky.program) = program^
+
+
+def draw(name: String, by_node: Bool = False) raises:
     """Draw one of three.js's views, and compare the pixels."""
     var document = reference()
     var size = Int(document.number(document.get(0, "size")))
@@ -107,6 +122,8 @@ def draw(name: String) raises:
     var sky = Sky(assets, scene.add(held^))
     scene.add_mesh(sky.mesh)
     scene.update()
+    if by_node:
+        node_sky(assets, sky)
     if name == "mars":
         sky.set_atmosphere(assets, mars_atmosphere())
     if name == "titan":
@@ -172,6 +189,67 @@ def test_the_planets_have_three_js_colors() raises:
 def test_the_sun_disc_can_be_hidden() raises:
     draw("disc")
     draw("no_disc")
+
+
+def test_a_sky_node_has_three_js_colors() raises:
+    """The node draws what `Sky` draws: three.js has one arithmetic too."""
+    draw("clouds", True)
+    draw("titan", True)
+    draw("disc", True)
+
+
+def test_a_sky_node_makes_an_environment() raises:
+    """A box with the node, drawn into a cube, is an environment map. It holds
+    what `Sky` gives."""
+    var colors = List[Vector3]()
+    for by_node in [False, True]:
+        var assets = Assets()
+        var scene = Scene()
+        var sky = Sky(assets, scene.add(Object3D()))
+        scene.add_mesh(sky.mesh)
+        scene.update()
+        if by_node:
+            node_sky(assets, sky)
+        assets.programs.get(sky.program).set_uniform(
+            "sunPosition", Vector3(0, 0.3, -1)
+        )
+        var cube = scene_cube(
+            Renderer(8, 8), scene, assets, Length(0.1, METER), size=8
+        )
+        var seen = cube.sample(Vector3(0.8, 0.5, 0.3))
+        assert_true(seen.b > seen.r and seen.r > 0)
+        colors.append(Vector3(seen.r, seen.g, seen.b))
+    assert_almost_equal(colors[0].x, colors[1].x, atol=1e-5)
+    assert_almost_equal(colors[0].y, colors[1].y, atol=1e-5)
+    assert_almost_equal(colors[0].z, colors[1].z, atol=1e-5)
+
+
+def test_two_sky_nodes_are_two_skies() raises:
+    """Each prefix has its own uniforms."""
+    var assets = Assets()
+    var graph = NodeGraph()
+    var up = graph.vec3(0, 2, 0)
+    var earth = SkyNode()
+    var mars = SkyNode("mars_")
+    var one = graph.swizzle(earth.build(graph, up), "xyz")
+    var other = graph.swizzle(mars.build(graph, up), "xyz")
+    graph.set_output(COLOR_NODE, graph.sub(one, other))
+    var program = graph.compile()
+    var noise = assets.textures.add(sky_noise_texture())
+    earth.prepare(program, noise)
+    mars.prepare(program, noise)
+    program.set_uniform("sunPosition", Vector3(0, 1, 1))
+    mars.set_atmosphere(program, mars_atmosphere())
+    assert_equal(program.uniform("rayleigh")[0], 1)
+    assert_almost_equal(program.uniform("mars_rayleigh")[0], 0.05)
+    assert_equal(program.uniform("mars_sunPosition")[2], 0)
+    var again = NodeGraph()
+    _ = again.uniform("sunSize", Float32(1))
+    with assert_raises(contains="already has a uniform named sunSize"):
+        _ = SkyNode().build(again, again.vec3(0, 1, 0))
+    var flat = NodeGraph()
+    with assert_raises(contains="takes a vec3 as argument 1"):
+        _ = SkyNode().build(flat, flat.vec2(0, 1))
 
 
 def test_the_air_of_the_earth_is_the_base() raises:

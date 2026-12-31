@@ -54,6 +54,17 @@ Only the colors of the materials are read. A texture map is not read. All surfac
 
 `IrradianceSource` is a trait with two methods. `begin_sample` is called once before each sample. `irradiance(point)` returns the light on a `BakePoint`. Write a type with these methods to bake light from another method.
 
+`renderers/vxgi_irradiance.mojo` bakes the light of a [voxel volume](Voxel-global-illumination). It is three.js r187's `vxgiIrradiance`. three.js r188 removed it.
+
+```mojo
+var volume = VXGIVolume()
+volume.update(scene, assets)
+var source = VxgiIrradiance(volume^)
+mapper.update(scene, assets, source, samples=64)
+```
+
+Each sample traces 8 cones. Give `cones` for another count.
+
 ## The inputs of a denoiser
 
 - `LightMapper(size, variance=True)` keeps the noise. `variance_texture` returns the variance of each texel's mean luminance, and minus one for a texel with no sample.
