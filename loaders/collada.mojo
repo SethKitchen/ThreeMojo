@@ -57,8 +57,8 @@ the controller's instances are. A `<skeleton>` that names neither a node
 nor a visual scene, a controller joint no bone has, and a joint index
 outside the joints are refused, where three.js reads a hole. A bone inside
 an `<instance_node>` copy is not a bone here. A joint source must be a
-`Name_array`, which is the one three.js reads. A `<morph>` controller is
-refused: three.js does not read one.
+`Name_array`, which is the one three.js reads. A `<morph>` controller draws
+its geometry with no morph target, as in three.js.
 
 **Not ported.** Kinematics and physics, `<lookat>` and `<skew>` steps, `<trifans>`,
 `<tristrips>` and polygons with holes, a second set of texture
@@ -90,6 +90,7 @@ from core.geometry_store import GeometryId
 from core.object3d import NO_PARENT, NodeId, Object3D
 from core.scene import Scene
 from core.search import first_match
+from geometries.earcut import triangulate_shape
 from lights.light import (
     ambient_light,
     directional_light,
@@ -138,10 +139,10 @@ from render.framebuffer import Color
 from render.srgb import LINEAR, SRGB, ColorSpace, srgb_to_linear
 from render.texture import CLAMP, COVERAGE, IGNORED, REPEAT, Alpha
 from render.texture_store import TextureId
-from std.math import sqrt
+from std.math import atan, sqrt, tan
 from std.pathlib import Path
-from units.measure import angle_degrees, length_meters
-from units.si import DEGREE, METER, Angle, Length
+from units.measure import angle_degrees, angle_radians, length_meters
+from units.si import DEGREE, METER, RADIAN, Angle, Length
 
 # How deep `<instance_node>` can nest. A file that instances a node inside
 # itself would otherwise place nodes until memory ran out.
@@ -358,6 +359,7 @@ def load_collada(
     loader.model.skinned_mesh_count = (
         len(scene.skinned_meshes) - loader.model.first_skinned_mesh
     )
+    loader.model.mesh_count = len(scene.meshes) - loader.model.first_mesh
     loader.model.line_count = len(scene.lines) - loader.model.first_line
     loader.read_animations()
     return loader.model.copy()
@@ -1153,8 +1155,6 @@ struct _Loader(Movable):
         var top_node = self.model.root
         for node in self.document.children_named(visual, "node"):
             self.place_node(node, top_node, scene, assets, 0)
-        self.model.mesh_count = len(scene.meshes) - self.model.first_mesh
-        self.model.line_count = len(scene.lines) - self.model.first_line
         self.model.light_count = len(scene.lights) - self.model.first_light
 
     def node_matrix(self, element: Int) raises -> Matrix4:
@@ -1385,6 +1385,15 @@ struct _Loader(Movable):
             aspect = self.number(projection, "aspect_ratio", 1)
             if self.document.child(projection, "yfov") != NO_ELEMENT:
                 fov = angle_degrees(self.number(projection, "yfov", 0))
+            elif (
+                self.document.child(projection, "xfov") != NO_ELEMENT
+                and self.document.child(projection, "aspect_ratio")
+                != NO_ELEMENT
+            ):
+                var wide = angle_degrees(self.number(projection, "xfov", 0))
+                fov = angle_radians(
+                    2 * atan(tan(Float64(wide.to(RADIAN)) / 2) / aspect)
+                )
         var camera = PerspectiveCamera(
             fov,
             Float32(aspect),
@@ -1462,7 +1471,24 @@ struct _Loader(Movable):
         """Add a mesh or a line per primitive of the geometry an
         `<instance_geometry>` names, each with the material its symbol is
         bound to."""
-        var id = collada_reference(self.document.attribute(instance, "url"))
+        self.draw_geometry(
+            collada_reference(self.document.attribute(instance, "url")),
+            instance,
+            node,
+            scene,
+            assets,
+        )
+
+    def draw_geometry(
+        mut self,
+        id: String,
+        instance: Int,
+        node: NodeId,
+        mut scene: Scene,
+        mut assets: Assets,
+    ) raises:
+        """Add the meshes and lines of a geometry, with the materials that
+        an instance binds."""
         self.build_geometry(id, assets)
         var bindings = Dict[String, String]()
         for bind in self.document.children_named(instance, "bind_material"):
@@ -1803,7 +1829,13 @@ struct _Loader(Movable):
                     raise Error(
                         "Collada: a <polylist>'s vcount does not match its <p>"
                     )
-            _polygon_order(counts, order)
+            _polygon_order(
+                counts,
+                self.outline(
+                    inputs, indices, stride, sources, vertices, counts
+                ),
+                order,
+            )
         var symbol = self.document.attribute(primitive, "material")
         if not lines:
             # Gathered onto the kind's corners, with a group of its own
@@ -1846,6 +1878,58 @@ struct _Loader(Movable):
         lines_built.append(
             _Built(id, True, [symbol], kind, corners.vertices.copy())
         )
+
+    def outline(
+        self,
+        inputs: List[_Input],
+        indices: List[Int],
+        stride: Int,
+        sources: Dict[String, _Source],
+        vertices: List[_Input],
+        counts: List[Int],
+    ) raises -> List[Float64]:
+        """Return x, y and z for each corner of a polygon primitive, or an
+        empty list when no polygon has more than four corners or the
+        primitive has no positions.
+
+        Raises:
+            Error: If the positions' source is not there or is too narrow, or
+                an index is outside it.
+        """
+        var points = List[Float64]()
+        var many = False
+        for count in counts:
+            many = many or count > 4
+        if not many:
+            return points^
+        # A primitive with no inputs was refused: the loop always runs.
+        for input in inputs:  # pragma: no branch
+            if input.name != "VERTEX":
+                continue
+            for shared in vertices:
+                if shared.name != "POSITION":
+                    continue
+                if shared.source not in sources:
+                    raise Error(
+                        "Collada: an input names no source: " + shared.source
+                    )
+                ref found = sources[shared.source]
+                if found.stride < 3:
+                    raise Error("Collada: a source is too narrow for POSITION")
+                points.clear()
+                # A polygon of five corners has indices: the loop always runs.
+                for base in range(0, len(indices), stride):  # pragma: no branch
+                    var index = indices[base + input.offset]
+                    var start = index * found.stride
+                    if index < 0 or start + found.stride > len(found.values):
+                        raise Error(
+                            "Collada: an index outside its source: "
+                            + String(index)
+                        )
+                    # Three axes: the loop always runs.
+                    for axis in range(3):  # pragma: no branch
+                        points.append(Float64(found.values[start + axis]))
+        return points^
 
     def gather_corner(
         self,
@@ -1940,7 +2024,7 @@ struct _Loader(Movable):
 
         Raises:
             Error: If an instance names no controller, the controller is a
-                `<morph>` or has no `<skin>`, the skin is malformed, or its
+                has no `<skin>` and no `<morph>`, the skin is malformed, or its
                 skeleton cannot be built.
         """
         if len(self.rig.waiting) == 0:
@@ -1962,12 +2046,18 @@ struct _Loader(Movable):
             var controller = self.rig.controllers[url]
             var skin = self.document.child(controller, "skin")
             if skin == NO_ELEMENT:
-                if self.document.child(controller, "morph") != NO_ELEMENT:
-                    raise Error(
-                        "Collada: a morph controller is not read, as three.js"
-                        " does not read one"
-                    )
-                raise Error("Collada: a controller has no <skin>")
+                var morph = self.document.child(controller, "morph")
+                if morph == NO_ELEMENT:
+                    raise Error("Collada: a controller has no <skin>")
+                # three.js reads no morph target, and draws the geometry.
+                self.draw_geometry(
+                    collada_reference(self.document.attribute(morph, "source")),
+                    waiting.instance,
+                    waiting.node,
+                    scene,
+                    assets,
+                )
+                continue
             var geometry = collada_reference(
                 self.document.attribute(skin, "source")
             )
@@ -2267,26 +2357,97 @@ struct _Loader(Movable):
         )
 
 
-def _polygon_order(counts: List[Int], mut order: List[Int]):
+def _polygon_faces(
+    points: List[Float64], first: Int, count: Int
+) raises -> List[Int]:
+    """Cut a polygon of five or more corners into triangles by earcut, on
+    the axis plane that its first three corners face most, three.js's
+    `buildGeometryData`.
+
+    Args:
+        points: Three numbers a corner of the primitive.
+        first: The polygon's first corner.
+        count: How many corners it has.
+
+    Returns:
+        Three corners of the polygon for each triangle.
+
+    Raises:
+        Error: If the outline cannot be cut because a number is not finite.
+    """
+    var at = first * 3
+    var ux = points[at + 6] - points[at + 3]
+    var uy = points[at + 7] - points[at + 4]
+    var uz = points[at + 8] - points[at + 5]
+    var vx = points[at] - points[at + 3]
+    var vy = points[at + 1] - points[at + 4]
+    var vz = points[at + 2] - points[at + 5]
+    var nx = abs(uy * vz - uz * vy)
+    var ny = abs(uz * vx - ux * vz)
+    var nz = abs(ux * vy - uy * vx)
+    var across = 0
+    var up = 1
+    if nx > ny and nx > nz:
+        across = 1
+        up = 2
+    elif ny > nz:
+        up = 2
+    var area = Float64(0)
+    # Five corners or more: the loop always runs.
+    for q in range(count):  # pragma: no branch
+        var p = (q + count - 1) % count
+        area += (
+            points[at + p * 3 + across] * points[at + q * 3 + up]
+            - points[at + q * 3 + across] * points[at + p * 3 + up]
+        )
+    var clockwise = area < 0
+    var contour = List[Float64]()
+    # Five corners or more: the loop always runs.
+    for k in range(count):  # pragma: no branch
+        var corner = count - 1 - k if clockwise else k
+        contour.append(points[at + corner * 3 + across])
+        contour.append(points[at + corner * 3 + up])
+    var faces = triangulate_shape(contour)
+    if clockwise:
+        for k in range(0, len(faces), 3):
+            var b = count - 1 - faces[k + 1]
+            faces[k] = count - 1 - faces[k]
+            faces[k + 1] = count - 1 - faces[k + 2]
+            faces[k + 2] = b
+    return faces^
+
+
+def _polygon_order(
+    counts: List[Int], points: List[Float64], mut order: List[Int]
+) raises:
     """Append the corners of each polygon's triangles, as three.js's
     `buildGeometryData` cuts them: a quad into (a, b, d) and (b, c, d),
-    a larger polygon into a fan from its first corner, and a polygon of
-    fewer than three corners into nothing.
+    a larger polygon by earcut, and a polygon of fewer than three corners
+    into nothing.
 
     Args:
         counts: How many corners each polygon has, in order.
+        points: Three numbers a corner; empty when the primitive has no
+            positions.
         order: Where the corners go, three per triangle.
+
+    Raises:
+        Error: If a polygon of five or more corners has no positions, or
+            cannot be cut because a number is not finite.
     """
     var start = 0
     for count in counts:
         if count == 4:
             for step in [0, 1, 3, 1, 2, 3]:  # pragma: no branch
                 order.append(start + step)
-        elif count >= 3:
-            for k in range(1, count - 1):  # pragma: no branch
-                order.append(start)
-                order.append(start + k)
-                order.append(start + k + 1)
+        elif count == 3:
+            for step in range(3):  # pragma: no branch
+                order.append(start + step)
+        elif count > 4:
+            if len(points) == 0:
+                raise Error("Collada: a polygon has no positions")
+            for corner in _polygon_faces(points, start, count):
+                order.append(start + corner)
         start += count
 
 

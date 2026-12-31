@@ -371,7 +371,7 @@ var model = read_3ds("assets/3ds/fixture.3ds", scene, assets)
 - The matrix places the node. The inverse of the matrix moves the points, as in three.js.
 - The loader computes the vertex normals, as three.js does.
 
-three.js reads the bytes of a color over 255 as linear light. The material keeps the sRGB bytes of that light.
+A color in the file is sRGB. A material with a color map has a white color, so the map gives the color alone. three.js does the same, because 3ds Max does.
 
 A mesh takes the materials that its groups name, in order. It skips a name that no material entry has had before it. Each group starts where the group before it ends, and it has three index entries for each face. three.js makes the same assumption.
 
@@ -379,7 +379,7 @@ A mesh takes the materials that its groups name, in order. It skips a name that 
 
 - A mesh here draws one material. A mesh with more than one material becomes one mesh for each group that has a material.
 - A `Material` draws a wireframe only when it is `BASIC`. The wireframe flag and width stay in `TdsMaterial`, and the material draws the surface.
-- three.js loads a map with `TextureLoader`. This port reads the file with `decode_image`, as a linear texture, because three.js does not set the color space. A map whose file is missing has no texture.
+- three.js loads a map with `TextureLoader`. This port reads the file with `decode_image`. The color map is sRGB and the others are linear, as in three.js. A map whose file is missing has no texture.
 
 ### Errors
 
@@ -394,7 +394,7 @@ The loader refuses these, with a message that names the problem:
 
 ### Example
 
-`assets/3ds/fixture.3ds` has two materials with every property and four maps, and four meshes. One mesh has a matrix, and the meshes have material groups in the orders that three.js reads in its own way. `assets/3ds/fixture.json` has what three.js 0.180 gives for it. `tests/test_tds.mojo` compares each node, attribute, group and material.
+`assets/3ds/fixture.3ds` has two materials with every property and four maps, and four meshes. One mesh has a matrix, and the meshes have material groups in the orders that three.js reads in its own way. `assets/3ds/fixture.json` has what three.js 0.188 gives for it. `tests/test_tds.mojo` compares each node, attribute, group and material.
 
 ## XYZ
 
@@ -646,14 +646,14 @@ var floats = read_lut_3dl("assets/lut/table.3dl", FLOAT_TYPE)
 |---|---|
 | `size` | The number of entries on one side. |
 | `grid` | The input values of the grid line. |
-| `max_bit_value` | The power of two that divides each number. |
+| `max_bit_value` | The number that divides each entry. |
 | `texture` | The table: red across, green up and blue deep. It is clamped, bilinear and linear. |
 
 ### What is read
 
 The first line of only digits and spaces is the grid. Each line of exactly three numbers is an entry. Blue changes fastest, then green, then red. A grid of three values is an entry too, as in three.js.
 
-The loader finds the largest number. It divides each number by the power of two at or above it. `UNSIGNED_BYTE_TYPE` is the default. It stores each value times 255, cut to a whole number, and a magnitude at or past 2^63 wraps to zero. `FLOAT_TYPE` stores the value. Alpha is one.
+The loader finds the largest number. It divides each number by the largest value of the bits that hold it. So a 10-bit table is divided by 1023. The divisor is one or more. `UNSIGNED_BYTE_TYPE` is the default. It stores each value times 255, cut to a whole number, and a magnitude at or past 2^63 wraps to zero. `FLOAT_TYPE` stores the value. Alpha is one.
 
 Entries past `size` cubed wrap around and write over the first ones, as in three.js. Missing entries are zero.
 
@@ -662,14 +662,13 @@ Entries past `size` cubed wrap around and write over the first ones, as in three
 The loader refuses these, with a message that names the problem:
 
 - A texel type that is not valid.
-- A file with no grid, and a grid that is not evenly spaced. three.js throws for these too.
+- A file with no grid. three.js throws for this too.
 - A number that is not one. three.js reads it as `NaN`.
-- A table whose largest number is not above zero. three.js divides by zero.
 - A grid whose RGBA element count or temporary Float64 byte count does not fit in `Int`. These counts are checked before allocation.
 
 ### Example
 
-`assets/lut/table.3dl` is a 10-bit table of size three. `assets/lut/small.3dl` has a grid of three values and one entry past its size. `assets/lut/fixture.json` has three.js 0.180's texture data for each, in each type. `tests/test_lut_3dl.mojo` compares them.
+`assets/lut/table.3dl` is a 10-bit table of size three. `assets/lut/small.3dl` has a grid of three values and one entry past its size. `assets/lut/uneven.3dl` has a grid that is not evenly spaced. `assets/lut/fixture.json` has three.js 0.188's texture data for each, in each type. `tests/test_lut_3dl.mojo` compares them.
 
 ## LUT image
 
@@ -887,7 +886,7 @@ The loader refuses these, with a message that names the problem. three.js throws
 
 ### Example
 
-`assets/pdb/fixture.pdb` has atoms, hetero atoms, bonds that repeat, and an element in the name columns. `tests/test_pdb.mojo` compares the geometries and the atoms with three.js 0.180.
+`assets/pdb/fixture.pdb` has atoms, hetero atoms, bonds that repeat, and an element in the name columns. `tests/test_pdb.mojo` compares the geometries and the atoms with three.js 0.188.
 
 ## MDD
 
@@ -954,8 +953,9 @@ var layers = len(toolpath.layers)
 
 | Command | What it does |
 |---|---|
-| `G0`, `G1` | Move to the `X`, `Y` and `Z` it gives. A move that raises `E` extrudes. |
-| `G90`, `G91` | Set absolute or relative positions. |
+| `G0`, `G1` | Move to the `X`, `Y` and `Z` it gives. A move that raises `E` extrudes, in absolute and in relative positions. |
+| `G90`, `G91` | Set absolute or relative positions, of `E` too. |
+| `M82`, `M83` | Set absolute or relative positions of `E` alone. |
 | `G92` | Set the position without a move. |
 
 The loader steps over other commands, and over `G2` and `G3` arcs, as three.js does. A `;` and the text after it on its line is a comment. A move that extrudes at a new height starts a layer.
@@ -970,14 +970,13 @@ The extruded lines are green. The travel lines are red.
 
 The loader keeps these three.js behaviors:
 
-- The loader compares a command with its letters made capital, but it keeps a carriage return. So `G90` at the end of a CRLF line does nothing.
-- Each move starts a new state. So `G91` holds for the next move only.
+- White space around a line, and more than one space between words, have no effect. The loader compares a command with its letters made capital.
 - A comment needs a character after its `;`. A lone `;` stays in its word.
 - A letter with no number gives NaN.
 
 ### Example
 
-`assets/gcode/fixture.gcode` has comments, relative moves, a reset of `E`, an arc and three layers. `tests/test_gcode.mojo` compares both kinds of group with three.js 0.180.
+`assets/gcode/fixture.gcode` has comments, relative moves, a reset of `E`, an arc and three layers. `tests/test_gcode.mojo` compares both kinds of group with three.js 0.188.
 
 ## KMZ
 
@@ -1092,7 +1091,7 @@ var value = volume.get_data(1, 0, 1)
 | `x_length`, `y_length`, `z_length`, `dimensions` | The lengths of the grid. |
 | `spacing`, `axis_order` | The distance between voxels, and the axis that each index runs along. |
 | `matrix`, `inverse_matrix` | From voxel indices to RAS space, and back. |
-| `ras_dimensions` | The lengths times the spacings. |
+| `ras_dimensions` | The lengths times the spacings, for x, y and z. An axis that no direction has is NaN. |
 | `min`, `max`, `window_low`, `window_high`, `lower_threshold`, `upper_threshold` | The range of the values. |
 | `get_data(i, j, k)`, `access(i, j, k)`, `reverse_access(index)` | Read a voxel, and change between indices and places in `data`. |
 | `Volume(x, y, z, type, bytes)` | Make a volume from a buffer, as three.js's constructor does. |
@@ -1105,7 +1104,6 @@ The loader reads the header fields that three.js reads, and keeps the others in 
 
 The loader keeps these three.js behaviors:
 
-- three.js cuts the header one character short. So the last line before the blank line loses its last character. `encoding: raw` on that line reads as `ra`.
 - An encoding that three.js does not know reads the whole file, with the header, as the data.
 - The `endian` field is read but not applied. The data is little-endian.
 - gzip data is cut or filled with zeros to the length in its trailer.
@@ -1126,7 +1124,7 @@ The loader refuses these, with a message that names the problem. three.js throws
 
 ### Example
 
-`assets/nrrd/` holds raw, gzip, text and hexadecimal volumes, and a file whose data is the whole file. `tests/test_nrrd.mojo` compares each one with three.js 0.180.
+`assets/nrrd/` holds raw, gzip, text and hexadecimal volumes, and a file whose data is the whole file. `tests/test_nrrd.mojo` compares each one with three.js 0.188.
 
 ## USD
 

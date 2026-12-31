@@ -1,0 +1,5 @@
+# A grid that is not evenly spaced
+0 1 4 6
+0 0 0
+4095 1 2048
+100 200 300
