@@ -948,6 +948,24 @@ def test_compiling_refuses_a_graph_it_cannot_run() raises:
     )
     with assert_raises(contains="more than 32 values alive at once"):
         _ = wide.compile()
+    # Forty numbers that are read twice, first in one order and then in the
+    # other, need no register between their readers: they are loaded again.
+    var again = NodeGraph()
+    var sums = again.uv()
+    for index in range(40):
+        sums = again.add(sums, again.float(Float32(index)))
+    for index in range(39, -1, -1):
+        sums = again.mul(sums, again.float(1 + Float32(index) / 1000))
+    var shifted = again.swizzle(sums, "yx")
+    for index in range(40):
+        shifted = again.add(shifted, again.float(Float32(index)))
+    again.set_output(COLOR_NODE, again.swizzle(shifted, "xyx"))
+    # The fragment is at a v of 0.75.
+    var kept = Float32(780.75)
+    for index in range(40):
+        kept *= 1 + Float32(index) / 1000
+    var got = color_of(again)
+    assert_almost_equal(got[0], kept + 780, rtol=1e-4)
     # An output of more instructions than a fragment may run is refused.
     var huge = NodeGraph()
     var total = huge.uv()

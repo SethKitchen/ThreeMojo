@@ -8,7 +8,7 @@
     mojo run --num-threads 1 -I . examples/daylight.mojo [path.png]
 
 The page is Scene objects. `Sky` is Preetham's model on a box seen from
-inside. The sun position is a uniform. The sphere sits in the light so
+inside, with clouds. The sun position is a uniform. The sphere sits in the light so
 the sky has something to shine on.
 """
 
@@ -30,6 +30,7 @@ from math.vector3 import Vector3
 from objects.mesh import Mesh
 from objects.sky import Sky
 from render.framebuffer import Color, Framebuffer
+from render.tonemap import ACES_FILMIC_TONE_MAPPING
 from std.math import cos, sin
 from units.si import DEGREE, METER, Angle, Length
 
@@ -62,8 +63,8 @@ def main() raises:
     var lamp = Object3D()
     lamp.set_position(4, 2, -1)
     var lamp_node = scene.add(lamp^)
-    scene.add_light(ambient_light(Color(180, 200, 230), 0.45))
-    scene.add_light(directional_light(Color(255, 244, 220), lamp_node, 2.4))
+    scene.add_light(ambient_light(Color(180, 200, 230), 1.4))
+    scene.add_light(directional_light(Color(255, 244, 220), lamp_node, 7))
 
     var camera = gallery_camera(
         WIDTH,
@@ -75,6 +76,10 @@ def main() raises:
         far=Length(80.0, METER),
     )
 
+    # The sky is linear light, and the sun is much brighter than one.
+    renderer.tone_mapping = ACES_FILMIC_TONE_MAPPING
+    renderer.tone_mapping_exposure = 0.5
+    assets.programs.get(sky.program).set_uniform("cloudCoverage", Float32(0.5))
     var frame_clock = Clock()
     frame_clock.start()
     var frames = List[Framebuffer]()
@@ -87,7 +92,12 @@ def main() raises:
         scene.node(lamp_node).set_position(
             sun.x * 5, sun.y * 5, -1.6 + sun.z * 5
         )
+        # The clouds drift, sped up to be seen in two seconds.
+        assets.programs.get(sky.program).set_uniform(
+            "time", Float32(index) * 0.6
+        )
         scene.update()
+        sky.update(assets, scene, camera, HEIGHT)
         frames.append(renderer.render(scene, assets, camera))
 
     write_example(frames, destination, DELAY_MS, FRAMES, frame_clock)
