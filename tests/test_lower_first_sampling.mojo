@@ -48,9 +48,10 @@ def _original_clamp4(
 def _original_bleach(
     base: Float32, lum: Float32, l: Float32, a2: Float32
 ) -> Float32:
-    var result1 = 2 * base * lum
-    var result2 = 1 - 2 * (1 - lum) * (1 - base)
-    var new_color = result1 + (result2 - result1) * l
+    var low = std_min(base, Float32(1))
+    var result1 = 2 * low * lum
+    var result2 = 1 - 2 * (1 - lum) * (1 - low)
+    var new_color = result1 + (result2 - result1) * l + (base - low)
     return a2 * new_color + (1 - a2) * base
 
 

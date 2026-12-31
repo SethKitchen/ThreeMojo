@@ -42,6 +42,7 @@ from math.utils import (
     mix_delta,
 )
 
+from math.vector2 import Vector2
 from postprocessing.display_nodes import (
     exp_f,
     gaussian_coefficients,
@@ -641,6 +642,22 @@ def perspective_depth_to_view_z(
     return (near * far) / ((far - near) * depth - far)
 
 
+def orthographic_depth_to_view_z(
+    depth: Float32, near: Float32, far: Float32
+) -> Float32:
+    """Return three.js's `orthographicDepthToViewZ`.
+
+    Args:
+        depth: The window depth.
+        near: The camera's near distance.
+        far: Its far distance.
+
+    Returns:
+        The view-space z, negative in front of the camera.
+    """
+    return (near - far) * depth - near
+
+
 def view_z_to_orthographic_depth(
     view_z: Float32, near: Float32, far: Float32
 ) -> Float32:
@@ -658,11 +675,12 @@ def view_z_to_orthographic_depth(
 
 
 def _view_z_down(view: DepthView, u: Float32, v_down: Float32) -> Float32:
-    """Return `perspectiveDepthToViewZ` of the depth at a coordinate that
-    grows down."""
-    return perspective_depth_to_view_z(
-        view.depth_at(u, 1 - v_down), view.near, view.far
-    )
+    """Return three.js's `depthToViewZ` of the depth at a coordinate that
+    grows down, for either kind of camera."""
+    var depth = view.depth_at(u, 1 - v_down)
+    if view.perspective:
+        return perspective_depth_to_view_z(depth, view.near, view.far)
+    return orthographic_depth_to_view_z(depth, view.near, view.far)
 
 
 def depth_aware_blur_value(
@@ -931,3 +949,73 @@ def depth_aware_blend_light(
             ).premultiplied()
             frame.data[slot] = False
     _ = straight^
+
+
+def lens_dirt_uv(
+    u: Float32,
+    v: Float32,
+    screen_width: Int,
+    screen_height: Int,
+    dirt_width: Int,
+    dirt_height: Int,
+) -> Vector2:
+    """Return where three.js's `lensDirt` reads its dirt texture: over the
+    middle of it, so that the texture covers the screen and keeps its
+    shape.
+
+    Args:
+        u: Across the screen.
+        v: Along the screen's height, either way up.
+        screen_width: The screen's width in pixels.
+        screen_height: Its height.
+        dirt_width: The dirt texture's width in texels.
+        dirt_height: Its height.
+
+    Returns:
+        The texture coordinate, the same way up as `v`.
+    """
+    var aspect = (Float32(screen_width) / Float32(screen_height)) / (
+        Float32(dirt_width) / Float32(dirt_height)
+    )
+    return Vector2(
+        (u - 0.5) * min(aspect, Float32(1)) + 0.5,
+        (v - 0.5) * min(1 / aspect, Float32(1)) + 0.5,
+    )
+
+
+def lens_dirt_light(
+    mut frame: RenderTarget,
+    glow: LightView,
+    dirt: LightView,
+    intensity: Float32 = 1,
+) raises:
+    """Add three.js's `lensDirt` to the frame: a dirt texture that shows
+    where blurred light, such as a bloom's, is bright.
+
+    Args:
+        frame: The frame, with the dirt added to its light.
+        glow: The blurred light, at any size.
+        dirt: The dirt texture, linear, row by row from the top.
+        intensity: What the dirt is scaled by.
+
+    Raises:
+        Error: If the intensity is not finite.
+    """
+    if not isfinite(intensity):
+        raise Error("A lens dirt's intensity must be finite")
+    for slot in range(frame.width * frame.height):  # pragma: no branch
+        var u = u_of(slot % frame.width, frame.width)
+        var v = u_of(slot // frame.width, frame.height)
+        var at = lens_dirt_uv(
+            u, v, frame.width, frame.height, dirt.width, dirt.height
+        )
+        var mark = sample_down(dirt, at.x, at.y)
+        var light = sample_down(glow, u, v)
+        var here = frame.colors[slot]
+        frame.colors[slot] = FloatColor(
+            here.r + mark.r * light.r * intensity,
+            here.g + mark.g * light.g * intensity,
+            here.b + mark.b * light.b * intensity,
+            here.a,
+        )
+        frame.data[slot] = False

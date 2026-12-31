@@ -376,9 +376,7 @@ def test_the_first_step_is_moved_both_ways() raises:
     # double precision. `rand` multiplies a sine by 43758, so a `Float32`
     # keeps two digits of it.
     assert_almost_equal(ssgi_jitter(0.01, 0.02, 0), 0.69815, atol=2e-2)
-    assert_almost_equal(
-        ssgi_jitter(0.01, 0.02, 0.02), -0.80493, atol=2e-2
-    )
+    assert_almost_equal(ssgi_jitter(0.01, 0.02, 0.02), -0.80493, atol=2e-2)
 
 
 def test_a_frame_without_normals_takes_them_from_the_depth() raises:

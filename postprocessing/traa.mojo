@@ -658,9 +658,7 @@ def traa_pixel(
     # Held to a half float's range: a NaN would never leave the history.
     var current = safe_half_float(beauty.at(x, y))
     var past = safe_half_float(
-        history.tap(
-            history_u * Float32(w) - 0.5, history_v * Float32(h) - 0.5
-        )
+        history.tap(history_u * Float32(w) - 0.5, history_v * Float32(h) - 0.5)
     )
     var motion = sample_motion(
         u,

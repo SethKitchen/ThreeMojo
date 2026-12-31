@@ -66,7 +66,19 @@ from postprocessing.trace_linear import (
 from render.framebuffer import FloatColor
 from render.target import RenderTarget, UNSIGNED_BYTE_TARGET, stored
 from std.bit import pop_count
-from std.math import acos, ceil, cos, floor, isfinite, max, min, pi, pow, sin, sqrt
+from std.math import (
+    acos,
+    ceil,
+    cos,
+    floor,
+    isfinite,
+    max,
+    min,
+    pi,
+    pow,
+    sin,
+    sqrt,
+)
 from units.si import Length, METER
 from core.ordinal import require_valid, require_non_negative
 

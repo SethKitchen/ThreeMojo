@@ -130,7 +130,7 @@ from postprocessing.ssgi import (
     widened,
 )
 from postprocessing.temporal_denoise import (
-    RAY_LENGTH_ALPHA,
+    NO_ALPHA,
     SPECULAR_DENOISE,
     TemporalDenoiseSettings,
     check_temporal_denoise,
@@ -167,6 +167,11 @@ from postprocessing.effects import (
     texture_light,
 )
 from postprocessing.gtao import GtaoSettings, check_gtao, gtao_light
+from postprocessing.gtao_node import (
+    GtaoNodeSettings,
+    check_gtao_node,
+    gtao_node_light,
+)
 from postprocessing.render_passes import (
     PixelatedSettings,
     TransitionSettings,
@@ -234,6 +239,7 @@ from materials.material import MaterialId
 from materials.node_program_id import NodeProgramId
 from render.antialias import SUPERSAMPLE
 from render.cube_texture_store import NO_CUBE_TEXTURE, CubeTextureId
+from render.color_math import safe_half_float
 from render.framebuffer import (
     TRANSPARENT_BLACK,
     Color,
@@ -241,6 +247,7 @@ from render.framebuffer import (
     Framebuffer,
 )
 from render.raster_state import cleared_depth, is_nearer
+from render.srgb import linear_to_srgb
 from render.target import (
     OUTPUT_COLOR,
     OUTPUT_NORMAL,
@@ -335,6 +342,7 @@ struct PassKind(Equatable, ImplicitlyCopyable, Writable):
             or self == SSS
             or self == OIT
             or self == RETRO
+            or self == GTAO_NODE
         )
 
 
@@ -487,6 +495,9 @@ comptime OIT = PassKind(80)
 # Draw the scene small, with its corners snapped to its pixels: three.js's
 # `RetroPassNode`.
 comptime RETRO = PassKind(81)
+# Darken the frame by the ambient occlusion of its own depth and normals:
+# three.js's `GTAONode`.
+comptime GTAO_NODE = PassKind(82)
 # `BloomPass.blurX` and `blurY`: how far apart the convolution's taps are,
 # in texture widths or heights, whatever the frame's size.
 comptime CONVOLUTION_STEP = Float32(0.001953125)
@@ -639,6 +650,8 @@ struct Pass(Copyable, Movable):
     var taau: TaauSettings
     var filters: FilterSettings
     var ssgi: SsgiSettings
+    # What a GTAO node pass reads; see `postprocessing.gtao_node`.
+    var gtao_node: GtaoNodeSettings
     var temporal_denoise: TemporalDenoiseSettings
     var sss: SssSettings
     var retro: RetroSettings
@@ -708,6 +721,7 @@ struct Pass(Copyable, Movable):
         self.taau = TaauSettings()
         self.filters = FilterSettings()
         self.ssgi = SsgiSettings()
+        self.gtao_node = GtaoNodeSettings()
         self.temporal_denoise = TemporalDenoiseSettings()
         self.sss = SssSettings()
         self.retro = RetroSettings()
@@ -801,6 +815,7 @@ def check_pass(step: Pass) raises:
     check_taau(step.taau)
     check_filters(step.filters)
     check_ssgi(step.ssgi)
+    check_gtao_node(step.gtao_node)
     check_temporal_denoise(step.temporal_denoise)
     check_sss(step.sss)
     check_retro(step.retro)
@@ -2133,12 +2148,12 @@ def ssr_node_pass(
     metalness attachment while the pass is enabled, and a velocity
     attachment too when it denoises.
 
-    A pass that denoises runs the SSR denoise example's loop. The raw
-    reflections go through `TemporalReprojectNode` and then
-    `RecurrentDenoiseNode`, in their specular mode, with the ray length
-    in alpha. The denoised result is the next frame's history, and the
-    reflections read it for a second bounce. The pass keeps the
-    denoiser's settings in `temporal_denoise`.
+    A pass that denoises runs the loop of three.js's stochastic SSR
+    examples. The raw reflections go through `TemporalReprojectNode` and
+    then `RecurrentDenoiseNode`, in their specular mode, with the coverage
+    in alpha and the hit distances beside it. The denoised result is the
+    next frame's history. The pass keeps the denoiser's settings in
+    `temporal_denoise`.
 
     Args:
         max_distance: How far a ray reaches, `maxDistance`.
@@ -2153,8 +2168,8 @@ def ssr_node_pass(
             `stochastic`.
         denoise: Whether the stochastic reflections run through the two
             denoise nodes first.
-        environment: The map a stochastic ray reads where it hits
-            nothing, `environmentNode`, or none.
+        environment: The map that fills the part of a stochastic ray that
+            has no coverage, or none.
 
     Returns:
         The pass.
@@ -2172,10 +2187,10 @@ def ssr_node_pass(
     step.ssr_node.stochastic = stochastic
     step.ssr_node.denoise = denoise
     step.ssr_environment = environment.copy()
-    # The SSR denoise example's nodes: specular, with the ray length in
+    # The stochastic SSR examples' nodes: specular, with the coverage in
     # alpha. Only a pass that denoises reads them.
     step.temporal_denoise.mode = SPECULAR_DENOISE
-    step.temporal_denoise.alpha_source = RAY_LENGTH_ALPHA
+    step.temporal_denoise.alpha_source = NO_ALPHA
     check_pass(step)
     return step^
 
@@ -2522,6 +2537,45 @@ def depth_aware_blend_pass(
     step.filters.blend_b = linear.b
     step.filters.edge_radius = edge_radius
     step.filters.edge_strength = edge_strength
+    check_pass(step)
+    return step^
+
+
+def gtao_node_pass(
+    radius: Length = Length(0.25, METER),
+    thickness: Length = Length(1.0, METER),
+    samples: Int = 16,
+    resolution_scale: Float32 = 1,
+    use_temporal_filtering: Bool = False,
+) raises -> Pass:
+    """Return a pass that darkens the frame by ground-truth ambient
+    occlusion: three.js's `GTAONode`.
+
+    Put it after a `render_pass`. It reads the frame's own depth and
+    normals, and the composer draws its frame with a normal attachment
+    while the pass is on. `gtao_pass` is the older `GTAOPass`, which draws
+    the scene again and denoises.
+
+    Args:
+        radius: How far the samples reach from the surface.
+        thickness: How far in depth a sample may lie from the surface.
+        samples: How many samples a pixel takes, over all its slices.
+        resolution_scale: The occlusion's size, as a share of the frame's.
+        use_temporal_filtering: Whether the slices turn from frame to
+            frame, for a `traa_pass` after it to average.
+
+    Returns:
+        The pass.
+
+    Raises:
+        Error: Everything `check_gtao_node` raises.
+    """
+    var step = Pass(GTAO_NODE)
+    step.gtao_node.radius = radius
+    step.gtao_node.thickness = thickness
+    step.gtao_node.samples = samples
+    step.gtao_node.resolution_scale = resolution_scale
+    step.gtao_node.use_temporal_filtering = use_temporal_filtering
     check_pass(step)
     return step^
 
@@ -3307,6 +3361,9 @@ struct EffectComposer(Movable):
             )
         elif step.kind == SSGI:
             _ssgi(frame, self.passes[index], scene, camera)
+        elif step.kind == GTAO_NODE:
+            gtao_node_light(frame, _depth_view(frame, camera), step.gtao_node)
+            self.passes[index].gtao_node.frame_id += 1
         elif step.kind == SSS:
             var toward = sss_light_direction(
                 scene, step.sss.light, camera.view_matrix_in(scene)
@@ -3607,8 +3664,8 @@ def draw_scene[
 
 def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
     """Return the outputs a composer's frame is drawn with: the color; a
-    normal attachment when an enabled SSAO, SAO, SSR, GTAO, denoise or SSR
-    node pass reads normals; a velocity attachment when an enabled motion
+    normal attachment when an enabled SSAO, SAO, SSR, GTAO, denoise, SSR
+    node, SSGI or GTAO node pass reads normals; a velocity attachment when an enabled motion
     blur pass, or an SSGI or SSR node pass that denoises, reads
     velocities; and a metalness attachment when an enabled SSR node pass
     reads it.
@@ -3632,6 +3689,7 @@ def frame_outputs(passes: List[Pass]) -> List[TargetOutput]:
             or step.kind == DENOISE
             or step.kind == SSR_NODE
             or step.kind == SSGI
+            or step.kind == GTAO_NODE
         )
         if step.enabled and reads:
             normals = True
@@ -3673,26 +3731,16 @@ def _ssr_node[
         )
         return
     # The frame has velocities while the pass denoises; see
-    # `frame_outputs`. The last denoised result is the reflections'
-    # history, as the example's `setHistory( denoiseNode )` makes it. A
-    # frame of another size has no history yet.
-    var history = List[FloatColor]()
-    ref kept = step.temporal_denoise
-    if (
-        kept.history_width == frame.width
-        and kept.history_height == frame.height
-    ):
-        history = kept.history.copy()
+    # `frame_outputs`.
     var raw = ssr_node_signal(
         frame,
         _depth_view(frame, camera),
         world,
         step.ssr_node,
         step.ssr_environment,
-        history,
     )
     var denoised = temporal_denoise(
-        raw,
+        raw.light,
         _depth_view(frame, camera),
         frame.normals,
         frame.velocities,
@@ -3701,8 +3749,15 @@ def _ssr_node[
         frame.metal_roughs,
         scaled_size(frame.width, step.ssr_node.resolution_scale),
         scaled_size(frame.height, step.ssr_node.resolution_scale),
+        raw.hit_distance,
     )
-    ssr_node_add(frame, denoised, frame.width, frame.height)
+    ssr_node_add(
+        frame,
+        _depth_view(frame, camera),
+        denoised,
+        frame.width,
+        frame.height,
+    )
 
 
 def _ssgi[
@@ -3728,9 +3783,8 @@ def _ssgi[
             raw_width=width,
             raw_height=height,
         )
-        for slot in range(len(signal)):  # pragma: no branch
-            var d = denoised[slot]
-            signal[slot] = FloatColor(d.r, d.g, d.b, signal[slot].a)
+        # The AO is denoised with the light.
+        signal = denoised^
     ssgi_composite(frame, signal)
     step.ssgi.frame_id += 1
 
@@ -4485,7 +4539,8 @@ def bloom_kernel(level: Int) -> Int:
 def bright_pixel(color: FloatColor, threshold: Float32) -> FloatColor:
     """Return one pixel of `LuminosityHighPassShader` as the bloom runs
     it: the light kept by how far its luminance passes `threshold`, faded
-    in over a hundredth.
+    in over a hundredth. The light is first held in the half-float range,
+    so a NaN, a negative or an infinite value does not spread.
 
     Args:
         color: The pixel's light, premultiplied.
@@ -4494,11 +4549,12 @@ def bright_pixel(color: FloatColor, threshold: Float32) -> FloatColor:
     Returns:
         The light kept.
     """
+    var safe = safe_half_float(color)
     var alpha = smoothstep(
-        threshold, threshold + BLOOM_SMOOTH_WIDTH, luminance(color)
+        threshold, threshold + BLOOM_SMOOTH_WIDTH, luminance(safe)
     )
     return FloatColor(
-        color.r * alpha, color.g * alpha, color.b * alpha, color.a * alpha
+        safe.r * alpha, safe.g * alpha, safe.b * alpha, safe.a * alpha
     )
 
 
@@ -4964,8 +5020,11 @@ def dot_screen_pixel(
     var px = (cosine * tx - sine * ty) * scale
     var py = (sine * tx + cosine * ty) * scale
     var pattern = sin(px) * sin(py) * 4
-    var average = (base.r + base.g + base.b) / 3
-    var value = average * 10 - 5 + pattern
+    # The dots grow evenly in the encoding, so the average is encoded.
+    var average = linear_to_srgb(
+        max((base.r + base.g + base.b) / 3, Float32(0))
+    )
+    var value = min(max(average * 10 - 5 + pattern, Float32(0)), Float32(1))
     return FloatColor(value, value, value, base.a).premultiplied()
 
 
@@ -4975,11 +5034,10 @@ def dot_screen_light(
     """Turn the frame into a halftone of dots: three.js's
     `DotScreenShader`.
 
-    Each pixel's straight color becomes its average, stretched ten times
-    about a half, plus a sine grid turned by `angle` and scaled by `scale`
-    over a 256-texel square, as three.js's pass measures it. Alpha is
-    kept. The result runs past black and white and is clamped when the
-    frame is resolved.
+    Each pixel's straight color becomes its average in the sRGB encoding,
+    stretched ten times about a half, plus a sine grid turned by `angle`
+    and scaled by `scale` over a 256-texel square, as three.js's pass
+    measures it. The result is clamped to zero and one. Alpha is kept.
 
     Args:
         frame: The frame, changed in place.

@@ -469,9 +469,7 @@ def taau_pixel(
     var locked = clipped.mix(past, lock)
     var weight = Float32(1)
     if kept:
-        weight = min(
-            max(coverage * frame.current_frame_weight + motion, 0), 1
-        )
+        weight = min(max(coverage * frame.current_frame_weight + motion, 0), 1)
     return flicker_reduction(current, locked, weight)
 
 

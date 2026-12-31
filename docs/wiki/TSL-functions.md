@@ -124,7 +124,7 @@ A step count whose product does not fit in an integer is refused.
 
 ## Soft particles
 
-`soft_particles(g, viewport_depth, near, far, opacity, distance, contrast)` fades a particle where it nears the scene behind it. The gap is the particle's view `z` less the scene's, over `distance`. `contrast_curve` makes the gap an S curve, and the opacity multiplies it.
+`soft_particles(g, viewport_depth, near, far, opacity, distance, contrast, orthographic=False)` fades a particle where it nears the scene behind it. The gap is the particle's view `z` less the scene's, over `distance`. `contrast_curve` makes the gap an S curve, and the opacity multiplies it. With `orthographic` on, the depth is read as a parallel camera stores it.
 
 The scene's depth is a node that you give, from zero at the near plane to one at the far plane. `perspective_depth_to_view_z` takes it to the view `z`. `near`, `far` and `distance` are `Length`s. A camera that is not `0 < near < far`, and a distance that is not above zero, are refused.
 
