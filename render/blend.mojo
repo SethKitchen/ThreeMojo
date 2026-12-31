@@ -331,7 +331,12 @@ def _named(mode: Int, premultiplied: Bool) -> Int:
 
 @always_inline
 def blend_fragment(
-    dst: Rgba, src: Rgba, mode: Int, premultiplied: Bool, constant: Rgba
+    dst: Rgba,
+    src: Rgba,
+    mode: Int,
+    premultiplied: Bool,
+    constant: Rgba,
+    weighed: Bool = False,
 ) -> Rgba:
     """Return a pixel after a fragment is mixed into it.
 
@@ -345,6 +350,9 @@ def blend_fragment(
             takes three.js's premultiplied factors.
         constant: The constant color the four constant factors read,
             three.js's `blendColor` with `blendAlpha` as its alpha.
+        weighed: Whether the color of a `premultiplied` fragment is
+            multiplied by the alpha already, as a volume's light is. It
+            reaches the pixel whole, even at an alpha of zero.
 
     Returns:
         The new pixel, premultiplied for the normal mode, as WebGL's
@@ -353,17 +361,21 @@ def blend_fragment(
     """
     var share = clamp(src[3], 0, 1)
     var fragment = Rgba(src[0], src[1], src[2], share)
+    # What the shader and the blend together multiply the color by.
+    var weight = Float32(1) if premultiplied and weighed else share
     if premultiplied:
-        fragment = Rgba(src[0] * share, src[1] * share, src[2] * share, share)
+        fragment = Rgba(
+            src[0] * weight, src[1] * weight, src[2] * weight, share
+        )
     var out: Rgba
     if mode == NORMAL_MODE:
         # The same sum either way: a straight source is weighed by its
         # alpha here, and a premultiplied one was weighed already.
         var keep = 1 - share
         out = Rgba(
-            src[0] * share + dst[0] * keep,
-            src[1] * share + dst[1] * keep,
-            src[2] * share + dst[2] * keep,
+            src[0] * weight + dst[0] * keep,
+            src[1] * weight + dst[1] * keep,
+            src[2] * weight + dst[2] * keep,
             share + dst[3] * keep,
         )
     elif mode >= ADDITIVE_MODE and mode <= MULTIPLY_MODE:

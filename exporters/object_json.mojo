@@ -1412,6 +1412,19 @@ struct _Library(Movable):
                     material.clearcoat_normal_scale.y,
                 ],
             )
+        writer.key("diffuseRoughness")
+        writer.number(material.diffuse_roughness)
+        self.map(
+            writer,
+            "diffuseRoughnessMap",
+            material.diffuse_roughness_map,
+            assets,
+        )
+        # `Material.toJSON` leaves this one out, so a scene would lose it.
+        # It is written only when it is not the default.
+        if material.retroreflectivity != 0:
+            writer.key("retroreflectivity")
+            writer.number(material.retroreflectivity)
         writer.key("sheen")
         writer.number(material.sheen)
         writer.key("sheenColor")

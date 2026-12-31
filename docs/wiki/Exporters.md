@@ -154,6 +154,7 @@ A `PHYSICAL` material writes its sheen, its thin film and its stretched lobe, wi
 
 | Property | Extension |
 |---|---|
+| `diffuse_roughness`, `diffuse_roughness_map` | `KHR_materials_diffuse_roughness`: `diffuseRoughnessFactor` and `diffuseRoughnessTexture`. |
 | `sheen`, `sheen_color`, `sheen_roughness`, `sheen_color_map`, `sheen_roughness_map` | `KHR_materials_sheen`: `sheenColorFactor` in linear light, times `sheen`. `sheenRoughnessFactor`, `sheenColorTexture` and `sheenRoughnessTexture`. |
 | `iridescence`, `iridescence_ior`, the thickness range, `iridescence_map`, `iridescence_thickness_map` | `KHR_materials_iridescence`: `iridescenceFactor`, `iridescenceIor`, `iridescenceThicknessMinimum` and `iridescenceThicknessMaximum` in nanometers, `iridescenceTexture` and `iridescenceThicknessTexture`. |
 | `anisotropy`, `anisotropy_rotation`, `anisotropy_map` | `KHR_materials_anisotropy`: `anisotropyStrength`, `anisotropyRotation` in radians, and `anisotropyTexture`. |

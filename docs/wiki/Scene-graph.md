@@ -228,13 +228,13 @@ The scene holds five more settings, as three.js's `Scene` does:
 
 | Field | three.js | Default | Meaning |
 |---|---|---|---|
-| `background_blurriness` | `backgroundBlurriness` | `0` | Above zero, a cube or a panorama background is read at this roughness, from zero to one. A cube reads its PMREM when it has one. |
+| `background_blurriness` | `backgroundBlurriness` | `0` | Above zero, a cube or a panorama background is blurred, from zero to one. A cube reads its [blurred image](Textures#a-blurred-background) when it has one. |
 | `background_intensity` | `backgroundIntensity` | `1` | What every background image is multiplied by. |
 | `background_rotation` | `backgroundRotation` | no turn | An `Euler` that turns a cube or a panorama background. |
 | `environment_intensity` | `environmentIntensity` | `1` | What a physical surface multiplies the scene's environment by. |
 | `environment_rotation` | `environmentRotation` | no turn | An `Euler` that turns the scene's environment. |
 
-`validate_environment()` refuses a blurriness outside zero to one, a negative intensity, and a rotation that is not finite or has no valid order. The renderer asks it every frame. A blurred background is read from a PMREM, so call `prefilter_environments(scene, assets)` first. Without one, a cube reads down its chain instead.
+`validate_environment()` refuses a blurriness outside zero to one, a negative intensity, and a rotation that is not finite or has no valid order. The renderer asks it every frame. A blurred background is made before the frame, so call `prefilter_environments(scene, assets)` first. Without one, a cube reads down its chain instead.
 
 `Renderer.backdrop(scene, assets, camera)` returns the image background as the camera sees it, as an opaque `Framebuffer`, or none. `Renderer.render` paints it under the scene, and `GpuRenderer.draw` takes it, so both backends start a frame from the same bytes. See [Renderer](Renderer#what-render-does) and [GPU backend](GPU-backend).
 

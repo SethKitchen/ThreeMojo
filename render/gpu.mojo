@@ -52,8 +52,13 @@ limits, and explicit zero and nonfinite rules.
 """
 
 from math.norm import normalized3
+from lights.dfg import dfg_blend, dfg_neighbor, dfg_texel
 from lights.lighting import (
+    Glance,
+    PhysicalSurface,
+    hemisphere_radiance_weight,
     light_vector,
+    physical_rect_light,
     PERSPECTIVE_VIEW,
     RECIPROCAL_PI,
     Lighting,
@@ -69,6 +74,7 @@ from lights.lighting import (
     physical_light,
     scattering_through,
     rect_volume_light,
+    phase_toward,
     shadowed_twice,
     physical_outgoing,
     physical_surface,
@@ -199,7 +205,7 @@ from lights.shadow import (
 )
 from lights.ies_spot_light import ies_coordinate
 from lights.light import IES_SPOT, SpotShape
-from lights.light_probe_grid import GRID_HEADER, grid_falloff, grid_taps
+from lights.light_probe_grid import GRID_HEADER, grid_holds, grid_taps
 from lights.projector_light import projector_attenuation
 from lights.ltc import (
     LTC_FLOATS,
@@ -207,12 +213,10 @@ from lights.ltc import (
     ltc_neighbor,
     ltc_texel,
     ltc_uv,
-    rect_area_light,
 )
 from lights.physical_layers import (
     NO_ANISOTROPY_TEXEL,
     PhysicalLayers,
-    bent_normal,
     clearcoat_of,
     iridescence_thickness,
     layers_of,
@@ -221,7 +225,7 @@ from lights.physical_layers import (
 )
 from math.smoothstep import smoothstep
 from math.utils import clamp, mix_delta
-from math.vector3 import Vector3
+from math.vector3 import Vector3, mix_delta3
 from render.rasterizer import (
     joined,
     Surface,
@@ -304,7 +308,12 @@ from materials.mesh_sss_node_material import (
     thickness_from,
     thickness_output,
 )
-from materials.volume_node_material import RayLights, volumetric_light
+from materials.volume_node_material import (
+    RayLights,
+    VolumeBounds,
+    anisotropy_of,
+    volumetric_light,
+)
 from render.cube_texture import (
     FACE_COUNT,
     Basis3,
@@ -312,7 +321,6 @@ from render.cube_texture import (
     face_of,
     face_uv,
     reflection_level,
-    rough_reflection,
 )
 from render.cube_uv import cube_uv_taps
 from math.spherical_harmonics3 import SH_COUNT, sh_irradiance_weight
@@ -357,7 +365,7 @@ from materials.nodes import (
     OUTPUT_NODE,
     RECEIVED_SHADOW_NODE,
     OFFSET_NODE,
-    SCATTERING_NODE,
+    SCATTERING_ANISOTROPY_NODE,
     ProgramShape,
     NodeContext,
     NodeInputs,
@@ -666,7 +674,9 @@ from render.gpu_packing import (
     LANE_GOURAUD_INDIRECT,
     LANE_INV_W,
     LANE_IOR,
+    LANE_DIFFUSE_ROUGHNESS,
     LANE_IRIDESCENCE,
+    LANE_RETROREFLECTIVITY,
     LANE_IRIDESCENCE_IOR,
     LANE_LIGHT_MAP_INTENSITY,
     LANE_LINE_DISTANCE,
@@ -721,6 +731,7 @@ from render.gpu_packing import (
     LIGHTS_AMBIENT,
     LIGHTS_BACK,
     LIGHTS_COUNTS,
+    LIGHTS_DFG,
     LIGHTS_EYE,
     LIGHTS_FIRST,
     LIGHTS_GRID,
@@ -769,6 +780,7 @@ from render.gpu_packing import (
     STATE_FILM_THICKNESS_MAP,
     STATE_FOG,
     STATE_GRADIENT_MAP,
+    STATE_DIFFUSE_ROUGHNESS_MAP,
     STATE_IRIDESCENCE_MAP,
     STATE_KIND,
     STATE_LIGHTS,
@@ -895,13 +907,16 @@ def _shadow_at(
     )
 
 
-def _unweakened_shadow_at(
+def _unweakened_shadow_at[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
     normal: Vector3,
 ) -> Float32:
-    """Return what one light's shadow map lets through at full intensity."""
+    """Return what one light's shadow map lets through at full intensity.
+    `single` reads one sample; see `ShadowMap.through`."""
     var size = Int(lights[unsafe_offset=block])
     var bias = lights[unsafe_offset=block + 1]
     var normal_bias = lights[unsafe_offset=block + 2]
@@ -916,7 +931,9 @@ def _unweakened_shadow_at(
         return 1
     var depths = block + SHADOW_HEADER
     var kind = Int(lights[unsafe_offset=block + SHADOW_TYPE_AT])
-    if kind == BASIC_SHADOW_MAP.value:
+    if kind == BASIC_SHADOW_MAP.value or (
+        single and kind != VSM_SHADOW_MAP.value
+    ):
         return shadow_tap(
             lights[
                 unsafe_offset=depths + shadow_texel(place, CENTER_TAP, 0, size)
@@ -978,7 +995,9 @@ def _cube_shadow_at(
     )
 
 
-def _unweakened_cube_at(
+def _unweakened_cube_at[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
@@ -1004,7 +1023,7 @@ def _unweakened_cube_at(
     var way = Vector3(
         toward.x / distance, toward.y / distance, toward.z / distance
     )
-    if Int(lights[unsafe_offset=block + SHADOW_TYPE_AT]) == (
+    if single or Int(lights[unsafe_offset=block + SHADOW_TYPE_AT]) == (
         BASIC_SHADOW_MAP.value
     ):
         return cube_tap(
@@ -1123,7 +1142,9 @@ def _through(
     return _shadow_at(lights, Int(block), position, normal)
 
 
-def _square_through(
+def _square_through[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
@@ -1133,7 +1154,10 @@ def _square_through(
     past its square map: the device counterpart of `ShadowMap.through`."""
     var colors = Int(lights[unsafe_offset=block + SHADOW_COLORS_AT])
     if colors == 0:
-        var through = _shadow_at(lights, block, position, normal)
+        var through = shadow_strength(
+            _unweakened_shadow_at[single](lights, block, position, normal),
+            lights[unsafe_offset=block + SHADOW_INTENSITY_AT],
+        )
         return Vector3(through, through, through)
     var size = Int(lights[unsafe_offset=block])
     var frame = SIMD[DType.float32, 16](0)
@@ -1157,7 +1181,7 @@ def _square_through(
         blue_alpha[corner] = lights[unsafe_offset=texel + 2]
         blue_alpha[corner + 4] = lights[unsafe_offset=texel + 3]
     return transmitted_shadow(
-        _unweakened_shadow_at(lights, block, position, normal),
+        _unweakened_shadow_at[single](lights, block, position, normal),
         SIMD[DType.float32, 4](
             bilinear(red_green, 0, across, down),
             bilinear(red_green, 4, across, down),
@@ -1168,7 +1192,9 @@ def _square_through(
     )
 
 
-def _cube_through(
+def _cube_through[
+    single: Bool = False
+](
     lights: DevicePointer[Float32],
     block: Int,
     position: Vector3,
@@ -1179,7 +1205,10 @@ def _cube_through(
     on a cube."""
     var colors = Int(lights[unsafe_offset=block + SHADOW_COLORS_AT])
     if colors == 0:
-        var through = _cube_shadow_at(lights, block, position, normal)
+        var through = shadow_strength(
+            _unweakened_cube_at[single](lights, block, position, normal),
+            lights[unsafe_offset=block + SHADOW_INTENSITY_AT],
+        )
         return Vector3(through, through, through)
     var near = lights[unsafe_offset=block + 7]
     var far = lights[unsafe_offset=block + 8]
@@ -1211,14 +1240,14 @@ def _cube_through(
     for lane in range(4):
         transmitted[lane] = lights[unsafe_offset=texel + lane]
     return transmitted_shadow(
-        _unweakened_cube_at(lights, block, position, normal),
+        _unweakened_cube_at[single](lights, block, position, normal),
         transmitted,
         lights[unsafe_offset=block + SHADOW_INTENSITY_AT],
     )
 
 
 def _shaped_through[
-    R: ShadowShape
+    R: ShadowShape, //, single: Bool = False
 ](
     lights: DevicePointer[Float32],
     at: Int,
@@ -1234,11 +1263,13 @@ def _shaped_through[
     var block = lights[unsafe_offset=at]
     if block < 0 or not receives:
         return Vector3(1, 1, 1)
-    return shape.shaped(_square_through(lights, Int(block), position, normal))
+    return shape.shaped(
+        _square_through[single](lights, Int(block), position, normal)
+    )
 
 
 def _point_shaped[
-    R: ShadowShape
+    R: ShadowShape, //, single: Bool = False
 ](
     lights: DevicePointer[Float32],
     at: Int,
@@ -1253,7 +1284,9 @@ def _point_shaped[
     var block = lights[unsafe_offset=at]
     if block < 0 or not receives:
         return Vector3(1, 1, 1)
-    return shape.shaped(_cube_through(lights, Int(block), position, normal))
+    return shape.shaped(
+        _cube_through[single](lights, Int(block), position, normal)
+    )
 
 
 # The kinds `_light_slot` names, in the order the lighting functions sum
@@ -1571,8 +1604,8 @@ def _grid_irradiance(
     """Return the probe grid's irradiance at a surface: the device
     counterpart of `LightProbeGrid.irradiance_at`: the eight probes from
     `grid_taps`, each lane blended over the corners in their order, the
-    nine terms summed in index order, held at zero or above and weighed
-    by `grid_falloff`."""
+    nine terms summed in index order and held at zero or above. Zero for a
+    surface that `grid_holds` leaves out."""
     var low = Vector3(
         lights[unsafe_offset=start],
         lights[unsafe_offset=start + 1],
@@ -1583,15 +1616,12 @@ def _grid_irradiance(
         lights[unsafe_offset=start + 4],
         lights[unsafe_offset=start + 5],
     )
-    var taps = grid_taps(
-        position,
-        normal,
-        low,
-        high,
-        Int(lights[unsafe_offset=start + 6]),
-        Int(lights[unsafe_offset=start + 7]),
-        Int(lights[unsafe_offset=start + 8]),
-    )
+    var count_x = Int(lights[unsafe_offset=start + 6])
+    var count_y = Int(lights[unsafe_offset=start + 7])
+    var count_z = Int(lights[unsafe_offset=start + 8])
+    if not grid_holds(position, normal, low, high, count_x, count_y, count_z):
+        return Vector3(0, 0, 0)
+    var taps = grid_taps(position, normal, low, high, count_x, count_y, count_z)
     var first = start + GRID_HEADER
     var red = Float32(0)
     var green = Float32(0)
@@ -1609,13 +1639,8 @@ def _grid_irradiance(
         red = red + r * weight
         green = green + g * weight
         blue = blue + b * weight
-    var fade = grid_falloff(
-        position, low, high, lights[unsafe_offset=start + 9]
-    )
     return Vector3(
-        max(red, Float32(0)) * fade,
-        max(green, Float32(0)) * fade,
-        max(blue, Float32(0)) * fade,
+        max(red, Float32(0)), max(green, Float32(0)), max(blue, Float32(0))
     )
 
 
@@ -2047,6 +2072,8 @@ def _volume_light(
     place: Vector3,
     normal: Vector3,
     receives: Bool,
+    way: Vector3,
+    anisotropy: Float32,
 ) -> Vector3:
     """Return the light that one step of a volume's ray gathers: the device
     counterpart of `Lighting.volume_light_at`: points and spots use
@@ -2055,26 +2082,29 @@ def _volume_light(
     var first_point = LIGHTS_FIRST + count * DIRECTIONAL_FLOATS
     for index in range(points):
         var at = first_point + index * POINT_FLOATS
-        var distance = (
+        var ray = light_vector(
             Vector3(
                 lights[unsafe_offset=at],
                 lights[unsafe_offset=at + 1],
                 lights[unsafe_offset=at + 2],
-            )
-            - place
-        ).length()
+            ),
+            place,
+        )
         total = total + shadowed_twice(
             Vector3(
                 lights[unsafe_offset=at + 3],
                 lights[unsafe_offset=at + 4],
                 lights[unsafe_offset=at + 5],
-            ),
+            )
+            * phase_toward(ray[0], ray[2], way, anisotropy),
             falloff(
-                distance,
+                ray[1],
                 lights[unsafe_offset=at + 6],
                 lights[unsafe_offset=at + 7],
             ),
-            _point_shaped(lights, at + 8, receives, place, normal, Unshaped()),
+            _point_shaped[single=True](
+                lights, at + 8, receives, place, normal, Unshaped()
+            ),
         )
     var first_spot = (
         first_point + points * POINT_FLOATS + hemispheres * HEMISPHERE_FLOATS
@@ -2117,14 +2147,15 @@ def _volume_light(
                 lights[unsafe_offset=at + 6] * tint.x,
                 lights[unsafe_offset=at + 7] * tint.y,
                 lights[unsafe_offset=at + 8] * tint.z,
-            ),
+            )
+            * phase_toward(toward, direction_length, way, anisotropy),
             rim
             * falloff(
                 distance,
                 lights[unsafe_offset=at + 9],
                 lights[unsafe_offset=at + 10],
             ),
-            _shaped_through(
+            _shaped_through[single=True](
                 lights, at + 13, receives, place, normal, Unshaped()
             ),
         )
@@ -2181,6 +2212,8 @@ struct _DeviceRay[origin: Origin[mut=True]](ImplicitlyCopyable, RayLights):
     var spots: Int
     var normal: Vector3
     var receives: Bool
+    var way: Vector3
+    var anisotropy: Float32
 
     def __init__(
         out self,
@@ -2194,9 +2227,13 @@ struct _DeviceRay[origin: Origin[mut=True]](ImplicitlyCopyable, RayLights):
         spots: Int,
         normal: Vector3,
         receives: Bool,
+        way: Vector3,
+        anisotropy: Float32,
     ):
-        """Read the lights of the light buffer, for a ray that starts at a
+        """Read the lights of the light buffer, for a ray that ends at a
         fragment with this normal."""
+        self.way = way
+        self.anisotropy = anisotropy
         self.lights = lights
         self.texels = texels
         self.ramp = ramp
@@ -2229,7 +2266,42 @@ struct _DeviceRay[origin: Origin[mut=True]](ImplicitlyCopyable, RayLights):
             position,
             self.normal,
             self.receives,
+            self.way,
+            self.anisotropy,
         )
+
+
+def _volume_bounds(corners: DevicePointer[Float32], at: Int) -> VolumeBounds:
+    """Return the box a volume's rays enter, from the sixteen lanes that
+    `gpu_packing` wrote at `at`."""
+    return VolumeBounds(
+        Vector3(
+            corners[unsafe_offset=at + 0],
+            corners[unsafe_offset=at + 1],
+            corners[unsafe_offset=at + 2],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 3],
+            corners[unsafe_offset=at + 4],
+            corners[unsafe_offset=at + 5],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 6],
+            corners[unsafe_offset=at + 7],
+            corners[unsafe_offset=at + 8],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 9],
+            corners[unsafe_offset=at + 10],
+            corners[unsafe_offset=at + 11],
+        ),
+        Vector3(
+            corners[unsafe_offset=at + 12],
+            corners[unsafe_offset=at + 13],
+            corners[unsafe_offset=at + 14],
+        ),
+        corners[unsafe_offset=at + 15],
+    )
 
 
 def _world_at(
@@ -2454,6 +2526,51 @@ def _indirect(
     return Vector3(red * scale, green * scale, blue * scale)
 
 
+def _radiance_at(
+    lights: DevicePointer[Float32],
+    count: Int,
+    points: Int,
+    hemispheres: Int,
+    look: Vector3,
+    look_x: Vector3,
+    look_y: Vector3,
+    roughness: Float32,
+) -> Vector3:
+    """Return what a rough reflection sees of the ambient and the hemisphere
+    lights: the device counterpart of `Lighting.radiance_at`."""
+    var total = Vector3(
+        lights[unsafe_offset=LIGHTS_AMBIENT],
+        lights[unsafe_offset=LIGHTS_AMBIENT + 1],
+        lights[unsafe_offset=LIGHTS_AMBIENT + 2],
+    )
+    var first_sky = (
+        LIGHTS_FIRST + count * DIRECTIONAL_FLOATS + points * POINT_FLOATS
+    )
+    for index in range(hemispheres):
+        var at = first_sky + index * HEMISPHERE_FLOATS
+        var up = Vector3(
+            lights[unsafe_offset=at],
+            lights[unsafe_offset=at + 1],
+            lights[unsafe_offset=at + 2],
+        )
+        var along = look.dot(up)
+        var weight = hemisphere_radiance_weight(
+            along, look_x.dot(up) - along, look_y.dot(up) - along, roughness
+        )
+        var sky = Vector3(
+            lights[unsafe_offset=at + 3],
+            lights[unsafe_offset=at + 4],
+            lights[unsafe_offset=at + 5],
+        )
+        var ground = Vector3(
+            lights[unsafe_offset=at + 6],
+            lights[unsafe_offset=at + 7],
+            lights[unsafe_offset=at + 8],
+        )
+        total = total + mix_delta3(ground, sky, weight)
+    return total * lights[unsafe_offset=LIGHTS_SCALE]
+
+
 def _physical[
     R: ShadowShape = Unshaped
 ](
@@ -2468,7 +2585,7 @@ def _physical[
     normal: Vector3,
     coat_normal: Vector3,
     position: Vector3,
-    surface: Reflected,
+    surface: PhysicalSurface,
     roughness: Float32,
     clearcoat: Float32,
     clearcoat_roughness: Float32,
@@ -2619,16 +2736,34 @@ def _physical[
     if rects > 0:
         var first_rect = first_spot + spots * SPOT_FLOATS
         var first_table = first_rect + rects * RECT_FLOATS
-        var dot_nv = clamp(normal.dot(toward_eye), 0, 1)
-        var uv = ltc_uv(dot_nv, roughness)
-        var minv = _ltc_lookup(lights, first_table, uv)
-        var fresnel = _ltc_lookup(lights, first_table + LTC_FLOATS, uv)
-        var diffuse = scaled.diffuse
-        var specular = scaled.specular
+        # The surface's four rows and then the coat's, through one lookup in
+        # a loop, so the kernel holds one copy of it.
+        var rows = Array[SIMD[DType.float32, 4], 4](
+            fill=SIMD[DType.float32, 4](0)
+        )
+        for row in range(4):
+            var rough = roughness
+            var facing = normal
+            if row >= 2:
+                if clearcoat <= 0:
+                    break
+                rough = clearcoat_roughness
+                facing = coat_normal
+            var uv = ltc_uv(clamp(facing.dot(toward_eye), 0, 1), rough)
+            rows[row] = _ltc_lookup(
+                lights, first_table + (row % 2) * LTC_FLOATS, uv
+            )
         for index in range(rects):
             var at = first_rect + index * RECT_FLOATS
-            var added = rect_area_light(
+            scaled = physical_rect_light(
+                scaled,
+                Vector3(
+                    lights[unsafe_offset=at + 9],
+                    lights[unsafe_offset=at + 10],
+                    lights[unsafe_offset=at + 11],
+                ),
                 normal,
+                coat_normal,
                 toward_eye,
                 position,
                 Vector3(
@@ -2646,22 +2781,13 @@ def _physical[
                     lights[unsafe_offset=at + 7],
                     lights[unsafe_offset=at + 8],
                 ),
-                surface.diffuse,
-                surface.specular,
-                minv,
-                fresnel,
+                surface,
+                clearcoat,
+                rows[0],
+                rows[1],
+                rows[2],
+                rows[3],
             )
-            diffuse = Vector3(
-                diffuse.x + added.diffuse.x * lights[unsafe_offset=at + 9],
-                diffuse.y + added.diffuse.y * lights[unsafe_offset=at + 10],
-                diffuse.z + added.diffuse.z * lights[unsafe_offset=at + 11],
-            )
-            specular = Vector3(
-                specular.x + added.specular.x * lights[unsafe_offset=at + 9],
-                specular.y + added.specular.y * lights[unsafe_offset=at + 10],
-                specular.z + added.specular.z * lights[unsafe_offset=at + 11],
-            )
-        scaled = Reflected(diffuse, specular, scaled.clearcoat, scaled.sheen)
     return scaled
 
 
@@ -2678,6 +2804,28 @@ def _ltc_texel(
     for lane in range(4):  # pragma: no branch
         texel[lane] = lights[unsafe_offset=at + lane]
     return texel
+
+
+def _dfg_lookup(
+    lights: DevicePointer[Float32], dot_nv: Float32, roughness: Float32
+) -> Vector2:
+    """Return the split-sum table's two numbers: the device counterpart of
+    `lights.dfg.dfg_lookup`, the same texels through the same `dfg_blend`."""
+    var place = dfg_texel(roughness, dot_nv)
+    var column = Int(place[0])
+    var row = Int(place[1])
+    var a = LIGHTS_DFG + dfg_neighbor(column, row)
+    var b = LIGHTS_DFG + dfg_neighbor(column + 1, row)
+    var c = LIGHTS_DFG + dfg_neighbor(column, row + 1)
+    var d = LIGHTS_DFG + dfg_neighbor(column + 1, row + 1)
+    return dfg_blend(
+        Vector2(lights[unsafe_offset=a], lights[unsafe_offset=a + 1]),
+        Vector2(lights[unsafe_offset=b], lights[unsafe_offset=b + 1]),
+        Vector2(lights[unsafe_offset=c], lights[unsafe_offset=c + 1]),
+        Vector2(lights[unsafe_offset=d], lights[unsafe_offset=d + 1]),
+        place[2],
+        place[3],
+    )
 
 
 def _ltc_lookup(
@@ -4597,7 +4745,8 @@ def _transmitted(
     normal: Vector3,
     toward_eye: Vector3,
     roughness: Float32,
-    surface: Reflected,
+    surface: PhysicalSurface,
+    fab: Vector2,
     position: Vector3,
     thickness: Vector3,
     dispersion: Float32,
@@ -4620,7 +4769,8 @@ def _transmitted(
         roughness,
         surface.diffuse,
         surface.specular,
-        surface.clearcoat.x,
+        surface.f90,
+        fab,
         position,
         thickness,
         dispersion,
@@ -4647,8 +4797,8 @@ def _behind(
 
 # How many maps `rasterize_kernel` reads in its one loop, and how many outputs
 # of a node graph it runs in the other before the fragment is lit.
-comptime _MAPS = 20
-comptime _EARLY_OUTPUTS = 11
+comptime _MAPS = 21
+comptime _EARLY_OUTPUTS = 12
 
 
 def rasterize_kernel(
@@ -5622,7 +5772,9 @@ def rasterize_kernel(
             var covered = state.alpha_to_coverage and mode != Int32(
                 SHADE_UV.value
             )
-            if not shades(test, tested or hashed or covered or masked):
+            # The opaque scene can hide a volume's fragment.
+            var gated = corners[unsafe_offset=base + LANE_VOLUME + 1] != 0
+            if not shades(test, tested or hashed or covered or masked or gated):
                 stencil = test.stencil
                 continue
             var shares = perspective_shares_over(inv_w, wa, wb, wc, aw, bw, cw)
@@ -6015,6 +6167,7 @@ def rasterize_kernel(
                 STATE_THICKNESS_MAP,
                 STATE_AO_MAP,
                 STATE_LIGHT_MAP,
+                STATE_DIFFUSE_ROUGHNESS_MAP,
             ]
             var mapped = Array[Bool, _MAPS](fill=False)
             var map_texels = Array[FloatColor, _MAPS](
@@ -6081,6 +6234,7 @@ def rasterize_kernel(
                     FRAGMENT_NODE,
                     OFFSET_NODE,
                     AO_NODE,
+                    SCATTERING_ANISOTROPY_NODE,
                 ]
                 for output in range(_EARLY_OUTPUTS + THICKNESS_OUTPUTS):
                     var layer = output - _EARLY_OUTPUTS
@@ -6475,6 +6629,8 @@ def rasterize_kernel(
             var coat_rough_factor = Float32(1)
             var coat_texel = FloatColor(0.5, 0.5, 1.0, 1.0)
             var coat_mapped = False
+            # What its diffuse roughness is multiplied by.
+            var diffuse_rough_factor = Float32(1)
             if mode == Int32(SHADE_UV.value):
                 # Coordinates, not light, through the same quantize and decode
                 # the host's `data_color` uses, so the two backends hold the
@@ -6593,6 +6749,8 @@ def rasterize_kernel(
                     # green, sampled where the host samples them.
                     transmission_factor = map_texels[16].r
                     thickness_factor = map_texels[17].g
+                    # The diffuse roughness map's red, as the host reads it.
+                    diffuse_rough_factor = map_texels[20].r
                 # Whether the graph set the alpha, which then has no
                 # width for the alpha test's ramp, as on the host.
                 var graph_alpha = False
@@ -6801,6 +6959,9 @@ def rasterize_kernel(
                         head_on,
                         metalness if metallized else metalness * metal_factor,
                         intensity,
+                        corners[unsafe_offset=base + LANE_DIFFUSE_ROUGHNESS]
+                        * diffuse_rough_factor,
+                        corners[unsafe_offset=base + LANE_RETROREFLECTIVITY],
                     )
                     # How fast the normal before any map turns across the
                     # pixel, in view space, as `rasterize_shaded` measures
@@ -6819,45 +6980,43 @@ def rasterize_kernel(
                         px,
                         py,
                     )
+                    var turn_x = (
+                        _normal_at(
+                            corners,
+                            base,
+                            sax,
+                            say,
+                            sbx,
+                            sby,
+                            scx,
+                            scy,
+                            span_inv,
+                            swapped,
+                            px + SUBPIXEL,
+                            py,
+                        )
+                        - bare
+                    )
+                    var turn_y = (
+                        _normal_at(
+                            corners,
+                            base,
+                            sax,
+                            say,
+                            sbx,
+                            sby,
+                            scx,
+                            scy,
+                            span_inv,
+                            swapped,
+                            px,
+                            py - SUBPIXEL,
+                        )
+                        - bare
+                    )
                     var curve = geometry_roughness(
-                        view_direction(
-                            _normal_at(
-                                corners,
-                                base,
-                                sax,
-                                say,
-                                sbx,
-                                sby,
-                                scx,
-                                scy,
-                                span_inv,
-                                swapped,
-                                px + SUBPIXEL,
-                                py,
-                            )
-                            - bare,
-                            view_up,
-                            view_back,
-                        ),
-                        view_direction(
-                            _normal_at(
-                                corners,
-                                base,
-                                sax,
-                                say,
-                                sbx,
-                                sby,
-                                scx,
-                                scy,
-                                span_inv,
-                                swapped,
-                                px,
-                                py - SUBPIXEL,
-                            )
-                            - bare,
-                            view_up,
-                            view_back,
-                        ),
+                        view_direction(turn_x, view_up, view_back),
+                        view_direction(turn_y, view_up, view_back),
                     )
                     var rough = floored_roughness(
                         roughness if roughened else roughness * rough_factor,
@@ -7088,9 +7247,14 @@ def rasterize_kernel(
                         frame.bitangent,
                         facing,
                         toward_eye,
-                        surface.specular,
+                        surface.dielectric,
+                        surface.color,
+                        surface.metalness,
                         rough,
                     )
+                    var dot_nv = clamp(facing.dot(toward_eye), 0, 1)
+                    var dot_nv_coat = clamp(coat_normal.dot(toward_eye), 0, 1)
+                    surface = surface.seen(_dfg_lookup(lights, dot_nv, rough))
                     var direct = _physical(
                         lights,
                         texels,
@@ -7134,70 +7298,142 @@ def rasterize_kernel(
                         around.y + baked.y,
                         around.z + baked.z,
                     )
-                    var dot_nv = clamp(facing.dot(toward_eye), 0, 1)
-                    var dot_nv_coat = clamp(coat_normal.dot(toward_eye), 0, 1)
-                    var radiance = Vector3(0, 0, 0)
-                    var irradiance = Vector3(0, 0, 0)
-                    var coat_radiance = Vector3(0, 0, 0)
+                    # How the reflection moves between pixels, as
+                    # `rasterize_shaded` measures it.
+                    var glance = Glance(facing, toward_eye)
+                    var coat_glance = Glance(coat_normal, toward_eye)
+                    if hemisphere_count > 0:
+                        var eye_x = toward_eye_at(
+                            Vector3(
+                                lights[unsafe_offset=LIGHTS_EYE],
+                                lights[unsafe_offset=LIGHTS_EYE + 1],
+                                lights[unsafe_offset=LIGHTS_EYE + 2],
+                            ),
+                            Vector3(
+                                lights[unsafe_offset=LIGHTS_TOWARD],
+                                lights[unsafe_offset=LIGHTS_TOWARD + 1],
+                                lights[unsafe_offset=LIGHTS_TOWARD + 2],
+                            ),
+                            _world_at(
+                                corners,
+                                base,
+                                sax,
+                                say,
+                                sbx,
+                                sby,
+                                scx,
+                                scy,
+                                span_inv,
+                                swapped,
+                                px + SUBPIXEL,
+                                py,
+                            ),
+                        )
+                        var eye_y = toward_eye_at(
+                            Vector3(
+                                lights[unsafe_offset=LIGHTS_EYE],
+                                lights[unsafe_offset=LIGHTS_EYE + 1],
+                                lights[unsafe_offset=LIGHTS_EYE + 2],
+                            ),
+                            Vector3(
+                                lights[unsafe_offset=LIGHTS_TOWARD],
+                                lights[unsafe_offset=LIGHTS_TOWARD + 1],
+                                lights[unsafe_offset=LIGHTS_TOWARD + 2],
+                            ),
+                            _world_at(
+                                corners,
+                                base,
+                                sax,
+                                say,
+                                sbx,
+                                sby,
+                                scx,
+                                scy,
+                                span_inv,
+                                swapped,
+                                px,
+                                py - SUBPIXEL,
+                            ),
+                        )
+                        glance = Glance(
+                            facing, toward_eye, turn_x, eye_x, turn_y, eye_y
+                        )
+                        coat_glance = Glance(
+                            coat_normal,
+                            toward_eye,
+                            turn_x,
+                            eye_x,
+                            turn_y,
+                            eye_y,
+                        )
+                    # What the surface sees along the mirrored view, back
+                    # toward the eye, along the coat's mirrored view and
+                    # around the normal, one after another in a loop: the
+                    # host's `_radiance_along`, held to one cube sample in
+                    # the kernel.
+                    var strength = Float32(0)
                     if reflects:
-                        var strength = corners[
+                        strength = corners[
                             unsafe_offset=base + LANE_ENV_INTENSITY
                         ]
-                        # Turned by the env map's rotation, as the host
-                        # turns every direction; see `rasterize_shaded`.
-                        var spin = _basis_at(corners, base + LANE_ENV_ROTATION)
-                        var seen = _sample_cube_rough(
-                            texels,
-                            ramp,
-                            table,
-                            Int(env_slot),
-                            spin.turn(
-                                rough_reflection(
-                                    toward_eye,
-                                    bent_normal(
-                                        facing, toward_eye, layers, rough
-                                    ),
-                                    rough,
-                                )
-                            ),
-                            rough,
-                        )
-                        var around = _sample_cube_rough(
-                            texels,
-                            ramp,
-                            table,
-                            Int(env_slot),
-                            spin.turn(facing),
-                            1,
-                        )
-                        radiance = Vector3(
-                            seen.r * strength,
-                            seen.g * strength,
-                            seen.b * strength,
-                        )
-                        irradiance = Vector3(
-                            around.r * strength,
-                            around.g * strength,
-                            around.b * strength,
-                        )
-                        if coat_amount > 0:
-                            var gloss = _sample_cube_rough(
+                    # Turned by the env map's rotation, as the host turns
+                    # every direction; see `rasterize_shaded`.
+                    var spin = _basis_at(corners, base + LANE_ENV_ROTATION)
+                    var radiance = Vector3(0, 0, 0)
+                    var coat_radiance = Vector3(0, 0, 0)
+                    for lobe in range(4):
+                        if lobe == 1 and surface.retroreflectivity <= 0:
+                            continue
+                        if lobe == 2 and coat <= 0:
+                            continue
+                        var width = rough
+                        var look = facing
+                        var seen = Vector3(0, 0, 0)
+                        if lobe == 3:
+                            width = 1
+                        else:
+                            var from_here = glance
+                            var stretched = layers
+                            if lobe == 2:
+                                width = coat_rough
+                                from_here = coat_glance
+                                stretched = PhysicalLayers()
+                            var looked = from_here.look(
+                                width, stretched, lobe == 1
+                            )
+                            look = looked[0]
+                            seen = _radiance_at(
+                                lights,
+                                Int(light_count),
+                                Int(point_count),
+                                Int(hemisphere_count),
+                                looked[0],
+                                looked[1],
+                                looked[2],
+                                width,
+                            )
+                        if reflects:
+                            var lit = _sample_cube_rough(
                                 texels,
                                 ramp,
                                 table,
                                 Int(env_slot),
-                                spin.turn(
-                                    rough_reflection(
-                                        toward_eye, coat_normal, coat_rough
-                                    )
-                                ),
-                                coat_rough,
+                                spin.turn(look),
+                                width,
                             )
-                            coat_radiance = Vector3(
-                                gloss.r * strength,
-                                gloss.g * strength,
-                                gloss.b * strength,
+                            seen = (
+                                seen + Vector3(lit.r, lit.g, lit.b) * strength
                             )
+                        if lobe == 0:
+                            radiance = seen
+                        elif lobe == 1:
+                            radiance = mix_delta3(
+                                radiance, seen, surface.retroreflectivity
+                            )
+                        elif lobe == 2:
+                            coat_radiance = seen
+                        else:
+                            indirect = indirect + seen
                     # The opaque scene through the surface, by the host's
                     # own `volume_refraction` over the device's copy of
                     # the target; see `rasterize_shaded`.
@@ -7207,22 +7443,26 @@ def rasterize_kernel(
                     var amount = corners[unsafe_offset=base + LANE_TRANSMISSION]
                     if amount > 0 and mode == Int32(SHADE_TEXTURE.value):
                         through = amount * transmission_factor
+                        var camera = toward_eye_at(
+                            Vector3(
+                                lights[unsafe_offset=LIGHTS_EYE],
+                                lights[unsafe_offset=LIGHTS_EYE + 1],
+                                lights[unsafe_offset=LIGHTS_EYE + 2],
+                            ),
+                            PERSPECTIVE_VIEW,
+                            spot,
+                        )
                         var seen = _transmitted(
                             backdrop,
                             ramp,
                             Int(width) * Int(height) * 4,
                             facing,
-                            toward_eye_at(
-                                Vector3(
-                                    lights[unsafe_offset=LIGHTS_EYE],
-                                    lights[unsafe_offset=LIGHTS_EYE + 1],
-                                    lights[unsafe_offset=LIGHTS_EYE + 2],
-                                ),
-                                PERSPECTIVE_VIEW,
-                                spot,
-                            ),
+                            camera,
                             rough,
                             surface,
+                            _dfg_lookup(
+                                lights, clamp(facing.dot(camera), 0, 1), rough
+                            ),
                             spot,
                             Vector3(
                                 corners[unsafe_offset=base + LANE_THICKNESS_X],
@@ -7255,13 +7495,12 @@ def rasterize_kernel(
                         surface,
                         rough,
                         dot_nv,
-                        reflects,
                         radiance,
-                        irradiance,
                         Vector3(glow_r, glow_g, glow_b),
                         coat,
                         coat_rough,
-                        Vector3(dot_nv_coat, 0, 0),
+                        dot_nv_coat,
+                        _dfg_lookup(lights, dot_nv_coat, coat_rough),
                         coat_radiance,
                         occlusion,
                         through,
@@ -7351,7 +7590,7 @@ def rasterize_kernel(
                         textured,
                     )
                     var scene_depth = inf[DType.float32]()
-                    if corners[unsafe_offset=base + LANE_VOLUME + 2] != 0:
+                    if corners[unsafe_offset=base + LANE_VOLUME + 1] != 0:
                         var start = Int(width) * Int(height) * 4
                         var offset_depth = Int(
                             _float_at(backdrop, start + TRANSMISSION_DEPTH * 4)
@@ -7372,24 +7611,42 @@ def rasterize_kernel(
                             Int(spot_count),
                             Vector3(nx, ny, nz),
                             receives,
+                            -toward_eye_at(
+                                Vector3(
+                                    lights[unsafe_offset=LIGHTS_EYE],
+                                    lights[unsafe_offset=LIGHTS_EYE + 1],
+                                    lights[unsafe_offset=LIGHTS_EYE + 2],
+                                ),
+                                Vector3(
+                                    lights[unsafe_offset=LIGHTS_TOWARD],
+                                    lights[unsafe_offset=LIGHTS_TOWARD + 1],
+                                    lights[unsafe_offset=LIGHTS_TOWARD + 2],
+                                ),
+                                Vector3(wx, wy, wz),
+                            ),
+                            anisotropy_of(ran[11][0]),
                         ),
                         nodes,
-                        noded and has_output(nodes, SCATTERING_NODE),
+                        noded,
                         given,
                         Vector3(
                             lights[unsafe_offset=LIGHTS_EYE],
                             lights[unsafe_offset=LIGHTS_EYE + 1],
                             lights[unsafe_offset=LIGHTS_EYE + 2],
                         ),
-                        corners[unsafe_offset=base + LANE_VOLUME + 1],
+                        _volume_bounds(corners, base + LANE_VOLUME + 2),
                         Int(corners[unsafe_offset=base + LANE_VOLUME]),
                         ran[9][0],
                         Length(scene_depth, METER),
                         view_back,
                     )
-                    red = ray.x + glow_r
-                    green = ray.y + glow_g
-                    blue = ray.z + glow_b
+                    if not ray.visible:
+                        continue
+                    # The light is multiplied by the coverage already.
+                    red = ray.light.x * alpha + glow_r
+                    green = ray.light.y * alpha + glow_g
+                    blue = ray.light.z * alpha + glow_b
+                    alpha = alpha * ray.coverage
                 # A fragment node's color in place of the material's, as the
                 # host takes it.
                 if fragmented:
@@ -7492,7 +7749,9 @@ def rasterize_kernel(
             # A source-over fragment that covers nothing contributes no color
             # and no answer about what the pixel holds. `RenderTarget.blend`
             # returns early for the same reason; see `render.target`.
-            if mixes and policy == NORMAL_MODE and share == 0:
+            # A volume's light is weighed already, and is added all the same.
+            var weighed = kind == Int32(VOLUME.value)
+            if mixes and policy == NORMAL_MODE and share == 0 and not weighed:
                 continue
             found = True
             if not mixes:
@@ -7577,6 +7836,7 @@ def rasterize_kernel(
                     policy,
                     state.premultiplied_alpha,
                     _blend_constant(corners, base),
+                    weighed,
                 )
                 mixed_r = out[0]
                 mixed_g = out[1]
@@ -7615,7 +7875,7 @@ def rasterize_kernel(
     if not data:
         shown = output_from(
             fog.unsafe_address_space_cast[AddressSpace.generic](), FOG_OUTPUT
-        ).encode(mapped)
+        ).encode_at(mapped, x, y, Int(height))
     var word = pack(shown)
     if solid:
         nearest_depth = nearest
@@ -8049,6 +8309,7 @@ struct GpuRenderer(Movable):
         output_color_space: ColorSpaceId = SRGB_COLOR_SPACE,
         lightings: List[Lighting] = List[Lighting](),
         splats: List[ProjectedSplat] = List[ProjectedSplat](),
+        dithering: Bool = False,
     ) raises:
         """Rasterize prepared triangles, lines and points into the device
         target.
@@ -8124,6 +8385,8 @@ struct GpuRenderer(Movable):
                 goes up as a block of its own; see
                 `flatten_frame_lights`.
             splats: Projected Gaussian splats referenced by DRAW_SPLATS runs.
+            dithering: Whether the image is dithered as it is written,
+                `Renderer.dithering`.
 
         Raises:
             Error: If the corner count is not a multiple of three, a
@@ -8166,6 +8429,7 @@ struct GpuRenderer(Movable):
         # made here, before the launch, by the same functions.
         check_tone_mapping(tone_mapping, exposure)
         var output = output_encoding(output_color_space)
+        output.dithers = dithering
         fog.validate()
         # Where the custom curve's program starts in the fog buffer, or -1
         # for none; the kernel reads it from the fog's header.
@@ -8340,6 +8604,7 @@ struct GpuRenderer(Movable):
                 corners[index].layers.clearcoat_map,
                 corners[index].layers.clearcoat_roughness_map,
                 corners[index].layers.clearcoat_normal_map,
+                corners[index].layers.diffuse_roughness_map,
             ]:
                 if slot == NO_TEXTURE:
                     continue
@@ -8499,6 +8764,9 @@ struct GpuRenderer(Movable):
                 self._check_data_map(
                     layered.clearcoat_normal_map, "A clearcoat normal map"
                 )
+                self._check_data_map(
+                    layered.diffuse_roughness_map, "A diffuse roughness map"
+                )
         # Two output representations cannot share a tone-mapped frame.
         # Asked here, before the launch, exactly where `Renderer.render`
         # asks it before it draws. The uv view is data throughout and is
@@ -8558,6 +8826,7 @@ struct GpuRenderer(Movable):
                 programs=programs,
                 custom_tone_mapping=custom_tone_mapping,
                 output_color_space=output_color_space,
+                dithering=dithering,
             )
 
         if triangles > self.capacity:

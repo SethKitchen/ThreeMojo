@@ -14,19 +14,23 @@ nine spherical harmonic colors each, bands zero to two.
 probes around it and adds their irradiance at its normal to its indirect
 light.
 
+**The cells.** The box is split into one cell for each probe, and each
+probe stands in the middle of its cell. So the outermost probes are half a
+cell inside the box, and not in the walls that a box often follows. This is
+three.js since r187.
+
 **The lookup.** `LightProbeGridNode` moves the surface half a probe
 spacing along its normal, so a surface does not read the probe behind
-it. It clamps the result to the box and reads the probes' 3D textures
-there with a linear filter, the box inset by half a texel so the corner
-probes sit at the box's corners. That is a trilinear blend of the eight
-probes around the point. `grid_taps` gives the eight probes and their
+it. A surface whose moved point is outside the box takes nothing:
+`grid_holds`. For the others it reads the probes' 3D textures there with a
+linear filter, clamped to the outermost probes. That is a trilinear blend
+of the eight probes around the point. `grid_taps` gives the eight probes and their
 weights. Both backends call it, and both blend the coefficients and then
 take the irradiance in one order, so their sums round alike. The
 irradiance is held at zero or above, times `intensity`.
 
-**The falloff.** With a `falloff` above zero, a surface outside the box
-takes less of the grid, `1 - smoothstep( 0, falloff, distance )` of the
-distance from the box, so grids can blend. `grid_falloff` is that weight.
+**One grid.** three.js reads the grid of the highest `priority` where grids
+overlap. Here a renderer holds one grid, so there is no `priority`.
 
 This module lives in `lights/`, beside `light_probe.mojo`. three.js's
 `lighting/` directory has no counterpart here, and a new top-level
@@ -46,8 +50,6 @@ from math.finite import (
     require_positive_finite,
     require_non_negative_finite,
 )
-from math.norm import length3
-from math.smoothstep import smoothstep
 from math.spherical_harmonics3 import SH_COUNT, SphericalHarmonics3
 from math.vector3 import Vector3, append_vector3
 from std.math import floor, isfinite, max, min
@@ -94,14 +96,16 @@ def _axis_tap(
     count: Int,
 ) -> _AxisTap:
     """Return one axis's lower probe, step and fraction: the position
-    moved half a spacing along the normal, clamped to the box as a clamped
-    texture read is."""
+    moved half a spacing along the normal, clamped to the outermost
+    probes."""
     if count == 1:
         return _AxisTap(0, 0, 0)
-    var spacing = (high - low) / Float32(count - 1)
+    var cells = Float32(count)
+    var spacing = (high - low) / cells
     var moved = coordinate + normal * spacing * 0.5
-    var along = (moved - low) / (high - low)
-    along = min(max(along, Float32(0)), Float32(1)) * Float32(count - 1)
+    # In cells from the first probe, which stands in the middle of its own.
+    var along = (moved - low) / (high - low) * cells - 0.5
+    along = min(max(along, Float32(0)), cells - 1)
     var index = Int(floor(along))
     if index >= count - 1:
         return _AxisTap(count - 1, 0, 0)
@@ -125,15 +129,15 @@ def grid_taps(
     Args:
         position: Where the surface is, in world space.
         normal: Its unit normal, in world space.
-        low: The box's lowest corner, where the first probe is.
-        high: The box's highest corner, where the last probe is.
+        low: The box's lowest corner.
+        high: The box's highest corner.
         count_x: How many probes along x. At least one.
         count_y: How many probes along y. At least one.
         count_z: How many probes along z. At least one.
 
     Returns:
         The probes and their weights. A point outside the box takes the
-        probes on its nearest face.
+        probes nearest to it; ask `grid_holds` first.
     """
     var ax = _axis_tap(position.x, normal.x, low.x, high.x, count_x)
     var ay = _axis_tap(position.y, normal.y, low.y, high.y, count_y)
@@ -155,37 +159,58 @@ def grid_taps(
     return GridTaps(probes, weights)
 
 
-def grid_falloff(
-    position: Vector3, low: Vector3, high: Vector3, falloff: Float32
-) -> Float32:
-    """Return how much of a grid a surface takes, three.js's `falloff`
-    weight: one inside the box, and `1 - smoothstep( 0, falloff, d )` at
-    a distance `d` outside it.
+def _axis_holds(
+    coordinate: Float32,
+    normal: Float32,
+    low: Float32,
+    high: Float32,
+    count: Int,
+) -> Bool:
+    """Return True if one axis of a surface's moved point is in the box."""
+    var spacing = (high - low) / Float32(count)
+    var moved = coordinate
+    # The move would span the whole box on an axis of one probe.
+    if count > 1:
+        moved = coordinate + normal * spacing * 0.5
+    # A hundredth of a cell more, so that rounding leaves out no surface on
+    # the box's own faces.
+    var margin = spacing * 0.01
+    return moved >= low - margin and moved <= high + margin
 
-    Both backends call it.
+
+def grid_holds(
+    position: Vector3,
+    normal: Vector3,
+    low: Vector3,
+    high: Vector3,
+    count_x: Int,
+    count_y: Int,
+    count_z: Int,
+) -> Bool:
+    """Return True if a grid lights a surface: three.js's
+    `isInsideLightProbeGrid`.
+
+    The surface is moved half a probe spacing along its normal first, on
+    each axis with more than one probe. Both backends call it.
 
     Args:
         position: Where the surface is, in world space.
+        normal: Its unit normal, in world space.
         low: The box's lowest corner.
         high: The box's highest corner.
-        falloff: How far outside the box the grid fades out, in meters.
-            Zero applies the grid everywhere.
+        count_x: How many probes along x. At least one.
+        count_y: How many probes along y. At least one.
+        count_z: How many probes along z. At least one.
 
     Returns:
-        The weight, from zero to one.
+        Whether the moved point is in the box, a hundredth of a cell more
+        to each side.
     """
-    if falloff <= 0:
-        return 1
-    var dx = max(low.x - position.x, Float32(0)) + max(
-        position.x - high.x, Float32(0)
+    return (
+        _axis_holds(position.x, normal.x, low.x, high.x, count_x)
+        and _axis_holds(position.y, normal.y, low.y, high.y, count_y)
+        and _axis_holds(position.z, normal.z, low.z, high.z, count_z)
     )
-    var dy = max(low.y - position.y, Float32(0)) + max(
-        position.y - high.y, Float32(0)
-    )
-    var dz = max(low.z - position.z, Float32(0)) + max(
-        position.z - high.z, Float32(0)
-    )
-    return 1 - smoothstep(0, falloff, length3(dx, dy, dz))
 
 
 def _default_probes(size: Length) raises -> Int:
@@ -197,7 +222,7 @@ def _default_probes(size: Length) raises -> Int:
     var rounded = floor(Float64(meters) + 0.5)
     if rounded >= Float64(MAX_GRID_AXIS):
         raise Error("A light probe grid axis exceeds the exact device count")
-    return max(2, Int(rounded) + 1)
+    return max(1, Int(rounded))
 
 
 def require_probe_product(left: Int, right: Int) raises:
@@ -248,9 +273,6 @@ struct LightProbeGrid(Copyable, Movable):
     var position: Vector3
     # What the irradiance is multiplied by, three.js's `intensity`.
     var intensity: Float32
-    # How far outside the box the grid fades out, three.js's `falloff`.
-    # Zero, the default, applies the grid everywhere.
-    var falloff: Length
     # One probe per point, x fastest, then y, then z, three.js's texture
     # order. Darkness until the grid is baked.
     var probes: List[SphericalHarmonics3]
@@ -273,7 +295,7 @@ struct LightProbeGrid(Copyable, Movable):
             height: The box's size along y.
             depth: The box's size along z.
             width_probes: How many probes along x, or `AUTO_PROBES` for
-                three.js's default, `max( 2, round( width ) + 1 )`.
+                three.js's default, `max( 1, round( width ) )`.
             height_probes: How many probes along y, or `AUTO_PROBES`.
             depth_probes: How many probes along z, or `AUTO_PROBES`.
             position: The box's middle.
@@ -295,7 +317,6 @@ struct LightProbeGrid(Copyable, Movable):
             self.resolution_z = _default_probes(depth)
         self.position = position
         self.intensity = 1
-        self.falloff = Length(0.0, METER)
         self.probes = List[SphericalHarmonics3]()
         var amount = self._validate_settings()
         for _ in range(amount):  # pragma: no branch
@@ -325,7 +346,6 @@ struct LightProbeGrid(Copyable, Movable):
         self.resolution_z = copy.resolution_z
         self.position = copy.position
         self.intensity = copy.intensity
-        self.falloff = copy.falloff
         self.probes = copy.probes.copy()
 
     def __init__(out self, *, empty: Bool):
@@ -342,7 +362,6 @@ struct LightProbeGrid(Copyable, Movable):
         self.resolution_z = 0
         self.position = Vector3(0, 0, 0)
         self.intensity = 1
-        self.falloff = Length(0.0, METER)
         self.probes = List[SphericalHarmonics3]()
 
     def validate(self) raises:
@@ -396,11 +415,6 @@ struct LightProbeGrid(Copyable, Movable):
         require_non_negative_finite(
             Float64(self.intensity),
             "A light probe grid's intensity must be finite and not negative",
-        )
-        var falloff = self.falloff.to(METER)
-        require_non_negative_finite(
-            Float64(falloff),
-            "A light probe grid's falloff must be finite and not negative",
         )
         return amount
 
@@ -472,8 +486,8 @@ struct LightProbeGrid(Copyable, Movable):
     def get_probe_position(self, x: Int, y: Int, z: Int) raises -> Vector3:
         """Return where a probe stands, three.js's `getProbePosition`.
 
-        The first and the last probe on an axis stand at the box's
-        faces. A single probe on an axis stands at `position`.
+        Each probe stands in the middle of its cell, so the outermost
+        ones are half a cell inside the box.
 
         Args:
             x: Its step along x.
@@ -535,6 +549,26 @@ struct LightProbeGrid(Copyable, Movable):
             self.resolution_z,
         )
 
+    def holds(self, position: Vector3, normal: Vector3) -> Bool:
+        """Return True if the grid lights a surface.
+
+        Args:
+            position: Where the surface is, in world space.
+            normal: Its unit normal, in world space.
+
+        Returns:
+            What `grid_holds` gives for this grid.
+        """
+        return grid_holds(
+            position,
+            normal,
+            self.low(),
+            self.high(),
+            self.resolution_x,
+            self.resolution_y,
+            self.resolution_z,
+        )
+
     def sh_at(self, position: Vector3, normal: Vector3) -> SphericalHarmonics3:
         """Return the probes' blend at a surface, before `intensity`.
 
@@ -568,7 +602,8 @@ struct LightProbeGrid(Copyable, Movable):
         `LightProbeGridNode`, what `Lighting.ambient_at` adds.
 
         The blend's irradiance at the normal, held at zero or above,
-        times `intensity`, times `grid_falloff`.
+        times `intensity`. A surface that the grid does not hold takes
+        nothing.
 
         Args:
             position: Where the surface is, in world space.
@@ -576,18 +611,17 @@ struct LightProbeGrid(Copyable, Movable):
 
         Returns:
             The irradiance, red, green and blue, before the division by
-            pi. Zero for an empty grid.
+            pi.
         """
+        if self.is_empty() or not self.holds(position, normal):
+            return Vector3(0, 0, 0)
         var blend = self.sh_at(position, normal)
         blend.scale(self.intensity)
         var lift = blend.get_irradiance_at(normal)
-        var weight = grid_falloff(
-            position, self.low(), self.high(), self.falloff.to(METER)
-        )
         return Vector3(
-            max(lift.x, Float32(0)) * weight,
-            max(lift.y, Float32(0)) * weight,
-            max(lift.z, Float32(0)) * weight,
+            max(lift.x, Float32(0)),
+            max(lift.y, Float32(0)),
+            max(lift.z, Float32(0)),
         )
 
     def scaled(self) -> LightProbeGrid:
@@ -609,8 +643,7 @@ struct LightProbeGrid(Copyable, Movable):
 
     def flatten(self) -> List[Float32]:
         """Return the grid as the kernel reads it: the low corner, the
-        high corner, the three counts, the falloff in meters, and then
-        the 27 lanes of each probe in order.
+        high corner, the three counts, and then the 27 lanes of each probe in order.
 
         Returns:
             `GRID_HEADER + 27 * count` floats, or none for an empty grid.
@@ -625,7 +658,6 @@ struct LightProbeGrid(Copyable, Movable):
         flat.append(Float32(self.resolution_x))
         flat.append(Float32(self.resolution_y))
         flat.append(Float32(self.resolution_z))
-        flat.append(self.falloff.to(METER))
         # Not empty, as checked above.
         for index in range(len(self.probes)):  # pragma: no branch
             for lane in range(SH_COUNT * 3):  # pragma: no branch
@@ -634,12 +666,10 @@ struct LightProbeGrid(Copyable, Movable):
 
 
 # How many floats come before the probes in `LightProbeGrid.flatten`.
-comptime GRID_HEADER = 10
+comptime GRID_HEADER = 9
 
 
 def _along(middle: Float32, size: Float32, step: Int, count: Int) -> Float32:
     """Return where probe `step` of `count` stands along a side of `size`
     around `middle`, three.js's `getProbePosition` for one axis."""
-    if count == 1:
-        return middle
-    return middle - size / 2 + Float32(step) * size / Float32(count - 1)
+    return middle - size / 2 + (Float32(step) + 0.5) * size / Float32(count)

@@ -1397,5 +1397,28 @@ def test_a_variance_map_shadows_by_the_bound() raises:
     assert_equal(eased.lit(Vector3(-0.9, 0, 0), UP), Float32(1))
 
 
+def test_a_volume_s_step_reads_one_sample() raises:
+    # On the seam, seventeen taps soften the edge; one is lit or not.
+    var soft = ShadowMap(0, 4, flat_frame(), half_map(4).depths.copy(), 0, 0, 1)
+    assert_equal(soft.through[True](Vector3(-0.05, 0, 0), UP).x, Float32(0))
+    assert_equal(soft.through[True](Vector3(0.05, 0, 0), UP).x, Float32(1))
+    var seam = Vector3(5, 0, 4.99)
+    var toward = Vector3(-1, 0, 0)
+    assert_equal(a_cube(radius=1).through[True](seam, toward).x, Float32(0))
+    # A variance map has no single sample to read.
+    var variance = ShadowMap(
+        0,
+        4,
+        flat_frame(),
+        vsm_moments(half_map(4).depths.copy(), 4, 1, 3),
+        0,
+        0,
+        1,
+        VSM_SHADOW_MAP,
+    )
+    var edge = Vector3(0, 0, -0.5)
+    assert_equal(variance.through[True](edge, UP).x, variance.lit(edge, UP))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

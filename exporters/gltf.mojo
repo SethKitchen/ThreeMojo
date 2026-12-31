@@ -208,6 +208,7 @@ from loaders.gltf_format import (
     MATERIALS_BUMP,
     MATERIALS_ANISOTROPY,
     MATERIALS_CLEARCOAT,
+    MATERIALS_DIFFUSE_ROUGHNESS,
     MATERIALS_DISPERSION,
     MATERIALS_IOR,
     MATERIALS_IRIDESCENCE,
@@ -1586,6 +1587,18 @@ struct _Exporter(Movable):
             writer.number(material.anisotropy_rotation.to(RADIAN))
             self.optional_map(
                 writer, "anisotropyTexture", material.anisotropy_map, assets
+            )
+            writer.end_object()
+            written += 1
+        if material.diffuse_roughness != 0:
+            self.open_extension(writer, MATERIALS_DIFFUSE_ROUGHNESS)
+            writer.key("diffuseRoughnessFactor")
+            writer.number(material.diffuse_roughness)
+            self.optional_map(
+                writer,
+                "diffuseRoughnessTexture",
+                material.diffuse_roughness_map,
+                assets,
             )
             writer.end_object()
             written += 1

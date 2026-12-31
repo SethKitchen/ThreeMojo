@@ -3,10 +3,10 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Rectangle volume light contracts from three.js r186, issue #616.
+"""Rectangle volume light contracts from three.js r188, issue #616.
 
 The constants below come from an independent double-precision evaluation
-of the rational edge fit in r186's `src/nodes/functions/BSDF/LTC.js` and
+of the rational edge fit in three.js's `src/nodes/functions/BSDF/LTC.js` and
 `src/nodes/functions/VolumetricLightingModel.js`, not from these helpers.
 The view-space z term and the power 1.5 must both survive CPU/GPU sharing.
 """
@@ -33,9 +33,12 @@ from materials.nodes import (
 )
 from materials.volume_node_material import (
     LitRay,
+    volume_bounds,
     volume_node_material,
     volumetric_light,
 )
+from math.bounds import Box3
+from math.matrix4 import Matrix4
 from math.vector3 import Vector3
 from objects.mesh import Mesh
 from render.framebuffer import Color, FloatColor
@@ -59,7 +62,7 @@ comptime C2 = Vector3(-1, 1, 1)
 comptime C3 = Vector3(1, 1, 1)
 
 
-def test_the_r186_volume_form_factor_uses_absolute_edges() raises:
+def test_the_volume_form_factor_uses_absolute_edges() raises:
     # The edge sum is (0, 0, -0.5541262649761672). Without abs it clips
     # to zero, so the surface LTC path cannot stand in for volume LTC.
     assert_almost_equal(
@@ -396,10 +399,13 @@ def _check_reference_rgb(
     assert_almost_equal(actual.z, wanted.z, atol=tolerance)
 
 
-def test_r186_reference_scenes_keep_depth_gates_and_native_transmittance() raises:
-    var doc = parse_json(Path("assets/volume_lighting/r186.json").read_text())
+def test_the_r188_reference_scenes_agree() raises:
+    var doc = parse_json(Path("assets/volume_lighting/r188.json").read_text())
     var scenes = doc.get(doc.root(), "scenes")
     assert_equal(doc.length(scenes), 20)
+    var bounds = volume_bounds(
+        Box3(Vector3(-1, -1, -1), Vector3(1, 1, 1)), Matrix4()
+    )
     for index in range(doc.length(scenes)):
         var scene = doc.at(scenes, index)
         var lighting = _reference_lighting(doc, scene)
@@ -411,13 +417,14 @@ def test_r186_reference_scenes_keep_depth_gates_and_native_transmittance() raise
             depth = Float32(doc.number(depth_node))
         for sample_index in range(doc.length(samples)):
             var sample = doc.at(samples, sample_index)
-            var at = _reference_vector(doc, doc.get(sample, "position"))
-            var accepted = (lighting.eye - at).dot(lighting.back) <= depth
-            assert_equal(accepted, doc.boolean(doc.get(sample, "depth_gate")))
             _check_reference_rgb(
-                lighting.volume_light_at(at, BACK, False),
+                lighting.volume_light_at(
+                    _reference_vector(doc, doc.get(sample, "position")),
+                    BACK,
+                    False,
+                ),
                 doc,
-                doc.get(sample, "ungated_light"),
+                doc.get(sample, "light"),
                 1e-4,
             )
         var graph = NodeGraph()
@@ -435,21 +442,20 @@ def test_r186_reference_scenes_keep_depth_gates_and_native_transmittance() raise
             True,
             NodeInputs(0, 0, fragment, BACK, ORIGIN, ORIGIN, False),
             lighting.eye,
-            Float32(doc.number(doc.get(scene, "model_radius"))),
+            bounds,
             doc.integer(doc.get(scene, "steps")),
             Float32(doc.number(doc.get(scene, "offset"))),
             Length(depth, METER),
             lighting.back,
         )
-        _check_reference_rgb(
-            gathered,
-            doc,
-            doc.get(expected, "native_accepted_output"),
-            3e-6,
+        assert_equal(
+            gathered.visible, doc.boolean(doc.get(expected, "visible"))
         )
         _check_reference_rgb(
-            Vector3(1 - gathered.x, 1 - gathered.y, 1 - gathered.z),
-            doc,
-            doc.get(expected, "native_transmittance"),
-            3e-6,
+            gathered.light, doc, doc.get(expected, "outgoing"), 3e-6
+        )
+        assert_almost_equal(
+            1 - gathered.coverage,
+            Float32(doc.number(doc.get(expected, "transmittance"))),
+            atol=1e-6,
         )

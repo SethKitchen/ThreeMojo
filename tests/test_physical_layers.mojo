@@ -23,6 +23,7 @@ from lights.physical_layers import (
     iridescence_fresnel,
     iridescence_thickness,
     layers_of,
+    schlick_to_f0,
     sheen_roughness_of,
     sheen_scaling,
     clearcoat_of,
@@ -80,18 +81,16 @@ def test_a_charlie_lobe_seen_and_lit_edge_on_saturates_its_visibility() raises:
     assert_almost_equal(lobe.x, Float32(1.5), atol=1e-6)
 
 
-def test_the_sheen_integral_is_three_js_fit_on_either_side() raises:
-    assert_almost_equal(ibl_sheen(0.5, 0.1), Float32(0.0016770317), atol=1e-6)
-    assert_almost_equal(ibl_sheen(0.5, 0.6), Float32(0.0316080826), atol=1e-6)
-    # Saturated where the fit runs above one.
-    assert_equal(ibl_sheen(0, 0.1), Float32(1))
+def test_the_sheen_integral_is_three_js_fit() raises:
+    assert_almost_equal(ibl_sheen(0.5, 0.1), Float32(0.0148781215), atol=1e-6)
+    assert_almost_equal(ibl_sheen(0.5, 0.6), Float32(0.1674785014), atol=1e-6)
+    assert_almost_equal(ibl_sheen(0, 1), Float32(0.5332894686), atol=1e-6)
 
 
 def test_a_sheen_scales_the_light_under_it_by_its_brightest_channel() raises:
-    assert_equal(sheen_scaling(Vector3(0, 0, 0)), Float32(1))
-    assert_almost_equal(
-        sheen_scaling(Vector3(0.2, 1, 0.5)), Float32(0.843), atol=1e-6
-    )
+    assert_equal(sheen_scaling(Vector3(0, 0, 0), 0.5), Float32(1))
+    assert_equal(sheen_scaling(Vector3(0.2, 1, 0.5), 0.25), Float32(0.75))
+    assert_equal(sheen_scaling(Vector3(0.5, 0.2, 0), 0.5), Float32(0.75))
 
 
 def test_the_sheen_roughness_is_clamped_and_then_mapped() raises:
@@ -177,6 +176,17 @@ def test_an_unstretched_anisotropic_lobe_is_the_isotropic_one() raises:
     assert_almost_equal(product, expected, atol=1e-5)
 
 
+def test_a_stretched_lobe_is_not_capped_at_the_rim() raises:
+    # Seen and lit at a grazing angle the visibility runs above one, as
+    # three.js's does.
+    var layers = _stretched(0.25, Vector3(1, 0, 0), Vector3(0, 1, 0))
+    var eye = Vector3(0, 0.995, 0.1)
+    eye.normalize()
+    var seen = anisotropic_ggx(eye, eye, UP, 0.1, 0.1, 1, 0.25, layers)
+    # D over its pi is 1 / alpha^2 with the half vector on the normal: 16.
+    assert_true(seen > 16, "the visibility was capped at one")
+
+
 def test_a_stretched_lobe_reaches_further_along_its_tangent() raises:
     # The same light swung along the stretch and across it: the lobe
     # reaches it along the stretch and barely across.
@@ -217,6 +227,7 @@ def _resolved(
     thickness: Float32 = 400,
     anisotropy: Vector2 = Vector2(0, 0),
     texel: Vector3 = NO_ANISOTROPY_TEXEL,
+    metalness: Float32 = 0,
 ) -> PhysicalLayers:
     """Return `layers_of` on a flat surface the eye looks down on, with a
     frame along x and y."""
@@ -233,6 +244,8 @@ def _resolved(
         UP,
         Vector3(0, 0.6, 0.8),
         GRAY_F0,
+        Vector3(0.9, 0.5, 0.1),
+        metalness,
         0.5,
     )
 
@@ -257,7 +270,36 @@ def test_a_film_needs_a_thickness_and_is_saturated() raises:
     assert_equal(film.iridescence, Float32(1))
     var expected = iridescence_fresnel(OUTSIDE_IOR, 1.3, 0.8, 400, GRAY_F0)
     assert_equal(film.iridescence_fresnel.y, expected.y)
+    # The film over the metal is worked out with the metal's color, and the
+    # metalness mixes the two for a direct light.
+    var over_metal = iridescence_fresnel(
+        OUTSIDE_IOR, 1.3, 0.8, 400, Vector3(0.9, 0.5, 0.1)
+    )
+    var half = _resolved(iridescence=1, metalness=0.5)
+    assert_almost_equal(
+        half.iridescence_fresnel.x, (expected.x + over_metal.x) / 2, atol=1e-6
+    )
+    # Each has the head-on reflectance that Schlick's curve would need to
+    # reach it at this angle.
+    var x5 = Float32(0.2) ** 5
+    assert_almost_equal(
+        half.film_dielectric.y, (expected.y - x5) / (1 - x5), atol=1e-6
+    )
+    assert_almost_equal(
+        half.film_metal.x, (over_metal.x - x5) / (1 - x5), atol=1e-6
+    )
     assert_equal(_resolved(iridescence=2).iridescence, Float32(1))
+
+
+def test_a_fresnel_term_has_the_reflectance_it_would_take_head_on() raises:
+    # Schlick's curve undone, and held finite at a grazing angle.
+    var back = schlick_to_f0(Vector3(0.52, 1, 0), 0.5)
+    var x5 = Float32(0.5) ** 5
+    assert_almost_equal(back.x, (0.52 - x5) / (1 - x5), atol=1e-6)
+    assert_almost_equal(back.y, Float32(1), atol=1e-6)
+    assert_true(back.z < 0)
+    var grazing = schlick_to_f0(Vector3(1, 1, 1), 0)
+    assert_almost_equal(grazing.x, Float32(1), atol=1e-2)
 
 
 def test_a_stretch_with_no_map_follows_its_own_vector() raises:

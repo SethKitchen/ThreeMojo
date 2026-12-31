@@ -381,7 +381,7 @@ def cascade_extent(
         fade: Whether neighboring slices blend.
         near: The camera's near plane, in meters.
         far: The camera's far plane or the furthest depth of the slices,
-            whichever is further, in meters.
+            whichever is nearer, in meters.
 
     Returns:
         The width, in meters.
@@ -667,7 +667,7 @@ struct CSM(Movable):
     def _update_shadow_bounds[C: Camera](self, mut scene: Scene, camera: C):
         """Size each light's shadow camera to its slice, three.js's
         `_updateShadowBounds`."""
-        var far = max(camera.far_distance(), self.max_far.to(METER))
+        var far = min(camera.far_distance(), self.max_far.to(METER))
         # One frustum per cascade, and at least one cascade.
         for index in range(len(self.frustums)):  # pragma: no branch
             var width = cascade_extent(

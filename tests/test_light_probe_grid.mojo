@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for a box of light probes: `lights.light_probe_grid`, three.js
-r186's `LightProbeGrid` and `LightProbeGridNode`; its bake,
+r188's `LightProbeGrid` and `LightProbeGridNode`; its bake,
 `renderers.light_probe_grid_utils`, three.js's `bake` and
 `LightProbeGridUtils`; its place in `Lighting` and the renderer; its
 helper, `helpers.light_probe_grid`; and the environment of one color it
@@ -32,32 +32,32 @@ from lights.light_probe_grid import (
     AUTO_PROBES,
     GRID_HEADER,
     LightProbeGrid,
-    grid_falloff,
+    grid_holds,
     grid_taps,
 )
 from lights.lighting import Lighting
 from lights.shadow import SUN_BLEND
 from lights.sun_light import SunLight
 from materials.material import Material
-from math.smoothstep import smoothstep
 from math.spherical_harmonics3 import SphericalHarmonics3
 from math.vector3 import Vector3
 from objects.mesh import Mesh
+from render.cube_texture import CubeTexture
 from render.framebuffer import Color, FloatColor, Framebuffer
+from render.texture import CLAMP, IGNORED, NEAREST, Texture, data_texture
 from render.srgb import srgb_to_linear
 from renderers.environment import scene_cube
 from renderers.light_probe_grid_utils import (
     DEFAULT_CUBEMAP_SIZE,
-    DEFAULT_SAMPLE_COUNT,
     bake_light_probe_grid,
     caster_sphere,
-    fibonacci_direction,
     project_sh,
     replace_sun_lights,
     restore_sun_lights,
+    texel_solid_angle,
 )
 from renderers.renderer import Renderer
-from std.math import inf, nan, pi, sqrt
+from std.math import atan, inf, nan, pi, sqrt
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -106,7 +106,7 @@ def a_grid() raises -> LightProbeGrid:
 
 
 def a_line() raises -> LightProbeGrid:
-    """Return two probes, at x = -1 and x = 1, in a box two meters wide."""
+    """Return two probes, at x = -0.5 and x = 0.5, in a box two meters wide."""
     return LightProbeGrid(meters(2), meters(1), meters(1), 2, 1, 1)
 
 
@@ -119,7 +119,6 @@ def test_a_grid_holds_one_dark_probe_a_point() raises:
     assert_equal(len(grid.probes), 12)
     assert_false(grid.is_empty())
     assert_equal(grid.intensity, 1)
-    assert_equal(grid.falloff.to(METER), 0)
     assert_at(grid.low(), 0, 0, 0)
     assert_at(grid.high(), 2, 1, 1)
     var empty = LightProbeGrid.none()
@@ -128,18 +127,18 @@ def test_a_grid_holds_one_dark_probe_a_point() raises:
 
 
 def test_a_grid_takes_three_js_default_counts() raises:
-    # `max( 2, round( size ) + 1 )` a side: a meter gives two, 4.4 gives
-    # five, 2.5 rounds up to three and gives four.
+    # `max( 1, round( size ) )` a side: a meter gives one, 4.4 gives four,
+    # 2.5 rounds up to three, and 0.2 rounds to none and gives one.
     var unit = LightProbeGrid()
-    assert_equal(unit.resolution_x, 2)
-    assert_equal(unit.count(), 8)
+    assert_equal(unit.resolution_x, 1)
+    assert_equal(unit.count(), 1)
     var sized = LightProbeGrid(meters(4.4), meters(2.5), meters(0.2))
-    assert_equal(sized.resolution_x, 5)
-    assert_equal(sized.resolution_y, 4)
-    assert_equal(sized.resolution_z, 2)
+    assert_equal(sized.resolution_x, 4)
+    assert_equal(sized.resolution_y, 3)
+    assert_equal(sized.resolution_z, 1)
     var mixed = LightProbeGrid(meters(4.4), meters(1), meters(1), 3)
     assert_equal(mixed.resolution_x, 3)
-    assert_equal(mixed.resolution_y, AUTO_PROBES + 2)
+    assert_equal(mixed.resolution_y, AUTO_PROBES + 1)
 
 
 def test_a_grid_refuses_what_cannot_be_looked_up() raises:
@@ -179,13 +178,6 @@ def test_a_grid_refuses_what_cannot_be_looked_up() raises:
     with assert_raises(contains="intensity"):
         grid.validate()
     grid.intensity = 1
-    grid.falloff = meters(-1)
-    with assert_raises(contains="falloff"):
-        grid.validate()
-    grid.falloff = meters(far)
-    with assert_raises(contains="falloff"):
-        grid.validate()
-    grid.falloff = meters(0)
     grid.probes[0].lanes[4] = far
     with assert_raises(contains="coefficients"):
         grid.validate()
@@ -212,17 +204,17 @@ def test_a_probes_place_counts_x_fastest() raises:
 
 
 def test_the_probes_stand_where_three_js_puts_them() raises:
-    # three.js's `getProbePosition`: `position - size / 2 + i * size /
-    # ( res - 1 )`, or `position` on an axis of one probe.
+    # three.js's `getProbePosition`: `position - size / 2 + ( i + 0.5 ) *
+    # size / res`, the middle of each probe's cell.
     var grid = a_grid()
-    assert_at(grid.get_probe_position(0, 0, 0), 0, 0, 0)
-    assert_at(grid.get_probe_position(1, 0, 0), 1, 0, 0)
-    assert_at(grid.get_probe_position(2, 1, 1), 2, 1, 1)
-    assert_at(grid.position_of(grid.index(1, 1, 0)), 1, 1, 0)
+    assert_at(grid.get_probe_position(0, 0, 0), 1.0 / 3, 0.25, 0.25)
+    assert_at(grid.get_probe_position(1, 0, 0), 1, 0.25, 0.25)
+    assert_at(grid.get_probe_position(2, 1, 1), 5.0 / 3, 0.75, 0.75)
+    assert_at(grid.position_of(grid.index(1, 1, 0)), 1, 0.75, 0.25)
     var line = LightProbeGrid(
         meters(2), meters(1), meters(1), 2, 1, 1, Vector3(0, 3, 4)
     )
-    assert_at(line.position_of(1), 1, 3, 4)
+    assert_at(line.position_of(1), 0.5, 3, 4)
     with assert_raises(contains="no probe there"):
         _ = grid.position_of(-1)
     with assert_raises(contains="no probe there"):
@@ -232,10 +224,10 @@ def test_the_probes_stand_where_three_js_puts_them() raises:
 
 
 def test_the_taps_are_a_trilinear_read() raises:
-    # (0.5, 0.25, 0.75) in the first cell, with no normal: a half along
-    # x, a quarter along y and three quarters along z.
+    # Half way from the first probe to the second along x, a quarter along
+    # y and three quarters along z, with no normal.
     var taps = grid_taps(
-        Vector3(0.5, 0.25, 0.75),
+        Vector3(2.0 / 3, 0.375, 0.625),
         NO_NORMAL,
         Vector3(0, 0, 0),
         Vector3(2, 1, 1),
@@ -258,13 +250,13 @@ def test_the_taps_are_a_trilinear_read() raises:
 
 def test_the_normal_moves_the_read_half_a_spacing() raises:
     # three.js's `positionWorld.add( normalWorld.mul( spacing ).mul( 0.5 )
-    # )`: the probes are a meter apart along x, so a normal along +x moves
-    # the read from 0.25 to 0.75.
+    # )`: the probes are a meter apart along x and the first stands at 0.5,
+    # so a normal along +x moves the read from 0.75 to 1.25.
     var taps = grid_taps(
-        Vector3(0.25, 0, 0),
+        Vector3(0.75, 0, 0),
         Vector3(1, 0, 0),
         Vector3(0, 0, 0),
-        Vector3(2, 1, 1),
+        Vector3(3, 1, 1),
         3,
         2,
         2,
@@ -272,7 +264,7 @@ def test_the_normal_moves_the_read_half_a_spacing() raises:
     assert_almost_equal(taps.weights[1], 0.75, atol=1e-6)
     # Along an axis of one probe there is no spacing and no move.
     var flat = grid_taps(
-        Vector3(0.3, 0.9, 0),
+        Vector3(0.15, 0.9, 0),
         UP,
         Vector3(-1, -0.5, -0.5),
         Vector3(1, 0.5, 0.5),
@@ -283,6 +275,43 @@ def test_the_normal_moves_the_read_half_a_spacing() raises:
     assert_equal(Int(flat.probes[1]), 1)
     assert_equal(Int(flat.probes[3]), 1)
     assert_almost_equal(flat.weights[1], 0.65, atol=1e-6)
+
+
+def test_a_grid_lights_only_what_is_in_its_box() raises:
+    # Probes a meter apart along x and one along the others.
+    var low = Vector3(0, 0, 0)
+    var high = Vector3(3, 1, 1)
+    var middle = Vector3(1.5, 0.5, 0.5)
+    assert_true(grid_holds(middle, NO_NORMAL, low, high, 3, 1, 1))
+    # On the faces, and a hundredth of a cell past them.
+    for edge in [Float32(0), Float32(3), Float32(-0.009), Float32(3.009)]:
+        assert_true(
+            grid_holds(Vector3(edge, 1, 0), NO_NORMAL, low, high, 3, 1, 1)
+        )
+    for past in [
+        Vector3(-0.02, 0.5, 0.5),
+        Vector3(3.02, 0.5, 0.5),
+        Vector3(1.5, -0.02, 0.5),
+        Vector3(1.5, 1.02, 0.5),
+        Vector3(1.5, 0.5, -0.02),
+        Vector3(1.5, 0.5, 1.02),
+    ]:
+        assert_false(grid_holds(past, NO_NORMAL, low, high, 3, 1, 1))
+    # The normal carries a wall outside the box into it, and one on the far
+    # face out of it. An axis of one probe has no such move.
+    var out = Vector3(1, 0, 0)
+    assert_true(grid_holds(Vector3(-0.4, 0.5, 0.5), out, low, high, 3, 1, 1))
+    assert_false(grid_holds(Vector3(3, 0.5, 0.5), out, low, high, 3, 1, 1))
+    assert_true(grid_holds(Vector3(1, 1, 0.5), UP, low, high, 3, 1, 1))
+    # A surface outside takes no light, and one inside does.
+    var grid = a_line()
+    grid.probes[0] = uniform_sh(1, 0, 0)
+    grid.probes[1] = uniform_sh(1, 0, 0)
+    assert_almost_equal(
+        grid.irradiance_at(Vector3(0, 0, 0), UP).x, 0.886227, atol=1e-5
+    )
+    assert_equal(grid.irradiance_at(Vector3(0, 1, 0), UP).x, 0)
+    assert_equal(LightProbeGrid.none().irradiance_at(Vector3(0, 0, 0), UP).x, 0)
 
 
 def test_a_position_outside_the_box_takes_its_nearest_face() raises:
@@ -307,11 +336,12 @@ def test_a_position_outside_the_box_takes_its_nearest_face() raises:
 
 def test_the_blend_is_the_lerp_of_the_eight_probes() raises:
     var grid = a_grid()
-    # Probe i holds i: the blend along x at a quarter of the first cell is
-    # a quarter; one probe up in y adds three, and in z six.
-    var blend = grid.sh_at(Vector3(0.25, 0, 0), NO_NORMAL)
+    # Probe i holds i: the blend a quarter of the way from the first probe
+    # to the second is a quarter; one probe up in y adds three, and in z
+    # six.
+    var blend = grid.sh_at(Vector3(0.5, 0.25, 0.25), NO_NORMAL)
     assert_almost_equal(blend.lanes[0], 0.25, atol=1e-6)
-    blend = grid.sh_at(Vector3(0.25, 0.5, 0.5), NO_NORMAL)
+    blend = grid.sh_at(Vector3(0.5, 0.5, 0.5), NO_NORMAL)
     assert_almost_equal(blend.lanes[0], 0.25 + 1.5 + 3, atol=1e-5)
     assert_equal(blend.lanes[1], 0)
     assert_equal(
@@ -336,42 +366,14 @@ def test_the_irradiance_carries_the_intensity_and_is_not_negative() raises:
     assert_equal(grid.probes[0].lanes[0], 1)
 
 
-def test_the_falloff_fades_the_grid_outside_its_box() raises:
-    # three.js: `1 - smoothstep( 0, falloff, distance )` outside the box.
-    var low = Vector3(-1, -0.5, -0.5)
-    var high = Vector3(1, 0.5, 0.5)
-    assert_equal(grid_falloff(Vector3(5, 0, 0), low, high, 0), 1)
-    assert_equal(grid_falloff(Vector3(0, 0, 0), low, high, 2), 1)
-    assert_almost_equal(
-        grid_falloff(Vector3(1.5, 0, 0), low, high, 1),
-        1 - smoothstep(0, 1, 0.5),
-        atol=1e-6,
-    )
-    assert_almost_equal(
-        grid_falloff(Vector3(0, -1.1, 1.3), low, high, 2),
-        1 - smoothstep(0, 2, Float32(sqrt(0.36 + 0.64))),
-        atol=1e-6,
-    )
-    assert_equal(grid_falloff(Vector3(-4, 0, 0), low, high, 1), 0)
-    var grid = a_line()
-    grid.probes[0] = uniform_sh(1, 0, 0)
-    grid.probes[1] = uniform_sh(1, 0, 0)
-    grid.falloff = meters(1)
-    var inside = grid.irradiance_at(Vector3(0, 0, 0), UP).x
-    var outside = grid.irradiance_at(Vector3(0, 1, 0), UP).x
-    assert_almost_equal(outside, inside * 0.5, atol=1e-5)
-
-
 def test_a_grid_is_flattened_for_the_kernel() raises:
     var grid = a_grid()
-    grid.falloff = meters(0.5)
     var flat = grid.flatten()
     assert_equal(len(flat), GRID_HEADER + 27 * 12)
     assert_equal(flat[3], 2)
     assert_equal(flat[6], 3)
     assert_equal(flat[7], 2)
     assert_equal(flat[8], 2)
-    assert_equal(flat[9], 0.5)
     assert_equal(flat[GRID_HEADER + 27 * 5], 5)
     assert_equal(len(LightProbeGrid.none().flatten()), 0)
     var copied = LightProbeGrid(copy=grid)
@@ -390,10 +392,10 @@ def test_the_grid_adds_to_the_ambient_term() raises:
     grid.probes[1] = uniform_sh(0, 0, 1)
     var lighting = Lighting(scene, probe_grid=grid)
     # At the left probe, red at twice its irradiance; at the right, blue.
-    var left = lighting.ambient_at(UP, Vector3(-1, 0, 0))
+    var left = lighting.ambient_at(UP, Vector3(-0.5, 0, 0))
     assert_almost_equal(left.r, 2 * 0.886227, atol=1e-5)
     assert_almost_equal(left.b, 0, atol=1e-6)
-    var right = lighting.ambient_at(UP, Vector3(1, 0, 0))
+    var right = lighting.ambient_at(UP, Vector3(0.5, 0, 0))
     assert_almost_equal(right.b, 2 * 0.886227, atol=1e-5)
     # Halfway, half of each; the indirect light is the same, over pi.
     var middle = lighting.indirect_at(UP, Vector3(0, 0, 0))
@@ -494,24 +496,52 @@ def test_a_color_environment_is_its_color_in_every_direction() raises:
     )
 
 
-def test_the_directions_are_an_equal_area_fibonacci_sphere() raises:
-    # three.js: `z = 1 - ( 2i + 1 ) / n`, `r = sqrt( 1 - z * z )`, and a
-    # golden angle of turn each step, with z along y.
-    var first = fibonacci_direction(0, 2)
-    assert_almost_equal(first.x, Float32(sqrt(0.75)), atol=1e-6)
-    assert_almost_equal(first.y, 0.5, atol=1e-6)
-    assert_almost_equal(first.z, 0, atol=1e-6)
-    var second = fibonacci_direction(1, 2)
-    assert_almost_equal(second.y, -0.5, atol=1e-6)
-    assert_almost_equal(second.length(), 1, atol=1e-6)
-    assert_equal(DEFAULT_SAMPLE_COUNT, 512)
+def test_the_texels_of_a_cube_cover_the_sphere_once() raises:
+    # One texel is a whole face, a sixth of the sphere.
+    var sixth = Float32(4 * pi / 6)
+    assert_almost_equal(texel_solid_angle(0, 0, 1), sixth, atol=1e-5)
+    var total = Float32(0)
+    for y in range(8):
+        for x in range(8):
+            total += texel_solid_angle(x, y, 8)
+    assert_almost_equal(total, sixth, atol=1e-5)
+    # A corner's texel is much smaller than one in the middle.
+    assert_true(texel_solid_angle(3, 3, 8) > 3 * texel_solid_angle(0, 7, 8))
     assert_equal(DEFAULT_CUBEMAP_SIZE, 8)
+
+
+def test_a_lit_face_is_projected_by_its_solid_angle() raises:
+    # Only the face toward +x is lit. Band zero is a sixth of the sphere
+    # times 0.282095. Band one along x is 0.488603 times the integral of x
+    # over the face.
+    var faces = List[Texture]()
+    for face in range(6):
+        faces.append(
+            data_texture(
+                16,
+                16,
+                List[Float32](length=16 * 16 * 3, fill=Float32(1) if face == 0 else 0),
+                3,
+                CLAMP,
+                NEAREST,
+                alpha=IGNORED,
+            )
+        )
+    var sh = project_sh(CubeTexture(faces^))
+    assert_almost_equal(
+        sh.coefficient(0).x, Float32(4 * pi / 6 * 0.282095), atol=1e-4
+    )
+    # That integral, 4 / sqrt( 2 ) atan( 1 / sqrt( 2 ) ).
+    var flux = Float32(4 / sqrt(2.0) * atan(1 / sqrt(2.0)))
+    assert_almost_equal(sh.coefficient(3).x, 0.488603 * flux, atol=2e-3)
+    assert_almost_equal(sh.coefficient(1).x, 0, atol=1e-5)
+    assert_almost_equal(sh.coefficient(2).x, 0, atol=1e-5)
 
 
 def test_a_grid_baked_in_one_color_holds_pi_times_it() raises:
     # A uniform environment of radiance L gives an irradiance of pi L in
-    # every direction, at every probe: 4 pi / n times n samples of L
-    # times the band-zero basis, 0.282095, times 0.886227.
+    # every direction, at every probe: 4 pi of L times the band-zero basis,
+    # 0.282095, times 0.886227.
     var assets = Assets()
     var room = color_environment(assets, Color(255, 128, 0))
     var grid = LightProbeGrid(meters(1), meters(1), meters(1), 2, 1, 1)
@@ -519,11 +549,11 @@ def test_a_grid_baked_in_one_color_holds_pi_times_it() raises:
     var green = srgb_to_linear(128.0 / 255)
     for index in range(2):
         var lift = grid.probes[index].get_irradiance_at(UP)
-        assert_almost_equal(lift.x, Float32(pi), atol=2e-2)
-        assert_almost_equal(lift.y, Float32(pi) * green, atol=1e-2)
+        assert_almost_equal(lift.x, Float32(pi), atol=1e-4)
+        assert_almost_equal(lift.y, Float32(pi) * green, atol=1e-4)
         assert_almost_equal(lift.z, 0, atol=1e-4)
         var side = grid.probes[index].get_irradiance_at(Vector3(1, 0, 0))
-        assert_almost_equal(side.x, Float32(pi), atol=2e-2)
+        assert_almost_equal(side.x, Float32(pi), atol=1e-4)
 
 
 def test_a_bake_can_bounce_and_bake_a_range() raises:
@@ -537,13 +567,10 @@ def test_a_bake_can_bounce_and_bake_a_range() raises:
         assets,
         cubemap_size=2,
         bounces=1,
-        sample_count=64,
     )
     assert_true(grid.probes[1].lanes[0] > 3)
     var ranged = LightProbeGrid(meters(1), meters(1), meters(1), 2, 1, 1)
-    bake_light_probe_grid(
-        ranged, Renderer(4, 4), room, assets, 2, sample_count=64, start=1
-    )
+    bake_light_probe_grid(ranged, Renderer(4, 4), room, assets, 2, start=1)
     assert_equal(ranged.probes[0], SphericalHarmonics3())
     assert_true(ranged.probes[1].lanes[0] > 3)
     # Nothing to bake is no bake.
@@ -569,25 +596,8 @@ def test_a_bake_refuses_what_three_js_refuses() raises:
         bake_light_probe_grid(grid, renderer, room, assets, bounces=16777217)
     with assert_raises(contains="larger than this port"):
         bake_light_probe_grid(grid, renderer, room, assets, bounces=Int.max)
-    with assert_raises(contains="larger than this port"):
-        bake_light_probe_grid(
-            grid, renderer, room, assets, sample_count=16777217
-        )
-    with assert_raises(contains="larger than this port"):
-        bake_light_probe_grid(
-            grid, renderer, room, assets, sample_count=Int.max
-        )
     with assert_raises(contains="every probe"):
         bake_light_probe_grid(grid, renderer, room, assets, bounces=1, count=1)
-    with assert_raises(contains="one direction"):
-        bake_light_probe_grid(grid, renderer, room, assets, sample_count=0)
-    var cube = scene_cube(renderer, room, assets, size=2)
-    with assert_raises(contains="one direction"):
-        _ = project_sh(cube, 0)
-    with assert_raises(contains="larger than this port"):
-        _ = project_sh(cube, 16777217)
-    with assert_raises(contains="larger than this port"):
-        _ = project_sh(cube, Int.max)
     var wrong = LightProbeGrid.none()
     with assert_raises(contains="one probe or more"):
         bake_light_probe_grid(wrong, renderer, room, assets)
@@ -654,9 +664,7 @@ def test_a_bake_puts_the_sun_back() raises:
     var assets = Assets()
     var scene = a_sunny_room(assets)
     var grid = LightProbeGrid(meters(4), meters(4), meters(4), 2, 1, 1)
-    bake_light_probe_grid(
-        grid, Renderer(4, 4), scene, assets, cubemap_size=2, sample_count=16
-    )
+    bake_light_probe_grid(grid, Renderer(4, 4), scene, assets, cubemap_size=2)
     assert_equal(scene.lights[0].intensity, 1)
     assert_true(scene.lights[1].cascade.is_cascade())
 
@@ -706,17 +714,17 @@ def test_the_helper_shows_each_probe_at_its_place() raises:
     assert_equal(len(helper.materials), 2)
     scene.update()
     var image = draw_helper(scene, assets)
-    # The left probe at x = -1 is pixel 8, the right at x = 1 pixel 24.
+    # The left probe at x = -0.5 is pixel 12, the right at 0.5 pixel 20.
     # The intensity is not shown, as three.js's helper does not show it.
-    assert_near(image.get_pixel(8, SIDE // 2), helper_color(0.6, 0.1, 0.1))
-    assert_near(image.get_pixel(24, SIDE // 2), helper_color(0.1, 0.1, 0.6))
+    assert_near(image.get_pixel(12, SIDE // 2), helper_color(0.6, 0.1, 0.1))
+    assert_near(image.get_pixel(20, SIDE // 2), helper_color(0.1, 0.1, 0.6))
     assert_near(image.get_pixel(16, SIDE // 2), Color(16, 18, 26))
     # A new bake is shown once `update` writes it; a negative irradiance
     # shows black.
     grid.probes[0] = uniform_sh(0.1, 0.6, -0.5)
     helper.update(grid, assets)
     image = draw_helper(scene, assets)
-    assert_near(image.get_pixel(8, SIDE // 2), helper_color(0.1, 0.6, 0))
+    assert_near(image.get_pixel(12, SIDE // 2), helper_color(0.1, 0.6, 0))
 
 
 def test_the_helper_has_three_js_default_size() raises:
@@ -738,7 +746,7 @@ def test_the_helper_hangs_from_its_parent() raises:
         a_line(), scene, assets, Length(0.4, METER), parent
     )
     scene.update()
-    assert_at(scene.world_position(helper.nodes[1]), 1, 1, 0)
+    assert_at(scene.world_position(helper.nodes[1]), 0.5, 1, 0)
 
 
 def test_the_helper_refuses_what_it_cannot_show() raises:

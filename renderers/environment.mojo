@@ -3,16 +3,18 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""The environments a scene reads through a PMREM, prefiltered once, from
-three.js `src/renderers/webgl/WebGLCubeUVMaps.js`.
+"""The environments a scene reads filtered, each filtered once, from
+three.js `src/renderers/webgl/WebGLEnvironments.js` and
+`src/renderers/webgl/WebGLBackground.js`.
 
 three.js's renderer prefilters an environment the first time a standard
-or physical surface reflects it, or a blurred background shows it: a cube,
-or a panorama with an equirectangular mapping, becomes a PMREM that
-`WebGLCubeUVMaps` keeps beside the texture. Here the assets are the one
+or physical surface reflects it: a cube, or a panorama with an
+equirectangular mapping, becomes a PMREM that `WebGLEnvironments` keeps
+beside the texture. `WebGLBackground` blurs a background in the same way
+for `Scene.backgroundBlurriness`; see `render.background_blur`. Here the assets are the one
 owner of every cube texture, and `Renderer.render` only reads them, so the
 same work is one call before the frame: `prefilter_environments` gives
-every such cube its PMREM, in place. A cube made from a panorama is
+every such cube its PMREM, and the background its blur, in place. A cube made from a panorama is
 prefiltered from the panorama, as three.js's `fromEquirectangular` does,
 and every other reader still samples the panorama directly.
 
@@ -35,6 +37,7 @@ from core.scene import Scene
 from lights.light_probe_grid import LightProbeGrid
 from materials.material import MaterialId
 from math.vector3 import Vector3
+from render.background_blur import blur_background
 from render.cube_texture import FACE_COUNT, CubeTexture
 from render.framebuffer import append_float_rgb
 from render.target import FLOAT_TARGET, RenderTarget
@@ -46,7 +49,7 @@ from render.cube_texture_store import (
     SCENE_ENVIRONMENT,
     CubeTextureId,
 )
-from render.pmrem import pmrem_from_cube, pmrem_from_faces
+from render.pmrem import PMREM_MIN_SIZE, pmrem_from_cube, pmrem_from_faces
 
 # three.js's `fromScene` defaults: a face 256 texels a side, seen from a
 # tenth of a meter to a hundred.
@@ -72,25 +75,26 @@ def _prefilter(mut assets: Assets, id: CubeTextureId) raises -> Int:
 
 
 def prefilter_environments(scene: Scene, mut assets: Assets) raises -> Int:
-    """Give every environment a PMREM reader needs its PMREM, as three.js's
-    renderer builds one on first use.
+    """Give every environment a PMREM reader needs its PMREM, and a blurred
+    background its blur, as three.js's renderer builds each on first use.
 
     The environments are each cube a standard or physical material names,
-    the scene's `environment` when such a material reflects it, and the
-    background's cube when `background_blurriness` is above zero. A cube
-    that has a PMREM already is left as it is.
+    and the scene's `environment` when such a material reflects it. The
+    background's cube is blurred when `background_blurriness` is above
+    zero, for that blurriness. A cube that has what it needs is left as it
+    is. Call this again after `background_blurriness` changes.
 
     Args:
         scene: The scene, for its environment and background.
         assets: Where the materials and the cube textures live.
 
     Returns:
-        How many PMREMs were built.
+        How many PMREMs and blurred backgrounds were built.
 
     Raises:
         Error: If a material or the scene names a cube texture that is not
             there, `Scene.validate_environment` refuses the scene, or
-            `pmrem_from_cube` refuses a cube.
+            `pmrem_from_cube` or `blur_background` refuses a cube.
     """
     scene.validate_environment()
     var built = 0
@@ -103,9 +107,14 @@ def prefilter_environments(scene: Scene, mut assets: Assets) raises -> Int:
             env = scene.environment
         if env != NO_CUBE_TEXTURE:
             built += _prefilter(assets, env)
-    var blurred = scene.background_blurriness > 0
-    if blurred and scene.background.kind == CUBE_BACKGROUND:
-        built += _prefilter(assets, scene.background.cube)
+    var blurriness = scene.background_blurriness
+    if blurriness > 0 and scene.background.kind == CUBE_BACKGROUND:
+        var id = scene.background.cube
+        if not assets.cube_textures.get(id).is_blurred_for(blurriness):
+            assets.cube_textures.textures[id.value] = blur_background(
+                assets.cube_textures.get(id), blurriness
+            )
+            built += 1
     return built
 
 
@@ -118,6 +127,7 @@ def pmrem_from_scene(
     far: Length = DEFAULT_SCENE_FAR,
     size: Int = DEFAULT_SCENE_SIZE,
     position: Vector3 = Vector3(0, 0, 0),
+    minimum: Int = PMREM_MIN_SIZE,
 ) raises -> CubeTexture:
     """Draw a scene into a cube around a point and prefilter it for every
     roughness: three.js's `PMREMGenerator.fromScene`.
@@ -141,8 +151,11 @@ def pmrem_from_scene(
         near: Each face's near plane.
         far: Each face's far plane.
         size: How many texels a side each face is; the PMREM's sharpest
-            copy is this rounded down to a power of two.
+            copy is this rounded down to a power of two, or `minimum`.
         position: Where to stand, in world space.
+        minimum: The least size of the PMREM's sharpest copy, at least
+            sixteen. A smaller one than three.js's 256 is faster to make
+            and rougher at a low roughness.
 
     Returns:
         The six faces as float textures, with the PMREM in `cube_uv`.
@@ -150,11 +163,13 @@ def pmrem_from_scene(
 
     Raises:
         Error: If `CubeCamera` refuses the size or the planes, `render_into`
-            refuses the scene, or `pmrem_from_faces` refuses the sigma.
+            refuses the scene, or `pmrem_from_faces` refuses the sigma or the
+            minimum.
     """
     return pmrem_from_faces(
         scene_cube(renderer, scene, assets, near, far, size, position),
         sigma,
+        minimum,
     )
 
 

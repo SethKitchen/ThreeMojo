@@ -130,7 +130,7 @@ graph.set_output(
 renderer.shadow_map_transmitted = True
 ```
 
-The map's alpha and the alpha map's green multiply the alpha. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
+The alpha map's green multiplies the alpha. The map's alpha multiplies it only for a material that uses its alpha: one that is transparent, or that has an alpha test or alpha hash. The caster's alpha test, mask and depth node apply. A texel that no caster covers is clear, with an alpha of zero.
 
 A surface in the shadow then gets `mix( 1, mix( color, 1, shadow ), intensity * alpha )` of the light, per channel. The color is the texel's, read with a linear filter. So an opaque red caster lets red through, and a caster with no alpha casts no shadow. An opaque black caster casts the shadow that the depths alone cast. See `lights.shadow.transmitted_shadow`.
 
@@ -182,30 +182,32 @@ var fog = assets.materials.add(
 )
 ```
 
-The material is drawn from its back faces, blended, with no depth test and no depth write, as three.js's is. `steps` is three.js's `steps`, 25 by default. Change it with `set_steps`. A step count above 4096 is refused. A fragment's ray works like this:
+The material is drawn from its back faces, blended, with no depth test and no depth write, as three.js's is. `steps` is three.js's `steps`, 25 by default. Change it with `set_steps`. A step count above 4096 is refused. A fragment's ray works as three.js r188's `VolumetricLightingModel` does:
 
-1. The ray runs from the camera to the fragment when the camera is more than twice the mesh's bounding radius from it. Otherwise the ray runs from the fragment to the camera. The radius is the geometry's bounding sphere in world space, three.js's `modelRadius`.
-2. The ray takes `steps` equal steps. The first step is `OFFSET_NODE` of a step from the start, or at the start.
-3. At each step, each point light and each spot light adds its color, times its falloff, beam, and map. Its shadow multiplies it twice. A rectangle adds the r186 volume LTC form factor times radiance, raised to the power 1.5 per channel. The form factor uses camera-space corners and the emitting side only. A directional light adds nothing.
-4. `SCATTERING_NODE` multiplies that density. In this output, `position_world()` is the position of the step. three.js hands the same position to `scatteringNode` as `positionRay`.
-5. What the ray lets through is multiplied by `exp(-density * 0.01 * step)` at each step, which is Beer's law.
+1. The ray starts where it enters the box around the geometry. When the camera is inside the box, the ray starts at the camera. The ray ends at the fragment, or at the [opaque scene](#opaque-scene-depth).
+2. The length of a step is the diagonal of the box, in world space, divided by `steps`. A short ray takes fewer steps. The first step is `OFFSET_NODE` of a step from the start, or at the start. A step past the end of the ray adds nothing.
+3. At each step, each point light and each spot light adds its color, times its falloff, beam, and map. Its shadow multiplies it twice. One sample of the shadow map answers, because the steps make the shadow smooth. A `VSM_SHADOW_MAP` reads its variance. A rectangle adds the volume LTC form factor times radiance, raised to the power 1.5 per channel. The form factor uses camera-space corners and the emitting side only. A directional light adds nothing.
+4. `SCATTERING_ANISOTROPY_NODE` weighs each point light and each spot light by the Henyey-Greenstein phase function. Zero scatters alike in each direction. A value above zero scatters forward, and a value below zero scatters backward. The port holds the value from -0.99 to 0.99.
+5. The density is 0.01 per meter. `SCATTERING_NODE` multiplies it. In this output, `position_world()` is the position of the step. three.js hands the same position to `scatteringNode` as `positionRay`.
+6. The step gathers its light times its density. `SCATTERING_EMISSIVE_NODE` adds the light that the volume gives off, times 0.01 per meter. It reads the position of the step too.
+7. What the ray lets through is multiplied by `exp(-density * step)` at each step, which is Beer's law. The density absorbs, with light or with no light. The ray stops when less than 0.0001 gets through.
+
+The color is the light that the ray gathers, plus `EMISSIVE_NODE`. The alpha is one minus what the ray lets through, times the material's alpha. So a dense volume hides what is behind it. The light has the alpha in it already, and `premultiplied_alpha` is on. A volume with no density can thus give off light and hide nothing. A volume refuses an emissive color and an emissive map, because three.js's material has neither. The functions are in `materials.volume_node_material`.
 
 An exactly zero-width or zero-height rectangle contributes no volume light.
 Its area is zero. The shared CPU and GPU helper returns zero before evaluating
 its edges, so rounding cannot leave a spurious contribution. This correction
-uses no near-zero cutoff. Nondegenerate rectangles retain the r186 formula.
+uses no near-zero cutoff. Nondegenerate rectangles keep three.js's formula.
 
 An IES profile or projector frame shapes the beam at each ray step, as it does on a surface. An IES light with no profile uses its cone. See [Lighting addons](Lighting-addons#ies-spot-light).
-
-The surface's color is one minus what the ray lets through, plus `EMISSIVE_NODE`. Its alpha is the material's. A volume refuses an emissive color and an emissive map, because three.js's material has neither. The functions are in `materials.volume_node_material`.
 
 #### Opaque scene depth
 
 Set `scene_depth=True` in `volume_node_material`, or call
-`material.set_volume_scene_depth(True)`, to gate scattering against opaque
-scene depth. The default is `False`, which keeps the existing ungated ray.
+`material.set_volume_scene_depth(True)`, to end each ray at the opaque
+scene. The default is `False`, and each ray then reaches its fragment.
 Only a `VOLUME` material can enable this input. `DEPTH_NODE` keeps its generic
-fragment-depth contract on every material. It does not enable this gate.
+fragment-depth contract on every material. It does not enable this input.
 
 The renderer captures depth after opaque draws survive their depth, stencil,
 mask, and alpha tests. The capture excludes all volumes, all blended draws,
@@ -225,23 +227,14 @@ Standard NDC depth, reversed depth, and logarithmic depth reconstruct the
 same camera-axis distance. Perspective and orthographic cameras are supported.
 A clear pixel uses the camera's far distance.
 
-Each original ray sample at or
-before the captured distance contributes. The gate preserves step size,
-offset, and direction. It does not move the ray start to the near plane.
-Camera clipping still removes geometry outside the view.
+A ray ends at the captured distance when that is nearer than its fragment.
+The length of a step stays the same. When the captured distance is before the
+box around the geometry, the volume does not draw the fragment.
 
-The orthographic gate corrects a mixed-space comparison in r186. With near
-1 meter and far 9 meters, a sample at distance 2 is before an opaque surface
-at distance 3. r186 compares perspective sample depth 0.5625 with orthographic
-scene depth 0.25 and rejects that sample. This port compares axial distances
-and admits it.
-
-The same r186 expression also mixes depth spaces for reversed perspective
-cameras. With near 1 meter and far 9 meters, a sample at distance 3 has
-forward window depth 0.75. Reversed inversion reads that as distance 9/7,
-so r186 can admit it through an opaque surface at distance 2. This port
-rejects it. Independent projection and ordering tests cover both corrections.
-The source equations are in r186 [VolumetricLightingModel](https://github.com/mrdoob/three.js/blob/r186/src/nodes/functions/VolumetricLightingModel.js) and [ViewportDepthNode](https://github.com/mrdoob/three.js/blob/r186/src/nodes/display/ViewportDepthNode.js).
+The port compares distances along the camera's axis for each camera and each
+depth mode. three.js reads its scene depth as a perspective depth, so an
+orthographic camera or a reversed depth can end a ray at a wrong distance
+there. The independent projection tests hold this correction.
 
 Low-level rasterizer callers must pass a matching `TransmissionTarget` with
 `capture_volume_depth(opaque_target, to_screen, far)` applied before drawing
@@ -249,21 +242,18 @@ volumes. `to_screen` maps camera space to raster pixels. Missing, nonfinite,
 or wrong-sized snapshots raise an error before drawing. A reused GPU target
 uploads the new snapshot on each draw.
 
-CPU and GPU use one ray gate and one rectangle-light calculation. The
-source-bound numerical fixtures target three.js r186. They check per-step
-light and depth decisions independently. They do not establish complete
-rendered r186 parity. This port retains one minus transmittance plus
-`EMISSIVE_NODE`; r186 separately accumulates outgoing ray light and supports
-ray emission. Those differences remain outside this feature.
+CPU and GPU use one ray and one rectangle-light calculation. The numerical
+fixtures come from the equations of three.js r188. They check the light at
+each step, the light of the ray, and what the ray lets through.
 
 `tools/reference_volume_lighting.mojo` writes the fixture
-`assets/volume_lighting/r186.json` with `--write` and verifies it with
+`assets/volume_lighting/r188.json` with `--write` and verifies it with
 `--check`.
 
 
 ## Outputs
 
-A graph sets one to twenty-five outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
+A graph sets one to twenty-seven outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
 
 | Output | Type | three.js | What it replaces |
 |---|---|---|---|
@@ -292,6 +282,8 @@ A graph sets one to twenty-five outputs. Each output replaces one part of the ma
 | `THICKNESS_SCALE_NODE` | `float` | `thicknessScaleNode` | The default 10. |
 | `SCATTERING_NODE` | `float` | `scatteringNode` | Nothing. It multiplies the density at each step of a `VOLUME` surface's ray. See [Volumetric light](#volumetric-light). |
 | `OFFSET_NODE` | `float` | `offsetNode` | Nothing. It moves the start of a `VOLUME` surface's ray by a part of one step. |
+| `SCATTERING_EMISSIVE_NODE` | `vec3` | `scatteringEmissiveNode` | Nothing. It is the light that a `VOLUME` surface gives off at each step of its ray. |
+| `SCATTERING_ANISOTROPY_NODE` | `float` | `scatteringAnisotropyNode` | Nothing. It makes the light of a `VOLUME` surface scatter forward or backward. |
 
 The alpha of the finished color stays what the fragment had. An output node changes only its color.
 
@@ -406,7 +398,7 @@ Each gives one or zero per component. `select` gives `a` where the condition is 
 
 The noise is MaterialX's gradient noise, with the same hash and the same order of operations as three.js. The point is a `vec2` or a `vec3`. The fractal noise adds a zero to a `vec2`, as three.js converts it.
 
-- `perlin_noise_vec3` grades each component by one byte of each corner's hash. `mx_noise_vec4` adds the Perlin noise of one component at the point moved by (19, 73). A `vec3` point moves by (19, 73, 0).
+- `perlin_noise_vec3` grades each component by one byte of each corner's hash. `mx_noise_vec4` adds the Perlin noise of one component at the point moved by (19, 73). A `vec3` point moves by (19, 73, 29).
 - Cell noise gives one value from zero to one for each cell of whole numbers. The point is a `float` to a `vec4`.
 - Worley noise gives the squared distances to the nearest points that jitter each cell, nearest first. `MaterialXNodes` always asks for this metric, so the others are not ported.
 
@@ -927,13 +919,12 @@ classes with an explicit error.
 | TSL function bodies | Not stored in three.js node JSON; the loader rejects them. |
 | `ModelNode`, `MaterialNode`, `PropertyNode`, `StorageBufferNode` | Rejected. Use explicit graph inputs, textures, or attributes where available. |
 | Post-processing nodes | Use the corresponding composer passes. |
-| Volume scene depth and rectangle lights | Native explicit depth capture and r186 volume LTC are supported. Serialized TSL depth expressions are not loaded. |
+| Volume scene depth and rectangle lights | Native explicit depth capture and the volume LTC are supported. Serialized TSL depth expressions are not loaded. |
 | Volume ray `receivedShadowNode` | Not supported; see the limits below. |
 
 ## What is not ported
 
 - Arbitrary TSL expressions for a volume's `depthNode`. Use the explicit [opaque scene depth](#opaque-scene-depth) input. `DEPTH_NODE` still sets fragment depth.
-- r186's separate outgoing-ray-light accumulation and `scatteringEmissiveNode`. The accepted outgoing transmittance model remains unchanged.
 - `receivedShadowNode` on a volume's ray. The shadows at each step are not shaped by the graph.
 - three.js's node JSON does not keep the name of a uniform, the update of a uniform or the type of an attribute. So `time` is a plain uniform named by its uuid. Set it with `set_uniform` before each frame.
 - The node classes of three.js that are TSL functions, and the classes that have no node here, such as `ModelNode`, `MaterialNode` and `PropertyNode`. A material that uses them cannot load.

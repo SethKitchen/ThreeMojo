@@ -32,6 +32,7 @@ from materials.material import (
     Material,
     MaterialId,
     VOLUME,
+    physical_material,
     standard_material,
 )
 from math.matrix4 import Matrix4
@@ -218,6 +219,28 @@ def test_volume_scene_depth_has_a_distinct_material_signature() raises:
     assert_equal(
         material_signature(assets, ordinary), material_signature(assets, gated)
     )
+
+
+def test_the_diffuse_lobe_has_a_distinct_material_signature() raises:
+    var assets = Assets()
+    var white = Color(255, 255, 255)
+    var map = assets.textures.add(Texture())
+    var plain = material_signature(assets, physical_material(white))
+    var clay = material_signature(
+        assets, physical_material(white, diffuse_roughness=0.5)
+    )
+    var mapped = material_signature(
+        assets,
+        physical_material(
+            white, diffuse_roughness=0.5, diffuse_roughness_map=map
+        ),
+    )
+    var sign = material_signature(
+        assets, physical_material(white, retroreflectivity=0.5)
+    )
+    assert_true(plain != clay)
+    assert_true(clay != mapped)
+    assert_true(plain != sign)
 
 
 def test_a_kept_node_stays() raises:
