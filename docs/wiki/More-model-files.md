@@ -448,7 +448,7 @@ var model = read_amf("assets/amf/fixture.amf", scene, assets)
 |---|---|
 | `root`, `name`, `author` | The node that three.js returns as its `Group`, and the `name` and `author` metadata. |
 | `scale` | The millimeters in one unit of the file. |
-| `objects`, `object_names`, `object_ids` | One node for each object, in the order in which a JavaScript object walks their ids. |
+| `objects`, `object_names`, `object_ids` | One node for each object, in the order of the file. |
 | `geometries`, `materials`, `material_names` | One entry for each mesh, with its geometry, its material and the three.js name of the material. |
 | `first_mesh`, `mesh_count` | Where the meshes of the file start in `scene.meshes`, and how many there are. |
 
@@ -456,9 +456,7 @@ var model = read_amf("assets/amf/fixture.amf", scene, assets)
 
 Each volume of a mesh becomes one mesh on the node of its object. The mesh has the vertices and normals of its `<mesh>` and the triangles of its `<volume>`. The unit scales the vertices. three.js scales the normals too, and makes them unit length again.
 
-The material is flat-shaded `PHONG`. It comes from the volume's `materialid`, or from the object's `<color>`, or it is three.js's default, `0xaaaaff`. three.js reads the text of `<r>`, `<g>` and `<b>` as linear light. The material keeps the sRGB bytes of that light.
-
-three.js compares the text of an `<a>` with the number 1, and the two are never equal. Thus a color with an `<a>` gives a transparent material, whatever the alpha is. This port does the same.
+The material is flat-shaded `PHONG`. It comes from the volume's `materialid`, or from the object's `<color>`, or it is three.js's default, `0xaaaaff`. `<r>`, `<g>` and `<b>` are sRGB values. The material keeps their bytes. An `<a>` that is not one gives a transparent material.
 
 In an archive, the loader reads the first file whose name ends in `.amf`. When there is no such file, it reads the last file, as three.js does.
 
@@ -476,7 +474,7 @@ three.js logs a root that is not `<amf>` and returns nothing. It throws a `TypeE
 
 ### Example
 
-`assets/amf/fixture.amf` has metadata, two materials, and three objects whose ids are not in order. It has object colors, normals, a volume with a material that is not there, and an empty volume. `assets/amf/fixture.zip` has the same model in an archive, in microns. `tests/test_amf.mojo` compares both with three.js 0.180.
+`assets/amf/fixture.amf` has metadata, two materials, and three objects whose ids are not in order. It has object colors, normals, a volume with a material that is not there, and an empty volume. `assets/amf/fixture.zip` has the same model in an archive, in microns. `tests/test_amf.mojo` compares both with three.js 0.188.
 
 ## VOX
 
@@ -736,14 +734,18 @@ print(world.count(VRML_MESH))
 
 The loader cuts each face into a fan of triangles. It gives colors and normals to each vertex or to each face, as the file says. When a face set has no normals, the loader finds them from the crease angle. An extrusion's caps are cut by earcut.
 
-The other nodes are read but not built, as in three.js. These are the lights, the sensors, the interpolators and `Text`. A `DEF` name names what the node builds. A `USE` of a group or a shape adds a copy of it. A `USE` of an appearance copies its material.
+The other nodes are read but not built, as in three.js. These are the lights, the sensors, the interpolators and `Text`. A `DEF` name names what the node builds. A `USE` of a group or a shape adds a copy of it. A `USE` of an appearance copies its material. A `USE` of an image or pixel texture copies the texture, so each appearance has its own texture transform.
 
 ### Same as three.js
 
 - The values of a field are grouped by kind, so `children [ USE A Shape { } ]` adds the shape first.
 - A shape with no appearance is black, in a `BASIC` material named `__DEFAULT`.
-- A `texture` field that holds a `USE` is not read.
-- A texture transform with no `scale` gives a repeat of zero.
+- A `Background` with one ground color has a ground of that color. It needs no `groundAngle`.
+- A `TextureTransform` moves, turns and scales a texture coordinate as VRML says. With no fields, it changes nothing.
+- An `IndexedLineSet` with colors and no `colorIndex` uses one color for each point, or one for each line.
+- One `scale` or one `orientation` of an `Extrusion` applies at every spine point.
+- Row `i` and column `j` of an `ElevationGrid` give the point `x = xSpacing * j`, `z = zSpacing * i`.
+- The texture seam of a `Cone`, a `Cylinder` or a `Sphere` is at the back.
 - A `PixelTexture` of one or three components has an alpha of one, not 255.
 - A pixel value at 2^63 is stored as byte zero. That magnitude is a multiple of 2048.
 
@@ -751,7 +753,6 @@ The other nodes are read but not built, as in three.js. These are the lights, th
 
 - three.js builds a geometry with `NaN` in it from a missing number. This port refuses it.
 - A field of the wrong kind is refused. So is a `USE` of a name that no `DEF` gives, and a node that uses itself.
-- A texture transform with no `rotation` turns by zero.
 - An `ImageTexture` is decoded at once, when its file is there.
 - A number too big for a double is refused.
 - A pixel image of more than 2^28 pixels is refused. The image takes four bytes for each pixel that it names, whatever pixels the file gives.
@@ -760,7 +761,7 @@ The other nodes are read but not built, as in three.js. These are the lights, th
 
 ### Example
 
-`assets/vrml/` has six worlds. They hold groups and shapes, face sets, line sets and point sets, primitives and grids and extrusions, pixel textures, and empty nodes. Each `.json` file beside them holds what three.js 0.180 builds, in node. `tests/test_vrml.mojo` compares them. `assets/vrml/earcut.json` holds earcut's triangles for `tests/test_earcut.mojo`.
+`assets/vrml/` has seven worlds. They hold groups and shapes, face sets, line sets and point sets, primitives and grids and extrusions, pixel textures, empty nodes, and the changes of r188. Each `.json` file beside them holds what three.js 0.188 builds. `assets/vrml/three_vrml.mjs` writes them in node. `tests/test_vrml.mojo` compares them. `assets/vrml/earcut.json` holds earcut's triangles for `tests/test_earcut.mojo`.
 
 ## Draco
 

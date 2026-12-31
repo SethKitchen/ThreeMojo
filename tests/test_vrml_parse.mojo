@@ -68,7 +68,7 @@ def test_tokens_match_chevrotain() raises:
         VRML_IDENTIFIER,
         VRML_IDENTIFIER,
         VRML_NODE_NAME,
-        VRML_IDENTIFIER,
+        VRML_NODE_NAME,
         VRML_NODE_NAME,
         VRML_TRUE,
         VRML_IDENTIFIER,
