@@ -454,6 +454,8 @@ Mojo 1.2.0 also moves a few `std.math` results in the last bits, and the anatomy
 
 ## PMREM and the coverage run
 
+These numbers are from the PMREM of three.js r186, a Gaussian blur. The PMREM is now three.js r188's, which has other inner loops.
+
 The heaviest suites now write a quarter to a half of the coverage records they wrote before issue #157. Every image is the same to the bit.
 
 A coverage run writes one record for each statement that runs. So the cost of a suite under coverage follows the statements in its innermost loops, not its run time. `test_pmrem` takes a fifth of a second without coverage, but it wrote 14 GB under coverage. See [Coverage tool](Coverage-tool#the-capture-grows-with-every-statement-run).

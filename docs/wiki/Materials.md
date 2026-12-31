@@ -333,7 +333,7 @@ No other kind reflects this way. A toon surface steps through a ramp, a matcap s
 
 ![Ten spheres from chalk to mirror, dielectric above and metal below](out/physical.png)
 
-A `STANDARD` surface is shaded by a roughness and a metalness rather than by a color and a highlight: three.js's `MeshStandardMaterial`. A `PHYSICAL` surface is part of three.js's `MeshPhysicalMaterial`. It adds an index of refraction, a specular color and intensity, and a clear coat. It also adds a [sheen](#sheen), a thin [film](#iridescence) and a stretched lobe, [anisotropy](#anisotropy). Build either with its own function:
+A `STANDARD` surface is shaded by a roughness and a metalness rather than by a color and a highlight: three.js's `MeshStandardMaterial`. A `PHYSICAL` surface is part of three.js's `MeshPhysicalMaterial`. It adds an index of refraction, a specular color and intensity, and a clear coat. It also adds a [sheen](#sheen), a thin [film](#iridescence), a stretched lobe, [anisotropy](#anisotropy), and a [rough diffuse lobe](#diffuse-roughness-and-retroreflectivity). Build either with its own function:
 
 ```mojo
 var chalk = assets.materials.add(standard_material(Color(200, 200, 200)))
@@ -364,10 +364,13 @@ The defaults are three.js's own: a roughness of one and a metalness of zero, a c
 | `specular_intensity` | `specularIntensity` | `1.0` | What that reflectance is scaled by, from zero to one. `PHYSICAL` only. |
 | `clearcoat` | `clearcoat` | `0.0` | How much clear coat lies over the surface, from zero to one. `PHYSICAL` only. |
 | `clearcoat_roughness` | `clearcoatRoughness` | `0.0` | How rough the coat is. `PHYSICAL` only. |
+| `diffuse_roughness` | `diffuseRoughness` | `0.0` | How rough the diffuse lobe is, from zero to one. `PHYSICAL` only. |
+| `diffuse_roughness_map` | `diffuseRoughnessMap` | `NO_TEXTURE` | Its red channel multiplies `diffuse_roughness`. Data: `LINEAR` and `IGNORED`. |
+| `retroreflectivity` | `retroreflectivity` | `0.0` | How much of the highlight goes back toward the light, from zero to one. `PHYSICAL` only. |
 
 ### What the shader does
 
-The diffuse term is Lambert's, on the color times one minus the metalness. The lobe is three.js's `BRDF_GGX`: Schlick's Fresnel, Smith's correlated visibility and the GGX distribution. `ggx(toward_light, toward_eye, normal, f0, f90, roughness)` is that arithmetic, in `lights/lighting.mojo`. Both rasterizers call it. `Lighting.physical_at` sums it over the lights that have a direction, and `Lighting.indirect_at` gathers the ambient and hemisphere light for the diffuse term.
+The arithmetic is three.js r188's. The diffuse term is Lambert's, on the color times one minus the metalness. The lobe is three.js's `BRDF_GGX`: Schlick's Fresnel, Smith's correlated visibility and the GGX distribution. `ggx(toward_light, toward_eye, normal, f0, f90, roughness)` is that arithmetic, in `lights/lighting.mojo`. Both rasterizers call it. Light that bounces twice between the facets is added back: each highlight is multiplied by `PhysicalSurface.compensation`, three.js's `multiScatteringCompensation`. `Lighting.physical_at` sums it over the lights that have a direction, and `Lighting.indirect_at` gathers the ambient and hemisphere light for the diffuse term.
 
 What the surface reflects head on is `Material.base_reflectance()`. A `STANDARD` surface reflects four percent, three.js's `vec3(0.04)`. A `PHYSICAL` surface reflects `((ior - 1) / (ior + 1))^2`, tinted by its specular color and scaled by its specular intensity. A metal reflects its own color instead, and the metalness mixes between the two, as `lights_physical_fragment` mixes them.
 
@@ -375,13 +378,17 @@ The reciprocal of pi is applied once per sum, as it is for every lit kind. See [
 
 ### Three roughnesses
 
-The number you set is the *authored* roughness, from zero to one, times any map. The lobe is evaluated with the *BRDF* roughness: the authored one floored at `ROUGHNESS_FLOOR`, three.js's 0.0525, by `floored_roughness`. three.js applies that floor once and both its lobes read the floored number, the direct lights' included. So a roughness of zero, of 0.01 and of 0.0525 make one lobe under a lamp, there and here. The floor is what keeps `ggx` finite too: at zero and head on its distribution divides zero by zero. The *environment* roughness is the BRDF roughness read as a mip level, below.
+The number you set is the *authored* roughness, from zero to one, times any map. The lobe is evaluated with the *BRDF* roughness: the authored one floored at `ROUGHNESS_FLOOR`, three.js's 0.045, by `floored_roughness`. three.js applies that floor once and both its lobes read the floored number, the direct lights' included. So a roughness of zero, of 0.01 and of 0.045 make one lobe under a lamp, there and here. The floor is what keeps `ggx` finite too: at zero and head on its distribution divides zero by zero. The *environment* roughness is the BRDF roughness read as a mip level, below.
 
 ### The environment
 
-A physical surface reflects its environment by its roughness, not by a `combine`. Both refuse a `reflectivity` or a `combine`. The reflection is three.js's split sum: `dfg_approx` fits the lobe's integral, and `physical_outgoing` in `lights/lighting.mojo` joins the radiance and the irradiance with Fdez-Aguera's multiple scattering. The radiance is read along `rough_reflection`, the view turned back and bent toward the normal by the square of the roughness. The irradiance is read around the normal at the coarsest level.
+A physical surface reflects its environment by its roughness, not by a `combine`. Both refuse a `reflectivity` or a `combine`. The reflection is three.js's split sum. `dfg_lookup` in `lights/dfg.mojo` reads the lobe's integral from three.js's table of sixteen by sixteen texels. `physical_outgoing` in `lights/lighting.mojo` joins the radiance and the irradiance with Fdez-Aguera's multiple scattering. It works out the dielectric and the metal apart, and mixes the two by the metalness.
 
-A [PMREM](Textures#pmrem) gives both as three.js gives them. The radiance is the environment blurred for the roughness. The irradiance is the blurriest copy, which three.js reads for the light around a normal. Build one with `pmrem_from_cube`, or call `prefilter_environments(scene, assets)` before the frame, which builds each one the scene needs. A panorama gets its PMREM from the panorama itself.
+The radiance is read along `rough_reflection`, the view turned back and bent toward the normal by the fourth power of the roughness. The irradiance is read around the normal at the coarsest level.
+
+The ambient light and the hemisphere lights are also reflected. Each is an environment without a cube, so `Lighting.radiance_at` adds it to the radiance. A hemisphere light is a sky and a ground, and the roughness blurs the horizon between them. A light probe adds no radiance, because its harmonics hold only the irradiance.
+
+A [PMREM](Textures#pmrem) gives both as three.js gives them. The radiance is the environment blurred for the roughness. The irradiance is the last copy, which three.js reads for the light around a normal. Build one with `pmrem_from_cube`, or call `prefilter_environments(scene, assets)` before the frame, which builds each one the scene needs. A panorama gets its PMREM from the panorama itself.
 
 A cube without a PMREM gives two approximations. The roughness picks a level of the cube's chain: `reflection_level(roughness, levels)`, from the full size at zero to one texel a face at one. Its contract is monotonic: a rising roughness moves a reflection steadily toward its face's average. The irradiance is the coarsest level, each face's average, not the cosine-weighted integral. Under a sky that is one bright patch on black it reads high. A cube built without a chain reflects sharply at every roughness.
 
@@ -391,7 +398,7 @@ A clear coat is a second, colorless GGX lobe over the surface. It lies on the su
 
 ### Geometric roughness
 
-A curved surface is rougher by how fast its normal turns across one pixel. three.js's `lights_physical_fragment` adds this geometric roughness to the roughness and to the clear coat roughness. It adds it after the floor of 0.0525 and before the cap at one. A small, shiny, curved thing then keeps a wide enough lobe, and its highlight does not alias.
+A curved surface is rougher by how fast its normal turns across one pixel. three.js's `lights_physical_fragment` adds this geometric roughness to the roughness and to the clear coat roughness. It adds it after the floor of 0.045 and before the cap at one. A small, shiny, curved thing then keeps a wide enough lobe, and its highlight does not alias.
 
 The formula is three.js's. `dxy` is the larger of `abs(dFdx(n))` and `abs(dFdy(n))`, for each part of the view space normal `n` before any map. The geometric roughness is the largest part of `dxy`. `geometry_roughness` in `lights/lighting.mojo` holds it, and `floored_roughness(roughness, geometry)` adds it.
 
@@ -429,11 +436,11 @@ The sheen color is decoded to linear light and multiplied by `sheen`, as three.j
 
 The lobe is three.js's `BRDF_Sheen`: the Charlie distribution of Estevez and Kulla, times Neubelt's visibility term, times the sheen color. `charlie_sheen` in `lights/physical_layers.mojo` is that arithmetic. It drops three.js's reciprocal of pi, as `ggx` drops it; see [The reciprocal of pi](#the-reciprocal-of-pi).
 
-The sheen roughness is clamped to 0.07 through one, then multiplied by the map's alpha, as `lights_physical_fragment` does it. A map texel of zero alpha makes a roughness of zero. three.js divides by zero there. This port returns no sheen, which is the lobe's limit.
+The sheen roughness is clamped to 0.0001 through one, then multiplied by the map's alpha, as `lights_physical_fragment` does it. A map texel of zero alpha makes a roughness of zero. three.js divides by zero there. This port returns no sheen, which is the lobe's limit.
 
-An environment lights the sheen through `ibl_sheen`, three.js's `IBLSheenBRDF`. It is a curve fit to the Charlie lobe's integral over the hemisphere. The ambient occlusion map dims it, as it dims a clear coat's reflection.
+Light from every side reaches the sheen through `ibl_sheen`, three.js's `IBLSheenBRDF`. It is a curve fit to the Charlie lobe's albedo, its integral over the hemisphere. The ambient occlusion map dims it, as it dims a clear coat's reflection.
 
-The light under the sheen is dimmed by three.js's albedo scaling: one minus 0.157 times the brightest channel of the sheen color. `sheen_scaling` is that number. The emissive term is dimmed with the rest, as in `meshphysical_frag`. A clear coat lies over the sheen.
+The light under the sheen is dimmed by three.js's albedo scaling: one minus the brightest channel of the sheen color times the albedo. `sheen_scaling` is that number. A direct light uses the larger of two albedos: the one toward the eye and the one toward the light. The emissive term is not dimmed. A clear coat lies over the sheen.
 
 ## Iridescence
 
@@ -457,8 +464,8 @@ var bubble = assets.materials.add(
 |---|---|---|---|
 | `iridescence` | `iridescence` | `0.0` | How much film there is, from zero to one. Zero is no film. |
 | `iridescence_ior` | `iridescenceIOR` | `1.3` | The film's index of refraction, from one to 2.333. |
-| `iridescence_thickness_minimum` | `iridescenceThicknessRange[0]` | 100 nm | The film's thickness at a thickness texel of zero. |
-| `iridescence_thickness_maximum` | `iridescenceThicknessRange[1]` | 400 nm | Its thickness at a texel of one, and everywhere without a thickness map. |
+| `iridescence_thickness_minimum` | `iridescenceThicknessMinimum` | 100 nm | The film's thickness at a thickness texel of zero. |
+| `iridescence_thickness_maximum` | `iridescenceThicknessMaximum` | 400 nm | Its thickness at a texel of one, and everywhere without a thickness map. |
 | `iridescence_map` | `iridescenceMap` | `NO_TEXTURE` | Its red channel multiplies `iridescence`. Data: `LINEAR` and `IGNORED`. |
 | `iridescence_thickness_map` | `iridescenceThicknessMap` | `NO_TEXTURE` | Its green channel mixes the two thicknesses. Data: `LINEAR` and `IGNORED`. |
 
@@ -468,7 +475,7 @@ The thicknesses are `Length` values. `NANOMETER` in `units/si.mojo` is the unit 
 
 The film replaces Schlick's Fresnel term with Belcour and Barla's. Light reflects off the top of the film and off the surface under it, and the two reflections interfere. `iridescence_fresnel` in `lights/physical_layers.mojo` is three.js's `evalIridescence`. It sums the first two orders of interference and converts the eye's response to linear sRGB.
 
-The term depends on the angle to the eye and not on the light. So it is calculated once per fragment, from the surface's reflectance head on after the metalness. `ggx` mixes it into each light's Fresnel term by `iridescence`. `physical_outgoing` mixes it into the split sum's reflectance the same way, as three.js's `computeMultiscatteringIridescence` does.
+The term depends on the angle to the eye and not on the light. So it is calculated once per fragment. It is calculated two times: from the dielectric's reflectance head on, and from the metal's color. The metalness mixes the two, as in three.js r188. `ggx` mixes it into each light's Fresnel term by `iridescence`. `physical_outgoing` mixes it into the split sum's reflectance the same way, as three.js's `computeMultiscatteringIridescence` does.
 
 A film of zero thickness is no film, as in three.js.
 
@@ -518,6 +525,25 @@ A face seen from behind turns its stretch with its frame. The renderer negates t
 - Where three.js normalizes a zero vector, this port keeps the zero. That happens for an anisotropy texel whose red and green are both one half, and for an eye that looks straight along the stretch.
 
 Only `SHADE_TEXTURE` reads the five layer maps, because the other two shading modes ignore every texture. The numbers are read in every lit mode. The maps are sampled at the same coordinate as `map`, so their transforms must agree.
+
+## Diffuse roughness and retroreflectivity
+
+A `PHYSICAL` surface can have a rough diffuse lobe, for clay, plaster and dust: three.js's `diffuseRoughness`. The surface looks flatter than a Lambert surface, and its edges stay bright.
+
+```mojo
+var clay = assets.materials.add(
+    physical_material(Color(200, 140, 110), diffuse_roughness=1.0)
+)
+var sign = assets.materials.add(
+    physical_material(Color(220, 220, 40), roughness=0.4, retroreflectivity=0.8)
+)
+```
+
+The lobe is EON, the energy-preserving Oren-Nayar model of Portsmouth, Kutz and Hill. `eon_brdf` in `lights/eon.mojo` is the lobe for a direct light. `eon_albedo` is what it scatters of light from every side. At a roughness of zero, the lobe is Lambert's.
+
+`retroreflectivity` turns part of the highlight back toward the light, as a road sign does. A second GGX lobe is evaluated with the eye reflected about the normal. The two lobes are mixed by `retroreflectivity`. The environment gives a second radiance, read along `rough_retro_reflection`.
+
+glTF stores the diffuse roughness in `KHR_materials_diffuse_roughness`. See [Model files](Model-files).
 
 ## Specular and clearcoat maps
 
@@ -637,9 +663,11 @@ What the occlusion multiplies:
 |---|---|
 | `BASIC` | The whole color, which is all indirect light. |
 | `LAMBERT`, `PHONG`, `TOON` | The ambient light, the hemisphere lights and the light map. |
-| `STANDARD`, `PHYSICAL` | The same, the environment's diffuse term and the clear coat's reflection. |
+| `STANDARD`, `PHYSICAL` | The same, the environment's diffuse term, the sheen and both reflections. |
 
-A physical surface's reflection of the environment is dimmed by three.js's `computeSpecularOcclusion` of the occlusion, `specular_occlusion` here. A surface that faces the eye keeps more of its reflection than of its diffuse light. A smooth surface keeps more than a rough one.
+A physical surface's reflection of the environment is dimmed by three.js's `computeSpecularOcclusion` of the occlusion, `specular_occlusion` here. A surface that faces the eye keeps more of its reflection than of its diffuse light. A smooth surface keeps more than a rough one. The clear coat has a specular occlusion of its own, from its own normal and roughness.
+
+A pale crevice sends light from wall to wall, so it darkens less than a dark one. `multi_bounce_occlusion` is three.js's `computeMultiBounceOcclusion`. The diffuse light takes it with the diffuse color, and the reflection with the specular color.
 
 The map is data. Its texture must be `LINEAR` and `IGNORED`, as a normal map must.
 
@@ -1246,6 +1274,7 @@ The constructor raises for:
 - A transmission or thickness map id below zero that is not `NO_TEXTURE`.
 - A transmission property that is not its default on a kind that is not `PHYSICAL`. The seven are the transmission, the thickness, their two maps, the attenuation color and distance, and the dispersion.
 - A sheen, sheen roughness, iridescence or anisotropy outside zero to one, or not finite. An iridescence index of refraction outside one to 2.333.
+- A diffuse roughness or a retroreflectivity outside zero to one, or not finite. Either one, or a diffuse roughness map, on a kind that is not `PHYSICAL`. A diffuse roughness map with no diffuse roughness.
 - A film thickness that is negative or not finite. An anisotropy rotation that is not finite.
 - A sheen, iridescence or anisotropy map id below zero that is not `NO_TEXTURE`.
 - A sheen map with no sheen, an iridescence map with no iridescence, or an anisotropy map with no anisotropy.

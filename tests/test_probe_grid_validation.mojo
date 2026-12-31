@@ -21,7 +21,7 @@ from units.si import Length, METER
 
 
 def test_a_short_or_long_probe_array_is_rejected_before_lighting() raises:
-    var grid = LightProbeGrid()
+    var grid = LightProbeGrid(width_probes=2, height_probes=2, depth_probes=2)
     _ = grid.probes.pop()
     with assert_raises(contains="one stored probe"):
         grid.validate()
@@ -36,7 +36,7 @@ def test_a_short_or_long_probe_array_is_rejected_before_lighting() raises:
 
 
 def test_changed_resolution_must_match_the_stored_probe_count() raises:
-    var grid = LightProbeGrid()
+    var grid = LightProbeGrid(width_probes=2, height_probes=2, depth_probes=2)
     grid.resolution_x = 3
     with assert_raises(contains="one stored probe"):
         grid.validate()
@@ -103,7 +103,7 @@ def test_exact_count_boundaries_are_accepted_without_allocating() raises:
     assert_equal(_probe_count(1, 1, MAX_GRID_AXIS), MAX_GRID_AXIS)
     assert_equal(
         _default_probes(Length(Float32(MAX_GRID_AXIS - 1), METER)),
-        MAX_GRID_AXIS,
+        MAX_GRID_AXIS - 1,
     )
 
 

@@ -43,7 +43,6 @@ from core.ordinal import ordinal_valid, require_valid, require_positive
 from core.assets import Assets
 from core.scene import Scene
 from lights.vxgi_cone_tracer import (
-    GOLDEN_STEP,
     Lanes,
     Untracked,
     VxgiGrid,
@@ -55,6 +54,7 @@ from lights.vxgi_cone_tracer import (
     sample_volume,
     tangent_frame,
     trace_cone,
+    r1_sequence,
 )
 from lights.vxgi_volume import CONE_STEPS, VXGI_PI, VXGIVolume
 from math.matrix4 import Matrix4
@@ -365,7 +365,7 @@ def vxgi_pixel(
     var occlusion = Float32(0)
     for cone in range(count):  # pragma: no branch
         var u1 = (Float32(cone) + elevation) / Float32(count)
-        var u2 = fract(Float32(cone) * GOLDEN_STEP + rotation)
+        var u2 = fract(r1_sequence(cone) + rotation)
         var direction = cosine_direction(frame[0], frame[1], turned, u1, u2)
         var gathered = trace_cone(
             grid,

@@ -11,9 +11,9 @@ to its reflectance and its coat, from three.js
 
 **Sheen** is a second lobe for cloth and velvet: the Charlie distribution
 of Estevez and Kulla with Neubelt's visibility term, tinted by the sheen
-color. Its fitted hemispherical integral lights it from the environment,
-and the layer under it is dimmed by three.js's albedo scaling, one minus
-0.157 times the brightest channel of the sheen color.
+color. Its fitted hemispherical integral lights it from every side, and the
+layer under it is dimmed by what the sheen takes: one minus that integral
+times the brightest channel of the sheen color.
 
 **Iridescence** is a thin film over the surface. Belcour and Barla's
 Fresnel term for a film of some thickness and index replaces Schlick's,
@@ -50,11 +50,8 @@ from math.vector3 import Vector3, mix_delta3
 from std.math import cos, exp, exp2, log2, max, min, pi, sqrt
 
 # The smallest sheen roughness three.js lets the Charlie lobe see:
-# `clamp( sheenRoughness, 0.07, 1.0 )` in `lights_physical_fragment`.
-comptime SHEEN_ROUGHNESS_FLOOR = Float32(0.07)
-# What the brightest channel of the sheen color takes from the layer
-# under it: three.js's `sheenEnergyComp = 1.0 - 0.157 * max3( sheenColor )`.
-comptime SHEEN_ALBEDO_LOSS = Float32(0.157)
+# `clamp( sheenRoughness, 0.0001, 1.0 )` in `lights_physical_fragment`.
+comptime SHEEN_ROUGHNESS_FLOOR = Float32(0.0001)
 # Where the Charlie distribution's sine squared is held off zero: three.js's
 # `0.0078125`, two to the minus seven.
 comptime SHEEN_SINE_FLOOR = Float32(0.0078125)
@@ -95,6 +92,10 @@ struct PhysicalLayers(ImplicitlyCopyable):
     # the Fresnel term unread.
     var iridescence: Float32
     var iridescence_fresnel: Vector3
+    # What the film over a dielectric and over a metal reflects head on,
+    # three.js's `iridescenceF0Dielectric` and `iridescenceF0Metallic`.
+    var film_dielectric: Vector3
+    var film_metal: Vector3
     # Whether the lobe is anisotropic at all, three.js's `USE_ANISOTROPY`,
     # and how strongly, from zero to one.
     var anisotropic: Bool
@@ -113,6 +114,8 @@ struct PhysicalLayers(ImplicitlyCopyable):
         self.sheen_roughness = 1
         self.iridescence = 0
         self.iridescence_fresnel = Vector3(0, 0, 0)
+        self.film_dielectric = Vector3(0, 0, 0)
+        self.film_metal = Vector3(0, 0, 0)
         self.anisotropic = False
         self.anisotropy = 0
         self.tangent = Vector3(0, 0, 0)
@@ -177,8 +180,8 @@ def ibl_sheen(dot_nv: Float32, roughness: Float32) -> Float32:
     three.js's `IBLSheenBRDF`, a curve fitted to the Charlie lobe's
     integral over the hemisphere.
 
-    Two exponentials, one for a roughness below a quarter and one above,
-    with its reciprocal pi inside the clamp, as three.js has it.
+    One exponential in the cosine, whose slope and height are fitted to
+    the roughness.
 
     Args:
         dot_nv: The cosine between the normal and the eye, from zero to one.
@@ -188,28 +191,25 @@ def ibl_sheen(dot_nv: Float32, roughness: Float32) -> Float32:
         The fraction, from zero to one.
     """
     var r2 = roughness * roughness
-    var a = -8.48 * r2 + 14.3 * roughness - 9.95
-    var b = 1.97 * r2 - 3.27 * roughness + 0.72
-    var rise = 0.1 * (roughness - 0.25)
-    if roughness < 0.25:
-        a = -339.2 * r2 + 161.4 * roughness - 25.9
-        b = 44.0 * r2 - 23.7 * roughness + 3.26
-        rise = 0
-    var dg = exp(a * dot_nv + b) + rise
-    return saturate(dg * (1 / Float32(pi)))
+    var inverse = 1 / (roughness + 0.1)
+    var a = -1.9362 + 1.0678 * roughness + 0.4573 * r2 - 0.8469 * inverse
+    var b = -0.6014 + 0.5538 * roughness - 0.4670 * r2 - 0.1255 * inverse
+    return saturate(exp(a * dot_nv + b))
 
 
-def sheen_scaling(color: Vector3) -> Float32:
+def sheen_scaling(color: Vector3, albedo: Float32) -> Float32:
     """Return what a sheen leaves of the light under it: three.js's
-    `sheenEnergyComp`, one minus 0.157 times the brightest channel.
+    `sheenEnergyComp`, one minus the brightest channel times the albedo.
 
     Args:
         color: The sheen color, linear.
+        albedo: How much of the light the sheen lobe takes, from
+            `ibl_sheen`.
 
     Returns:
         The factor the layer under the sheen is multiplied by.
     """
-    return 1 - SHEEN_ALBEDO_LOSS * max(max(color.x, color.y), color.z)
+    return 1 - max(max(color.x, color.y), color.z) * albedo
 
 
 def specular_reflectance(
@@ -451,6 +451,29 @@ def iridescence_fresnel(
     )
 
 
+def schlick_to_f0(fresnel: Vector3, cosine: Float32) -> Vector3:
+    """Return the head-on reflectance whose Schlick curve passes through a
+    Fresnel term at an angle: three.js's `Schlick_to_F0` with a grazing
+    reflectance of one.
+
+    Args:
+        fresnel: The Fresnel term at the angle, per channel.
+        cosine: The cosine of the angle, from zero to one.
+
+    Returns:
+        The reflectance head on. It can be below zero.
+    """
+    var x = saturate(1 - cosine)
+    var x2 = x * x
+    var x5 = min(x * x2 * x2, Float32(0.9999))
+    var keep = 1 - x5
+    return Vector3(
+        (fresnel.x - x5) / keep,
+        (fresnel.y - x5) / keep,
+        (fresnel.z - x5) / keep,
+    )
+
+
 def anisotropic_ggx(
     toward_light: Vector3,
     toward_eye: Vector3,
@@ -489,7 +512,8 @@ def anisotropic_ggx(
     var dot_bh = layers.bitangent.dot(half)
     var gv = dot_nl * Vector3(alpha_t * dot_tv, alpha * dot_bv, dot_nv).length()
     var gl = dot_nv * Vector3(alpha_t * dot_tl, alpha * dot_bl, dot_nl).length()
-    var visibility = saturate(0.5 / (gv + gl))
+    # three.js's `EPSILON`, which holds a stretched highlight's rim finite.
+    var visibility = 0.5 / max(gv + gl, Float32(1e-6))
     var a2 = alpha_t * alpha
     var v = Vector3(alpha * dot_th, alpha_t * dot_bh, a2 * dot_nh)
     var w2 = a2 / v.dot(v)
@@ -550,7 +574,9 @@ def layers_of(
     bitangent: Vector3,
     normal: Vector3,
     toward_eye: Vector3,
-    specular: Vector3,
+    dielectric: Vector3,
+    metal: Vector3,
+    metalness: Float32,
     roughness: Float32,
 ) -> PhysicalLayers:
     """Return a fragment's sheen, film and stretch, from the material's
@@ -581,8 +607,10 @@ def layers_of(
         bitangent: Its second, `tbn[1]`: where `v` grows.
         normal: The surface's unit normal, after any map.
         toward_eye: Unit vector from the surface toward the camera.
-        specular: The surface's reflectance head on, after the metalness:
-            `physical_surface`'s `specular`.
+        dielectric: What the surface reflects head on as a dielectric:
+            `PhysicalSurface.dielectric`.
+        metal: What it reflects head on as a metal: `PhysicalSurface.color`.
+        metalness: How much of a metal it is, which mixes the two films.
         roughness: The floored roughness.
 
     Returns:
@@ -596,9 +624,17 @@ def layers_of(
         layers.iridescence = saturate(iridescence)
     if layers.iridescence > 0:
         var dot_nv = saturate(normal.dot(toward_eye))
-        layers.iridescence_fresnel = iridescence_fresnel(
-            OUTSIDE_IOR, iridescence_ior, dot_nv, thickness, specular
+        var over_matte = iridescence_fresnel(
+            OUTSIDE_IOR, iridescence_ior, dot_nv, thickness, dielectric
         )
+        var over_metal = iridescence_fresnel(
+            OUTSIDE_IOR, iridescence_ior, dot_nv, thickness, metal
+        )
+        layers.iridescence_fresnel = mix_delta3(
+            over_matte, over_metal, metalness
+        )
+        layers.film_dielectric = schlick_to_f0(over_matte, dot_nv)
+        layers.film_metal = schlick_to_f0(over_metal, dot_nv)
     layers.anisotropic = anisotropy.x != 0 or anisotropy.y != 0
     if layers.anisotropic:
         # three.js's `mat2( x, y, -y, x ) * normalize( 2 rg - 1 ) * b`.

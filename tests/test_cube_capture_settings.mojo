@@ -97,7 +97,7 @@ def test_cube_face_settings_keep_scene_state_and_reset_capture_state() raises:
     renderer._state[].knows_camera = True
     renderer._state[].info.frame = 7
     renderer.set_light_probe_grid(
-        LightProbeGrid(Length(1, METER), Length(1, METER), Length(1, METER))
+        LightProbeGrid(Length(2, METER), Length(2, METER), Length(2, METER))
     )
     var side = renderer._cube_renderer(8)
     assert_equal(side.shadow_map_type, VSM_SHADOW_MAP)
