@@ -16,13 +16,13 @@ those files, and `export_usdz` gives the archive.
 `Scene` under it, which holds the AR anchoring properties. Each node in
 the scene is written under it, in `Scene.children` order:
 
-- A node that carries one mesh of a `STANDARD` or `PHYSICAL` material
-  is an `Xform` that references its geometry file and binds its
-  material. A skinned mesh and an instanced mesh are meshes here, as
-  they are to three.js's `isMesh`: a skinned mesh at rest, and an
-  instanced mesh as its one geometry at its node. The meshes of a node
-  come first, then its skinned meshes, then its instanced meshes. A mesh of any other material is not written, and nor is
-  anything under its node, as in three.js.
+- A node that carries one mesh is an `Xform` that references its geometry
+  file and binds its material. A mesh with a list of materials holds its
+  geometry in place of the file, with a `GeomSubset` for each group. A
+  skinned mesh and an instanced mesh are meshes here, as they are to
+  three.js's `isMesh`: a skinned mesh at rest, and an instanced mesh as
+  its one geometry at its node. The meshes of a node come first, then its
+  skinned meshes, then its instanced meshes.
 - A node that carries one camera of `cameras` is a `Camera`.
 - Every other node is an `Xform`. Lights, lines and points are not
   written, as in three.js.
@@ -35,8 +35,8 @@ of a digit, is `Object` or `Camera` when it is empty, and gets `_` and
 the node's id after it when an earlier node has it. A hidden node and
 all under it are left out, unless `only_visible` is off.
 
-**The materials.** Each material is a `UsdPreviewSurface`, with the
-inputs that three.js writes: the color or the `map`, the emissive color
+**The materials.** Each material, of any kind, is a `UsdPreviewSurface`,
+with the inputs that three.js writes: the color or the `map`, the emissive color
 or the `emissive_map`, the `normal_map`, the `ao_map`, the roughness,
 the metalness and the opacity, or their maps. A `PHYSICAL` material also
 writes its clear coat and its index of refraction. Each map is a
@@ -69,19 +69,11 @@ asks. three.js pads each file by a count that is right only for the
 first file. A geometry that is not whole triangles is refused. three.js
 throws a `RangeError` for it.
 
-Three texture inputs are written as the `UsdPreviewSurface` specification
-asks, and as three.js 0.186 writes them. OpenUSD's validators report
-each one in a file of three.js 0.180:
-
-- A reader's `inputs:varname` is a `string`. three.js 0.180 writes a
-  `token`.
-- A transform's `inputs:in` is a `float2`. three.js 0.180 writes a
-  `token`.
-- A normal map's texture has `inputs:scale` and `inputs:bias`, which
-  turn a byte from 0 to 1 into a normal from -1 to 1: twice the
-  material's `normal_scale.x` and its negative for x and y, 2 and -1
-  for z. three.js 0.180 writes neither, so a renderer reads each
-  normal as it is in the file, from 0 to 1.
+Before 0.186, three.js wrote a reader's `inputs:varname` and a transform's
+`inputs:in` as a `token`, and a normal map without a scale and a bias.
+OpenUSD's validators report each one. This port writes what 0.188 writes:
+a `string`, a `float2`, and a scale and a bias that turn a byte from 0 to 1
+into a normal from -1 to 1.
 """
 
 from cameras.orthographic_camera import OrthographicCamera
@@ -360,7 +352,7 @@ def _color(c: Color) raises -> String:
 
 def _color4(r: String, g: String, b: String) -> String:
     """Return three.js's `buildColor4`."""
-    return "(" + r + ", " + g + ", " + b + ", 1.0)"
+    return "(" + r + ", " + g + ", " + b + ", 1)"
 
 
 def _vector3s(attribute: BufferAttribute) raises -> String:
@@ -401,6 +393,20 @@ def usda_geometry(
 
     Returns:
         The file's text.
+
+    Raises:
+        Error: If the geometry has no `position`, or its triangles are not
+            whole.
+    """
+    var node = _UsdNode("Geometry")
+    node.add_child(_mesh_node(geometry, flat_shading))
+    return usda_header() + "\n" + node.text()
+
+
+def _mesh_node(
+    geometry: BufferGeometry, flat_shading: Bool = False
+) raises -> _UsdNode:
+    """Return three.js's `buildMeshNode` of a geometry, without groups.
 
     Raises:
         Error: If the geometry has no `position`, or its triangles are not
@@ -461,9 +467,45 @@ def usda_geometry(
             vertex.copy(),
         )
     mesh.add_property('uniform token subdivisionScheme = "none"')
-    var node = _UsdNode("Geometry")
-    node.add_child(mesh)
-    return usda_header() + "\n" + node.text()
+    return mesh^
+
+
+def _add_subsets(
+    mut mesh: _UsdNode, geometry: BufferGeometry, materials: List[MaterialId]
+) raises:
+    """Add a `GeomSubset` to a mesh for each group of its geometry: the
+    group's faces and the material they wear. A group whose material is
+    past the end of the list is left out, as three.js leaves it."""
+    var slots = len(geometry.index)
+    if slots == 0:
+        slots = geometry.vertex_count()
+    for i in range(len(geometry.groups)):
+        var group = geometry.groups[i]
+        if group.material_index.value >= len(materials):
+            continue
+        var first = group.start // 3
+        var last = slots // 3
+        if not group.is_open():
+            last = min(first + group.count // 3, last)
+        var faces = List[String]()
+        for face in range(first, last):
+            faces.append(String(face))
+        var subset = _UsdNode("subset_" + String(i), "GeomSubset")
+        subset.add_metadata("prepend apiSchemas", '["MaterialBindingAPI"]')
+        subset.add_property('uniform token elementType = "face"')
+        subset.add_property('uniform token familyName = "materialBind"')
+        subset.add_property("int[] indices = [" + ", ".join(faces) + "]")
+        subset.add_property(_binding(materials[group.material_index.value]))
+        mesh.add_child(subset)
+
+
+def _binding(material: MaterialId) -> String:
+    """Return the property that binds a material."""
+    return (
+        "rel material:binding = </Materials/Material_"
+        + String(material.value)
+        + ">"
+    )
 
 
 def _wrap_name(wrap: Wrap) raises -> String:
@@ -533,36 +575,35 @@ struct _Exporter(Movable):
         placed: Object3D,
         mesh: _Drawn,
         assets: Assets,
-    ) raises -> Optional[_UsdNode]:
-        """Return three.js's `buildMesh` for a mesh, or nothing for a mesh
-        whose material is neither `STANDARD` nor `PHYSICAL`."""
-        ref material = assets.materials.get(mesh.material)
-        if material.kind != STANDARD and material.kind != PHYSICAL:
-            return None
+    ) raises -> _UsdNode:
+        """Return three.js's `buildMesh`: a reference to the geometry's file
+        for one material, and the geometry itself, with a `GeomSubset` for
+        each group, for more than one."""
+        var flat = True
+        for id in mesh.materials:
+            flat = flat and assets.materials.get(id).flat_shading
+            if first_match(self.materials, id.value) < 0:
+                self.materials.append(id.value)
+        var out = self.xform(node, name, placed)
+        ref geometry = assets.geometries.get(mesh.geometry)
+        if len(mesh.materials) > 1:
+            var shape = _mesh_node(geometry, flat)
+            _add_subsets(shape, geometry, mesh.materials)
+            out.add_child(shape)
+            return out^
         # A flat material's file has no normals, so it has a name of its own.
         var file = "Geometry_" + String(mesh.geometry.value)
-        if material.flat_shading:
+        if flat:
             file += "_flat"
         if first_match(self.geometry_names, file) < 0:
             self.geometry_names.append(file)
-            self.geometry_files.append(
-                usda_geometry(
-                    assets.geometries.get(mesh.geometry), material.flat_shading
-                )
-            )
-        if first_match(self.materials, mesh.material.value) < 0:
-            self.materials.append(mesh.material.value)
-        var out = self.xform(node, name, placed)
+            self.geometry_files.append(usda_geometry(geometry, flat))
         out.add_metadata(
             "prepend references",
             "@./geometries/" + file + ".usda@</Geometry>",
         )
         out.add_metadata("prepend apiSchemas", '["MaterialBindingAPI"]')
-        out.add_property(
-            "rel material:binding = </Materials/Material_"
-            + String(mesh.material.value)
-            + ">"
-        )
+        out.add_property(_binding(mesh.materials[0]))
         return out^
 
     def _camera(
@@ -989,12 +1030,13 @@ struct _Exporter(Movable):
 
 
 @fieldwise_init
-struct _Drawn(ImplicitlyCopyable):
+struct _Drawn(Copyable, Movable):
     """A mesh, a skinned mesh or an instanced mesh: the geometry and the
-    material it draws with, which is all `buildMesh` reads."""
+    materials it draws with, which is all `buildMesh` reads."""
 
     var geometry: GeometryId
-    var material: MaterialId
+    # One, or the list the geometry's groups pick from.
+    var materials: List[MaterialId]
 
 
 def _matrix_of(node: Object3D) raises -> Matrix4:
@@ -1120,7 +1162,7 @@ def _build(
             if cameras.orthographic[i].node == child:
                 orthographic.append(i)
         var things = len(carried) + len(perspective) + len(orthographic)
-        var out: Optional[_UsdNode]
+        var out: _UsdNode
         if things == 1 and len(carried) == 1:
             out = exporter.mesh(child, node.name, node, carried[0], assets)
         elif things == 1 and len(perspective) == 1:
@@ -1138,9 +1180,7 @@ def _build(
             var group = exporter.xform(child, node.name, node)
             var still = Object3D()
             for m in carried:
-                var item = exporter.mesh(child, "", still, m, assets)
-                if Bool(item):
-                    group.add_child(item.value())
+                group.add_child(exporter.mesh(child, "", still, m, assets))
             for i in perspective:
                 group.add_child(
                     exporter.perspective(
@@ -1154,13 +1194,13 @@ def _build(
                     )
                 )
             out = group^
-        if Bool(out):
-            var built = out.take()
-            _build(exporter, built, child, scene, assets, cameras, meshes)
-            parent.add_child(built)
+        _build(exporter, out, child, scene, assets, cameras, meshes)
+        parent.add_child(out)
 
 
-def _file(mut meshes: List[List[_Drawn]], node: NodeId, drawn: _Drawn) raises:
+def _file(
+    mut meshes: List[List[_Drawn]], node: NodeId, var drawn: _Drawn
+) raises:
     """File a mesh under its node, refusing a node the scene has not
     got."""
     require_index_in_count(
@@ -1168,7 +1208,7 @@ def _file(mut meshes: List[List[_Drawn]], node: NodeId, drawn: _Drawn) raises:
         len(meshes),
         "USDZ: a mesh names a node that is not in the scene",
     )
-    meshes[node.value].append(drawn)
+    meshes[node.value].append(drawn^)
 
 
 def usdz_files(
@@ -1202,11 +1242,14 @@ def usdz_files(
     var count = scene.count()
     var meshes = List[List[_Drawn]](length=count, fill=List[_Drawn]())
     for mesh in scene.meshes:
-        _file(meshes, mesh.node, _Drawn(mesh.geometry, mesh.material))
+        var worn = mesh.materials.copy()
+        if not mesh.is_multi_material():
+            worn = [mesh.material]
+        _file(meshes, mesh.node, _Drawn(mesh.geometry, worn^))
     for mesh in scene.skinned_meshes:
-        _file(meshes, mesh.node, _Drawn(mesh.geometry, mesh.material))
+        _file(meshes, mesh.node, _Drawn(mesh.geometry, [mesh.material]))
     for mesh in scene.instanced_meshes:
-        _file(meshes, mesh.node, _Drawn(mesh.geometry, mesh.material))
+        _file(meshes, mesh.node, _Drawn(mesh.geometry, [mesh.material]))
     var exporter = _Exporter(options.copy())
     var top = _UsdNode("Scene", "Xform")
     top.add_metadata_lines(

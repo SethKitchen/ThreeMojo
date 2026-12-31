@@ -960,6 +960,24 @@
       }
     },
     {
+      "family": "usdz",
+      "generator": "assets/usdz/three_usdz.mjs",
+      "generator_sha256": "023180d7dd515c2a43ae8b1806b793fcfce5cb971b9fc243dbdde7824ba478f1",
+      "three_version": "0.188.0",
+      "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
+      "cwd": "assets/usdz",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0",
+        "node three_usdz.mjs > three.json"
+      ],
+      "notes": [
+        "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
+      ],
+      "artifacts": {
+        "assets/usdz/three.json": "545cbbac2adf7a3d8a27931a6ee9d30edfc1218374f5aa284ada82a3e2bfeb00"
+      }
+    },
+    {
       "family": "vtk",
       "generator": "assets/vtk/three_vtk.mjs",
       "generator_sha256": "92fae74eb0f12d2e5449cbada20c48719ff583cdaa6d699cec738787d89abab6",
