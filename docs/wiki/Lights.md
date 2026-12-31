@@ -329,6 +329,14 @@ A side below one, a side whose square does not fit, a short depth list, or no sa
 
 Under `VSM_SHADOW_MAP`, every mesh that receives a shadow is also drawn into the maps, as three.js does. A texel where nothing was drawn holds a depth of one, as three.js clears its map to white.
 
+### Layers of a shadow
+
+`LightShadow.layers` says which layers cast into a light's shadow map. It is three.js's `light.shadow.camera.layers`. By default it holds layer zero alone, and the shadow map then draws the layers of the camera. Enable another layer, and the shadow map draws the layers of the shadow instead.
+
+```mojo
+lamp.shadow.layers.set(2)   # only a mesh on layer two casts this lamp's shadow
+```
+
 ### Colored shadows
 
 Set the renderer's `shadow_map_transmitted` to `True` to keep what each light sees through its casters. It is three.js's `renderer.shadowMap.transmitted`, and it is `False` by default. Each map then holds a color and an alpha for each texel, as well as a depth. A caster writes opaque black, or the color of its `CAST_SHADOW_NODE`. A shadow behind a red caster is then red. See [Node materials](Node-materials#shadows-of-its-own).

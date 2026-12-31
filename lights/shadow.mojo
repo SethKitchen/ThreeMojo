@@ -75,6 +75,7 @@ was drawn. It is compared in the map's zero-to-one depth, as three.js
 compares `gl_FragCoord.z`, so a bias means the same number here as there.
 """
 
+from core.layers import Layers
 from core.ordinal import ordinal_valid, require_valid, require_positive
 from lights.light_slot import LightSlot
 
@@ -307,6 +308,10 @@ struct LightShadow(ImplicitlyCopyable):
     # `SpotLightShadow.focus`: one for the whole cone, a half for its
     # middle half. Read only for a spot light. See `spot_field_of_view`.
     var focus: Float32
+    # Which layers the map draws, three.js's `shadow.camera.layers`. When it
+    # holds no layer above zero, the default, the map draws the layers of
+    # the camera that the frame is drawn through. See `drawn_layers`.
+    var layers: Layers
 
     def __init__(out self):
         """Start at three.js's defaults."""
@@ -325,6 +330,21 @@ struct LightShadow(ImplicitlyCopyable):
         self.auto_update = True
         self.needs_update = False
         self.focus = 1
+        self.layers = Layers()
+
+    def drawn_layers(self, visible: Layers) -> Layers:
+        """Return which layers cast into the map.
+
+        Args:
+            visible: The layers of the camera the frame is drawn through.
+
+        Returns:
+            `layers` when it holds a layer above zero, or else `visible`,
+            as three.js's `WebGLShadowMap` chooses.
+        """
+        if self.layers.mask & ~UInt32(1) != 0:
+            return self.layers
+        return visible
 
     def set_extent(mut self, extent: Length):
         """Make a directional light's camera see `extent` to each side of
