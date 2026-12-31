@@ -199,9 +199,10 @@ struct WorldMesh(Copyable, Movable):
     # Three or four a vertex, linear, as the geometry has them.
     var colors: List[Float32]
     var color_size: Int
-    # Three vertices a triangle: the index, or every vertex in order. For
-    # a line or points: every vertex in order, as three.js's `OBJExporter`
-    # and `PLYExporter` read them, whatever the index says.
+    # Three vertices a triangle, or the vertices a line goes through: the
+    # index, or every vertex in order. For points: every vertex in order,
+    # as three.js's `OBJExporter` and `PLYExporter` read them, whatever
+    # the index says.
     var triangles: List[Int]
     # Whether the mesh wears a material list. If it does, `runs` are the
     # groups it draws, each beside the material it wears: `runs[i]`
@@ -312,6 +313,8 @@ def _carry(
         point = matrix.transform_point(point)
         append_vector3(world.positions, point)
         world.triangles.append(vertex)
+    if geometry.is_indexed() and world.kind != WORLD_POINTS:
+        world.triangles = geometry.index.copy()
     if world.kind == WORLD_LINE:
         return
     # A posed vertex's normal would need its own carrier's normal matrix,
@@ -331,8 +334,6 @@ def _carry(
         ref color = geometry.attribute_view(COLOR)
         world.colors = color.packed()
         world.color_size = color.item_size
-    if world.kind == WORLD_MESH and geometry.is_indexed():
-        world.triangles = geometry.index.copy()
 
 
 def world_meshes(

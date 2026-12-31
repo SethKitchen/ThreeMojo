@@ -29,10 +29,12 @@ from core.buffer_geometry import (
     UV,
     BufferGeometry,
     MaterialIndex,
+    TO_STREAM_END,
 )
 from core.fog import EXP2_FOG, LINEAR_FOG, exp2_fog, linear_fog
 from core.geometry_store import GeometryId
 from core.layers import Layers
+from core.morph import MorphInfluences
 from core.object3d import NO_PARENT, NodeId, Object3D
 from core.scene import Scene
 from exporters.object_json import (
@@ -220,6 +222,22 @@ def _read(document: String) raises -> Tuple[Scene, Assets, ObjectModel]:
     return (scene^, assets^, model^)
 
 
+def _read_whole(document: String) raises -> Tuple[Scene, Assets, ObjectModel]:
+    """Read a whole document, as the writer returns it, into a fresh scene."""
+    var scene = Scene()
+    var assets = Assets()
+    var model = read_object_json(document, scene, assets)
+    return (scene^, assets^, model^)
+
+
+def _refuses_whole(document: String) raises:
+    """Assert that a whole document is refused."""
+    var scene = Scene()
+    var assets = Assets()
+    with assert_raises():
+        _ = read_object_json(document, scene, assets)
+
+
 def _refuses(document: String) raises:
     """Assert that a wrapped document is refused."""
     var scene = Scene()
@@ -287,6 +305,7 @@ def _scene(mut assets: Assets) raises -> Tuple[Scene, ObjectCameras]:
     indexed.kind = BUFFER_GEOMETRY
     indexed.clear_groups()
     indexed.add_group(0, 6, MaterialIndex(1))
+    indexed.add_group(6, TO_STREAM_END, MaterialIndex(0))
     indexed.add_morph_target(
         indexed.clone_attribute(POSITION),
         indexed.clone_attribute(NORMAL),
@@ -590,6 +609,7 @@ def test_round_trip() raises:
     assert_equal(boxed.morph_colors[0].item_size, 3)
     assert_equal(scene.meshes[1].morph_target_dictionary["swell"], 0)
     assert_equal(boxed.groups[0].count, 6)
+    assert_true(boxed.groups[1].is_open())
     # Textures come back once per alpha mode they are used with.
     ref first = read.materials.get(scene.meshes[1].material)
     ref color = read.textures.get(first.map)
@@ -1361,7 +1381,8 @@ def test_a_buffer_geometry_with_an_index_groups_and_morphs() raises:
         + '"attributes":{"position":'
         + attribute
         + '},"index":{"type":"Uint32Array","array":[0,1,2]},'
-        + '"groups":[{"start":0,"count":3,"materialIndex":0}],'
+        + '"groups":[{"start":0,"count":3,"materialIndex":0},'
+        + '{"start":1,"count":null},{"start":2}],'
         + '"morphAttributes":{"position":['
         + attribute
         + "]}}},"
@@ -1372,7 +1393,11 @@ def test_a_buffer_geometry_with_an_index_groups_and_morphs() raises:
     )
     ref geometry = read[1].geometries.get(GeometryId(0))
     assert_equal(len(geometry.index), 3)
-    assert_equal(len(geometry.groups), 1)
+    assert_equal(len(geometry.groups), 3)
+    assert_equal(geometry.groups[0].count, 3)
+    # `Infinity` is null in JSON, and stands for it, as in three.js r187.
+    assert_true(geometry.groups[1].is_open())
+    assert_equal(geometry.groups[2].count, 0)
     assert_equal(geometry.morph_count(), 1)
     assert_false(geometry.has_morph_normals())
     assert_equal(read[1].geometries.get(GeometryId(1)).morph_count(), 0)
@@ -1775,6 +1800,82 @@ def test_an_instanced_mesh() raises:
         + matrices.replace('"itemSize":16', '"itemSize":8')
         + "}"
     )
+
+
+def test_instances_keep_their_colors_and_morphs() raises:
+    """three.js r188 reads `instanceColor` and `morphTexture`."""
+    var assets = Assets()
+    var shape = BufferGeometry()
+    shape.set_attribute(
+        String("position"),
+        BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 0, 1, 0], 3),
+    )
+    for lift in [Float32(1), 2]:
+        shape.add_morph_target(
+            BufferAttribute([Float32(0), 0, lift, 1, 0, lift, 0, 1, lift], 3)
+        )
+    var relative = shape.clone()
+    relative.morph_relative = True
+    var paint = assets.materials.add(Material(WHITE))
+    var scene = Scene()
+    for id in [assets.geometries.add(shape^), assets.geometries.add(relative^)]:
+        var mesh = InstancedMesh(id, paint, scene.add(Object3D()), 2)
+        mesh.set_color_at(1, Color(hex=0xFF8000))
+        var worn = MorphInfluences(count=2)
+        worn.weights[0] = 0.25
+        worn.weights[1] = 0.5
+        mesh.set_morph_at(0, worn)
+        scene.add_instanced_mesh(mesh^)
+    var text = object_to_json(scene, assets)
+    # A row an instance: what is left for the shape, then the weights.
+    assert_true('"data":[0.25,0.25,0.5,1.0,0.0,0.0]' in text)
+    assert_true('"data":[1.0,0.25,0.5,1.0,0.0,0.0]' in text)
+    assert_true('"width":3,"height":2' in text)
+    var read = _read_whole(text)
+    for at in range(2):
+        ref mesh = read[0].instanced_meshes[at]
+        assert_equal(mesh.color_at(0).hex(), 0xFFFFFF)
+        assert_equal(mesh.color_at(1).hex(), 0xFF8000)
+        assert_equal(mesh.morph_at(0)[0], 0.25)
+        assert_equal(mesh.morph_at(0)[1], 0.5)
+        assert_equal(mesh.morph_at(1)[1], 0)
+    _refuses_whole(
+        text.replace(
+            '"data":[1.0,0.25,0.5,1.0,0.0,0.0]', '"data":[1.0,0.25,0.5]'
+        )
+    )
+    var three = '"itemSize":3,"type":"Float32Array","array":[1.0,1.0,1.0,'
+    assert_true(three in text)
+    _refuses_whole(
+        text.replace(
+            three, '"itemSize":1,"type":"Float32Array","array":[1.0,1.0,1.0,'
+        )
+    )
+
+
+def test_a_spot_lights_picture_and_shadow_settings_are_kept() raises:
+    """three.js r187 reads `SpotLight.map`, and r188 writes the shadow's
+    `autoUpdate`."""
+    var assets = Assets()
+    var scene = Scene()
+    var light = spot_light(WHITE, scene.add(Object3D()), 2)
+    light.map = assets.textures.add(Texture(2, 2, _pixels()))
+    light.shadow.auto_update = False
+    light.shadow.blur_samples = 12
+    scene.add_light(light)
+    var text = object_to_json(scene, assets)
+    assert_true('"autoUpdate":false,"blurSamples":12' in text)
+    var read = _read_whole(text)
+    ref back = read[0].lights[0]
+    assert_true(back.map != NO_TEXTURE)
+    assert_equal(read[1].textures.get(back.map).width, 2)
+    assert_false(back.shadow.auto_update)
+    assert_equal(back.shadow.blur_samples, 12)
+    var narrow = _read_whole(
+        text.replace('"autoUpdate":false', '"autoUpdate":true,"focus":0.5')
+    )
+    assert_true(narrow[0].lights[0].shadow.auto_update)
+    assert_equal(narrow[0].lights[0].shadow.focus, 0.5)
 
 
 def test_lights_read_with_three_js_defaults() raises:

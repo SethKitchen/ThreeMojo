@@ -330,6 +330,8 @@ def geometry_from_parameters(
             _count(doc, item, "radialSegments", 12),
             _count(doc, item, "tubularSegments", 48),
             _radians(doc, item, "arc", turn),
+            _radians(doc, item, "thetaStart", 0),
+            _radians(doc, item, "thetaLength", turn),
         )
     if kind == TORUS_KNOT_GEOMETRY:
         return torus_knot(

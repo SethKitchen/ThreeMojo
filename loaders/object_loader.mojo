@@ -58,8 +58,7 @@ in any of the seven typed arrays, its index, its groups and its morph
 targets. An interleaved attribute reads the
 geometry's `interleavedBuffers` and `arrayBuffers`, and the attributes that
 name one buffer share it. An `InstancedBufferGeometry` is read with its
-`instanceCount` and its per-instance attributes' `meshPerAttribute`, which
-three.js's loader leaves at their defaults. A geometry of any of the
+`instanceCount` and its per-instance attributes' `meshPerAttribute`. A geometry of any of the
 nineteen types three.js writes as parameters is built again by
 `loaders.geometry_json`, its shapes read first from the `shapes`
 library. A material is built with
@@ -162,6 +161,7 @@ from core.buffer_attribute import BufferAttribute, component_of_array
 from core.buffer_geometry import (
     BufferGeometry,
     MaterialIndex,
+    TO_STREAM_END,
 )
 from core.interleaved_buffer import InterleavedBuffer
 from core.morph import MorphInfluences
@@ -233,7 +233,7 @@ from lights.light import (
     light_probe,
     spot_light,
 )
-from lights.shadow import MAX_MAP_SIZE
+from lights.shadow import DEFAULT_BLUR_SAMPLES, MAX_MAP_SIZE
 from loaders.bytes import decode_base64
 from loaders.image_file import decode_image
 from materials.node_json import read_node_program
@@ -242,6 +242,7 @@ from materials.node_program_id import NodeProgramId
 from loaders.js_number import is_decimal_text
 from loaders.json import (
     ARRAY,
+    NULL,
     NO_NODE,
     NULL,
     OBJECT,
@@ -386,6 +387,7 @@ comptime UNSIGNED_BYTE_TYPE = 1009
 comptime UNSIGNED_INT_TYPE = 1014
 comptime FLOAT_TYPE = 1015
 comptime RGBA_FORMAT = 1023
+comptime RED_FORMAT = 1028
 comptime RED_INTEGER_FORMAT = 1029
 # three.js numbers its stencil functions from `NeverStencilFunc`, 512;
 # `StencilFunc` numbers them from zero in the same order.
@@ -1353,9 +1355,13 @@ struct _Loader(Movable):
         if groups != NO_NODE:
             for at in range(self.document.length(groups)):
                 var group = self.document.at(groups, at)
+                var count = self.document.get(group, "count")
+                var open = (
+                    count != NO_NODE and self.document.kind(count) == NULL
+                )
                 geometry.add_group(
                     self.integer(group, "start", 0),
-                    self.integer(group, "count", 0),
+                    TO_STREAM_END if open else self.integer(group, "count", 0),
                     MaterialIndex(self.integer(group, "materialIndex", 0)),
                 )
         self.morph_targets(data, geometry, shared)
@@ -1818,9 +1824,19 @@ struct _Loader(Movable):
         var light_map_intensity = Float32(1)
         if light_map != NO_TEXTURE:
             light_map_intensity = self.number(item, "lightMapIntensity", 1)
+        # r187 replaced the range by two numbers. A range still wins, as in
+        # three.js.
         var film = self.numbers(item, "iridescenceThicknessRange", 2)
         if len(film) == 0:
-            film = [100, 400]
+            film = [
+                self.number(item, "iridescenceThicknessMinimum", 100),
+                self.number(item, "iridescenceThicknessMaximum", 400),
+            ]
+        # JSON has no infinity: three.js writes it as null.
+        var reach = inf[DType.float32]()
+        var written = self.document.get(item, "attenuationDistance")
+        if written != NO_NODE and not self.document.is_null(written):
+            reach = self.number(item, "attenuationDistance", reach)
         var built = Material(
             color,
             map=self.map(item, "map", COVERAGE, assets),
@@ -1878,10 +1894,7 @@ struct _Loader(Movable):
             thickness=Length(self.number(item, "thickness", 0), METER),
             thickness_map=self.map(item, "thicknessMap", IGNORED, assets),
             attenuation_color=self.color(item, "attenuationColor", 0xFFFFFF),
-            attenuation_distance=Length(
-                self.number(item, "attenuationDistance", inf[DType.float32]()),
-                METER,
-            ),
+            attenuation_distance=Length(reach, METER),
             dispersion=self.number(item, "dispersion", 0),
             depth_packing=DepthPacking(
                 self.integer(item, "depthPacking", BASIC_DEPTH_PACKING.value)
@@ -2283,10 +2296,10 @@ struct _Loader(Movable):
             self.meshes[mine] = len(scene.meshes)
             scene.add_mesh(mesh)
         elif kind == "InstancedMesh":
-            scene.add_instanced_mesh(self.instanced(item, id))
+            scene.add_instanced_mesh(self.instanced(item, id, assets))
         elif light >= 0:
             self.lamps[mine] = len(scene.lights)
-            self.light(item, LightKind(light), id, mask, scene)
+            self.light(item, LightKind(light), id, mask, scene, assets)
         elif kind == "PerspectiveCamera":
             self.lenses[mine] = len(self.model.cameras.perspective)
             self.lens_slots[mine] = PERSPECTIVE_SLOT
@@ -2377,7 +2390,11 @@ struct _Loader(Movable):
         levels beside it. The distance is taken as its size, as three.js's
         `addLevel` takes `Math.abs` of it.
         """
-        var built = Lod(id, auto_update=self.flag(item, "autoUpdate", True))
+        var built = Lod(
+            id,
+            auto_update=self.flag(item, "autoUpdate", True),
+            transition=self.flag(item, "transition", False),
+        )
         var levels = self.array(item, "levels")
         if levels != NO_NODE:
             for at in range(self.document.length(levels)):
@@ -2582,8 +2599,11 @@ struct _Loader(Movable):
         self._require_material(uuid)
         return MaterialId(self.materials[uuid])
 
-    def instanced(self, item: Int, id: NodeId) raises -> InstancedMesh:
-        """Build an instanced mesh and place its instances."""
+    def instanced(
+        self, item: Int, id: NodeId, assets: Assets
+    ) raises -> InstancedMesh:
+        """Build an instanced mesh, place its instances, and give them the
+        colors and the morph weights the document has."""
         var count = self.integer(item, "count", 0)
         var mesh = InstancedMesh(
             self.geometry_named(item),
@@ -2607,6 +2627,37 @@ struct _Loader(Movable):
             for element in range(16):  # pragma: no branch
                 matrix.elements[element] = attribute.component(index, element)
             mesh.set_matrix_at(index, matrix)
+        var tints = self.entry(item, "instanceColor")
+        if tints != NO_NODE:
+            var colors = self.attribute(tints, NO_NODE, none)
+            if colors.item_size < 3 or colors.count() != count:
+                raise Error("Object JSON: an instanceColor of count colors")
+            for index in range(count):
+                mesh.set_color_at(
+                    index,
+                    FloatColor(
+                        colors.component(index, 0),
+                        colors.component(index, 1),
+                        colors.component(index, 2),
+                    ).encode(),
+                )
+        var weights = self.data_texture(item, "morphTexture")
+        if len(weights) == 0:
+            return mesh^
+        var targets = assets.geometries.get(mesh.geometry).morph_count()
+        if len(weights) != count * (targets + 1):
+            raise Error(
+                "Object JSON: a morphTexture must hold a row for each instance,"
+                " and one number more than there are morph targets in a row"
+            )
+        for index in range(count):  # pragma: no branch
+            var worn = MorphInfluences(count=targets)
+            for target in range(targets):
+                # The first number of a row is what is left for the shape.
+                worn.weights[target] = weights[
+                    index * (targets + 1) + target + 1
+                ]
+            mesh.set_morph_at(index, worn)
         return mesh^
 
     def light(
@@ -2616,6 +2667,7 @@ struct _Loader(Movable):
         id: NodeId,
         mask: Int,
         mut scene: Scene,
+        mut assets: Assets,
     ) raises:
         """Build a light on a node, and note the target it names."""
         var color = self.color(item, "color", 0xFFFFFF)
@@ -2653,6 +2705,7 @@ struct _Loader(Movable):
                 self.number(item, "penumbra", 0),
                 decay,
             )
+            built.map = self.map(item, "map", IGNORED, assets)
         else:
             built = rect_area_light(
                 color,
@@ -2669,6 +2722,11 @@ struct _Loader(Movable):
             built.shadow.normal_bias = self.number(shadow, "normalBias", 0)
             built.shadow.radius = self.number(shadow, "radius", 1)
             built.shadow.intensity = self.number(shadow, "intensity", 1)
+            built.shadow.auto_update = self.flag(shadow, "autoUpdate", True)
+            built.shadow.blur_samples = self.integer(
+                shadow, "blurSamples", DEFAULT_BLUR_SAMPLES
+            )
+            built.shadow.focus = self.number(shadow, "focus", 1)
             var size = self.numbers(shadow, "mapSize", 2)
             if len(size) == 2:
                 if size[0] != size[1]:

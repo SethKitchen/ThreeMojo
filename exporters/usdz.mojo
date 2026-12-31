@@ -120,14 +120,10 @@ from render.srgb import SRGB
 from render.texture import CLAMP, MIRROR, REPEAT, Texture, Wrap
 from render.texture_store import TextureId
 from std.math import cos, pi, sin, tan
-from units.si import DEGREE, METER
+from units.si import DEGREE, METER, MILLIMETER
 
 # The significant digits of a vertex value: three.js's `PRECISION`.
 comptime _PRECISION = 7
-# three.js's `PerspectiveCamera.filmGauge` and `focus`, in millimeters
-# and meters, which this port's camera does not hold.
-comptime FILM_GAUGE = 35.0
-comptime FOCUS = 10.0
 
 
 struct UsdzOptions(Copyable, Movable):
@@ -391,12 +387,16 @@ def _vector2s(attribute: BufferAttribute) raises -> String:
     return ", ".join(items)
 
 
-def usda_geometry(geometry: BufferGeometry) raises -> String:
+def usda_geometry(
+    geometry: BufferGeometry, flat_shading: Bool = False
+) raises -> String:
     """Return a geometry's `.usda` file, as three.js writes it: the header
     and its `buildMeshObject`.
 
     Args:
         geometry: The geometry. It needs `position`.
+        flat_shading: Write no normals, so a renderer shades each face
+            flat.
 
     Returns:
         The file's text.
@@ -426,16 +426,19 @@ def usda_geometry(geometry: BufferGeometry) raises -> String:
         indices.append(String(geometry.index[i] if indexed else i))
     mesh.add_property("int[] faceVertexCounts = [" + ", ".join(threes) + "]")
     mesh.add_property("int[] faceVertexIndices = [" + ", ".join(indices) + "]")
-    var normals: String
-    if geometry.has_attribute(String(NORMAL)):
-        normals = _vector3s(geometry.clone_attribute(String(NORMAL)))
-    else:
-        var zeros = List[String]()
-        for _ in range(count):
-            zeros.append("(0, 0, 0)")
-        normals = ", ".join(zeros)
     var vertex: List[String] = ['interpolation = "vertex"']
-    mesh.add_property("normal3f[] normals = [" + normals + "]", vertex.copy())
+    if not flat_shading:
+        var normals: String
+        if geometry.has_attribute(String(NORMAL)):
+            normals = _vector3s(geometry.clone_attribute(String(NORMAL)))
+        else:
+            var zeros = List[String]()
+            for _ in range(count):
+                zeros.append("(0, 0, 0)")
+            normals = ", ".join(zeros)
+        mesh.add_property(
+            "normal3f[] normals = [" + normals + "]", vertex.copy()
+        )
     mesh.add_property("point3f[] points = [" + _vector3s(position) + "]")
     # Four sets of coordinates. The loop always runs.
     for i in range(4):  # pragma: no branch
@@ -478,7 +481,9 @@ struct _Exporter(Movable):
     geometry files, the materials and the textures."""
 
     var names: List[String]
-    var geometry_ids: List[Int]
+    # The name of each geometry's file, `Geometry_3` or `Geometry_3_flat`,
+    # and its text.
+    var geometry_names: List[String]
     var geometry_files: List[String]
     var materials: List[Int]
     var textures: List[Int]
@@ -487,7 +492,7 @@ struct _Exporter(Movable):
     def __init__(out self, var options: UsdzOptions):
         """Start with nothing written."""
         self.names = List[String]()
-        self.geometry_ids = List[Int]()
+        self.geometry_names = List[String]()
         self.geometry_files = List[String]()
         self.materials = List[Int]()
         self.textures = List[Int]()
@@ -534,18 +539,23 @@ struct _Exporter(Movable):
         ref material = assets.materials.get(mesh.material)
         if material.kind != STANDARD and material.kind != PHYSICAL:
             return None
-        var id = mesh.geometry.value
-        if first_match(self.geometry_ids, id) < 0:
-            self.geometry_ids.append(id)
+        # A flat material's file has no normals, so it has a name of its own.
+        var file = "Geometry_" + String(mesh.geometry.value)
+        if material.flat_shading:
+            file += "_flat"
+        if first_match(self.geometry_names, file) < 0:
+            self.geometry_names.append(file)
             self.geometry_files.append(
-                usda_geometry(assets.geometries.get(mesh.geometry))
+                usda_geometry(
+                    assets.geometries.get(mesh.geometry), material.flat_shading
+                )
             )
         if first_match(self.materials, mesh.material.value) < 0:
             self.materials.append(mesh.material.value)
         var out = self.xform(node, name, matrix)
         out.add_metadata(
             "prepend references",
-            "@./geometries/Geometry_" + String(id) + ".usda@</Geometry>",
+            "@./geometries/" + file + ".usda@</Geometry>",
         )
         out.add_metadata("prepend apiSchemas", '["MaterialBindingAPI"]')
         out.add_property(
@@ -585,7 +595,8 @@ struct _Exporter(Movable):
         matrix: Matrix4,
         camera: PerspectiveCamera,
     ) raises -> _UsdNode:
-        """Return three.js's `buildCamera` for a perspective camera."""
+        """Return three.js's `buildCamera` for a perspective camera. USD has
+        no zoom, so the focal length carries it."""
         var out = self._camera(
             node,
             name,
@@ -595,21 +606,24 @@ struct _Exporter(Movable):
             Float32(camera.far.to(METER)),
         )
         var aspect = _js(camera.aspect)
-        var height = FILM_GAUGE / max(aspect, 1.0)
+        var gauge = _js(Float32(camera.film_gauge.to(MILLIMETER)))
+        var height = gauge / max(aspect, 1.0)
         out.add_property(
             "float horizontalAperture = "
-            + js_to_precision(FILM_GAUGE * min(aspect, 1.0), _PRECISION)
+            + js_to_precision(gauge * min(aspect, 1.0), _PRECISION)
         )
         out.add_property(
             "float verticalAperture = " + js_to_precision(height, _PRECISION)
         )
         var fov = _js(Float32(camera.fov.to(DEGREE)))
         var focal = 0.5 * height / tan(pi / 180 * 0.5 * fov)
+        focal *= _js(camera.zoom)
         out.add_property(
             "float focalLength = " + js_to_precision(focal, _PRECISION)
         )
         out.add_property(
-            "float focusDistance = " + js_to_precision(FOCUS, _PRECISION)
+            "float focusDistance = "
+            + js_to_precision(_js(Float32(camera.focus.to(METER))), _PRECISION)
         )
         return out^
 
@@ -620,7 +634,9 @@ struct _Exporter(Movable):
         matrix: Matrix4,
         camera: OrthographicCamera,
     ) raises -> _UsdNode:
-        """Return three.js's `buildCamera` for an orthographic camera."""
+        """Return three.js's `buildCamera` for an orthographic camera: the
+        size the zoom leaves, and where the middle of the box is when it is
+        not on the axis. USD counts both in tenths of a unit."""
         var out = self._camera(
             node,
             name,
@@ -629,20 +645,29 @@ struct _Exporter(Movable):
             Float32(camera.near.to(METER)),
             Float32(camera.far.to(METER)),
         )
-        var wide = (
-            abs(_js(Float32(camera.left.to(METER))))
-            + abs(_js(Float32(camera.right.to(METER))))
-        ) * 10
-        var tall = (
-            abs(_js(Float32(camera.top.to(METER))))
-            + abs(_js(Float32(camera.bottom.to(METER))))
-        ) * 10
+        var left = _js(Float32(camera.left.to(METER)))
+        var right = _js(Float32(camera.right.to(METER)))
+        var top = _js(Float32(camera.top.to(METER)))
+        var bottom = _js(Float32(camera.bottom.to(METER)))
+        var zoom = _js(camera.zoom)
+        var wide = (right - left) / zoom * 10
+        var tall = (top - bottom) / zoom * 10
         out.add_property(
             "float horizontalAperture = " + js_to_precision(wide, _PRECISION)
         )
         out.add_property(
             "float verticalAperture = " + js_to_precision(tall, _PRECISION)
         )
+        if left + right != 0:
+            out.add_property(
+                "float horizontalApertureOffset = "
+                + js_to_precision((right + left) / 2 * 10, _PRECISION)
+            )
+        if top + bottom != 0:
+            out.add_property(
+                "float verticalApertureOffset = "
+                + js_to_precision((top + bottom) / 2 * 10, _PRECISION)
+            )
         return out^
 
     def texture_nodes(
@@ -838,6 +863,13 @@ struct _Exporter(Movable):
             surface.add_property(
                 "color3f inputs:diffuseColor = " + _color(material.color)
             )
+        var k = _js(material.emissive_intensity)
+        var e = material.emissive
+        var glow: List[String] = [
+            js_number_text(srgb_to_linear(e.r) * k),
+            js_number_text(srgb_to_linear(e.g) * k),
+            js_number_text(srgb_to_linear(e.b) * k),
+        ]
         if material.emissive_map != NO_TEXTURE:
             surface.add_property(
                 "color3f inputs:emissiveColor.connect = "
@@ -845,24 +877,18 @@ struct _Exporter(Movable):
                 + String(material.emissive_map.value)
                 + "_emissive.outputs:rgb>"
             )
-            var k = _js(material.emissive_intensity)
-            var e = material.emissive
             self.texture_nodes(
                 out,
                 material,
                 id,
                 material.emissive_map,
                 "emissive",
-                _color4(
-                    js_number_text(srgb_to_linear(e.r) * k),
-                    js_number_text(srgb_to_linear(e.g) * k),
-                    js_number_text(srgb_to_linear(e.b) * k),
-                ),
+                _color4(glow[0], glow[1], glow[2]),
                 assets,
             )
         elif material.emissive.hex() > 0:
             surface.add_property(
-                "color3f inputs:emissiveColor = " + _color(material.emissive)
+                "color3f inputs:emissiveColor = (" + ", ".join(glow) + ")"
             )
         if material.normal_map != NO_TEXTURE:
             surface.add_property(
@@ -1165,9 +1191,9 @@ def usdz_files(
     var files = UsdzFiles()
     var model = usda_header() + "\n" + root.text() + "\n\n" + materials.text()
     files.add("model.usda", List[UInt8](model.as_bytes()))
-    for i in range(len(exporter.geometry_ids)):
+    for i in range(len(exporter.geometry_names)):
         files.add(
-            "geometries/Geometry_" + String(exporter.geometry_ids[i]) + ".usda",
+            "geometries/" + exporter.geometry_names[i] + ".usda",
             List[UInt8](exporter.geometry_files[i].as_bytes()),
         )
     for id in exporter.textures:

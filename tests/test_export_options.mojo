@@ -327,7 +327,7 @@ def tinted_scene(mut scene: Scene, mut assets: Assets) raises:
     )
     shape.set_attribute(
         String(COLOR),
-        BufferAttribute([1, 1, 1, 0.5, 0.25, 0, 0.2, 0.6, 0.9], 3),
+        BufferAttribute([1, 1, 1, 0.25, 0.25, 0, 0.2, 0.6, 0.9], 3),
     )
     var unlit = assets.materials.add(
         Material(Color(255, 255, 255), kind=BASIC, vertex_colors=True)
@@ -337,9 +337,9 @@ def tinted_scene(mut scene: Scene, mut assets: Assets) raises:
     scene.update()
 
 
-def test_ply_colors_round_down_as_three_js_does() raises:
-    # three.js writes `Math.floor( color * 255 )` after the sRGB encode, so
-    # its white is 254.
+def test_ply_colors_are_floats_as_three_js_writes_them() raises:
+    # Since r187 three.js writes the sRGB encode of a float as it is, and
+    # its white lands a hair below one.
     var scene = Scene()
     var assets = Assets()
     tinted_scene(scene, assets)
@@ -501,9 +501,7 @@ def test_a_ply_with_faces_needs_whole_triangles() raises:
     dotted.add_points(Points(assets.geometries.add(marks^), paint, spot))
     dotted.update()
     var both = as_text(export_ply(dotted, assets))
-    assert_true(
-        both.endswith("0 1 0 0 1 255 255 255\n5 5 5 0.5 0.25 0 0 0\n\n")
-    )
+    assert_true(both.endswith("0 1 0 0 1 1 1 1\n5 5 5 0.5 0.25 0 0 0\n\n"))
 
 
 # --- glTF user data and options ----------------------------------------------
@@ -811,8 +809,12 @@ def test_ply_property_names_map_as_three_js_maps_them() raises:
         var want = doc.get(expected, name)
         ref read = got.attribute_view(name)
         assert_equal(len(read.data), doc.length(want))
+        # three.js keeps a color in the file's bytes, normalized.
+        var scale = 255.0 if name == "color" else 1.0
         for at in range(len(read.data)):
-            assert_equal(Float64(read.data[at]), doc.number(doc.at(want, at)))
+            assert_equal(
+                Float64(read.data[at]), doc.number(doc.at(want, at)) / scale
+            )
     assert_equal(got.attribute_view("quality").item_size, 2)
     assert_false(got.has_attribute("nothing"))
     var missing = PlyOptions()
@@ -835,8 +837,8 @@ def test_a_posed_skin_and_indexed_points_and_lines() raises:
     )
     assert_false(posed[1].with_normals)
     assert_true(world_meshes(model.scene, model.assets)[1].with_normals)
-    # Points and a line read every vertex in order, whatever the index,
-    # and a line's index need not be whole triangles.
+    # Points read every vertex in order, whatever the index. A line goes
+    # through its index, which need not be whole triangles.
     var assets = Assets()
     var ink = assets.materials.add(Material(Color(0, 0, 0)))
     var scene = Scene()
@@ -854,11 +856,12 @@ def test_a_posed_skin_and_indexed_points_and_lines() raises:
     var found = world_meshes(
         scene, assets, WorldOptions(lines=True, points=True)
     )
+    assert_equal(found[0].triangles[0], 1)
     assert_equal(found[1].triangles[0], 0)
     assert_equal(
         export_obj(scene, assets),
         (
-            "o n\nv 0 0 0\nv 1 0 0\nl 1 2\no n\nv 0 0 0\nv 1 0 0\nv 2 0 0\np 3"
+            "o n\nv 0 0 0\nv 1 0 0\nl 2 1\no n\nv 0 0 0\nv 1 0 0\nv 2 0 0\np 3"
             " 4 5 \no n\np \n"
         ),
     )

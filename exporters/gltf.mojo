@@ -95,8 +95,8 @@ A directional, point or spot light is a `KHR_lights_punctual` light, as
 three.js's `GLTFLightExtension` writes it; glTF aims it down its node's
 -z axis, and the target is not written. A camera of the `CameraList`
 handed in is a perspective or an orthographic camera, named by its
-node; `xmag` and `ymag` are half the box, as the specification and
-`read_gltf` have them, where three.js writes twice `right` and `top`. A
+node; `xmag` and `ymag` are half the box over the zoom, and `yfov` is the
+field the zoom leaves, as three.js writes them since r188. A
 skinned mesh writes `JOINTS_0` and `WEIGHTS_0`, and its node a skin of
 its bones' nodes, each inverse bind times the bind matrix, as three.js's
 `processSkin` writes it. An instanced mesh writes
@@ -1961,7 +1961,8 @@ struct _Exporter(Movable):
         mut self, camera: PerspectiveCamera, name: String
     ) raises -> Int:
         """Write a perspective camera and return its index, as three.js's
-        `processCamera` writes one."""
+        `processCamera` writes one. glTF has no zoom, so the angle is the
+        one the zoom leaves."""
         camera.validate()
         var writer = JsonWriter()
         writer.begin_object()
@@ -1975,7 +1976,7 @@ struct _Exporter(Movable):
         writer.key("aspectRatio")
         writer.number(camera.aspect)
         writer.key("yfov")
-        writer.number(camera.fov.to(RADIAN))
+        writer.number(camera.get_effective_fov().to(RADIAN))
         writer.key("zfar")
         writer.number(camera.far.to(METER))
         writer.key("znear")
@@ -1989,10 +1990,9 @@ struct _Exporter(Movable):
         mut self, camera: OrthographicCamera, name: String
     ) raises -> Int:
         """Write an orthographic camera and return its index. `xmag` and
-        `ymag` are half the width and half the height, as the
-        specification and `read_gltf` read them; three.js writes twice
-        `right` and twice `top`. glTF's box is centered on the camera's
-        axis, so a box that is not is refused."""
+        `ymag` are half the width and half the height, over the zoom, as
+        three.js's `processCamera` writes them. glTF's box is centered on
+        the camera's axis, so a box that is not is refused."""
         var right = camera.right.to(METER)
         var top = camera.top.to(METER)
         if camera.left.to(METER) != -right or camera.bottom.to(METER) != -top:
@@ -2010,9 +2010,9 @@ struct _Exporter(Movable):
         writer.key("orthographic")
         writer.begin_object()
         writer.key("xmag")
-        writer.number(right)
+        writer.number(right / camera.zoom)
         writer.key("ymag")
-        writer.number(top)
+        writer.number(top / camera.zoom)
         writer.key("zfar")
         writer.number(camera.far.to(METER))
         writer.key("znear")

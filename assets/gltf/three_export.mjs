@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
 // Writes three_export.gltf: the scene `tests/test_gltf_export_scene.mojo`
-// builds, exported by three.js 0.180's GLTFExporter. Run it with three 0.180
+// builds, exported by three.js 0.188's GLTFExporter. Run it with three 0.188
 // installed beside it: `node three_export.mjs > three_export.gltf`.
 
 import * as THREE from 'three';
@@ -55,11 +55,13 @@ scene.add( spot );
 
 const eye = new THREE.PerspectiveCamera( 50, 1.5, 0.1, 100 );
 eye.name = 'eye';
+eye.zoom = 2;
 eye.position.set( 0, 0, 5 );
 scene.add( eye );
 
 const flat = new THREE.OrthographicCamera( - 2, 2, 1, - 1, 0.5, 20 );
 flat.name = 'flat';
+flat.zoom = 4;
 scene.add( flat );
 
 const shape = triangle();

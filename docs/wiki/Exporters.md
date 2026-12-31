@@ -190,7 +190,7 @@ The `cameras` argument is a `CameraList`. Each camera rides a node of the scene,
 | `PerspectiveCamera` | `perspective`: `aspectRatio`, `yfov` in radians, `zfar` and `znear` in meters. |
 | `OrthographicCamera` | `orthographic`: `xmag` and `ymag`, half the width and half the height, and `zfar` and `znear` in meters. |
 
-The camera's `name` is the node's name. The zoom and the view offset are not written, as three.js does not write them.
+The camera's `name` is the node's name. glTF has no zoom, so `yfov`, `xmag` and `ymag` are what the zoom leaves of the view, as in three.js since r188. The view offset is not written, as three.js does not write it.
 
 #### Morph targets
 
@@ -287,7 +287,7 @@ A line and points are written as three.js's `OBJExporter` writes them:
 | A `Line` of `LOOP` | An `o` and the positions as `v`. three.js writes no `l` for a `LineLoop`. |
 | A `Points` | An `o`, the positions as `v`, and one `p` through every vertex. When the geometry has colors, each `v` has the color after the position, in sRGB. |
 
-The index of a line or points is not read, as in three.js. `read_obj` skips `l` and `p`.
+A line with an index goes through the vertices of its index, as in three.js since r187. The index of points is not read. The `v` of a mesh with colors also has the color after the position.
 
 ## STL
 
@@ -311,7 +311,7 @@ A skinned mesh is written where its bones hold it now, as three.js's `applyBoneT
 | `x`, `y`, `z` | Always, as `float`. |
 | `nx`, `ny`, `nz` | When a mesh has normals. |
 | `s`, `t` | When a mesh has texture coordinates. |
-| `red`, `green`, `blue` | When a mesh has colors, as `uchar` in sRGB. |
+| `red`, `green`, `blue` | When a mesh has colors, as `float` in sRGB, as three.js writes them since r187. |
 
 A mesh without a property writes zeros for a normal and a texture coordinate, and white for a color, as three.js does. The format is `PlyFormat` from `loaders/ply.mojo`: `PLY_ASCII`, the default, `PLY_BINARY_LITTLE_ENDIAN` or `PLY_BINARY_BIG_ENDIAN`.
 
@@ -391,7 +391,7 @@ var archive = export_usdz(scene, assets, cameras)
 The archive is a ZIP file that is not compressed. Each file's data starts at a multiple of 64 bytes. It holds:
 
 - `model.usda`: a `Root` `Xform`, a `Scenes` scope and a `Scene` `Xform` that holds the nodes, then a `Materials` scope.
-- `geometries/Geometry_<id>.usda`: one `Mesh` for each geometry, with its triangles, normals, points, texture coordinates and colors.
+- `geometries/Geometry_<id>.usda`: one `Mesh` for each geometry, with its triangles, normals, points, texture coordinates and colors. A geometry with a `flat_shading` material is written without normals, to `Geometry_<id>_flat.usda`.
 - `textures/Texture_<id>_<flip_y>.png`: one PNG for each texture, named `true` or `false` by its `flip_y`, as three.js names it by its `flipY`.
 
 The glTF, USDZ and scene JSON writers compress each PNG with `render.png_compress.encode_compressed`, at DEFLATE level 6. The archive itself is not compressed, as USDZ asks. See [Write a compressed PNG](Image-files#write-a-compressed-png).
@@ -400,7 +400,7 @@ The glTF, USDZ and scene JSON writers compress each PNG with `render.png_compres
 |---|---|
 | A node with one mesh of a `STANDARD` or `PHYSICAL` material | An `Xform` that references its geometry file and binds its material. A skinned mesh is a mesh at rest. An instanced mesh is a mesh of its one geometry. |
 | A node with one mesh of another material | Not written, and nothing under it, as in three.js. |
-| A node with one camera of `cameras` | A `Camera`, with its clipping range and apertures. A perspective camera has a film gauge of 35 and a focus of 10, as in three.js. |
+| A node with one camera of `cameras` | A `Camera`, with its clipping range and apertures. A perspective camera writes its film gauge and its focus, and its focal length times its zoom. An orthographic camera divides its apertures by its zoom, and writes an aperture offset when its box is not centered on its axis. |
 | A node with more than one mesh or camera | An `Xform` with one child for each. three.js has no such node. |
 | Any other node | An `Xform`. |
 
@@ -512,7 +512,6 @@ JSON numbers are written as the shortest text that reads back to the same `Float
 
 ## Differences from three.js
 
-- A PLY color is clamped to zero through one before it is encoded.
 - An OBJ point color above the linear part of the sRGB curve goes through the C library's `pow`. V8's `Math.pow` can give a different last digit.
 - `KHR_materials_emissive_strength` is written for every kind of material. three.js writes it only for a standard or physical material.
 - A texture's `center` is folded into the `offset` of its transform. three.js drops the `center`.
@@ -531,7 +530,7 @@ JSON numbers are written as the shortest text that reads back to the same `Float
 ## Not written
 
 - Ambient, hemisphere and rect area lights, and light probes. glTF has no form for them.
-- The decay of a light, the target of a directional or spot light, and the zoom and view offset of a camera.
+- The decay of a light, the target of a directional or spot light, and the view offset of a camera.
 - Tracks of the visibility, a material, a light or a camera.
 - A morph target of colors. glTF allows only positions, normals and tangents.
 - Batched meshes and sprites.

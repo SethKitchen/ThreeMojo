@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes three.json: what three.js 0.180 writes and reads for the scenes that
-// `tests/test_export_options.mojo` builds. Run it with three 0.180 installed
+// Writes three.json: what three.js 0.188 writes and reads for the scenes that
+// `tests/test_export_options.mojo` builds. Run it with three 0.188 installed
 // beside it: `node three_exporters.mjs > three.json`.
 //
 // - `obj`, `stl_ascii`, `stl_binary`, `ply_*`: the exporters' output for one
@@ -258,12 +258,12 @@ out.ply_mapped = {
 
 // --- vertex colors and an unlit material ------------------------------------
 //
-// PLYExporter writes `Math.floor( color * 255 )` after the sRGB encode, and
+// PLYExporter writes the sRGB encode of a color as a float, and
 // GLTFExporter writes an unlit material's roughness as 0.9.
 
 const tinted = new THREE.Scene();
 tinted.add( new THREE.Mesh(
-	geometry( TRIANGLE, { color: [ [ 1, 1, 1, 0.5, 0.25, 0, 0.2, 0.6, 0.9 ], 3 ] } ),
+	geometry( TRIANGLE, { color: [ [ 1, 1, 1, 0.25, 0.25, 0, 0.2, 0.6, 0.9 ], 3 ] } ),
 	new THREE.MeshBasicMaterial( { vertexColors: true } ),
 ) );
 out.ply_colors_ascii = ply.parse( tinted );

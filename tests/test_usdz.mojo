@@ -481,6 +481,61 @@ def test_a_node_of_several_things() raises:
     )
 
 
+def test_a_zoom_an_offset_and_a_flat_material_are_written() raises:
+    """What three.js r188's `buildCamera` and `buildMesh` write."""
+    var scene = Scene()
+    var assets = Assets()
+    var cameras = ObjectCameras()
+    var geometry = BufferGeometry()
+    geometry.set_attribute(
+        String(POSITION),
+        BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 0, 1, 0], 3),
+    )
+    geometry.set_attribute(
+        String(NORMAL),
+        BufferAttribute([Float32(0), 0, 1, 0, 0, 1, 0, 0, 1], 3),
+    )
+    var shape = assets.geometries.add(geometry^)
+    var smooth = Material(Color(hex=0xFFFFFF), kind=STANDARD)
+    smooth.emissive = Color(hex=0xFF0000)
+    smooth.emissive_intensity = 2
+    var faceted = Material(
+        Color(hex=0xFFFFFF), kind=STANDARD, flat_shading=True
+    )
+    for id in [assets.materials.add(smooth), assets.materials.add(faceted)]:
+        scene.add_mesh(Mesh(shape, id, scene.add(Object3D())))
+    var eye = PerspectiveCamera(
+        Angle(90.0, DEGREE), 1, Length(1, METER), Length(10, METER)
+    )
+    eye.zoom = 2
+    eye.focus = Length(4, METER)
+    eye.attach(scene.add(Object3D()))
+    cameras.perspective.append(eye)
+    var box = OrthographicCamera(
+        Length(-1, METER),
+        Length(3, METER),
+        Length(4, METER),
+        Length(-2, METER),
+        Length(1, METER),
+        Length(2, METER),
+    )
+    box.zoom = 2
+    box.attach(scene.add(Object3D()))
+    cameras.orthographic.append(box^)
+    var files = usdz_files(scene, assets, cameras)
+    var text = files.text("model.usda")
+    assert_true("inputs:emissiveColor = (2, 0, 0)" in text)
+    assert_true("float focalLength = 35.00000" in text)
+    assert_true("float focusDistance = 4.000000" in text)
+    assert_true("float horizontalAperture = 20.00000" in text)
+    assert_true("float verticalAperture = 30.00000" in text)
+    assert_true("float horizontalApertureOffset = 10.00000" in text)
+    assert_true("float verticalApertureOffset = 10.00000" in text)
+    assert_true("@./geometries/Geometry_0_flat.usda@</Geometry>" in text)
+    assert_true("normal3f[]" in files.text("geometries/Geometry_0.usda"))
+    assert_false("normal3f[]" in files.text("geometries/Geometry_0_flat.usda"))
+
+
 def test_sibling_prims_keep_different_names() raises:
     # Three meshes on one node share its id, which three.js adds to a
     # name in use; a count keeps the third apart from the second, since
