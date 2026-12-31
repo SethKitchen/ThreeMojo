@@ -29,6 +29,7 @@ These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/Th
 - `storageStruct`. A storage buffer holds one type.
 - Uniform arrays that hold nodes. A uniform array holds numbers.
 - The builtin contexts for indirect light in the node graph.
+- The `lights` option of `LightMapper`. Use `analytic_lights` of `RayTracedRadiosity`.
 - `MaterialXLoader.setNodeResolver`. A MaterialX node that the port cannot read is refused with a message.
 
 ## What three.js removed and this port keeps
@@ -38,6 +39,7 @@ three.js r188 removed these addons. They stay here, because they work and other 
 - `SSRPass`, `GTAOPass`, `SAOPass`, `SSAOPass`, `TAARenderPass` and `SavePass`
 - `Refractor`, `Water2` and `ReflectorForSSRPass`
 - `ProgressiveLightMap`
+- `vxgiIrradiance`, which is `VxgiIrradiance` here
 - The shaders that only those passes used
 
 New code can use the node passes. They get the corrections of later releases.
