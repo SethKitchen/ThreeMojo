@@ -4928,6 +4928,18 @@
       "candidate not viable: value passed to 'buffer' cannot be converted from 'IntLiteral[3]' to 'StorageBufferId'"
     ]
   },
+  "tests/compile_fail/a_storage_struct_is_not_a_storage_buffer.mojo": {
+    "errors": [
+      {
+        "column": 27,
+        "line": 24,
+        "message": "invalid call to 'atomic_add': value passed to 'buffer' cannot be converted from 'StorageStructNode' to 'StorageBufferNode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_storey_id_is_not_a_bare_int.mojo": {
     "errors": [
       {

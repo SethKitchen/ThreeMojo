@@ -26,7 +26,6 @@ A picture can differ from one that an older version of this port drew. r188 chan
 These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
 
 - `SkyNode`, the sky sampled by direction in the node graph. Draw the `Sky` into a cube texture instead.
-- `storageStruct`. A storage buffer holds one type.
 - The builtin contexts for indirect light in the node graph.
 - `MaterialXLoader.setNodeResolver`. A MaterialX node that the port cannot read is refused with a message.
 

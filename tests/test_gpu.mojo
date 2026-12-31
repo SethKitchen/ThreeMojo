@@ -14812,6 +14812,43 @@ def test_both_backends_run_a_compute_node_alike() raises:
             assert_equal(got[at], want[at])
 
 
+def test_both_backends_fill_a_storage_struct_alike() raises:
+    # A queue: ten invocations count its length and write their own padded
+    # element.
+    if skipped_for_lack_of_a_gpu("both backends fill a storage struct alike"):
+        return
+    from materials.compute_nodes import StorageStruct, StorageStructMember
+
+    var type = StorageStruct(
+        [
+            StorageStructMember("length", COMPUTE_FLOAT),
+            StorageStructMember.runtime_array("points", NODES_VEC3),
+        ]
+    )
+    var host = StorageBufferStore()
+    var device = StorageBufferStore()
+    var zeros = List[Float32](length=4 + 10 * 4, fill=0)
+    var queue = host.storage_struct(zeros.copy(), type)
+    var same = device.storage_struct(zeros^, type)
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    var one = kernel.graph.float(1)
+    _ = kernel.atomic_add(queue.member("length"), kernel.graph.float(0), one)
+    kernel.assign(
+        queue.member("points"),
+        index,
+        kernel.graph.join([index, one, index]),
+    )
+    var node = kernel.compute(10, 4)
+    run_compute(host, node)
+    var gpu = GpuCompute()
+    gpu.compute(device, node)
+    var want = host.array(queue)
+    var got = device.array(same)
+    for at in range(len(want)):
+        assert_equal(got[at], want[at])
+
+
 def test_both_backends_bitonic_sort_alike() raises:
     if skipped_for_lack_of_a_gpu("both backends bitonic sort alike"):
         return

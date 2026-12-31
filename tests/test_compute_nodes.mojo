@@ -44,6 +44,9 @@ from materials.compute_nodes import (
     StorageBuffer,
     StorageBufferNode,
     StorageBufferStore,
+    StorageStruct,
+    StorageStructMember,
+    StorageStructNode,
     StorageTexture,
     WorkgroupArrayNode,
     atomic_result,
@@ -152,6 +155,167 @@ def test_a_store_names_its_buffers() raises:
         _ = store.array(StorageBufferNode(StorageBufferId(-1), NODE_FLOAT, 1))
     with assert_raises(contains="named as one of vec2"):
         _ = store.array(StorageBufferNode(StorageBufferId(0), NODE_VEC2, 2))
+
+
+def _queue() raises -> StorageStruct:
+    """Return three.js's example of a storage struct: a length ahead of a
+    runtime-sized array."""
+    return StorageStruct(
+        [
+            StorageStructMember("length", NODE_FLOAT),
+            StorageStructMember.runtime_array("elements", NODE_FLOAT),
+        ]
+    )
+
+
+def test_a_storage_struct_is_laid_out_as_wgsl_lays_it_out() raises:
+    # The lengths three.js r188's `new StructTypeNode( members ).getLength()`
+    # gives.
+    def length(var members: List[StorageStructMember]) raises -> Int:
+        return StorageStruct(members^).least
+
+    assert_equal(
+        length(
+            [
+                StorageStructMember("a", NODE_FLOAT),
+                StorageStructMember("b", NODE_VEC2),
+            ]
+        ),
+        4,
+    )
+    assert_equal(
+        length(
+            [
+                StorageStructMember("a", NODE_VEC3),
+                StorageStructMember("b", NODE_FLOAT),
+            ]
+        ),
+        4,
+    )
+    assert_equal(
+        length(
+            [
+                StorageStructMember("a", NODE_FLOAT),
+                StorageStructMember("b", NODE_VEC3),
+            ]
+        ),
+        8,
+    )
+    assert_equal(
+        length(
+            [
+                StorageStructMember("n", NODE_FLOAT),
+                StorageStructMember("c", NODE_VEC4),
+                StorageStructMember("d", NODE_VEC2),
+                StorageStructMember("e", NODE_FLOAT),
+            ]
+        ),
+        12,
+    )
+    # An array of `vec3` has a float unused after each, so the float after
+    # it is not in its last element.
+    var padded = StorageStruct(
+        [
+            StorageStructMember("points", NODE_VEC3, count=2),
+            StorageStructMember("gain", NODE_FLOAT),
+        ]
+    )
+    assert_equal(padded.offsets[1], 8)
+    assert_equal(padded.strides[0], 4)
+
+
+def test_a_queue_grows_by_its_atomic_length() raises:
+    # Each invocation takes a slot from the length and leaves its number
+    # there, times ten.
+    var store = StorageBufferStore()
+    var queue = store.storage_struct([1, 5, 0, 0, 0], _queue())
+    var elements = queue.member("elements")
+    assert_equal(elements.count, 4)
+    var kernel = ComputeKernel()
+    var zero = kernel.graph.float(0)
+    var slot = kernel.atomic_add(
+        queue.member("length"), zero, kernel.graph.float(1)
+    )
+    var number = kernel.graph.mul(
+        kernel.graph.add(kernel.instance_index(), kernel.graph.float(1)),
+        kernel.graph.float(10),
+    )
+    kernel.assign(elements, slot, number)
+    _run(store, kernel.compute(3))
+    assert_equal(store.array(queue), [4, 5, 10, 20, 30])
+    assert_equal(store.array(elements), [5, 10, 20, 30])
+    assert_equal(store.array(queue.member("length")), [4])
+    # A buffer beside it keeps its own floats.
+    var other = store.instanced_array([9, 8], NODE_FLOAT)
+    _run(store, kernel.compute(1))
+    assert_equal(store.array(other), [9, 8])
+    # A slot past the end is lost, as a store off any buffer is.
+    assert_equal(store.array(queue), [5, 5, 10, 20, 30])
+
+
+def test_a_struct_member_steps_over_the_padding() raises:
+    var store = StorageBufferStore()
+    var node = store.storage_struct(
+        [1, -1, -1, -1, 1, 2, 3, -1, 4, 5, 6, -1],
+        StorageStruct(
+            [
+                StorageStructMember("gain", NODE_FLOAT),
+                StorageStructMember.runtime_array("points", NODE_VEC3),
+            ]
+        ),
+    )
+    var points = node.member("points")
+    assert_equal(points.count, 2)
+    assert_equal(store.array(points), [1, 2, 3, 4, 5, 6])
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    kernel.add_assign(points, index, kernel.graph.float(10))
+    var update = kernel.compute(2)
+    _run(store, update)
+    assert_equal(
+        store.array(node), [1, -1, -1, -1, 11, 12, 13, -1, 14, 15, 16, -1]
+    )
+    store.set_array(points, [6, 5, 4, 3, 2, 1])
+    assert_equal(store.array(node), [1, -1, -1, -1, 6, 5, 4, -1, 3, 2, 1, -1])
+    store.set_array(node, [2, 0, 0, 0, 1, 1, 1, 0, 2, 2, 2, 0])
+    assert_equal(store.array(node.member("gain")), [2])
+    with assert_raises(contains="keeps its size"):
+        store.set_array(points, [1, 2, 3])
+
+
+def test_a_storage_struct_refuses_what_wgsl_refuses() raises:
+    with assert_raises(contains="needs a member"):
+        _ = StorageStruct(List[StorageStructMember]())
+    with assert_raises(contains="their own names"):
+        _ = StorageStruct([StorageStructMember("", NODE_FLOAT)])
+    with assert_raises(contains="their own names"):
+        _ = StorageStruct(
+            [
+                StorageStructMember("a", NODE_FLOAT),
+                StorageStructMember("a", NODE_FLOAT),
+            ]
+        )
+    with assert_raises(contains="Only the last member"):
+        _ = StorageStruct(
+            [
+                StorageStructMember.runtime_array("a", NODE_FLOAT),
+                StorageStructMember("b", NODE_FLOAT),
+            ]
+        )
+    with assert_raises(contains="float or a vector"):
+        _ = StorageStruct([StorageStructMember("a", NODE_MAT3)])
+    with assert_raises(contains="one element or more"):
+        _ = StorageStructMember("a", NODE_FLOAT, count=0)
+    with assert_raises(contains="larger than this port"):
+        _ = StorageStruct([StorageStructMember("a", NODE_VEC4, count=Int.max)])
+    var store = StorageBufferStore()
+    with assert_raises(contains="needs 2 floats, not 1"):
+        _ = store.storage_struct([0], _queue())
+    var queue = store.storage_struct([0, 0], _queue())
+    with assert_raises(contains="no member named head"):
+        _ = queue.member("head")
+    with assert_raises(contains="no buffer 9"):
+        _ = store.array(StorageStructNode(StorageBufferId(9)))
 
 
 def test_a_storage_texture_is_a_buffer_of_texels() raises:
@@ -913,7 +1077,7 @@ def test_a_source_that_runs_no_compute_program_reads_zeros() raises:
 def test_a_compute_source_reads_no_surface() raises:
     var code: List[Float32] = [0]
     var memory: List[Float32] = [0]
-    var regions: List[Int32] = [0, 1, 1]
+    var regions: List[Int32] = [0, 1, 1, 1]
     var kept: List[Float32] = [0, 0, 0, 0]
     var source = ComputeSource(
         code.unsafe_ptr()

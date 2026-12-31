@@ -32,6 +32,7 @@ A `StorageBufferStore` owns the buffers. A `StorageBufferNode` names one buffer,
 | `store.instanced_array(count, type)` | `instancedArray( count, type )` |
 | `store.instanced_array(floats, type)` | `instancedArray( typedArray, type )` |
 | `store.storage(StorageBuffer(...))` | `storage( attribute, type, count )` |
+| `store.storage_struct(floats, type)` | `storageStruct( attribute, struct )` |
 | `store.storage_texture(width, height)` | `new StorageTexture( width, height )` |
 | `store.array(node)` | `attribute.array` |
 | `store.set_array(node, floats)` | `attribute.array.set( floats )` |
@@ -40,6 +41,25 @@ A `StorageBufferStore` owns the buffers. A `StorageBufferNode` names one buffer,
 An element is a `float` or a vector of two, three or four floats. A `uint` element holds a whole number as a float. It is exact up to 2 ** 24. A count or a texture whose floats do not fit in an integer is refused. A workgroup array whose copy does not fit is refused.
 
 A material reads a buffer after a run. Copy `store.array(node)` into a geometry attribute, or read `store.texture(texture)` as a float texture.
+
+### A buffer that is one struct
+
+`storage_struct` takes a buffer as one struct, as three.js r188's `storageStruct` does. The last member can be a runtime-sized array. Its count follows the size of the buffer. Use it for a queue that has its length ahead of its elements.
+
+```mojo
+var type = StorageStruct([
+    StorageStructMember("length", NODE_FLOAT),
+    StorageStructMember.runtime_array("elements", NODE_FLOAT),
+])
+var queue = store.storage_struct(floats, type)
+var slot = kernel.atomic_add(queue.member("length"), zero, one)
+kernel.assign(queue.member("elements"), slot, value)
+```
+
+- `queue.member(name)` is a `StorageBufferNode`. Every call that takes a buffer takes it. A single value is element zero.
+- The floats are laid out as WGSL lays them out. A `vec2` starts at an even float. A `vec3` and a `vec4` start at a multiple of four. An array of `vec3` has one unused float after each element.
+- `store.array(queue)` returns all the floats. `store.array(queue.member(name))` returns one member without the unused floats.
+- three.js marks an atomic member with `atomic: true`. Here an atomic function works on any `float` member.
 
 ## A kernel
 
@@ -131,4 +151,4 @@ The prefix pass of a counting sort is one invocation with two statements for eac
 - A material that reads a storage buffer or a storage texture directly, such as `positionBuffer.toAttribute()`.
 - A 3D storage texture, `StorageTexture3DNode`.
 - A dispatch size in two or three dimensions, and `computeKernel` with a workgroup size in more than one dimension.
-- Struct elements, `struct` types in `instancedArray`.
+- An array of structs, `struct` types in `instancedArray`. A struct is a whole buffer.
