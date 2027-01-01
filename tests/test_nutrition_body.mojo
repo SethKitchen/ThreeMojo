@@ -16,8 +16,10 @@ from extensions.nutrition.body_weight import (
     KILOCALORIE_PER_DAY,
     WeightHistory,
     balance_energy,
+    fat_mass,
     resting_energy,
     simulate_weight,
+    tissue_energy,
 )
 from extensions.nutrition.foods import (
     Diet,
@@ -214,6 +216,40 @@ def _eat(
         _minutes(eating),
         _minutes(step),
         _minutes(end),
+    )
+
+
+def test_tissue_energy() raises:
+    # At a fat mass of 10.4 kg, half of a change is fat.
+    var half = tissue_energy(Mass64(10.4)).value
+    assert_almost_equal(half, 0.5e6 * (39.5 + 0.75 + 7.6 + 0.96), rtol=1e-9)
+    # More fat brings the energy closer to that of fat alone.
+    assert_true(half < tissue_energy(Mass64(40)).value < 40.25e6)
+    for bad in [0.0, inf[DType.float64]()]:
+        with assert_raises(contains="A fat mass"):
+            _ = tissue_energy(Mass64(bad))
+    # On the 60th day of a diet, the fat and the lean tissue that the model
+    # takes away hold this energy.
+    var man = Adult(
+        MALE, Duration64(40, YEAR64), Length64(1.8), Mass64(90), 1.5
+    )
+    var fat = fat_mass(man)
+    var body = simulate_weight(
+        man,
+        EnergyRate64(-500, KILOCALORIE_PER_DAY),
+        0.5,
+        0.5,
+        Mass64(0),
+        Duration64(1, DAY64),
+        Duration64(60, DAY64),
+    )
+    assert_almost_equal(body.fat[0], fat.value, rtol=1e-12)
+    var lost_fat = body.fat[59] - body.fat[60]
+    var lost = lost_fat + body.lean[59] - body.lean[60]
+    assert_almost_equal(
+        (40.25e6 * lost_fat + 8.56e6 * (lost - lost_fat)) / lost,
+        tissue_energy(Mass64(body.fat[60])).value,
+        rtol=1e-3,
     )
 
 

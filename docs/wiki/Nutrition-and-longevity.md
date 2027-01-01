@@ -14,12 +14,12 @@ From the top, the groups are legumes, whole grains, nuts, red meat and processed
 |---|---|
 | `foods` | `FoodGroup` with 14 groups, `Diet`, three diets, `food_hazard`, `evidence_score` and `intake_limit` |
 | `life_table` | `LifeTable`, `TableEnd`, `us_life_table` and `effect_at` |
-| `longevity` | `ChangeModel`, `diet_hazard`, `years_gained`, `gain_interval`, `food_gains` and `gain_image` |
+| `longevity` | `ChangeModel`, `diet_hazard`, `years_gained`, `gain_interval`, `change_interval`, `food_gains` and `gain_image` |
 | `population` | `virtual_population`, `impact_fraction` and `simulate_change` |
-| `body_weight` | `Adult`, `resting_energy`, `balance_energy` and `simulate_weight` |
+| `body_weight` | `Adult`, `resting_energy`, `balance_energy`, `fat_mass`, `tissue_energy` and `simulate_weight` |
 | `meal` | `MealGut`, `average_adult_gut` and `simulate_meal` |
 
-The modules `metabolism`, `diet_change` and `community` are on the page [Metabolic networks](Metabolic-networks).
+The modules `metabolism`, `diet_change` and `community` are on the page [Metabolic networks](Metabolic-networks). [Health advice](Health-advice) ranks the foods beside the steps, exercise and sleep of a watch.
 
 ## Find the years of life of a diet
 

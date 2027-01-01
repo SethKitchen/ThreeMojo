@@ -1001,6 +1001,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_day_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 20,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Day'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_denoise_mode_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -2182,6 +2192,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_habit_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 24,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Habit'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_hair_part_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -2425,6 +2445,26 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_health_signal_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 26,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Signal'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/a_heart_zone_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 27,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'HeartZone'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_helper_size_is_not_a_bare_float.mojo": {
     "errors": [
@@ -4630,6 +4670,16 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_sleep_stage_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 29,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'SleepStage'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_sleeve_is_not_a_bare_int.mojo": {
     "errors": [
