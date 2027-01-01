@@ -118,6 +118,7 @@ Look something up.
 - [Blood markers and diet](Blood-markers-and-diet)
 - [Health records](Health-records)
 - [Health advice](Health-advice)
+- [Blood pressure and heart risk](Blood-pressure-and-heart-risk)
 - [Animals](Animals)
   - [Animal anatomy](Animal-anatomy)
   - [Anatomy validity](Anatomy-validity)

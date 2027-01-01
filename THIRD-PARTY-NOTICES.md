@@ -1438,6 +1438,16 @@ Cardiopulmonary Exercise Testing", by Leonard A. Kaminsky, Ross Arena and
 Jonathan Myers, Mayo Clinic Proceedings 90, 2015,
 <https://doi.org/10.1016/j.mayocp.2015.07.026>. The port cites its numbers.
 
+`extensions/health/heart_risk.mojo` holds the coefficients of the base model
+of "Development and Validation of the American Heart Association's PREVENT
+Equations", by Sadiya S. Khan and others, Circulation 149, 2024,
+<https://doi.org/10.1161/CIRCULATIONAHA.123.067626>. The port cites its
+numbers. They were compared with pyprevent 0.1.7 and cvd-risk 2.1.2, both under
+the MIT License. The port has no code of them.
+
+`extensions/health/blood_pressure.mojo` and `extensions/nutrition/dash.mojo`
+cite numbers of the studies that their first lines name.
+
 Apple Watch and Apple Health are trademarks of Apple Inc. This project has no
 link with Apple.
 

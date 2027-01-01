@@ -199,6 +199,7 @@
 - [Blood markers and diet](Blood-markers-and-diet)
 - [Health records](Health-records)
 - [Health advice](Health-advice)
+- [Blood pressure and heart risk](Blood-pressure-and-heart-risk)
 
 **Explanation**
 - [Software rasterizer](Why-a-software-rasterizer)
