@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Screen-space global illumination and screen-space shadows: three.js
-r186's `SSGINode` and `SSSNode`, from `examples/jsm/tsl/display/`.
+r188's `SSGINode` and `SSSNode`, from `examples/jsm/tsl/display/`.
 
 **SSGI.** Each pixel with a surface cuts the hemisphere over it into
 `slice_count` slices round the view. Along each slice it walks
@@ -18,10 +18,14 @@ ambient occlusion is the share of the sectors covered, to the power of
 `ao_intensity`. The indirect light is scaled by `gi_intensity` and held
 at a luminance of seven.
 
+A `resolution_scale` below one computes the signal at a share of the
+frame's size. Each pixel then takes the nearest of the four depths around
+it. Where those depths are far apart, it takes the normal there too.
+
 **SSS.** Each pixel with a surface walks a ray toward the main light,
 `max_distance` long, across the image a pixel apart, times `quality`. A
 step where the ray is behind the depth by less than `thickness` shadows
-the pixel by `shadow_intensity`.
+the pixel by `shadow_intensity`. The march is `trace_linear`.
 
 **The coordinate.** Both nodes run on three.js's WebGPU `uv()`, which
 grows down, and its `screenCoordinate`, pixels from the top left. So do
@@ -44,20 +48,38 @@ limits, and explicit zero and nonfinite rules.
 """
 
 from math.finite import require_finite_group
-from math.norm import length2
 from math.sine import fraction
 from animation.keyframe_track import LightIndex
 from core.scene import NO_PARENT, Scene
 from math.matrix4 import Matrix4
-from math.utils import glsl_sign, mix_delta, rec709_luminance
+from math.utils import glsl_sign, rec709_luminance
 from math.vector3 import Vector3
+from postprocessing.display_nodes import scaled_size
 from postprocessing.filter_nodes import interleaved_gradient_noise
-from postprocessing.sampling import LightView
+from postprocessing.sampling import LightView, u_of, v_of
 from postprocessing.screen_space import DepthView, glsl_rand
+from postprocessing.trace_linear import (
+    any_surface,
+    ray_view_position,
+    trace_linear,
+    window_position,
+)
 from render.framebuffer import FloatColor
 from render.target import RenderTarget, UNSIGNED_BYTE_TARGET, stored
 from std.bit import pop_count
-from std.math import acos, ceil, cos, isfinite, max, min, pi, pow, sin, sqrt
+from std.math import (
+    acos,
+    ceil,
+    cos,
+    floor,
+    isfinite,
+    max,
+    min,
+    pi,
+    pow,
+    sin,
+    sqrt,
+)
 from units.si import Length, METER
 from core.ordinal import require_valid, require_non_negative
 
@@ -103,9 +125,13 @@ struct SsgiSettings(ImplicitlyCopyable):
     # `TemporalReprojectNode` and `RecurrentDenoiseNode`, over the raw
     # signal before it is mixed in. See `postprocessing.temporal_denoise`.
     var denoise: Bool
+    # `resolutionScale`: the signal's size, a share of the frame's. Below
+    # one, the noise grows quickly.
+    var resolution_scale: Float32
 
     def __init__(out self):
         """Start with three.js's defaults."""
+        self.resolution_scale = 1
         self.slice_count = 1
         self.step_count = 12
         self.ao_intensity = 1
@@ -135,7 +161,8 @@ def check_ssgi(settings: SsgiSettings) raises:
     Raises:
         Error: If a count is below one, a number is not finite, the radius
             or the step's growth is not positive, the frame count is
-            negative, or a slice or step count is above 16777216.
+            negative, a slice or step count is above 16777216, or the
+            resolution scale is not in (0, 1].
     """
     if settings.slice_count < 1 or settings.step_count < 1:
         raise Error("An SSGI pass needs a slice and a step")
@@ -160,6 +187,8 @@ def check_ssgi(settings: SsgiSettings) raises:
     require_non_negative(
         settings.frame_id, "An SSGI pass's frame count must not be negative"
     )
+    if not (settings.resolution_scale > 0 and settings.resolution_scale <= 1):
+        raise Error("An SSGI pass's resolution scale must be in (0, 1]")
 
 
 # --- reading the frame, down from the top -------------------------------------
@@ -449,8 +478,95 @@ def _horizon(
     return color
 
 
+@fieldwise_init
+struct NearestDepth(ImplicitlyCopyable):
+    """The nearest of the four depths around a place, and where it is."""
+
+    # The nearest and the farthest window depth of the four.
+    var nearest: Float32
+    var farthest: Float32
+    # The center of the nearest depth's texel, across and down.
+    var u: Float32
+    var v: Float32
+
+
+def nearest_of_four(view: DepthView, u: Float32, v: Float32) -> NearestDepth:
+    """Return the nearest of the four depths around a place: the `gather()`
+    that three.js's `SSGINode` and `GTAONode` do at a reduced resolution.
+
+    Args:
+        view: The frame's depth.
+        u: Across.
+        v: Down.
+
+    Returns:
+        The nearest and the farthest depth, and the nearest one's place.
+        Of equal depths the upper left one is taken, then the upper right
+        one, then the lower right one.
+    """
+    var w = Float32(view.width)
+    var h = Float32(view.height)
+    var left = (floor(u * w - 0.5) + 0.5) / w
+    var top = (floor(v * h - 0.5) + 0.5) / h
+    var right = left + 1 / w
+    var bottom = top + 1 / h
+    var upper_left = view.depth_at(left, 1 - top)
+    var upper_right = view.depth_at(right, 1 - top)
+    var lower_right = view.depth_at(right, 1 - bottom)
+    var lower_left = view.depth_at(left, 1 - bottom)
+    var nearest = min(
+        min(upper_left, upper_right), min(lower_right, lower_left)
+    )
+    var farthest = max(
+        max(upper_left, upper_right), max(lower_right, lower_left)
+    )
+    if upper_left == nearest:
+        return NearestDepth(nearest, farthest, left, top)
+    if upper_right == nearest:
+        return NearestDepth(nearest, farthest, right, top)
+    if lower_right == nearest:
+        return NearestDepth(nearest, farthest, right, bottom)
+    return NearestDepth(nearest, farthest, left, bottom)
+
+
+def ssgi_jitter(u: Float32, v: Float32, jitter: Float32) -> Float32:
+    """Return how far the march's first step moves, in steps: SSRT3's
+    jitter, `rand(uv + jitter) * 2 - 1`.
+
+    Args:
+        u: Across.
+        v: Down.
+        jitter: The frame's share of the jitter.
+
+    Returns:
+        A number from minus one up to one.
+    """
+    return glsl_rand(u + jitter, v + jitter) * 2 - 1
+
+
+def ssgi_size(size: Int, settings: SsgiSettings) raises -> Int:
+    """Return the signal's side for a frame's side.
+
+    Args:
+        size: The frame's side, in pixels.
+        settings: The pass's settings, for the resolution scale.
+
+    Returns:
+        The signal's side, at least one.
+
+    Raises:
+        Error: If the rounded side does not fit in an integer.
+    """
+    return scaled_size(size, settings.resolution_scale)
+
+
 def ssgi_pixel(
-    inputs: ScreenInputs, x: Int, y: Int, settings: SsgiSettings
+    inputs: ScreenInputs,
+    x: Int,
+    y: Int,
+    settings: SsgiSettings,
+    width: Int,
+    height: Int,
 ) -> FloatColor:
     """Return one pixel of three.js's `SSGINode`.
 
@@ -459,6 +575,8 @@ def ssgi_pixel(
         x: The column.
         y: The row, down from the top.
         settings: The pass's settings.
+        width: The signal's width in pixels.
+        height: Its height.
 
     Returns:
         The indirect light in red, green and blue and the ambient
@@ -466,11 +584,24 @@ def ssgi_pixel(
         surface, as three.js's target is cleared. A slice or step count
         above 16777216 returns no indirect light.
     """
-    var w = inputs.width
-    var h = inputs.height
+    var w = width
+    var h = height
     var u = (Float32(x) + 0.5) / Float32(w)
     var v = (Float32(y) + 0.5) / Float32(h)
     var depth = inputs.depth(u, v)
+    var normal_u = u
+    var normal_v = v
+    if settings.resolution_scale < 1:
+        # The nearest texel avoids bands. Across a silhouette, a blended
+        # normal gives a dark rim, so the texel gives the normal too.
+        var four = nearest_of_four(inputs.view, u, v)
+        depth = four.nearest
+        var ratio = _view_z_of(inputs.view, four.nearest) / _view_z_of(
+            inputs.view, four.farthest
+        )
+        if abs(ratio - 1) > 0.01:
+            normal_u = four.u
+            normal_v = four.v
     if depth >= 1:
         return FloatColor(1, 1, 1, 1)
     if (
@@ -479,7 +610,7 @@ def ssgi_pixel(
     ):
         return FloatColor(0, 0, 0, stored(1, UNSIGNED_BYTE_TARGET))
     var here = inputs.position(u, v, depth)
-    var normal = inputs.normal(u, v)
+    var normal = inputs.normal(normal_u, normal_v)
     var view_dir = -here
     view_dir.normalize()
     var temporal = ssgi_temporal(settings)
@@ -489,9 +620,7 @@ def ssgi_pixel(
     )
     var jitter = temporal[0] * 0.02
     var shifted = noise_offset + temporal[1]
-    var initial_step = fraction(shifted) + glsl_rand(
-        (u + jitter) * 2 - 1, (v + jitter) * 2 - 1
-    )
+    var initial_step = fraction(shifted) + ssgi_jitter(u, v, jitter)
     var steps = Float32(settings.step_count)
     var step_radius: Float32
     if settings.use_screen_space_sampling:
@@ -569,9 +698,10 @@ def ssgi_pixel(
 
 def ssgi_signal(
     inputs: ScreenInputs, settings: SsgiSettings
-) -> List[FloatColor]:
+) raises -> List[FloatColor]:
     """Return `SSGINode`'s two targets at every pixel, row by row from the
     top: the indirect light in red, green and blue and the AO in alpha.
+    The signal is `ssgi_size` of the frame's width and height.
 
     Args:
         inputs: The frame's light, depth and normals.
@@ -579,22 +709,67 @@ def ssgi_signal(
 
     Returns:
         One value a pixel.
+
+    Raises:
+        Error: If the signal's size does not fit in an integer.
     """
-    var out = List[FloatColor](capacity=inputs.width * inputs.height)
-    for y in range(inputs.height):  # pragma: no branch
-        for x in range(inputs.width):  # pragma: no branch
-            out.append(ssgi_pixel(inputs, x, y, settings))
+    var width = ssgi_size(inputs.width, settings)
+    var height = ssgi_size(inputs.height, settings)
+    var out = List[FloatColor](capacity=width * height)
+    for y in range(height):  # pragma: no branch
+        for x in range(width):  # pragma: no branch
+            out.append(ssgi_pixel(inputs, x, y, settings, width, height))
     return out^
 
 
-def ssgi_composite(mut frame: RenderTarget, signal: List[FloatColor]):
+def widened(
+    signal: List[FloatColor],
+    width: Int,
+    height: Int,
+    out_width: Int,
+    out_height: Int,
+) raises -> List[FloatColor]:
+    """Return a signal read bilinear at another size, as a pass texture of
+    a smaller target is read.
+
+    Args:
+        signal: The signal, row by row from the top.
+        width: Its width in pixels.
+        height: Its height.
+        out_width: The width to return.
+        out_height: The height to return.
+
+    Returns:
+        One value a pixel. The signal itself at its own size.
+
+    Raises:
+        Error: If the signal does not have one value a pixel.
+    """
+    if len(signal) != width * height:
+        raise Error("A screen-space signal needs one value a pixel")
+    if width == out_width and height == out_height:
+        return signal.copy()
+    var source = LightView(signal, width, height)
+    var out = List[FloatColor](capacity=out_width * out_height)
+    for y in range(out_height):  # pragma: no branch
+        for x in range(out_width):  # pragma: no branch
+            out.append(source.sample(u_of(x, out_width), v_of(y, out_height)))
+    return out^
+
+
+def ssgi_composite(mut frame: RenderTarget, signal: List[FloatColor]) raises:
     """Mix the SSGI into the frame: `frame * ao + frame * gi`, the frame's
     color standing in for the example's diffuse color.
 
     Args:
         frame: The frame, changed in place.
-        signal: The indirect light and the AO at every pixel.
+        signal: The indirect light and the AO at every pixel of the frame.
+
+    Raises:
+        Error: If the signal does not have one value a pixel.
     """
+    if len(signal) != len(frame.colors):
+        raise Error("A screen-space signal needs one value a pixel")
     for slot in range(len(frame.colors)):  # pragma: no branch
         var color = frame.straight_at(slot)
         var gi = signal[slot]
@@ -727,39 +902,49 @@ def sss_pixel(
         return 1
     var start = inputs.position(u, v, depth)
     var end = start + toward * settings.max_distance.value
-    var d0x = Float32(x) + 0.5
-    var d0y = Float32(y) + 0.5
-    var clip = inputs.view.projection.transform_point(end)
-    var d1x = (clip.x * 0.5 + 0.5) * w
-    var d1y = (1 - (clip.y * 0.5 + 0.5)) * h
-    var x_len = d1x - d0x
-    var y_len = d1y - d0y
-    var total = length2(x_len, y_len)
-    var steps = Int(
-        max(abs(x_len), abs(y_len)) * min(max(settings.quality, 0), 1)
+    # The ray's coordinate and window depth, both linear along it.
+    var origin = Vector3(u, v, depth)
+    var far_end = window_position(inputs.view.projection.transform_point(end))
+    var pixels = max(abs(far_end.x - u) * w, abs(far_end.y - v) * h) * min(
+        max(settings.quality, 0), 1
     )
-    var x_span = x_len / Float32(steps)
-    var y_span = y_len / Float32(steps)
+    # A ray whose end has no place on the image shadows nothing.
+    if not isfinite(pixels):
+        return 1
+    var steps = Int(pixels)
     var temporal = Float32(0)
     var frame = Float32(0)
     if settings.use_temporal_filtering:
         temporal = SPATIAL_OFFSETS[settings.frame_id % 4]
         frame = Float32(settings.frame_id)
-    var noise = interleaved_gradient_noise(d0x, d0y) + temporal
+    var noise = (
+        interleaved_gradient_noise(Float32(x) + 0.5, Float32(y) + 0.5)
+        + temporal
+    )
     var offset = fraction(noise) + glsl_rand(u + frame, v + frame)
-    for i in range(steps):
-        var px = d0x + x_span * (Float32(i) + offset)
-        var py = d0y + y_span * (Float32(i) + offset)
-        if px < 0 or px > w or py < 0 or py > h:
-            break
-        var there = _view_z_of(inputs.view, inputs.depth(px / w, py / h))
-        var dx = px - d0x
-        var dy = py - d0y
-        var s = length2(dx, dy) / total
-        var ray_z = mix_delta(start.z, end.z, s)
-        var delta = there - ray_z
-        if delta > 0 and delta < settings.thickness.value:
-            return 1 - settings.shadow_intensity
+
+    def parameter(index: Int) {imm} -> Float32:
+        return (Float32(index) + offset) / Float32(steps)
+
+    def accept(
+        su: Float32, sv: Float32, s: Float32, raw: Float32, last: Float32
+    ) {imm} -> Bool:
+        # An occluder is at most `thickness` in front of the ray.
+        var ray_z = ray_view_position(inputs.view, origin, far_end, s).z
+        return _view_z_of(inputs.view, raw) - ray_z < settings.thickness.value
+
+    var hit = trace_linear(
+        inputs.view,
+        origin,
+        far_end,
+        steps,
+        parameter,
+        accept,
+        False,
+        any_surface,
+    )
+    if hit.found == 1:
+        return 1 - settings.shadow_intensity
     return 1
 
 

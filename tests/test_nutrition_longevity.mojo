@@ -21,6 +21,7 @@ from extensions.nutrition.foods import (
     FOOD_GROUPS,
     FRUITS,
     FoodGroup,
+    FoodHazard,
     GRAM64,
     KILOJOULE64,
     LEGUMES,
@@ -50,8 +51,10 @@ from extensions.nutrition.life_table import (
 )
 from extensions.nutrition.longevity import (
     ChangeModel,
+    HazardChange,
     LifeGain,
     adjusted_ratio,
+    change_interval,
     diet_hazard,
     food_gains,
     food_ratio,
@@ -392,6 +395,48 @@ def test_longevity_refusals() raises:
         _ = typical.intake(FoodGroup(14))
     with assert_raises(contains="An intake must be"):
         _ = typical.with_intake(NUTS, _grams(nan[DType.float64]()))
+
+
+def test_change_interval() raises:
+    var table = us_life_table(MALE)
+    var model = ChangeModel()
+    # No change has no gain and no uncertainty.
+    var none = change_interval(table, 40, [], model, 5, 1)
+    assert_equal(none.gain.value, 0)
+    assert_equal(none.low.value, 0)
+    assert_equal(none.high.value, 0)
+    # A change of a hazard that has no spread is exact.
+    var sure = HazardChange(FoodHazard(1, 0), FoodHazard(0.8, 0))
+    var one = change_interval(table, 40, [sure], model, 5, 1)
+    assert_almost_equal(
+        one.gain.value,
+        (
+            table.changed_expectancy(40, 0.8, model.delay, model.end)
+            - table.expectancy(40, model.end)
+        ).value,
+        rtol=1e-12,
+    )
+    assert_equal(one.low.value, one.gain.value)
+    assert_equal(one.high.value, one.gain.value)
+    # Two of them multiply.
+    var two = change_interval(table, 40, [sure, sure], model, 5, 1)
+    assert_almost_equal(
+        two.gain.value,
+        (
+            table.changed_expectancy(40, 0.64, model.delay, model.end)
+            - table.expectancy(40, model.end)
+        ).value,
+        rtol=1e-12,
+    )
+    for bad in [FoodHazard(0.5, 0.5), FoodHazard(1, -0.1)]:
+        with assert_raises(contains="larger than its spread"):
+            _ = change_interval(
+                table, 40, [HazardChange(bad, sure.after)], model, 5, 1
+            )
+        with assert_raises(contains="larger than its spread"):
+            _ = change_interval(
+                table, 40, [HazardChange(sure.before, bad)], model, 5, 1
+            )
 
 
 def test_gain_image() raises:

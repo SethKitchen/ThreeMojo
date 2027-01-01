@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes three.json: what three.js 0.180 does with the track paths that
-// `tests/test_animation_paths.mojo` plays. Run it with three 0.180 installed
+// Writes three.json: what three.js 0.188 does with the track paths that
+// `tests/test_animation_paths.mojo` plays. Run it with three 0.188 installed
 // beside it: `node three_paths.mjs > three.json`.
 //
 // - `element`: a node's position, scale and quaternion after one number of

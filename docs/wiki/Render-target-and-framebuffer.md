@@ -52,8 +52,8 @@ The table gives the same bytes as `encode`. The encoded byte never falls as the 
 `render/css_color.mojo` reads and writes CSS color strings, as three.js's `Color` does. These functions are not methods of `FloatColor`, so a module that only draws does not build the CSS reader. `parse_style(style, space=SRGB)` returns a `FloatColor`. It reads every form that three.js's `setStyle` reads:
 
 - `rgb(255, 0, 0)` and `rgba(255, 0, 0, 0.5)`. Each number is a whole number. A number above 255 becomes 255.
-- `rgb(100%, 0%, 0%)` and `rgba(...)`. Each share is a whole number. A share above 100 becomes 100.
-- `hsl(120, 50%, 50%)` and `hsla(...)`. Each number can have a fraction.
+- `rgb(100%, 0%, 0%)` and `rgba(...)`. Each share can have a fraction. A share above 100 becomes 100.
+- `hsl(120, 50%, 50%)` and `hsla(...)`. Each number can have a fraction, and the hue can have a sign.
 - `#ff0` and `#ff0000`.
 - The 148 CSS color names, in any case. `COLOR_NAMES` and `COLOR_NAME_HEXES` hold them, in three.js's order. `color_name_hex(name)` looks one up.
 
@@ -74,7 +74,7 @@ A width or a height below one is refused. A pixel count that does not fit in an 
 | Member | Meaning |
 |---|---|
 | `RenderTarget(width, height, clear, type=UNSIGNED_BYTE_TARGET, outputs=color_only(), samples=0)` | A target cleared to a color. See [Float render targets](#float-render-targets), [Multiple render targets](#multiple-render-targets) and [Multisampled render targets](#multisampled-render-targets). |
-| `write(x, y, color, data=False, normal=Vector3(0, 0, 0), velocity=Vector2(0, 0))` | Replace a pixel. The normal attachment keeps `normal`, and the velocity attachment keeps `velocity`. |
+| `write(x, y, color, data=False, normal=Vector3(0, 0, 0), velocity=Vector2(0, 0), depth_motion=0)` | Replace a pixel. The normal attachment keeps `normal`, and the velocity attachment keeps `velocity` and `depth_motion`. |
 | `blend(x, y, color)` | Source-over in premultiplied linear light. |
 | `is_data(x, y) -> Bool` | Whether the pixel holds data rather than light. |
 | `test_depth(x, y, z) -> Bool` | Keep and record `z` when it is nearer. |
@@ -94,6 +94,7 @@ A width or a height below one is refused. A pixel count that does not fit in an 
 | `attachment_texture(index, wrap=CLAMP, filter=BILINEAR, mipmapped=False) -> Texture` | One color attachment as a float texture. three.js's `textures[index]`. |
 | `has_normals() -> Bool`, `normal_at(x, y) -> Vector3` | Whether the target has a normal attachment, and the normal at a pixel. |
 | `has_velocities() -> Bool`, `velocity_at(x, y) -> Vector2` | Whether the target has a velocity attachment, and the velocity at a pixel. |
+| `depth_motion_at(x, y) -> Float32` | How far the surface at a pixel came toward the camera since the frame before. |
 | `downsampled(factor) -> RenderTarget` | Each block of `factor` by `factor` pixels averaged into one, in linear light. |
 | `multisample_buffer() -> RenderTarget` | The buffer a draw takes its samples in. |
 | `resolve_samples(buffer, rect)` | Resolve a sample buffer into the pixels inside `rect`. |
@@ -200,15 +201,18 @@ A frame drawn into a target with the attachment keeps velocities. The renderer k
 
 - The camera's view and projection. They move on once for each frame that keeps velocities, as three.js's `VelocityNode` moves them once a frame.
 - The world matrix of each object that the frame drew, by its node.
+- The morph weights of each object, and of each instance, that the frame drew. A vertex is where those weights put it in the frame before, as three.js r188's `positionPrevious`. So a morph leaves a velocity.
 
 Each corner of a mesh carries its clip-space place under the last frame's matrices. Both rasterizers interpolate it and divide it at each fragment, and `fragment_velocity` gives the difference. The first frame has not moved, so its velocities are zero. `prepare_frame(scene, assets, camera, keeps_velocity=True)` prepares such a frame for the GPU.
+
+The attachment also keeps the change of the view-space z of each pixel, three.js r188's `velocityViewZ`. `depth_motion_at(x, y)` reads it, in the scene's units. It is positive for a surface that came nearer. `depth_motions` holds the whole image. [`reprojected_beauty`](Post-processing#reprojected-beauty) reads it.
 
 `attachment(index)` holds the velocity in red and green, zero in blue and one in alpha. A byte target clamps a negative velocity to zero, as WebGL does. A resolve and a downsample average the velocities of a block.
 
 The velocity attachment differs from three.js in four ways:
 
 - A line, a point and a sprite leave no velocity. three.js computes one for every object.
-- A skinned or morphed mesh moves by its object's matrix alone. Its vertices carry this frame's shape into the last frame's place.
+- A skinned mesh moves by its object's matrix alone. Its vertices carry this frame's pose into the last frame's place. The matrix of an instance is this frame's too.
 - A frame in texture space, a [light map's](Progressive-light-map), keeps no velocity.
 - The renderer keeps one camera's history. three.js keeps one for each camera.
 

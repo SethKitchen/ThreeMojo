@@ -297,7 +297,9 @@ def test_a_rough_metal_reads_a_pmrem_blurred() raises:
     var renderer = a_renderer()
     var assets = Assets()
     var sharp = assets.cube_textures.add(a_cube())
-    var blurred = assets.cube_textures.add(pmrem_from_cube(a_cube()))
+    var blurred = assets.cube_textures.add(
+        pmrem_from_cube(a_cube(), minimum=64)
+    )
     var centers = List[Color]()
     for roughness in [Float32(0), 0.7]:
         for env in [sharp, blurred]:
@@ -319,7 +321,7 @@ def test_a_rough_metal_reads_a_pmrem_blurred() raises:
     # blurriest copy rather than the face's own average. The ball is about
     # eight pixels in radius, so its normal turns about an eighth a pixel
     # at the middle: three.js's geometric roughness there is 0.128, and
-    # the lobe is read at 0.0525 + 0.128 = 0.18, which lets in a little
+    # the lobe is read at 0.045 + 0.128 = 0.17, which lets in a little
     # more red than the floor alone.
     assert_equal(centers[0].g, 255)
     assert_true(centers[1].g >= 250)

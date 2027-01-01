@@ -1,0 +1,305 @@
+total StepCount 20493 7531.777673197258
+total StepCount 20494 7827.928852504476
+total StepCount 20495 7106.191379672746
+total StepCount 20496 6083.589386215205
+total StepCount 20497 8126.254433938195
+total StepCount 20498 5906.412508368993
+total StepCount 20499 4202.721785067059
+total StepCount 20500 6789.695316533773
+total StepCount 20501 7249.437244772415
+total StepCount 20502 6855.562762559223
+total StepCount 20503 5288.427938412802
+total StepCount 20504 6254.2915782176715
+total StepCount 20505 7660.586931161422
+total StepCount 20506 6910.02790523243
+total StepCount 20507 8204.871511713933
+total StepCount 20508 6723.8407812001005
+total StepCount 20509 8612.24998508888
+total StepCount 20510 5388.253349252661
+total StepCount 20511 9383.94393989158
+total StepCount 20512 8154.004113357337
+total StepCount 20513 6818.583548523071
+total StepCount 20514 7391.435073084462
+total StepCount 20515 6875.395069022912
+total StepCount 20516 9265.771272690243
+total StepCount 20517 7124.685857699672
+total StepCount 20518 8859.882750203125
+total StepCount 20519 4839.406147490345
+total StepCount 20520 5998.721872244201
+total StepCount 20521 8834.880586420095
+total StepCount 20522 6614.1833669890975
+total StepCount 20523 7875.440572992832
+total StepCount 20524 8309.322966305303
+total StepCount 20525 7032.484040373936
+total StepCount 20526 5687.052753146753
+total StepCount 20527 8359.640523907861
+total ActiveEnergyBurned 20493 451.976
+total ActiveEnergyBurned 20494 459.913
+total ActiveEnergyBurned 20495 443.531
+total ActiveEnergyBurned 20496 508.539
+total ActiveEnergyBurned 20497 446.53999999999996
+total ActiveEnergyBurned 20498 449.96299999999997
+total ActiveEnergyBurned 20499 476.24399999999997
+total ActiveEnergyBurned 20500 466.39799999999997
+total ActiveEnergyBurned 20501 582.375
+total ActiveEnergyBurned 20502 538.394
+total ActiveEnergyBurned 20503 521.238
+total ActiveEnergyBurned 20504 559.723
+total ActiveEnergyBurned 20505 485.751
+total ActiveEnergyBurned 20506 578.258
+total ActiveEnergyBurned 20507 486.223
+total ActiveEnergyBurned 20508 522.154
+total ActiveEnergyBurned 20509 485.09299999999996
+total ActiveEnergyBurned 20510 497.651
+total ActiveEnergyBurned 20511 521.3309999999999
+total ActiveEnergyBurned 20512 482.826
+total ActiveEnergyBurned 20513 540.785
+total ActiveEnergyBurned 20514 497.36
+total ActiveEnergyBurned 20515 502.81
+total ActiveEnergyBurned 20516 541.799
+total ActiveEnergyBurned 20517 550.8019999999999
+total ActiveEnergyBurned 20518 524.55
+total ActiveEnergyBurned 20519 465.02900000000005
+total ActiveEnergyBurned 20520 564.1469999999999
+total ActiveEnergyBurned 20521 546.553
+total ActiveEnergyBurned 20522 536.308
+total ActiveEnergyBurned 20523 553.848
+total ActiveEnergyBurned 20524 551.479
+total ActiveEnergyBurned 20525 637.1949999999999
+total ActiveEnergyBurned 20526 486.529
+total ActiveEnergyBurned 20527 549.0930000000001
+total AppleExerciseTime 20493 19.0
+total AppleExerciseTime 20494 41.0
+total AppleExerciseTime 20495 42.0
+total AppleExerciseTime 20496 12.0
+total AppleExerciseTime 20497 24.0
+total AppleExerciseTime 20498 49.0
+total AppleExerciseTime 20500 23.0
+total AppleExerciseTime 20501 28.0
+total AppleExerciseTime 20502 16.0
+total AppleExerciseTime 20503 49.00000000000001
+total AppleExerciseTime 20504 22.0
+total AppleExerciseTime 20505 22.0
+total AppleExerciseTime 20507 15.0
+total AppleExerciseTime 20508 44.0
+total AppleExerciseTime 20509 34.0
+total AppleExerciseTime 20510 25.0
+total AppleExerciseTime 20511 34.0
+total AppleExerciseTime 20512 49.0
+total AppleExerciseTime 20514 40.0
+total AppleExerciseTime 20515 45.0
+total AppleExerciseTime 20516 26.0
+total AppleExerciseTime 20517 14.0
+total AppleExerciseTime 20518 29.0
+total AppleExerciseTime 20519 47.0
+total AppleExerciseTime 20521 42.0
+total AppleExerciseTime 20522 40.0
+total AppleExerciseTime 20523 15.0
+total AppleExerciseTime 20524 27.0
+total AppleExerciseTime 20525 31.0
+total AppleExerciseTime 20526 40.0
+plain 20493 11669.0
+plain 20494 13881.0
+plain 20495 10085.0
+plain 20496 9061.0
+plain 20497 14182.0
+plain 20498 6435.0
+plain 20499 5849.0
+plain 20500 10863.0
+plain 20501 13188.0
+plain 20502 11143.0
+plain 20503 6702.0
+plain 20504 10463.0
+plain 20505 10651.0
+plain 20506 10618.0
+plain 20507 8473.0
+plain 20508 8833.0
+plain 20509 12450.0
+plain 20510 6185.0
+plain 20511 14571.0
+plain 20512 10282.0
+plain 20513 10097.0
+plain 20514 10619.0
+plain 20515 10820.0
+plain 20516 9868.0
+plain 20517 9297.0
+plain 20518 14412.0
+plain 20519 7470.0
+plain 20520 8462.0
+plain 20521 11174.0
+plain 20522 10188.0
+plain 20523 10949.0
+plain 20524 13373.0
+plain 20525 9667.0
+plain 20526 7814.0
+plain 20527 13281.0
+mean RestingHeartRate 20493 56.0
+mean RestingHeartRate 20494 56.0
+mean RestingHeartRate 20495 61.0
+mean RestingHeartRate 20496 59.0
+mean RestingHeartRate 20497 59.0
+mean RestingHeartRate 20498 58.0
+mean RestingHeartRate 20499 58.0
+mean RestingHeartRate 20500 59.0
+mean RestingHeartRate 20501 59.0
+mean RestingHeartRate 20502 59.0
+mean RestingHeartRate 20503 56.0
+mean RestingHeartRate 20504 60.0
+mean RestingHeartRate 20505 60.0
+mean RestingHeartRate 20506 55.0
+mean RestingHeartRate 20507 60.0
+mean RestingHeartRate 20508 56.0
+mean RestingHeartRate 20509 57.0
+mean RestingHeartRate 20510 59.0
+mean RestingHeartRate 20511 58.0
+mean RestingHeartRate 20512 60.0
+mean RestingHeartRate 20513 58.0
+mean RestingHeartRate 20514 56.0
+mean RestingHeartRate 20515 60.0
+mean RestingHeartRate 20516 57.0
+mean RestingHeartRate 20517 70.0
+mean RestingHeartRate 20518 57.0
+mean RestingHeartRate 20519 57.0
+mean RestingHeartRate 20520 57.0
+mean RestingHeartRate 20521 59.0
+mean RestingHeartRate 20522 58.0
+mean RestingHeartRate 20523 58.0
+mean RestingHeartRate 20524 58.0
+mean RestingHeartRate 20525 56.0
+mean RestingHeartRate 20526 60.0
+mean RestingHeartRate 20527 58.0
+mean HeartRateVariabilitySDNN 20493 52.64
+mean HeartRateVariabilitySDNN 20494 52.95
+mean HeartRateVariabilitySDNN 20495 45.56
+mean HeartRateVariabilitySDNN 20496 54.12
+mean HeartRateVariabilitySDNN 20497 48.24
+mean HeartRateVariabilitySDNN 20498 48.33
+mean HeartRateVariabilitySDNN 20499 45.78
+mean HeartRateVariabilitySDNN 20500 48.24
+mean HeartRateVariabilitySDNN 20501 60.77
+mean HeartRateVariabilitySDNN 20502 55.25
+mean HeartRateVariabilitySDNN 20503 49.2
+mean HeartRateVariabilitySDNN 20504 50.24
+mean HeartRateVariabilitySDNN 20505 55.12
+mean HeartRateVariabilitySDNN 20506 55.96
+mean HeartRateVariabilitySDNN 20507 42.2
+mean HeartRateVariabilitySDNN 20508 48.73
+mean HeartRateVariabilitySDNN 20509 49.78
+mean HeartRateVariabilitySDNN 20510 46.33
+mean HeartRateVariabilitySDNN 20511 53.66
+mean HeartRateVariabilitySDNN 20512 52.94
+mean HeartRateVariabilitySDNN 20513 44.78
+mean HeartRateVariabilitySDNN 20514 48.54
+mean HeartRateVariabilitySDNN 20515 51.07
+mean HeartRateVariabilitySDNN 20516 45.9
+mean HeartRateVariabilitySDNN 20517 31.76
+mean HeartRateVariabilitySDNN 20518 50.45
+mean HeartRateVariabilitySDNN 20519 46.28
+mean HeartRateVariabilitySDNN 20520 43.86
+mean HeartRateVariabilitySDNN 20521 46.0
+mean HeartRateVariabilitySDNN 20522 45.66
+mean HeartRateVariabilitySDNN 20523 41.27
+mean HeartRateVariabilitySDNN 20524 51.26
+mean HeartRateVariabilitySDNN 20525 65.72
+mean HeartRateVariabilitySDNN 20526 42.63
+mean HeartRateVariabilitySDNN 20527 55.47
+unusual 20517 58.5 5.171095822653896
+trend -0.05309128085024161 -0.06416298031708173 -0.04201958138340149 85.9570271370644
+asleep 20493 7.726111111111111
+deep 20493 0.7833333333333333
+asleep 20494 4.917777777777777
+deep 20494 0.9555555555555556
+asleep 20495 9.018333333333333
+deep 20495 1.1422222222222222
+asleep 20496 8.361666666666666
+deep 20496 1.8186111111111112
+asleep 20497 7.063611111111111
+deep 20497 0.8669444444444444
+asleep 20498 6.2619444444444445
+deep 20498 0.0
+asleep 20499 8.122222222222222
+deep 20499 1.616111111111111
+asleep 20500 8.305555555555555
+deep 20500 1.5152777777777777
+asleep 20501 8.828611111111112
+deep 20501 1.2561111111111112
+asleep 20502 6.6322222222222225
+deep 20502 0.6875
+asleep 20503 8.255833333333333
+deep 20503 1.9183333333333332
+asleep 20504 6.141944444444444
+deep 20504 1.0880555555555556
+asleep 20505 7.308055555555556
+deep 20505 1.1525
+asleep 20506 7.9944444444444445
+deep 20506 0.835
+asleep 20507 9.837777777777777
+deep 20507 1.8125
+asleep 20508 7.2572222222222225
+deep 20508 1.9313888888888888
+asleep 20509 7.393888888888889
+deep 20509 0.0
+asleep 20510 8.967222222222222
+deep 20510 1.191111111111111
+asleep 20511 8.653055555555556
+deep 20511 0.9761111111111112
+asleep 20512 7.148333333333333
+deep 20512 0.6936111111111111
+asleep 20513 8.195833333333333
+deep 20513 0.9730555555555556
+asleep 20514 6.487222222222222
+deep 20514 1.1080555555555556
+asleep 20515 7.595833333333333
+deep 20515 1.1536111111111111
+asleep 20516 7.8630555555555555
+deep 20516 1.7941666666666667
+asleep 20517 7.235555555555556
+deep 20517 0.7322222222222222
+asleep 20518 6.75
+deep 20518 0.6302777777777778
+asleep 20519 8.189444444444444
+deep 20519 1.3475
+asleep 20520 6.263333333333334
+deep 20520 0.0
+asleep 20521 7.1025
+deep 20521 1.5455555555555556
+asleep 20522 7.550277777777778
+deep 20522 1.1616666666666666
+asleep 20523 7.353611111111111
+deep 20523 1.9633333333333334
+asleep 20524 6.645
+deep 20524 1.003611111111111
+asleep 20525 8.115277777777777
+deep 20525 1.5277777777777777
+asleep 20526 8.118055555555555
+deep 20526 1.8252777777777778
+asleep 20527 8.986944444444445
+deep 20527 1.9030555555555555
+regularity 80.46071623093684
+zones 0 0.0 0.3333333333333333 4.033333333333333 23.683333333333326 0.5833333333333334
+impulse 0 61.34324032883262
+zones 1 0.0 1.2833333333333332 4.333333333333333 19.999999999999996 0.0
+impulse 1 44.652381644804066
+zones 2 0.0 0.35 3.316666666666667 25.716666666666665 0.0
+impulse 2 58.13006745163523
+zones 3 0.0 0.5833333333333334 2.1833333333333336 34.6 0.0
+impulse 3 65.42590758237135
+zones 4 0.0 0.5333333333333333 3.2166666666666663 22.01666666666666 0.0
+impulse 4 41.53527354301763
+zones 5 0.0 0.6333333333333333 1.916666666666667 33.616666666666674 0.0
+impulse 5 72.29580649651841
+zones 6 0.0 1.7333333333333334 3.45 32.28333333333333 0.0
+impulse 6 71.49957355259095
+zones 7 0.0 0.0 5.466666666666668 28.233333333333334 0.0
+impulse 7 62.04952243044106
+zones 8 0.0 0.43333333333333335 3.2666666666666666 33.6 0.0
+impulse 8 77.68925170913222
+zones 9 0.0 0.0 3.5499999999999994 27.9 0.0
+impulse 9 66.35946530568611
+food Protein 73.83233333333332 12
+food Carbohydrates 275.8431666666667 12
+food Iron 12.680166666666667 12
+food Fiber 20.83716666666667 12
+food Sodium 3476.239 12
+food VitaminC 114.62700000000001 12
+food VitaminD 4.741666666666666 12

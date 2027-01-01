@@ -7,17 +7,17 @@
 `examples/jsm/loaders/LUT3dlLoader.js`.
 
 A `.3dl` file is text. Its first line of only digits and spaces is the
-grid: the input values the table is sampled at, evenly spaced, one for
-each entry along a side. Each line of exactly three numbers after it is
+grid: the input values the table is sampled at, one for each entry along
+a side. The values can be unevenly spaced, as in three.js. Each line of exactly three numbers after it is
 an entry: red, green and blue, with blue changing fastest, then green,
 then red. `parse_lut_3dl` reads it into a `Data3DTexture` of `size`
 texels a side, red across, green up and blue deep, as three.js builds
 it.
 
-**The scale.** three.js finds the largest number and scales every number
-by the power of two at or above it, so a 10-bit table of values up to
-1023 is divided by 1024. A table whose largest value is at most one half
-is scaled up, as three.js scales it.
+**The scale.** three.js finds the largest number, and the bits that hold
+it. It divides every number by the largest value of those bits, so a
+10-bit table of values up to 1023 is divided by 1023. The divisor is one
+or more, so a table with no number above one keeps its numbers.
 
 **The texels.** `UNSIGNED_BYTE_TYPE`, the default as in three.js, stores
 each scaled number times 255, cut to a whole number and wrapped as a
@@ -29,10 +29,9 @@ as an entry wherever it is, the grid line included when the grid has
 three values. Entries past `size` cubed wrap around and write over the
 first ones, as three.js's indices wrap; missing ones are zero.
 
-**Where this port differs.** three.js throws for a file with no grid and
-for a grid that is not evenly spaced, and so does this. It also refuses
-a number that is not one, where three.js reads `NaN`, and a table whose
-largest number is not above zero, which three.js divides by zero.
+**Where this port differs.** three.js throws for a file with no grid, and
+so does this. This port also refuses a number that is not one, where
+three.js reads `NaN`.
 """
 
 from std.math import isfinite, ceil, log2
@@ -60,7 +59,7 @@ struct Lut3dl(Movable):
     var size: Int
     # The grid's input values.
     var grid: List[Float64]
-    # The power of two every number was divided by.
+    # What every number was divided by: a power of two less one, or one.
     var max_bit_value: Float64
     var texture: Data3DTexture
 
@@ -190,8 +189,7 @@ def parse_lut_3dl(
 
     Raises:
         Error: If the texel type is not valid, the file has no grid, the
-            grid is not evenly spaced, a number is not one, or the largest
-            number is not above zero.
+            grid is too large, or a number is not one.
     """
     require_valid(texel_type.is_valid(), "3DL: a texel type that is not valid")
     var lines = text_lines(text)
@@ -208,10 +206,6 @@ def parse_lut_3dl(
             break
     require_positive(len(grid), "3DL: missing grid information")
     var size = len(grid)
-    var step = grid[1] - grid[0] if size > 1 else Float64(0)
-    for i in range(1, size):
-        if grid[i] - grid[i - 1] != step:
-            raise Error("3DL: inconsistent grid size")
     var cells = _checked_grid_cells(size)
     var data = List[Float64](length=cells * 4, fill=0)
     var largest = Float64(0)
@@ -232,9 +226,10 @@ def parse_lut_3dl(
         data[at + 1] = g
         data[at + 2] = b
         index += 1
-    if not largest > 0:
-        raise Error("3DL: a table whose largest number is not above zero")
-    var max_bit_value = 2.0 ** ceil(log2(largest))
+    # One or less takes no bits: three.js's divisor is then one.
+    var max_bit_value = Float64(1)
+    if largest > 1:
+        max_bit_value = 2.0 ** ceil(log2(largest)) - 1
     var image: VolumeImage
     if texel_type == FLOAT_TYPE:
         var floats = List[Float32]()

@@ -7,7 +7,8 @@ This page covers the scene objects of three.js's `examples/jsm/objects/`. They a
 | `objects/reflector.mojo` | `Reflector`, `Refractor` |
 | `objects/water.mojo` | `Water` from `Water.js` |
 | `objects/water2.mojo` | `Water` from `Water2.js` |
-| `objects/sky.mojo` | `Sky` |
+| `objects/sky.mojo` | `Sky`, `SkyNode` |
+| `objects/clear_sky.mojo` | `Sky` of three.js r180 |
 | `objects/lensflare.mojo` | `Lensflare`, `LensflareElement` |
 | `objects/marching_cubes.mojo` | `MarchingCubes` |
 | `objects/grounded_skybox.mojo` | `GroundedSkybox` |
@@ -17,7 +18,7 @@ Each object adds its geometry, its program and its material to the stores. It ho
 
 ## Mirrors and panes
 
-A `Reflector` shows the scene mirrored through its plane. A `Refractor` shows what lies behind it. Before each frame, each object renders the scene again into a render target from a virtual camera. Its shader then reads the target at the point where the virtual camera saw each pixel.
+A `Reflector` shows the scene mirrored through its plane. A `Refractor` shows what lies behind it. Before each frame, each object renders the scene again into a render target from a virtual camera. Its shader then reads the target at the point where the virtual camera saw each pixel. A mirror flips the frustum from left to right, so a camera with a view offset sees the correct reflection.
 
 ```mojo
 var mirror = Reflector(assets, quad, node, texture_width=512, texture_height=512)
@@ -63,11 +64,15 @@ water.set_time(assets, Duration(1.5, SECOND))
 _ = water.update(renderer, scene, assets, camera)
 ```
 
-Set the wrap of the normal map to `REPEAT`, as three.js's example does. The options are three.js's: `alpha`, `time`, `sun_direction`, `sun_color`, `water_color`, `eye`, `distortion_scale`, `side` and `fog`. `update` sets the `eye` uniform to the camera's position, as three.js does. The target is a byte target, as in three.js.
+Set the wrap of the normal map to `REPEAT`, as three.js's example does. The options are three.js's: `alpha`, `time`, `sun_direction`, `sun_color`, `water_color`, `eye`, `distortion_scale`, `side` and `fog`. `update` sets the `eye` uniform to the camera's position, as three.js does. The target is a byte target, as in three.js. The material is transparent when `alpha` is below one.
+
+The shader is that of three.js r188. The camera sees the slope of a wave from its own side, so the reflection bends the same way from each direction. Seen straight down, the water reflects 0.02 of the light. The tests compare the colors with those that three.js draws with WebGL. `assets/water/three_water.mjs` writes them.
 
 ## Flowing water
 
-`Water2` is three.js's water from `Water2.js`. It holds a `Reflector` and a `Refractor` on its own node, and its shader mixes their two targets. Two normal maps move along a flow and bend the coordinates. A flow map gives the flow at each point. Without one, `flow_direction` holds everywhere.
+`Water2` is three.js's water from `Water2.js`. It holds a `Reflector` and a `Refractor` on its own node, and its shader mixes their two targets. Two normal maps move along a flow and bend the coordinates. A flow map gives the flow at each point. Without one, `flow_direction` holds everywhere. The water's color tints only the refracted light.
+
+three.js r188 removes `Water2` and `Refractor` for WebGL. ThreeMojo keeps both, with the last shader of three.js.
 
 ```mojo
 var water = Water2(assets, quad, node, normal_map0, normal_map1, scale=4)
@@ -78,7 +83,7 @@ water.update(renderer, scene, assets, camera, Duration(1.0 / 60, SECOND))
 
 ## Sky
 
-`Sky` is Preetham's daylight model on a unit box seen from inside. Scale the box's node until it holds the scene. Set the sun with the `sunPosition` uniform.
+`Sky` is Preetham's daylight model on a unit box seen from inside, with clouds. Scale the box's node until it holds the scene. Set the sun with the `sunPosition` uniform. Call `update` before each frame, so that the clouds have the detail that the picture can show.
 
 ![A daylight sky, with the sun crossing above a sphere](out/sky.png)
 
@@ -86,11 +91,62 @@ water.update(renderer, scene, assets, camera, Duration(1.0 / 60, SECOND))
 
 ```mojo
 var sky = Sky(assets, node)
+scene.add_mesh(sky.mesh)
 assets.programs.get(sky.program).set_uniform("sunPosition", Vector3(0, 0.1, -1))
-assets.programs.get(sky.program).set_uniform("turbidity", Float32(10))
+renderer.tone_mapping = ACES_FILMIC_TONE_MAPPING
+renderer.tone_mapping_exposure = 0.5
+scene.update()
+sky.update(assets, scene, camera, height=480)
 ```
 
-The uniforms start at three.js's defaults. The tests compare the colors of three views with three.js's shader, calculated again in doubles.
+The colors are linear light, and the sun disc is much brighter than one. Give the renderer a tone mapping, as three.js's example does.
+
+| Uniform | Default | Meaning |
+|---|---|---|
+| `rayleigh` | 1 | How strongly the air scatters light. It makes the sky blue. |
+| `mieCoefficient` | 0.005 | How much haze there is. |
+| `mieDirectionalG` | 0.8 | How far forward the haze scatters. Near one, the glow around the sun is small. |
+| `mieDirectionalGSpread` | 0 | How much further forward blue is scattered than red. |
+| `mieColor`, `mieAlbedo` | Earth, white | The spectrum of the haze, and the share of light that it does not absorb. |
+| `absorptionScale`, `absorptionColor` | 1, ozone | What the high air takes from the sunlight. |
+| `sunSize` | 1 | The size of the sun disc, compared with the disc from the Earth. |
+| `showSunDisc` | 1 | Zero hides the disc. Hide it before you make an environment map. |
+| `cloudCoverage`, `cloudDensity`, `cloudElevation` | 0.4, 0.4, 0.5 | The clouds. A coverage of zero draws none. |
+| `cloudScale`, `cloudSpeed`, `time` | 0.0002, 0.00002, 0 | The size of the clouds, and how they move. |
+| `turbidity` | 2 | three.js r188 deprecates it. Multiply `mieCoefficient` by half the turbidity instead. |
+
+`set_atmosphere` sets the air of a planet. The presets `earth_atmosphere`, `mars_atmosphere` and `titan_atmosphere` are those of three.js's example.
+
+```mojo
+sky.set_atmosphere(assets, mars_atmosphere())
+```
+
+The clouds read their noise from a texture, which `sky_noise_texture` makes once for each sky. three.js draws the same texture on the GPU. The tests compare ten views with the colors that three.js r188 draws with WebGL. `assets/sky/three_sky.mjs` writes them.
+
+### The sky in a direction
+
+`SkyNode` gives the sky in a direction, as a node of a [node graph](Node-materials). It is three.js r188's `sky( directionNode )`. It has the uniforms of `Sky` and runs the same shader source.
+
+```mojo
+var sky = SkyNode()
+var graph = NodeGraph()
+var look = graph.sub(graph.position_world(), graph.camera_position())
+var color = sky.build(graph, look)
+graph.set_output(COLOR_NODE, graph.swizzle(color, "xyz"))
+var program = graph.compile()
+sky.prepare(program, assets.textures.add(sky_noise_texture()))
+program.set_uniform("sunPosition", Vector3(0, 0.3, -1))
+```
+
+- Call `prepare` after `compile`. It sets the defaults of three.js and the noise of the clouds.
+- Give a reflected direction to `build`, and a surface mirrors the sky.
+- For two skies in one graph, give each a prefix: `SkyNode("mars_")` reads `mars_sunPosition`.
+- For a background, set `scene.background_node` to a program that gives `build` the node `position_world()`. For an environment, give that program to an `EnvironmentNode`. See [Node materials](Node-materials#a-background-or-an-environment-of-nodes).
+- `time` is a uniform here. In three.js it is the clock of the renderer. Set it before each frame, and the clouds move.
+
+### The clear sky of r180
+
+`ClearSky` is the older shader: no clouds, and a curve of its own that keeps the colors near one. The vegetation, castle and CARLA extensions measure and tint this sky, so they keep it.
 
 ## Lens flare
 
@@ -111,7 +167,7 @@ Each element is a square with a shader material, drawn with additive blending. A
 
 ## Marching cubes
 
-`MarchingCubes` holds a cube of cells, each with a number. `update` finds the surface where the numbers pass `isolation`, and makes triangles by Paul Bourke's tables. The gradient of the field gives the normals.
+`MarchingCubes` holds a cube of cells, each with a number. `update` finds the surface where the numbers pass `isolation`, and makes triangles by Paul Bourke's tables. The triangles that meet at a vertex share it. The gradient of the field gives the normals.
 
 ![Two colored metaballs join into one surface](out/blobs.png)
 
@@ -131,10 +187,12 @@ var id = assets.geometries.add(cubes.geometry())
 | `add_ball(x, y, z, strength, subtract, color)` | `addBall` |
 | `add_plane_x`, `add_plane_y`, `add_plane_z` | `addPlaneX`, `addPlaneY`, `addPlaneZ` |
 | `set_cell`, `get_cell`, `blur`, `reset`, `update` | same names |
-| `isolation`, `flat_shading`, `count` | `isolation`, `material.flatShading`, `count` |
+| `isolation`, `count`, `index` | `isolation`, the vertices made, and the triangles that join them |
 | `geometry()`, `replace_geometry(assets, id)` | the geometry and its `needsUpdate` |
 
-The arithmetic is three.js's, step by step, in doubles, and the field, the normals and the vertices are stored as floats. So each vertex, normal, color and coordinate is the float that three.js makes. The normals stay cached between updates, as in three.js. Call `reset` before you build a new field. A resolution whose normal buffer does not fit in an integer is refused.
+The arithmetic is three.js's, step by step, in doubles, and the field, the normals and the vertices are stored as floats. So each vertex, normal, color, coordinate and index is the one that three.js r188 makes. The normals have unit length. Where balls overlap, their colors are blended. A ball leaves its color only while `enable_colors` is on.
+
+`blur(intensity)` moves each cell to the mean of itself and its 26 neighbors. Call `reset` before you build a new field. For flat faces, set `flat_shading` on the material. A resolution whose palette does not fit in an integer is refused.
 
 ## Grounded skybox
 
@@ -171,5 +229,5 @@ scene.update()
 
 ## What is not ported
 
-- `ReflectorForSSRPass`, and the node versions for WebGPU: `SkyMesh`, `WaterMesh`, `Water2Mesh` and `LensflareMesh`.
+- `ReflectorForSSRPass`, and the node versions for WebGPU: `SkyMesh` (its `SkyNode` is here), `WaterMesh`, `Water2Mesh` and `LensflareMesh`.
 - The textures that `Water2` loads by default. Pass the two normal maps.

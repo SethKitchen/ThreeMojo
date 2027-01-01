@@ -33,6 +33,7 @@ from geometries.utils import (
 )
 from math.path import Path, Shape
 from math.vector2 import Vector2
+from math.vector3 import Vector3
 from std.math import inf, nan, sqrt
 from std.testing import (
     TestSuite,
@@ -305,6 +306,28 @@ def test_a_mirrored_texture_gives_a_left_handed_tangent() raises:
     ref tangents = geometry.attribute_view(String(TANGENT))
     assert_almost_equal(tangents.component(0, 0), -1, atol=NEAR)
     assert_equal(tangents.component(0, 3), -1)
+
+
+def test_coordinates_with_no_direction_give_a_tangent_across_the_normal() raises:
+    # three.js 0.188 picks one, since a zero tangent draws as NaN. Every
+    # coordinate here is the same. The normal crossed with +x is +y, and
+    # one near x is crossed with +y, which gives +z.
+    for normal in [Vector3(0, 0, 1), Vector3(1, 0, 0)]:
+        var geometry = BufferGeometry()
+        geometry.set_attribute(
+            "position", BufferAttribute([0, 0, 0, 1, 0, 0, 0, 1, 0], 3)
+        )
+        var normals = List[Float32]()
+        for _ in range(3):
+            normals.extend([normal.x, normal.y, normal.z])
+        geometry.set_attribute("normal", BufferAttribute(normals^, 3))
+        geometry.set_attribute("uv", BufferAttribute([0, 0, 0, 0, 0, 0], 2))
+        geometry.compute_tangents()
+        ref tangents = geometry.attribute_view("tangent")
+        for vertex in range(3):
+            var tangent = tangents.vector3(vertex)
+            var want = Vector3(0, 1, 0) if normal.z == 1 else Vector3(0, 0, 1)
+            assert_almost_equal((tangent - want).length(), Float32(0))
 
 
 def test_a_tangent_is_square_to_the_normal() raises:
@@ -722,10 +745,11 @@ def test_a_key_truncates_as_javascript_does() raises:
     assert_equal(truncated(-1e30), -Int(KEY_LIMIT))
 
 
-def test_undefined_numbers_weld_as_zero() raises:
-    """A NaN makes the key a zero does, as `~~` gives in three.js."""
+def test_undefined_numbers_do_not_weld_as_zero() raises:
+    """A NaN makes a key of its own. Before r188 three.js gave it the key of
+    a zero."""
     var geometry = points([nan[DType.float32](), 0, 0, 0, 0, 0, 1, 0, 0])
-    assert_equal(merge_vertices(geometry).vertex_count(), 2)
+    assert_equal(merge_vertices(geometry).vertex_count(), 3)
 
 
 # --- to_creased_normals ------------------------------------------------------
@@ -825,6 +849,41 @@ def test_a_loose_geometry_is_left_alone() raises:
     assert_equal(normals.component(3, 2), 0)
     var empty = to_creased_normals(points(List[Float32]()))
     assert_equal(empty.vertex_count(), 0)
+
+
+def test_the_crease_tolerance_decides_which_corners_meet() raises:
+    """Two faces that turn by 45 degrees, five millimeters apart along the
+    edge. three.js r188 gives them normals of their own, and joins them at a
+    tolerance of a centimeter."""
+    var geometry = points(
+        [0, 0, 0, 1, 0, 0, 0, 1, 0, 0.005, 0, 0, 0, -1, 1, 1.005, 0, 0]
+    )
+    var apart = to_creased_normals(geometry)
+    var expected = Float64(0.9238795042037964)
+    assert_almost_equal(
+        Float64(apart.attribute_view(String(NORMAL)).component(0, 2)), 1
+    )
+    var joined = to_creased_normals(geometry, DEFAULT_CREASE, 1e-2)
+    assert_almost_equal(
+        Float64(joined.attribute_view(String(NORMAL)).component(0, 2)),
+        expected,
+        atol=1e-6,
+    )
+    var same = to_creased_normals(geometry, Angle(60.0, DEGREE), 0)
+    assert_almost_equal(
+        Float64(same.attribute_view(String(NORMAL)).component(0, 2)), 1
+    )
+    with assert_raises(contains="crease tolerance"):
+        _ = to_creased_normals(geometry, DEFAULT_CREASE, -1)
+
+
+def test_welding_keeps_not_a_number_apart_from_zero() raises:
+    var none = nan[DType.float32]()
+    var geometry = points([0, 0, 0, none, 0, 0, none, 0, 0])
+    var welded = merge_vertices(geometry)
+    assert_equal(welded.vertex_count(), 2)
+    assert_equal(welded.index[1], 1)
+    assert_equal(welded.index[2], 1)
 
 
 def test_a_crease_that_is_not_an_angle_is_refused() raises:

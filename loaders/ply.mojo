@@ -25,22 +25,25 @@ What is read is what three.js's loader reads:
   `nx`, `ny` and `nz` into `normal`, or `normalx` and so on; `s` and `t` into `uv`,
   or `u` and `v`, `texture_u` and `texture_v`, or `tx` and `ty`; and
   `red`, `green` and `blue` into `color`, or their other names, `r` or
-  `diffuse_red` and so on. A color is divided by 255 and decoded from
-  sRGB to linear light, as three.js reads it, whatever its type. An
-  `alpha` or `a` is divided by 255 and kept as the color's fourth
-  channel, which three.js leaves out.
+  `diffuse_red` and so on. A color is scaled by its type and decoded from
+  sRGB to linear light, as three.js reads it since r187: a `ushort` is
+  divided by 65535, a `float` or a `double` is taken as it is, and any
+  other type is divided by 255. three.js then rounds the color back to
+  the type of the file, and this keeps it. An `alpha` or `a` is scaled in
+  the same way and kept as the color's fourth channel, which three.js
+  leaves out.
 - The `face` element: its `vertex_indices` or `vertex_index` list, into
   the geometry's index. A convex face of more than three corners is cut
   into a fan from its first corner. A face that is not convex is cut by
   earcut, as `loaders.obj` cuts an OBJ face, and a face with no area is
-  refused. three.js cuts a quad on its other diagonal, and leaves out a
+  refused. three.js cuts each quad on the same diagonal, and leaves out a
   face of five or more.
 - A face's own `texcoord` list and its `red`, `green` and `blue`, or
   their other names: three.js's `faceVertexUvs` and `faceVertexColors`.
   The geometry then loses its index, as three.js's `toNonIndexed` makes
   it, and they replace `uv` and `color` at every corner of the face. A
   color is decoded from sRGB, as a vertex's is. A `texcoord` holds two
-  numbers for each corner. three.js reads one only for a triangle.
+  numbers for each corner.
 - Every other element and property is read past and dropped.
 
 A file without a `face` element is a point cloud: its geometry has no
@@ -662,6 +665,14 @@ def _coordinate(value: Float64, what: String) raises -> Float32:
     return narrow
 
 
+def _color_range(scalar: PlyScalar) -> Float32:
+    """Return the number that a full color channel of a type holds, one
+    over three.js's `getColorScale`."""
+    if scalar == PLY_FLOAT32 or scalar == PLY_FLOAT64:
+        return 1
+    return 65535 if scalar == PLY_UINT16 else 255
+
+
 def _all_or_none(
     found: List[Int], what: String, owner: String = "vertex"
 ) raises -> Bool:
@@ -779,6 +790,10 @@ def parse_ply(
     if a >= 0 and not with_color:
         raise Error("PLY: a vertex has an alpha and no red, green and blue")
     var channels = 4 if a >= 0 else 3
+    # three.js takes the type of red for all three.
+    var color_range = Float32(255)
+    if with_color:
+        color_range = _color_range(vertex.properties[r].scalar)
     var vertex_count = vertex.rows
     # Each custom attribute's properties, by their places in a row.
     var custom_at = List[List[Int]]()
@@ -883,7 +898,12 @@ def parse_ply(
                         var value = _coordinate(
                             values[channel], "red, green or blue"
                         )
-                        face_rgb.append(srgb_to_linear(value / 255))
+                        face_rgb.append(
+                            srgb_to_linear(
+                                value
+                                / _color_range(element.properties[fr].scalar)
+                            )
+                        )
                 if is_vertex:
                     positions.append(_coordinate(values[x], "x"))
                     positions.append(_coordinate(values[y], "y"))
@@ -901,9 +921,12 @@ def parse_ply(
                             var value = _coordinate(
                                 values[channel], "red, green or blue"
                             )
-                            colors.append(srgb_to_linear(value / 255))
+                            colors.append(srgb_to_linear(value / color_range))
                         if a >= 0:
-                            colors.append(_coordinate(values[a], "alpha") / 255)
+                            colors.append(
+                                _coordinate(values[a], "alpha")
+                                / _color_range(vertex.properties[a].scalar)
+                            )
                     for attribute in range(len(custom_at)):
                         for place in custom_at[attribute]:
                             custom_values[attribute].append(

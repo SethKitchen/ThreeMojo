@@ -569,7 +569,7 @@ A face must be wrapped `CLAMP` on both axes. A coordinate past a face's edge bel
 
 A cube's `mapping` says how a basic, lambert or phong surface looks into it. `CUBE_REFLECTION_MAPPING`, the default, reads along `reflected(toward_eye, normal)`. `CUBE_REFRACTION_MAPPING` reads along `refracted(toward_eye, normal, ratio)`, GLSL's `refract`, by the material's `refraction_ratio`. A panorama cube takes the two equirectangular mappings. See [Materials](Materials#environment-map).
 
-`env_rotation(euler)` gives the `Basis3` that turns a lookup direction, three.js's `envMapRotation` uniform. three.js negates the three angles. It flips y and z back for a loaded cube and reads it through `flipEnvMap`.
+`env_rotation(euler)` gives the `Basis3` that turns a lookup direction, three.js's `envMapRotation` uniform. three.js makes the matrix of the rotation and transposes it. It negates x for a loaded cube.
 
 This port swapped those images when it loaded them, so every environment turns by one matrix. `Basis3.turn` applies it on both backends.
 
@@ -604,7 +604,7 @@ var hdr = assets.cube_textures.add(pmrem_from_equirectangular(panorama))
 | Builder | Meaning |
 |---|---|
 | `pmrem_from_cube(cube)` | A copy of `cube` with its PMREM in `cube_uv`. Byte or float faces. |
-| `pmrem_from_equirectangular(image)` | The faces of `cube_from_equirectangular`, with a PMREM read straight from the panorama. |
+| `pmrem_from_equirectangular(image)` | The faces of `cube_from_equirectangular`, with a PMREM made straight from the panorama. |
 | `pmrem_from_scene(renderer, scene, assets, sigma=0, near=0.1 m, far=100 m, size=256, position=origin)` | A scene drawn into six float faces around a point, then prefiltered. See [Environments from a scene](#environments-from-a-scene). |
 | `pmrem_from_faces(cube, sigma)` | `pmrem_from_cube` with the sharpest copy blurred by `sigma` first. |
 
@@ -631,30 +631,40 @@ These are the differences from three.js:
 
 ### The layout
 
-The PMREM is one float image in three.js's cube UV layout. Each copy of the environment is six square tiles, three across and two up. The sharpest copy is the face size, rounded down to a power of two, at the bottom left. Each copy above it is half the size, down to sixteen texels. Six more sixteen-texel copies sit beside the last one, each blurrier than the one before.
+The PMREM is one float image in three.js's cube UV layout. Each copy of the environment is six square tiles, three across and two up. The sharpest copy is the face size, rounded down to a power of two, and at least 256 texels. It is at the bottom left. Each copy above it is half the size, down to eight texels.
 
 Every tile keeps a one-texel border in the directions of the next face. The bilinear filter never reads a neighbor tile, so a rough reflection has no seam.
 
+Pass `minimum` to `pmrem_from_cube`, `pmrem_from_equirectangular` or `pmrem_from_faces` for a smaller PMREM. It is faster to make and less exact. The value must be sixteen or more.
+
 ### How a roughness reads it
 
-`roughness_to_mip(roughness)` is three.js's table from a roughness to a copy. Roughness one reads the blurriest copy, and a low roughness reads the sharpest. `cube_uv_taps` finds the two copies on either side and the fraction between them. `sample_cube_uv` reads both and mixes them, as three.js's `textureCubeUV` does.
+`roughness_to_mip(roughness, lod_max)` is three.js's curve from a roughness to a copy, `m r (2 - r)` with `m` the last copy. Roughness one reads the last copy, and a low roughness reads the sharpest. `cube_uv_taps` finds the two copies on either side and the fraction between them. `sample_cube_uv` reads both and mixes them, as three.js's `textureCubeUV` does.
 
 A physical surface asks `CubeTexture.sample_rough(direction, roughness)`. It reads the radiance at its roughness and the irradiance around its normal at roughness one, as three.js's `getIBLRadiance` and `getIBLIrradiance` do. A cube without a PMREM answers from its chain at `reflection_level`. Both rasterizers use this arithmetic. The GPU reads the PMREM from the row after the six faces. See [GPU backend](GPU-backend).
 
 ### How it is built
 
-The sharpest copy reads the source in the direction of each texel. Each copy after it is the one before, blurred by a Gaussian on the sphere. The blurs add up to each copy's own width: `1 / size` for the halving copies, and three.js's `extra_lod_sigma()` for the six others. three.js chose those widths to follow the GGX lobe at each roughness. A source past the sizes an integer can name is read at the largest power of two that fits.
+The source is copied into a cube of a power of two texels a side, with a chain of box-filtered levels. The sharpest copy is that cube. Each other copy is the source convolved with the GGX lobe of the copy's own roughness, `lod_to_roughness`. The lobe is the one for a view along the normal.
 
-Each blur is two passes. The first turns about a pole and the second turns toward it. The pole changes each time among ten axes of a dodecahedron, `pole_axis`. This is three.js's `SphericalGaussianBlur`, run on the host once.
+- A sharp copy draws 256 directions from the lobe. Each direction reads the level that matches its solid angle.
+- The last three copies weigh every texel of a source of sixteen texels a side. A wide lobe with few directions leaves noise.
 
-Each pass finds its weights, the sine and cosine of each tap, and the position of its copy once. Each texel then only turns its direction and reads. The sums run in three.js's order, so the image is the same to the bit. See [Benchmarks](Benchmarks#pmrem-and-the-coverage-run).
+This is the `PMREMGenerator` of three.js r188, run on the host once. The rows of a copy are shared among the worker threads. See [Benchmarks](Benchmarks#pmrem-and-the-coverage-run).
+
+### A blurred background
+
+`scene.background_blurriness` is a look and not a roughness. So a blurred background does not read the PMREM. `render/background_blur.mojo` is three.js's `BackgroundBlurGenerator`. `blur_background(cube, blurriness)` gives a cube one more image, `CubeTexture.blurred`: the background blurred by a Gaussian of angles. One ninth of blurriness is a standard deviation of 0.9 degrees, and each further ninth doubles it.
+
+`prefilter_environments(scene, assets)` blurs the scene's background. Call it again after you change the blurriness. The renderer reads the image only for the blurriness that it was made for.
 
 ### Where it differs from three.js
 
 - The image holds 32-bit floats. three.js renders half floats.
-- A face smaller than sixteen texels is read at sixteen. three.js's layout does not work below sixteen.
+- A direction that leaves the cube through an edge is drawn at the edge's own texel.
 - A mirror read of a prefiltered cube reads its faces, not the sharpest copy. The two hold the same image.
-- A sharp background reads the faces. A background with a `background_blurriness` above zero reads the copy at that roughness, as three.js's `backgroundBlurriness` does. See [Scene graph](Scene-graph#background-and-environment).
+- A sharp background reads the faces. A background with a `background_blurriness` above zero reads the image blurred for it.
+- A panorama that is a texture background is blurred down its chain of levels. Make it a cube with `cube_of_panorama` to blur it as three.js does. A normal map's own slope is not in the footprint of a hemisphere light's horizon. See [Scene graph](Scene-graph#background-and-environment).
 
 ### Errors
 

@@ -26,14 +26,16 @@ exporter writes a `usemtl` only for one named material, and no groups.
 
 **Lines and points.** A `Line` is an `o`, its positions as `v`, and
 its points joined as three.js's `OBJExporter` joins them: a `STRIP` is
-one `l` through every vertex, `SEGMENTS` is one `l` a pair, and a `LOOP`
-writes no `l`, since three.js's `type` of it is `LineLoop`. A `Points`
-is an `o`, its positions as `v`, and one `p` of every vertex. A point's
-`v` carries its color after the position when the geometry has colors,
-encoded from linear light to sRGB as three.js writes it. The index of a
-line or points is not read, as three.js reads none. `read_obj` skips
-`l` and `p`. A color goes through the C library's `pow`, which can differ
-from V8's `Math.pow` in the last digit.
+one `l` through its vertices, `SEGMENTS` is one `l` a pair, and a `LOOP`
+writes no `l`, since three.js's `type` of it is `LineLoop`. A line with an
+index goes through the vertices its index names. A `Points` is an `o`,
+its positions as `v`, and one `p` of every vertex, whatever its index
+says, as in three.js.
+
+**Colors.** The `v` of a mesh or of points carries its color after the
+position when the geometry has colors, encoded from linear light to sRGB
+as three.js writes it. A color goes through the C library's `pow`, which
+can differ from V8's `Math.pow` in the last digit.
 
 Every mesh is written, in three.js's `traverse` order: a skinned mesh at
 rest and an instanced mesh as its one geometry. See `exporters.common`.
@@ -88,7 +90,7 @@ def _triangle_run(mesh: WorldMesh, group: GeometryGroup) -> Tuple[Int, Int]:
     """
     var total = len(mesh.triangles)
     var first = min(group.start, total)
-    var end = min(group.start + group.count, total)
+    var end = group.end(total)
     return (first, max(0, end - first) // 3)
 
 
@@ -115,30 +117,32 @@ def _write_face(
 
 
 def _write_vertex_list(
-    mut out: String, keyword: String, first: Int, count: Int
+    mut out: String, keyword: String, first: Int, vertices: List[Int]
 ):
-    """Write one `l` or `p` line through `count` vertices from `first`,
+    """Write one `l` or `p` line through `vertices`, counted from `first`,
     each followed by a space, as three.js writes it."""
     out += keyword + " "
-    for vertex in range(count):
+    for vertex in vertices:
         out += String(first + vertex + 1) + " "
     out += "\n"
 
 
 def _write_line(mut out: String, mesh: WorldMesh, vertex_base: Int) raises:
     """Write a line's positions and its `l` lines."""
-    _write_triples(out, "v", mesh.positions, 3)
-    var count = mesh.vertex_count()
+    _write_vertices(out, mesh)
+    ref through = mesh.triangles
     if mesh.line_mode == STRIP:
-        _write_vertex_list(out, "l", vertex_base, count)
+        _write_vertex_list(out, "l", vertex_base, through)
     elif mesh.line_mode == SEGMENTS:
-        for pair in range(count // 2):
-            var first = vertex_base + pair * 2 + 1
-            out += "l " + String(first) + " " + String(first + 1) + "\n"
+        for pair in range(len(through) // 2):
+            var from_vertex = vertex_base + through[pair * 2] + 1
+            var to_vertex = vertex_base + through[pair * 2 + 1] + 1
+            out += "l " + String(from_vertex) + " " + String(to_vertex) + "\n"
 
 
-def _write_points(mut out: String, mesh: WorldMesh, vertex_base: Int) raises:
-    """Write points' positions, with their colors, and their `p` line."""
+def _write_vertices(mut out: String, mesh: WorldMesh) raises:
+    """Write one `v` line a vertex: its position, and its color when the
+    mesh has colors."""
     for vertex in range(mesh.vertex_count()):
         out += "v"
         for lane in range(3):  # pragma: no branch
@@ -151,7 +155,6 @@ def _write_points(mut out: String, mesh: WorldMesh, vertex_base: Int) raises:
                     )
                 )
         out += "\n"
-    _write_vertex_list(out, "p", vertex_base, mesh.vertex_count())
 
 
 def export_obj(scene: Scene, assets: Assets) raises -> String:
@@ -188,10 +191,11 @@ def export_obj(scene: Scene, assets: Assets) raises -> String:
             vertex_base += mesh.vertex_count()
             continue
         if mesh.kind == WORLD_POINTS:
-            _write_points(out, mesh, vertex_base)
+            _write_vertices(out, mesh)
+            _write_vertex_list(out, "p", vertex_base, mesh.triangles)
             vertex_base += mesh.vertex_count()
             continue
-        _write_triples(out, "v", mesh.positions, 3)
+        _write_vertices(out, mesh)
         if mesh.with_uvs:
             _write_triples(out, "vt", mesh.uvs, 2)
         if mesh.with_normals:

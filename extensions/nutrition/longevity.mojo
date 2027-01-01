@@ -8,6 +8,7 @@
 - `diet_hazard` gives the hazard of death on one diet over another.
 - `years_gained` gives the change of life expectancy of a diet change.
 - `gain_interval` adds a 95% uncertainty interval, by random draws.
+- `change_interval` does so for any list of hazard changes.
 - `food_gains` does so for each food group alone, the largest gain first.
 - `gain_image` plots gains as bars with their intervals.
 
@@ -203,6 +204,73 @@ def _percentile(ordered: List[Float64], share: Float64) -> Float64:
     )
 
 
+@fieldwise_init
+struct HazardChange(ImplicitlyCopyable, Movable):
+    """The hazard of one food or habit, before and after a change."""
+
+    var before: FoodHazard
+    """The hazard before the change."""
+    var after: FoodHazard
+    """The hazard after it, against the same reference."""
+
+
+def change_interval(
+    table: LifeTable,
+    age: Int,
+    changes: List[HazardChange],
+    model: ChangeModel,
+    draws: Int,
+    seed: UInt64,
+) raises -> LifeGain:
+    """Return the gain of some hazard changes with its uncertainty interval.
+
+    The ratios of the changes multiply. Each draw takes each hazard, before
+    and after, from a uniform distribution over its 95% interval.
+
+    Args:
+        table: The life table of those before the change.
+        age: The age in whole years at the change.
+        changes: The changes. With none of them the gain is 0. The ratios
+            must be positive and larger than their spreads.
+        model: How the change acts.
+        draws: The number of draws, from 2 to 100000.
+        seed: The seed of the draws, not 0.
+
+    Returns:
+        The central gain, and the 2.5th and 97.5th percentiles.
+
+    Raises:
+        Error: If an argument is out of range.
+    """
+    if draws < 2 or draws > MAX_DRAWS:
+        raise Error("An interval takes from 2 to 100000 draws")
+    for change in changes:
+        for one in [change.before, change.after]:  # pragma: no branch
+            if not (0 <= one.spread < one.ratio):
+                raise Error("A hazard ratio must be larger than its spread")
+    var source = Xorshift64(seed)
+    var center = 1.0
+    for change in changes:
+        center *= adjusted_ratio(
+            change.after.ratio / change.before.ratio, model.strength
+        )
+    var gains = List[Float64]()
+    for _ in range(draws):  # pragma: no branch
+        var ratio = 1.0
+        for change in changes:
+            ratio *= adjusted_ratio(
+                _draw(change.after, source) / _draw(change.before, source),
+                model.strength,
+            )
+        gains.append(_gain(table, age, ratio, model).to(YEAR64))
+    var ordered = sorted_values(gains)
+    return LifeGain(
+        _gain(table, age, center, model),
+        Duration64(_percentile(ordered, 0.025), YEAR64),
+        Duration64(_percentile(ordered, 0.975), YEAR64),
+    )
+
+
 def gain_interval(
     table: LifeTable,
     age: Int,
@@ -233,31 +301,37 @@ def gain_interval(
     Raises:
         Error: If an argument is out of range.
     """
-    if draws < 2 or draws > MAX_DRAWS:
-        raise Error("An interval takes from 2 to 100000 draws")
-    var source = Xorshift64(seed)
-    var old = List[FoodHazard]()
-    var new = List[FoodHazard]()
+    return change_interval(
+        table, age, food_changes(before, after), model, draws, seed
+    )
+
+
+def food_changes(before: Diet, after: Diet) raises -> List[HazardChange]:
+    """Return the hazard change of each food group that changes.
+
+    Args:
+        before: The diet before the change.
+        after: The diet after it.
+
+    Returns:
+        One change for each food group with a new intake, in the order of the
+        groups.
+
+    Raises:
+        Error: If an intake is out of range.
+    """
+    var out = List[HazardChange]()
     for k in range(FOOD_GROUPS):  # pragma: no branch
         if before.grams[k] == after.grams[k]:
             continue
-        old.append(food_hazard(FoodGroup(k), before.intake(FoodGroup(k))))
-        new.append(food_hazard(FoodGroup(k), after.intake(FoodGroup(k))))
-    var center = years_gained(table, age, before, after, model)
-    var gains = List[Float64]()
-    for _ in range(draws):  # pragma: no branch
-        var ratio = 1.0
-        for k in range(len(old)):
-            ratio *= adjusted_ratio(
-                _draw(new[k], source) / _draw(old[k], source), model.strength
+        var group = FoodGroup(k)
+        out.append(
+            HazardChange(
+                food_hazard(group, before.intake(group)),
+                food_hazard(group, after.intake(group)),
             )
-        gains.append(_gain(table, age, ratio, model).to(YEAR64))
-    var ordered = sorted_values(gains)
-    return LifeGain(
-        center,
-        Duration64(_percentile(ordered, 0.025), YEAR64),
-        Duration64(_percentile(ordered, 0.975), YEAR64),
-    )
+        )
+    return out^
 
 
 @fieldwise_init

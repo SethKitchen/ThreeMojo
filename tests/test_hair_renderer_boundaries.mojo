@@ -56,6 +56,7 @@ def test_low_level_emitter_refuses_invalid_coverage_before_emitting() raises:
         -1,
         NodeId(0),
         FRONT_SIDE,
+        0,
     )
     var corners = _Slim()
     with assert_raises(contains="named coverage"):

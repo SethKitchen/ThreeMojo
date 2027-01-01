@@ -20,7 +20,9 @@ The arithmetic is three.js's, step for step: the turn is measured in the
 link's own world frame, a turn smaller than 1e-5 radians is skipped, the
 turn is clamped by `min_angle` and `max_angle`, a link with a
 `limitation` is turned about that axis only, and `rotation_min` and
-`rotation_max` clamp its Euler angles. A chain with a `blend_factor`
+`rotation_max` clamp its Euler angles. With both bounds, each angle is
+first wrapped to within half a turn of the middle of its bounds, as in
+three.js r187, so a range that crosses half a turn clamps correctly. A chain with a `blend_factor`
 below one is slerped from where it started toward the solved pose.
 
 ## What differs
@@ -44,8 +46,9 @@ from core.ordinal import require_index_in_count, require_non_negative
 from core.scene import Scene, require_skinned_mesh
 from math.euler import Euler
 from math.quaternion import Quaternion
+from math.utils import euclidean_modulo
 from math.vector3 import Vector3
-from std.math import sqrt
+from std.math import pi, sqrt
 from units.si import Angle, RADIAN
 
 # A turn smaller than this, in radians, is skipped, so that a link already
@@ -305,6 +308,16 @@ def _check_bone(bone: Int, count: Int) raises:
     )
 
 
+def _bounded(angle: Angle, low: Angle, high: Angle) -> Angle:
+    """Return an Euler angle wrapped to within half a turn of the middle of
+    its bounds, then clamped to them, as three.js r187 does."""
+    var center = (low.value + high.value) * 0.5
+    var wrapped = center + (
+        euclidean_modulo(angle.value - center + pi, 2 * pi) - pi
+    )
+    return Angle(min(max(wrapped, low.value), high.value), RADIAN)
+
+
 def _turn(
     mut scene: Scene, node: NodeId, link: IkLink, axis: Vector3, angle: Angle
 ) raises:
@@ -319,7 +332,19 @@ def _turn(
         turned.quaternion = Quaternion(
             along.x * c2, along.y * c2, along.z * c2, c
         )
-    if Bool(link.rotation_min):
+    if Bool(link.rotation_min) and Bool(link.rotation_max):
+        var low = link.rotation_min.value()
+        var high = link.rotation_max.value()
+        var now = turned.rotation(low.order)
+        turned.set_rotation(
+            Euler(
+                _bounded(now.x, low.x, high.x),
+                _bounded(now.y, low.y, high.y),
+                _bounded(now.z, low.z, high.z),
+                low.order,
+            )
+        )
+    elif Bool(link.rotation_min):
         var low = link.rotation_min.value()
         var now = turned.rotation(low.order)
         turned.set_rotation(
@@ -330,7 +355,7 @@ def _turn(
                 low.order,
             )
         )
-    if Bool(link.rotation_max):
+    elif Bool(link.rotation_max):
         var high = link.rotation_max.value()
         var now = turned.rotation(high.order)
         turned.set_rotation(

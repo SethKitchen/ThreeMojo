@@ -3,8 +3,8 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""Sorts that run as compute programs, from three.js's
-`examples/jsm/gpgpu/`: `BitonicSort` and `CountingSort`.
+"""Sorts and sums that run as compute programs, from three.js's
+`examples/jsm/gpgpu/`: `BitonicSort`, `CountingSort` and `PrefixSum`.
 
 Both are built of `materials.compute_nodes` kernels and run on any
 `ComputeRunner`: `HostCompute` on the host, and `render.gpu.GpuCompute` on
@@ -19,10 +19,17 @@ them.
 
 **CountingSort** orders the places `0` to `count - 1` by a bin that a
 node computes for each, from zero to `bin_count - 1`. It counts the bins
-with `atomicAdd`, sums them in one invocation, and scatters each place to
+with `atomicAdd`, sums them with a `PrefixSum`, and scatters each place to
 its bin with `atomicAdd` again. Places in one bin keep their order on the
 host, which runs the invocations in order, and can come in any order on
 the device, as three.js says of its own.
+
+**PrefixSum** writes the running total of a buffer of `float`s. three.js
+picks a serial sum or a reduce and scan from the subgroups that the device
+has. This port always runs one scan: a pass adds to each number the one
+that is 1, 2, 4 and so on places before it, so a sum of `count` numbers
+takes the base-two logarithm of `count` passes. The totals are the same,
+up to the rounding of `Float32` when the numbers are not whole.
 """
 
 from core.ordinal import require_index_in_count, require_positive
@@ -466,6 +473,151 @@ comptime BinNode = def(mut ComputeKernel) raises thin -> NodeRef
 comptime MAX_COUNTING_SORT = 16777216
 
 
+def _prefix_first(
+    source: StorageBufferNode,
+    target: StorageBufferNode,
+    inclusive: Bool,
+    count: Int,
+    workgroup_size: Int,
+) raises -> ComputeNode:
+    """Return the kernel that copies the numbers to add. An exclusive sum
+    moves each up one place, so that none counts itself."""
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    var value: NodeRef
+    if inclusive:
+        value = kernel.element(source, index)
+    else:
+        var zero = kernel.graph.float(0)
+        var before = kernel.graph.max(
+            kernel.graph.sub(index, kernel.graph.float(1)), zero
+        )
+        value = kernel.graph.select(
+            kernel.graph.greater_than(index, zero),
+            kernel.element(source, before),
+            zero,
+        )
+    kernel.assign(target, index, value)
+    var node = kernel.compute(count, workgroup_size)
+    node.set_name("Prefix Sum / Copy")
+    return node^
+
+
+def _prefix_pass(
+    source: StorageBufferNode,
+    target: StorageBufferNode,
+    span: Int,
+    count: Int,
+    workgroup_size: Int,
+) raises -> ComputeNode:
+    """Return the kernel that adds to each number the one `span` places
+    before it."""
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    var zero = kernel.graph.float(0)
+    var reach = kernel.graph.float(Float32(span))
+    var before = kernel.graph.max(kernel.graph.sub(index, reach), zero)
+    var added = kernel.graph.select(
+        kernel.graph.greater_than_equal(index, reach),
+        kernel.element(source, before),
+        zero,
+    )
+    kernel.assign(
+        target, index, kernel.graph.add(kernel.element(source, index), added)
+    )
+    var node = kernel.compute(count, workgroup_size)
+    node.set_name("Prefix Sum / Scan")
+    return node^
+
+
+struct PrefixSum(Movable):
+    """The running total of a buffer of `float`s, three.js r188's
+    `PrefixSum`."""
+
+    var count: Int
+    # Whether each total counts its own number.
+    var is_inclusive: Bool
+    # Where the totals land.
+    var output: StorageBufferNode
+    # The copy kernel, then one kernel a pass.
+    var nodes: List[ComputeNode]
+
+    def __init__(
+        out self,
+        mut store: StorageBufferStore,
+        input: StorageBufferNode,
+        output: Optional[StorageBufferNode] = None,
+        is_inclusive: Bool = True,
+        workgroup_size: Int = 64,
+    ) raises:
+        """Build the kernels that sum a buffer, three.js's `new PrefixSum(
+        inputAttribute, options )`. It adds a second buffer to the store,
+        and an output buffer when none is given.
+
+        Args:
+            store: The buffers.
+            input: The numbers to sum. They are not changed.
+            output: Where the totals go, or none for a new buffer.
+            is_inclusive: Whether each total counts its own number.
+            workgroup_size: How many invocations a workgroup has.
+
+        Raises:
+            Error: If the input or the output is not of `float`s, the output
+                is not of the input's size, the output is the input, the
+                input holds more than 16777216 numbers, or the workgroup
+                size is not positive.
+        """
+        require_positive(workgroup_size, "A prefix sum needs a workgroup")
+        if input.type != NODE_FLOAT:
+            raise Error("A prefix sum adds a buffer of floats")
+        if input.count > MAX_COUNTING_SORT:
+            raise Error("A prefix sum is larger than this port adds")
+        var count = input.count
+        var target: StorageBufferNode
+        if output:
+            target = output.value()
+            if target.type != NODE_FLOAT or target.count != count:
+                raise Error("A prefix sum needs an output of the input's size")
+            if target.buffer == input.buffer:
+                raise Error("A prefix sum needs an output of its own")
+        else:
+            target = store.instanced_array(count, NODE_FLOAT)
+        var other = store.instanced_array(count, NODE_FLOAT)
+        var passes = 0
+        while (1 << passes) < count:
+            passes += 1
+        # The last pass writes the output, so the copy starts on the side
+        # that makes it so.
+        var source = target if passes % 2 == 0 else other
+        var next = other if passes % 2 == 0 else target
+        self.nodes = [
+            _prefix_first(input, source, is_inclusive, count, workgroup_size)
+        ]
+        for step in range(passes):
+            self.nodes.append(
+                _prefix_pass(source, next, 1 << step, count, workgroup_size)
+            )
+            swap(source, next)
+        self.count = count
+        self.is_inclusive = is_inclusive
+        self.output = target
+
+    def compute[
+        R: ComputeRunner
+    ](self, mut runner: R, mut store: StorageBufferStore) raises:
+        """Sum the buffer, three.js's `compute`.
+
+        Args:
+            runner: What runs the kernels.
+            store: The buffers.
+
+        Raises:
+            Error: If the runner refuses a kernel.
+        """
+        for at in range(len(self.nodes)):  # pragma: no branch
+            runner.compute(store, self.nodes[at])
+
+
 struct CountingSort(Movable):
     """A counting sort of the places `0` to `count - 1` by a bin each,
     three.js's `CountingSort`."""
@@ -480,8 +632,9 @@ struct CountingSort(Movable):
     var bins: StorageBufferNode
     var histogram: StorageBufferNode
     var offsets: StorageBufferNode
-    # The reset, histogram, prefix and scatter kernels, once a bin node is
-    # set.
+    # What turns the histogram into each bin's first place.
+    var prefix: PrefixSum
+    # The reset, histogram and scatter kernels, once a bin node is set.
     var nodes: List[ComputeNode]
 
     def __init__(
@@ -519,10 +672,13 @@ struct CountingSort(Movable):
         self.bins = store.instanced_array(count, NODE_FLOAT)
         self.histogram = store.instanced_array(bin_count, NODE_FLOAT)
         self.offsets = store.instanced_array(bin_count, NODE_FLOAT)
+        self.prefix = PrefixSum(
+            store, self.histogram, self.offsets, False, workgroup_size
+        )
         self.nodes = List[ComputeNode]()
 
     def set_bin_node(mut self, bin_node: BinNode) raises:
-        """Build the four kernels around a bin node, three.js's
+        """Build the three kernels around a bin node, three.js's
         `setBinNode`.
 
         Args:
@@ -537,7 +693,7 @@ struct CountingSort(Movable):
         reset.atomic_store(self.histogram, slot, reset.graph.float(0))
         reset.atomic_store(self.offsets, slot, reset.graph.float(0))
         var reset_node = reset.compute(self.bin_count, self.workgroup_size)
-        reset_node.set_name("CountingSortReset")
+        reset_node.set_name("Counting Sort / Reset")
         self.nodes.append(reset_node^)
 
         var histogram = ComputeKernel()
@@ -546,19 +702,8 @@ struct CountingSort(Movable):
         histogram.assign(self.bins, place, bin)
         _ = histogram.atomic_add(self.histogram, bin, histogram.graph.float(1))
         var histogram_node = histogram.compute(self.count, self.workgroup_size)
-        histogram_node.set_name("CountingSortHistogram")
+        histogram_node.set_name("Counting Sort / Histogram")
         self.nodes.append(histogram_node^)
-
-        var prefix = ComputeKernel()
-        var sum = prefix.graph.float(0)
-        for at in range(self.bin_count):  # pragma: no branch
-            var index = prefix.graph.float(Float32(at))
-            var held = prefix.atomic_load(self.histogram, index)
-            prefix.atomic_store(self.offsets, index, sum)
-            sum = prefix.to_const(prefix.graph.add(sum, held))
-        var prefix_node = prefix.compute(1)
-        prefix_node.set_name("CountingSortPrefix")
-        self.nodes.append(prefix_node^)
 
         var scatter = ComputeKernel()
         var here = scatter.instance_index()
@@ -568,7 +713,7 @@ struct CountingSort(Movable):
         )
         scatter.assign(self.order, target, here)
         var scatter_node = scatter.compute(self.count, self.workgroup_size)
-        scatter_node.set_name("CountingSortScatter")
+        scatter_node.set_name("Counting Sort / Scatter")
         self.nodes.append(scatter_node^)
 
     def compute[
@@ -584,8 +729,10 @@ struct CountingSort(Movable):
             Error: If no bin node is set, or the runner refuses a kernel.
         """
         require_positive(len(self.nodes), "A counting sort needs a bin node")
-        for at in range(len(self.nodes)):  # pragma: no branch
-            runner.compute(store, self.nodes[at])
+        runner.compute(store, self.nodes[0])
+        runner.compute(store, self.nodes[1])
+        self.prefix.compute(runner, store)
+        runner.compute(store, self.nodes[2])
 
     def compute_cpu(
         self, mut store: StorageBufferStore, bins: List[Int]

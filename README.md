@@ -66,6 +66,20 @@ Some portable features remain partial, including [GLSL shaders](https://github.c
 - [x] [OpenEXR compression coverage](https://github.com/SethKitchen/ThreeMojo/wiki/Textures#hdr-images): PXR24 and DWA from three.js r180; B44 and B44A from r186 [#615](https://github.com/SethKitchen/ThreeMojo/issues/615)
 - [x] [Raw ASTC in KTX2](https://github.com/SethKitchen/ThreeMojo/wiki/Textures#raw-astc): 4x4 and 6x6 UNORM, sRGB and SFLOAT from three.js r180 [#617](https://github.com/SethKitchen/ThreeMojo/issues/617)
 
+### three.js r188
+
+The port follows three.js r188. [Three.js parity](https://github.com/SethKitchen/ThreeMojo/wiki/Three.js-parity) lists what changed and what is not here.
+
+- [x] [r188 physical shading](https://github.com/SethKitchen/ThreeMojo/wiki/Materials): EON diffuse roughness, multiple scattering, multi-bounce occlusion, the new PMREM, background blur, and `Renderer.dithering` [#1165](https://github.com/SethKitchen/ThreeMojo/issues/1165)
+- [x] [r188 Sky, water and volumes](https://github.com/SethKitchen/ThreeMojo/wiki/Scene-objects#sky): clouds, planet presets and a sun of any size; corrected water shading; volumes with emission and anisotropy [#1166](https://github.com/SethKitchen/ThreeMojo/issues/1166)
+- [x] [Light mapper and light probe baking](https://github.com/SethKitchen/ThreeMojo/wiki/Light-mapper): LightMapper, RayTracedRadiosity, `unwrap_uvs`, seam stitching, gutter fill, overlapping light probe grids and the voxel baker [#1167](https://github.com/SethKitchen/ThreeMojo/issues/1167)
+- [x] [r188 post-processing nodes](https://github.com/SethKitchen/ThreeMojo/wiki/Post-processing#gtao-node): GTAONode, SSRNode, the SVGF DenoiseNode, reprojected beauty, lens dirt and hashed Weyl noise [#1168](https://github.com/SethKitchen/ThreeMojo/issues/1168)
+- [x] [Gaussian mip-splatting](https://github.com/SethKitchen/ThreeMojo/wiki/Gaussian-splats): the filter that keeps small splats stable at every distance [#1169](https://github.com/SethKitchen/ThreeMojo/issues/1169)
+- [x] [Pivot, LOD crossfade and impostors](https://github.com/SethKitchen/ThreeMojo/wiki/Meshes-and-assets#impostors): `Object3D.pivot`, LOD transitions, ImpostorAtlas, the Sculptor mirror axis, the MarchingCubes rewrite, Halton and PrefixSum [#1170](https://github.com/SethKitchen/ThreeMojo/issues/1170)
+- [x] [r188 loaders and exporters](https://github.com/SethKitchen/ThreeMojo/wiki/Node-materials#materialx): the r188 corrections, more MaterialX nodes, and USDZ meshes with several materials [#1171](https://github.com/SethKitchen/ThreeMojo/issues/1171)
+- [x] [r188 node features](https://github.com/SethKitchen/ThreeMojo/wiki/Node-materials#light-from-another-pass): `SkyNode`, `glsl_fn`, uniform arrays, storage structs, indirect light nodes and a MaterialX resolver [#1173](https://github.com/SethKitchen/ThreeMojo/issues/1173)
+- [x] [r188 remaining features](https://github.com/SethKitchen/ThreeMojo/wiki/Three.js-parity#where-the-behavior-differs): scene nodes, builtin contexts, baked lights and arrays of structs [#1172](https://github.com/SethKitchen/ThreeMojo/issues/1172)
+
 ### Navigation safety
 
 <details>
@@ -1021,6 +1035,8 @@ Medical images, macromolecules, solid mechanics and the statistics of clinical r
 - [x] [Harm from too much food](https://github.com/SethKitchen/ThreeMojo/wiki/Harm-from-too-much-food): nine harms from food to organ, with plaque in the arteries [#1162](https://github.com/SethKitchen/ThreeMojo/issues/1162)
 - [x] [Reasons for the long-life diet](https://github.com/SethKitchen/ThreeMojo/wiki/Reasons-for-the-long-life-diet): the nutrients, risk factors and fiber behind each food group, and the part without a cause [#1159](https://github.com/SethKitchen/ThreeMojo/issues/1159)
 - [x] [Blood markers and diet](https://github.com/SethKitchen/ThreeMojo/wiki/Blood-markers-and-diet): the reaction and the reason of ten markers, and the change to expect from a new diet [#1160](https://github.com/SethKitchen/ThreeMojo/issues/1160)
+- [x] [Health records](https://github.com/SethKitchen/ThreeMojo/wiki/Health-records): Apple Health exports in, and days, nights, heart rate zones and training load out; they match pandas and scipy [#1175](https://github.com/SethKitchen/ThreeMojo/issues/1175)
+- [x] [Health advice](https://github.com/SethKitchen/ThreeMojo/wiki/Health-advice): steps, exercise, sleep and foods ranked by years of life, and the energy that a person eats from the weight [#1176](https://github.com/SethKitchen/ThreeMojo/issues/1176)
 - [x] [Linear programs](https://github.com/SethKitchen/ThreeMojo/wiki/Numerics#solve-a-linear-program): a sparse simplex solver for bounded variables, which solves genome-scale metabolic models [#1155](https://github.com/SethKitchen/ThreeMojo/issues/1155)
 
 ### Out of scope
@@ -1040,6 +1056,9 @@ These addons are out of scope too. Each line gives the reason.
 - The `Inspector`, its color-grading and TSL-graph extensions, and `InteractionManager`: they are browser user interfaces, or place DOM elements over the canvas.
 - `TileCreasedNormalsPlugin`: it is a plugin for the `3d-tiles-renderer` package, and runs in a web worker.
 - The transpiler's `GLSLDecoder`, `Linker` and `Transpiler`: they turn GLSL into TSL source. This port compiles GLSL to node programs directly.
+- `MeshletDrawingPipeline` and `VisibilityBufferDrawingPipeline`: they cull and draw in compute passes of the WebGPU renderer.
+- `JXLLoader`: it needs a JPEG XL decoder built as WebAssembly.
+- `LoadingScreen`: it is a DOM overlay for a browser page.
 
 ## Contributing
 

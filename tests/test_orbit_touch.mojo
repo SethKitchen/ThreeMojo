@@ -590,6 +590,23 @@ def test_actions_that_are_not_for_that_many_fingers_do_nothing() raises:
     assert_false(controls.update(camera, _frame()))
 
 
+def test_a_disabled_one_finger_action_ends_the_two_finger_state() raises:
+    # three.js r187: the finger left has no action, so the wheel zooms.
+    for one in [TOUCH_ROTATE, TOUCH_PAN]:
+        var camera = _camera()
+        var controls = OrbitControls()
+        controls.touch_one = one
+        controls.touch_two = (
+            TOUCH_DOLLY_PAN if one == TOUCH_ROTATE else TOUCH_DOLLY_ROTATE
+        )
+        controls.enable_rotate = one == TOUCH_PAN
+        controls.enable_pan = one == TOUCH_ROTATE
+        _pinch(controls, camera)
+        _touch(controls, camera, POINTER_UP, 2, 60, 50)
+        controls.handle(InputEvent(WHEEL, wheel=1), camera, SIZE)
+        assert_true(controls.update(camera, _frame()))
+
+
 def test_a_reset_ends_a_touch() raises:
     var camera = _camera()
     var controls = OrbitControls()
@@ -622,6 +639,21 @@ def test_invalid_touches_are_refused() raises:
         controls.handle(
             InputEvent(POINTER_DOWN, pointer_id=PointerId(-1)), camera, SIZE
         )
+
+
+def test_a_pinch_left_with_one_finger_by_a_refused_action_stands_still() raises:
+    # The refused action leaves the pinch on, and a pinch needs two fingers.
+    for two in [TOUCH_DOLLY_PAN, TOUCH_DOLLY_ROTATE]:
+        var camera = _camera()
+        var controls = OrbitControls()
+        controls.touch_two = two
+        _pinch(controls, camera)
+        controls.touch_one = TouchAction(9)
+        with assert_raises(contains="touch action"):
+            _touch(controls, camera, POINTER_UP, 1, 40, 50)
+        _touch(controls, camera, POINTER_MOVE, 2, 80, 70)
+        assert_false(controls.update(camera, _frame()))
+        _near(camera.position, 0, 0, 5)
 
 
 def main() raises:

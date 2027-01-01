@@ -176,6 +176,7 @@ from materials.node_program import (
     INSTRUCTION_OP,
     Lanes,
     MAX_REGISTERS,
+    MAX_SHADOW_CASCADES,
     NodeOutput,
     NodeProgram,
     PROGRAM_TIME,
@@ -1828,7 +1829,7 @@ def has_output[S: NodeSource](source: S, output: NodeOutput) -> Bool:
 
     Args:
         source: The program.
-        output: One of the twenty-five outputs; the caller names it by its constant.
+        output: One of the thirty-one outputs; the caller names it by its constant.
 
     Returns:
         Whether any instruction computes it.
@@ -1852,7 +1853,7 @@ def run_nodes[
     Args:
         source: The program, where its textures are sampled, and its
             triangle.
-        output: One of the twenty-five outputs, one `has_output` answers True for;
+        output: One of the thirty-one outputs, one `has_output` answers True for;
             the caller names it by its constant.
         inputs: The fragment's or the vertex's attributes.
 
@@ -2015,6 +2016,11 @@ struct ProgramShape[S: NodeSource & Copyable & Deinitable](ShadowShape):
     # Whether the program sets the output. A program that does not keeps
     # the shadow as it is, as `Unshaped` does.
     var active: Bool
+    # What `CONTEXT_SHADOW_NODE` made at the fragment: the multipliers, the
+    # first light they are for and how many, zero for none.
+    var given: Vector3
+    var first: Int
+    var lights: Int
 
     def __init__(out self, source: Self.S, inputs: NodeInputs, active: Bool):
         """Shape shadows by a program at one fragment.
@@ -2027,6 +2033,34 @@ struct ProgramShape[S: NodeSource & Copyable & Deinitable](ShadowShape):
         self.source = source.copy()
         self.inputs = inputs
         self.active = active
+        self.given = Vector3(1, 1, 1)
+        self.first = 0
+        self.lights = 0
+
+    def take_context(mut self, made: Lanes):
+        """Take the shadow another pass gives one light at the fragment.
+
+        Args:
+            made: What the program's `CONTEXT_SHADOW_NODE` computed.
+        """
+        self.given = Vector3(made[0], made[1], made[2])
+        var named = Int(made[3])
+        self.first = named // MAX_SHADOW_CASCADES
+        self.lights = named % MAX_SHADOW_CASCADES
+
+    def given_shadow(self, light: Int) -> Vector3:
+        """Return what the program's context lets through of one light.
+
+        Args:
+            light: The light's index in `Scene.lights`.
+
+        Returns:
+            The red, green and blue multipliers, one for a light that the
+            context does not name.
+        """
+        if light < self.first or light >= self.first + self.lights:
+            return Vector3(1, 1, 1)
+        return self.given
 
     def shaped(self, shadow: Vector3) -> Vector3:
         """Return what the output makes of a shadow, or the shadow as it is

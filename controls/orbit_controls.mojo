@@ -632,8 +632,9 @@ struct OrbitControls(Copyable, Movable):
         """Start the action of the fingers that are down now. three.js:
         `onTouchStart`.
 
-        An action that is turned off leaves the state as it was, as in
-        three.js.
+        One finger whose action is turned off has no action. Two fingers
+        whose actions are both turned off leave the state as it was. Both
+        are as in three.js.
 
         Args:
             id: The pointer id of the finger the event is about.
@@ -652,11 +653,13 @@ struct OrbitControls(Copyable, Movable):
         var count = len(self._pointers)
         if count == 1 and self.touch_one == TOUCH_ROTATE:
             if not self.enable_rotate:
+                self._touch_state = NO_TOUCH_ACTION
                 return
             self._touch_start_rotate(id, x, y)
             self._touch_state = TOUCH_ROTATE
         elif count == 1 and self.touch_one == TOUCH_PAN:
             if not self.enable_pan:
+                self._touch_state = NO_TOUCH_ACTION
                 return
             self._touch_start_pan(id, x, y)
             self._touch_state = TOUCH_PAN
@@ -979,6 +982,9 @@ struct OrbitControls(Copyable, Movable):
                 self._scale /= self._zoom_scale(dy)
             elif dy < 0:
                 self._scale *= self._zoom_scale(dy)
+            # Keep zooming toward where the drag started, after an update
+            # has used the last aim up.
+            self._aim_at(self._cursor_x, self._cursor_y, view)
         elif self._action == PAN:
             self._pan_by(dx * self.pan_speed, dy * self.pan_speed, view)
 
@@ -1097,6 +1103,12 @@ struct OrbitControls(Copyable, Movable):
         self.target = saved[0]
         self._action = NO_ACTION
         self._touch_state = NO_TOUCH_ACTION
+        # What damping has left to do would move the camera off again.
+        self._delta_theta = 0
+        self._delta_phi = 0
+        self._scale = 1
+        self._pan = Vector3(0, 0, 0)
+        self._cursor = False
         return saved[1]
 
     def save_state(mut self, camera: PerspectiveCamera):

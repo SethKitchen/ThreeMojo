@@ -189,9 +189,9 @@ def test_a_touch_pan_dies_away_and_a_touch_zoom_does_not() raises:
     _near(camera.position, -0.135, 0, 2.5)
 
 
-def test_the_zoom_starts_where_the_fingers_went_down() raises:
-    # three.js reads the first two fingers where each went down, though
-    # the first one has moved since.
+def test_the_zoom_starts_where_the_fingers_are() raises:
+    # three.js r188 reads where the first finger is when the second one
+    # comes down, and not where the first one went down.
     var camera = _camera()
     var controls = TrackballControls(camera)
     controls.static_moving = True
@@ -200,11 +200,10 @@ def test_the_zoom_starts_where_the_fingers_went_down() raises:
     _touch(controls, POINTER_DOWN, 1, 40, 50)
     _touch(controls, POINTER_MOVE, 1, 20, 50)
     _touch(controls, POINTER_DOWN, 2, 60, 50)
-    # 20 apart where they went down. They are 40 apart now, and a move
-    # of finger 2 to (70, 50) makes it 50.
+    # They are 40 apart, and a move of finger 2 to (70, 50) makes it 50.
     _touch(controls, POINTER_MOVE, 2, 70, 50)
     _ = controls.update(camera)
-    _near(camera.position, 0, 0, 2)
+    _near(camera.position, 0, 0, 4)
 
 
 def test_the_finger_left_rotates_and_the_zoom_state_stays() raises:
@@ -248,11 +247,10 @@ def test_a_third_finger_is_read_with_the_first() raises:
     controls.no_pan = True
     _pinch(controls)
     _touch(controls, POINTER_DOWN, 3, 90, 50)
-    # Finger 3 is 50 from finger 1. A move to (80, 50) makes it 40, from
-    # the 20 the first two went down at.
+    # Finger 3 is 50 from finger 1. A move to (80, 50) makes it 40.
     _touch(controls, POINTER_MOVE, 3, 80, 50)
     _ = controls.update(camera)
-    _near(camera.position, 0, 0, 2.5)
+    _near(camera.position, 0, 0, 6.25)
     # One of three that lifts changes nothing.
     _touch(controls, POINTER_UP, 3, 80, 50)
     assert_false(controls.update(camera))
@@ -293,17 +291,16 @@ def test_a_pinch_zooms_an_orthographic_camera() raises:
     assert_almost_equal(camera.zoom, Float32(3), atol=TOLERANCE)
 
 
-def test_a_cancel_lets_a_finger_go_even_while_disabled() raises:
+def test_a_cancel_is_a_release() raises:
     var camera = _camera()
     var controls = TrackballControls(camera)
     _touch(controls, POINTER_DOWN, 1, 50, 50)
-    controls.enabled = False
     _touch(controls, POINTER_CANCEL, 1, 50, 50)
-    # A finger that is not followed, and a canceled mouse, change nothing.
-    _touch(controls, POINTER_CANCEL, 7, 50, 50)
-    controls.handle(InputEvent(POINTER_CANCEL), SIZE, SIZE)
-    controls.enabled = True
     _touch(controls, POINTER_MOVE, 1, 75, 50)
+    assert_false(controls.update(camera))
+    _mouse(controls, POINTER_DOWN, 50, 50)
+    _mouse(controls, POINTER_CANCEL, 50, 50)
+    _mouse(controls, POINTER_MOVE, 75, 50)
     assert_false(controls.update(camera))
 
 
@@ -322,7 +319,8 @@ def test_a_release_while_disabled_is_not_heard() raises:
     _near(camera.position, -0.986720, -0.986720, 4.801330)
 
 
-def test_a_mouse_press_ends_a_two_finger_state_left_by_a_cancel() raises:
+def test_two_canceled_fingers_leave_no_state() raises:
+    # three.js r188 ends the pinch, so a wheel notch zooms.
     var camera = _camera()
     var controls = TrackballControls(camera)
     controls.static_moving = True
@@ -330,9 +328,6 @@ def test_a_mouse_press_ends_a_two_finger_state_left_by_a_cancel() raises:
     _touch(controls, POINTER_CANCEL, 1, 40, 50)
     _touch(controls, POINTER_CANCEL, 2, 60, 50)
     controls.handle(InputEvent(WHEEL, wheel=1), SIZE, SIZE)
-    assert_false(controls.update(camera))
-    _mouse(controls, POINTER_DOWN, 50, 50)
-    _mouse(controls, POINTER_UP, 50, 50)
     _ = controls.update(camera)
     _near(camera.position, 0, 0, 5.15)
 
@@ -363,6 +358,44 @@ def test_an_invalid_pointer_is_refused() raises:
     var controls = TrackballControls(_camera())
     with assert_raises(contains="pointer id"):
         _touch(controls, POINTER_DOWN, -1, 50, 50)
+
+
+def test_a_release_of_a_finger_not_followed_restarts_the_turn_there() raises:
+    # Finger 2 came down while the controls were off. Its release leaves
+    # finger 1 followed, and three.js's `onTouchEnd` starts the turn again
+    # where finger 2 lifted.
+    var camera = _camera()
+    var controls = TrackballControls(camera)
+    _touch(controls, POINTER_DOWN, 1, 50, 50)
+    controls.enabled = False
+    _touch(controls, POINTER_DOWN, 2, 10, 10)
+    controls.enabled = True
+    _touch(controls, POINTER_UP, 2, 10, 10)
+    _touch(controls, POINTER_MOVE, 1, 60, 40)
+    assert_true(controls.update(camera))
+    var other_camera = _camera()
+    var other = TrackballControls(other_camera)
+    _touch(other, POINTER_DOWN, 1, 10, 10)
+    _touch(other, POINTER_MOVE, 1, 60, 40)
+    _ = other.update(other_camera)
+    _same(camera.position, other_camera.position)
+
+
+def test_a_release_with_no_finger_followed_does_nothing() raises:
+    # The finger came down while the controls were off, so its release finds
+    # no finger to forget. The next finger turns the camera as usual.
+    var camera = _camera()
+    var controls = TrackballControls(camera)
+    controls.enabled = False
+    _touch(controls, POINTER_DOWN, 1, 10, 10)
+    controls.enabled = True
+    _touch(controls, POINTER_UP, 1, 10, 10)
+    _ = controls.update(camera)
+    _near(camera.position, 0, 0, 5)
+    _touch(controls, POINTER_DOWN, 2, 50, 50)
+    _touch(controls, POINTER_MOVE, 2, 60, 40)
+    _ = controls.update(camera)
+    _near(camera.position, -0.986720, -0.986720, 4.801330)
 
 
 def main() raises:

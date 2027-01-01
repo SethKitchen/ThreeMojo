@@ -70,7 +70,7 @@ from math.noise import ImprovedNoise
 from math.smoothstep import smoothstep
 from math.utils import texel_ndc
 from math.vector3 import Vector3
-from objects.sky import Sky
+from objects.clear_sky import ClearSky
 from render.cube_texture import (
     FACE_COUNT,
     CubeTexture,
@@ -503,7 +503,7 @@ def build_sky(
     var scene = Scene()
     var dome = Object3D()
     dome.set_scale(40, 40, 40)
-    var sky = Sky(assets, scene.add(dome^))
+    var sky = ClearSky(assets, scene.add(dome^))
     scene.add_mesh(sky.mesh)
     ref program = assets.programs.get(sky.program)
     program.set_uniform("turbidity", settings.turbidity)

@@ -527,6 +527,28 @@ def test_the_flat_lighting_rule() raises:
     assert_true(image.paths[0].style.endswith(",0);fill-opacity:1"))
 
 
+def test_a_directional_light_shines_toward_its_target() raises:
+    """From (0, 0, 1) toward (0, 0, 5): away from the face's front, so dark.
+    Toward (0, 0, -5) it lights the face. three.js r188's direction."""
+    for far in [Float32(5), Float32(-5)]:
+        var scene = Scene()
+        var assets = Assets()
+        var from_node = Object3D()
+        from_node.set_position(0, 0, 1)
+        var to_node = Object3D()
+        to_node.set_position(0, 0, far)
+        var lamp = scene.add(from_node^)
+        var aim = scene.add(to_node^)
+        scene.add_light(directional_light(Color(255, 255, 255), lamp, 1, aim))
+        _small(scene, assets, Material(Color(255, 255, 255), kind=LAMBERT))
+        var renderer = SVGRenderer(10, 10)
+        var image = renderer.render(scene, assets, _near_camera())
+        assert_equal(
+            "rgb(0,0,0)" in image.paths[0].style,
+            far > 0,
+        )
+
+
 def test_a_face_past_the_far_plane_or_of_one_point_is_skipped() raises:
     var scene = Scene()
     var assets = Assets()

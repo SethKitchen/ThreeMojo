@@ -380,5 +380,30 @@ def test_an_additive_quad_brightens_what_is_behind() raises:
     assert_equal(after.g, before.g)
 
 
+def test_weighed_light_reaches_the_pixel_at_an_alpha_of_zero() raises:
+    # A volume's light is multiplied by its alpha already: the normal
+    # blend adds it whole, and only a premultiplied fragment can be so.
+    var d = Rgba(0.2, 0.4, 0.6, 0.5)
+    var glow = Rgba(0.5, 0.25, 1, 0)
+    var mode = BLEND.value
+    _near(
+        blend_fragment(d, glow, mode, True, Rgba(0), True), 0.7, 0.65, 1.6, 0.5
+    )
+    _near(blend_fragment(d, glow, mode, True, Rgba(0)), 0.2, 0.4, 0.6, 0.5)
+    _near(
+        blend_fragment(d, glow, mode, False, Rgba(0), True), 0.2, 0.4, 0.6, 0.5
+    )
+    var half = Rgba(0.5, 0.25, 1, 0.5)
+    _near(
+        blend_fragment(d, half, mode, True, Rgba(0), True), 0.6, 0.45, 1.3, 0.75
+    )
+    var target = RenderTarget(1, 1, Color(0, 0, 0))
+    var lit = FloatColor(0.5, 0, 0, 0)
+    target.blend(0, 0, lit, premultiplied=True)
+    assert_equal(target.colors[0].r, 0)
+    target.blend(0, 0, lit, premultiplied=True, weighed=True)
+    assert_almost_equal(target.colors[0].r, 0.5)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

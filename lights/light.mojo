@@ -832,7 +832,7 @@ def rect_area_light(
     shadow, as three.js's has none.
 
     A `STANDARD` or `PHYSICAL` surface uses the surface LTC term. A
-    `VOLUME` material uses the r186 volume LTC term at each ray step.
+    `VOLUME` material uses the volume LTC term at each ray step.
     Other material kinds leave the light out.
     The scene's renderer must hold the LTC tables, `lights.ltc`, or the
     lighting refuses to resolve it.

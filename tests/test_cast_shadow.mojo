@@ -24,6 +24,7 @@ from lights.shadow import (
 )
 from materials.material import (
     BASIC,
+    BLEND,
     DOUBLE_SIDE,
     Material,
     PointSize,
@@ -325,6 +326,11 @@ def test_the_shadow_pass_keeps_what_the_light_sees() raises:
     var mapped = Material(Color(200, 200, 200))
     mapped.map = assets.textures.add(one_texel(255, 255, 255, 128))
     mapped.alpha_map = assets.textures.add(one_texel(0, 128, 0, 255, IGNORED))
+    # An opaque material ignores the alpha of its map, and so does its shadow.
+    seen = seen_through_one(assets, mapped)
+    assert_almost_equal(seen[3], 128.0 / 255, atol=1e-3)
+    mapped.transparent = True
+    mapped.blending = BLEND
     seen = seen_through_one(assets, mapped)
     assert_almost_equal(seen[3], (128.0 / 255) * (128.0 / 255), atol=1e-3)
 
@@ -588,6 +594,12 @@ def test_a_point_casts_what_the_light_sees_through_it() raises:
     var thin = a_dot(assets)
     thin.map = assets.textures.add(one_texel(255, 255, 255, 128))
     thin.alpha_map = assets.textures.add(one_texel(0, 128, 0, 255, IGNORED))
+    # An opaque material ignores the alpha of its map, and so does its
+    # shadow. Its alpha map still thins it, as three.js copies that map.
+    drawn = drawn_texels(assets, dots(assets, [thin.copy()], [2]))
+    assert_almost_equal(drawn[0][3], 128.0 / 255, atol=1e-3)
+    thin.transparent = True
+    thin.blending = BLEND
     drawn = drawn_texels(assets, dots(assets, [thin.copy()], [2]))
     assert_almost_equal(drawn[0][3], (128.0 / 255) * (128.0 / 255), atol=1e-3)
     thin.alpha_test = 0.5

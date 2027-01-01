@@ -10,9 +10,10 @@
 regular expressions written out by hand:
 
 - `rgb(255, 0, 0)` and `rgba(255, 0, 0, 0.5)`, whole numbers capped at 255;
-- `rgb(100%, 0%, 0%)` and `rgba(...)`, whole percentages capped at 100;
+- `rgb(100%, 0%, 0%)` and `rgba(...)`, percentages capped at 100, where each
+  can have a fraction;
 - `hsl(120, 50%, 50%)` and `hsla(...)`, where each number can have a
-  fraction;
+  fraction and the hue can have a sign;
 - `#ff0` and `#ff0000`;
 - the 148 CSS color names in `COLOR_NAMES`, in any case.
 
@@ -462,7 +463,7 @@ struct _Scanner(Movable):
 
 
 def _components(
-    text: String, percent: Bool, fractions: Bool
+    text: String, percent: Bool, hue: Bool
 ) -> Optional[SIMD[DType.float64, 4]]:
     """Read three comma-separated numbers and an optional alpha, the part
     of an `rgb(...)` or `hsl(...)` between the parentheses.
@@ -470,9 +471,10 @@ def _components(
     Args:
         text: The text between the parentheses.
         percent: True when the numbers carry a percent sign: all three
-            for `rgb`, the last two for `hsl`.
-        fractions: True when each number can have a fraction, as in
-            `hsl`; False for whole numbers only, as in `rgb`.
+            for `rgb`, the last two for `hsl`. Such numbers can have a
+            fraction, and others are whole.
+        hue: True when the first number is a hue, as in `hsl`. It carries
+            no percent sign, and can have a sign and a fraction.
 
     Returns:
         The three numbers, or None if the text does not match.
@@ -482,7 +484,11 @@ def _components(
     for index in range(3):  # pragma: no branch
         scan.skip_spaces()
         var value: Optional[Float64]
-        if fractions:
+        var turn = hue and index == 0
+        var negative = turn and scan.eat(45)
+        if turn and not negative:
+            _ = scan.eat(43)
+        if percent:
             value = scan.number()
         else:
             var whole = scan.integer()
@@ -491,9 +497,8 @@ def _components(
             ](None)
         if not Bool(value):
             return None
-        out[index] = value.value()
-        var needs_percent = percent and (index > 0 or not fractions)
-        if needs_percent and not scan.eat(37):
+        out[index] = -value.value() if negative else value.value()
+        if percent and not turn and not scan.eat(37):
             return None
         if index < 2:
             scan.skip_spaces()

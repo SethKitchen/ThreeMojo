@@ -294,6 +294,7 @@ from units.si import (
     RADIAN,
     SECOND,
 )
+from materials.context_nodes import check_context
 from materials.nodes import (
     NO_NODES,
     POSITION_NODE,
@@ -374,6 +375,7 @@ from std.sys import num_logical_cores
 from core.ordinal import require_valid, require_positive
 
 
+from renderers.lod_fades import LodFades
 from renderers.renderer_prepare import (
     CULL_SLACK,
     Frame,
@@ -410,6 +412,7 @@ from renderers.renderer_prepare import (
     _checked_scattering,
     _clip_draw,
     _clip_of,
+    _eye_z,
     _clip_sets,
     _coordinates,
     _customs,
@@ -492,6 +495,7 @@ from renderers.renderer_prepare import (
     require_renderer_workers,
     toward_camera,
 )
+from renderers.scene_nodes import paint_background_node, require_color_program
 
 
 struct Renderer(Movable):
@@ -528,6 +532,11 @@ struct Renderer(Movable):
     # `outputColorSpace`: sRGB unless `set_output_color_space` says
     # otherwise. See `render.color_spaces.output_encoding`.
     var output_color_space: ColorSpaceId
+    # Whether the finished image is dithered as its bytes are rounded, which
+    # hides the bands of a smooth gradient: three.js r188's
+    # `WebGPURenderer.dithering`. Off by default. A material's own
+    # `dithering` is another thing, as in three.js.
+    var dithering: Bool
     # Where on the target the camera's image lands: three.js's
     # `setViewport`. The whole target by default. Folded into the screen
     # matrix by `prepare` and `prepare_lines`, so both backends draw the
@@ -570,7 +579,7 @@ struct Renderer(Movable):
     var ltc: LtcTables
     # The box of light probes every lit surface adds, three.js's
     # `LightProbeGrid`, or an empty grid until `set_light_probe_grid`.
-    var probe_grid: LightProbeGrid
+    var probe_grids: List[LightProbeGrid]
     # Planes in world space that cut away what lies behind any of them,
     # from every mesh, line, point and sprite, three.js's
     # `clippingPlanes`. None by default. They do not cut shadows, as
@@ -616,6 +625,12 @@ struct Renderer(Movable):
     # `NO_NODES` for three.js's default custom curve, which leaves the
     # light as it is. See `render.tonemap.custom_tone_map`.
     var custom_tone_mapping: NodeProgramId
+    # A program of builtin contexts that every mesh of a frame reads,
+    # three.js's `renderer.contextNode`, or `NO_NODES`; and a pass's, which
+    # goes before it, three.js's `PassNode.contextNode`. A material's own
+    # goes before both. See `materials.context_nodes`.
+    var context: NodeProgramId
+    var pass_context: NodeProgramId
     # Whether each frame forgets the last one's counts, three.js's
     # `info.autoReset`. On by default, as there. See `info`.
     var info_auto_reset: Bool
@@ -660,6 +675,7 @@ struct Renderer(Movable):
         self.tone_mapping = NO_TONE_MAPPING
         self.tone_mapping_exposure = 1.0
         self.output_color_space = SRGB_COLOR_SPACE
+        self.dithering = False
         self.override_material = None
         self.viewport = Rect.whole(width, height)
         self.scissor = Rect.whole(width, height)
@@ -667,7 +683,7 @@ struct Renderer(Movable):
         self.antialias = False
         self.render_scale = 1
         self.ltc = LtcTables()
-        self.probe_grid = LightProbeGrid.none()
+        self.probe_grids = List[LightProbeGrid]()
         self.clipping_planes = List[Plane]()
         self.local_clipping_enabled = False
         self.shadow_map_type = PCF_SHADOW_MAP
@@ -680,6 +696,8 @@ struct Renderer(Movable):
         self.auto_clear_depth = True
         self.auto_clear_stencil = True
         self.custom_tone_mapping = NO_NODES
+        self.context = NO_NODES
+        self.pass_context = NO_NODES
         self.info_auto_reset = True
         self._opaque_sort = None
         self._transparent_sort = None
@@ -801,6 +819,31 @@ struct Renderer(Movable):
         check_samples(samples)
         return self.scaled(sample_grid(samples))
 
+    def contexts(self, assets: Assets) raises -> List[NodeProgramId]:
+        """Return the contexts every mesh of a frame reads, the one that
+        goes first at the front.
+
+        Args:
+            assets: Where the programs and their textures are.
+
+        Returns:
+            `pass_context` and `context`, less each that is `NO_NODES`.
+
+        Raises:
+            Error: If one is not in the store, reads a texture that is not
+                there, or is refused by `check_context`.
+        """
+        var out = List[NodeProgramId]()
+        for id in [self.pass_context, self.context]:  # pragma: no branch
+            require_valid(
+                id.is_valid(), "A renderer's context must name a program"
+            )
+            if _checked_nodes(assets, id) == NO_NODES:
+                continue
+            check_context(assets.programs.get(id))
+            out.append(id)
+        return out^
+
     def _copy_draw_settings(self, mut other: Self):
         """Copy the draw settings that do not follow the frame size.
 
@@ -814,6 +857,7 @@ struct Renderer(Movable):
         other.tone_mapping = self.tone_mapping
         other.tone_mapping_exposure = self.tone_mapping_exposure
         other.output_color_space = self.output_color_space
+        other.dithering = self.dithering
         other.override_material = self.override_material
         # The planes cut in camera space, and the shadow filter reads the
         # light's own map, so neither changes with the frame's size.
@@ -828,6 +872,8 @@ struct Renderer(Movable):
         other.auto_clear_depth = self.auto_clear_depth
         other.auto_clear_stencil = self.auto_clear_stencil
         other.custom_tone_mapping = self.custom_tone_mapping
+        other.context = self.context
+        other.pass_context = self.pass_context
         other.info_auto_reset = self.info_auto_reset
         other._opaque_sort = self._opaque_sort
         other._transparent_sort = self._transparent_sort
@@ -838,7 +884,7 @@ struct Renderer(Movable):
         # Counted into this renderer's info, not a copy of it.
         other._state = self._state
         other.ltc = self.ltc.copy()
-        other.probe_grid = self.probe_grid.copy()
+        other.probe_grids = self.probe_grids.copy()
 
     def scaled(self, factor: Int) raises -> Renderer:
         """Return a renderer `factor` times this one's size each way, with
@@ -1109,13 +1155,16 @@ struct Renderer(Movable):
         that resolves a target of its own the way `render` does.
 
         Returns:
-            The encoding of `output_color_space`.
+            The encoding of `output_color_space`, dithered if `dithering`
+            is on.
 
         Raises:
             Error: If `output_color_space` was set by hand to a value that
                 names no color space, or to `NO_COLOR_SPACE`.
         """
-        return output_encoding(self.output_color_space)
+        var output = output_encoding(self.output_color_space)
+        output.dithers = self.dithering
+        return output
 
     def set_depth_mode(mut self, mode: DepthMode) raises:
         """Choose how a frame's depth is stored and compared: three.js's
@@ -1240,7 +1289,9 @@ struct Renderer(Movable):
 
         The filled surfaces only. A mesh whose material is a wireframe is
         drawn as lines by `prepare_lines`, and contributes no triangle
-        here; see `_prepared`.
+        here; see `_prepared`. The corners name the programs of `assets`,
+        so a level in an LOD's crossfade shows no crossfade:
+        `prepare_frame` gives it a program of its own.
 
         Args:
             scene: The transform hierarchy, and the meshes and lights in it.
@@ -1269,6 +1320,7 @@ struct Renderer(Movable):
         receivers_cast: Bool = False,
         transmissive_backs: Bool = False,
         distance_casters: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> List[RasterVertex]:
         """`_prepared_slim`, each corner whole: what `prepare` returns and
         what a pass that reads whole corners takes."""
@@ -1282,6 +1334,7 @@ struct Renderer(Movable):
             receivers_cast,
             transmissive_backs,
             distance_casters,
+            fades,
         ).whole()
 
     def _prepared_slim[
@@ -1297,6 +1350,7 @@ struct Renderer(Movable):
         receivers_cast: Bool = False,
         transmissive_backs: Bool = False,
         distance_casters: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> _Slim:
         """Turn a scene into the triangles a rasterizer can fill.
 
@@ -1355,6 +1409,8 @@ struct Renderer(Movable):
                 `material.side = BackSide` over its `transmissiveObjects`.
             distance_casters: Whether a light's view of the casters is a
                 point light's; see `_draws`.
+            fades: The crossfade state of each draw's node program; see
+                `renderers.lod_fades`. None by default.
 
         Returns:
             Raster vertices, three per triangle, in submission order, or
@@ -1520,6 +1576,11 @@ struct Renderer(Movable):
                     self.shading,
                     sprite_any,
                     casters_only,
+                    fades.program(
+                        scene,
+                        draws[slot].node,
+                        assets.materials.get(draws[slot].material).nodes,
+                    ),
                 )
                 _note_span(
                     spans,
@@ -1539,15 +1600,21 @@ struct Renderer(Movable):
             var tracks = self._state[].tracks_velocity and not in_uv_space
             var front = Matrix4()
             var back = Matrix4()
+            var front_eye = Matrix4()
+            var back_eye = Matrix4()
             if tracks:
                 front = self._state[].current_clip(world)
-                back = self._state[].previous_clip(
+                var model = self._state[].previous_model(
                     draws[slot].node,
                     scene.world_matrix(draws[slot].node),
                     world,
                 )
+                back = self._state[].previous_clip(model)
+                front_eye = self._state[].current_eye(world)
+                back_eye = self._state[].previous_eye(model)
             var current_points = List[Vector3]()
             var previous_points = List[Vector3]()
+            var depth_motions = List[Float32]()
             # An odd number of reflections in the world transform reverses
             # winding, which turns both the culling convention and the
             # geometric-normal fallback upside down. Asked once per draw, of
@@ -1711,7 +1778,14 @@ struct Renderer(Movable):
                 material.dispersion,
                 material.ior,
                 _layer_factors(assets, material, self.shading),
-                _checked_nodes(assets, material.nodes),
+                fades.surface(
+                    fades.program(
+                        scene,
+                        draws[slot].node,
+                        _checked_nodes(assets, material.nodes),
+                    ),
+                    material.kind.takes_nodes() and not wireframe,
+                ),
                 _checked_scattering(assets, material),
             )
             if self.shading != SHADE_TEXTURE:
@@ -1801,6 +1875,24 @@ struct Renderer(Movable):
                 carry_here = False
             else:
                 worn = morphed_positions(geometry, draws[slot].morph_influences)
+            # Where the last frame's morph weights put them, for a velocity:
+            # three.js's `positionPrevious`. Empty when they did not change.
+            # The displacement and the bones are this frame's.
+            var before = List[Vector3]()
+            if tracks and geometry.morph_count() > 0:
+                var then = self._state[].previous_morph(
+                    draws[slot].node,
+                    draws[slot].geometry,
+                    draws[slot].place,
+                    draws[slot].morph_influences,
+                )
+                if not then.wears_as(draws[slot].morph_influences):
+                    if material.has_displacement_map():
+                        before = displaced_positions(
+                            geometry, then, carriers, material, assets.textures
+                        )
+                    else:
+                        before = morphed_positions(geometry, then)
             # A node material's position node moves them after that, in the
             # model's own space: three.js's `positionNode` follows the
             # skinning and the displacement map. Each vertex reads the
@@ -1809,8 +1901,12 @@ struct Renderer(Movable):
             var has_normals = geometry.has_attribute(String(NORMAL))
             for vertex in range(vertex_count):
                 var local = worn[vertex]
+                var was = local
+                if len(before) > 0:
+                    was = before[vertex]
                 if carry_here:
                     local = carriers[vertex].transform_point(local)
+                    was = carriers[vertex].transform_point(was)
                 if moves:
                     var normal = Vector3(0, 0, 0)
                     if has_normals:
@@ -1820,12 +1916,18 @@ struct Renderer(Movable):
                     local = moved_position(
                         assets.programs.get(material.nodes), local, normal
                     )
+                    was = moved_position(
+                        assets.programs.get(material.nodes), was, normal
+                    )
                 var point = world.transform_point(local)
                 world_points.append(point)
                 view_points.append(view.transform_point(point))
                 if tracks:
                     current_points.append(_clip_of(front, local))
-                    previous_points.append(_clip_of(back, local))
+                    previous_points.append(_clip_of(back, was))
+                    depth_motions.append(
+                        _eye_z(front_eye, local) - _eye_z(back_eye, was)
+                    )
 
             # Texture coordinates do not go through the world transform:
             # they name a place in an image, not a place in the world. Nor
@@ -1850,7 +1952,7 @@ struct Renderer(Movable):
                     profiles=self.spot_profiles(
                         scene, assets, camera.visible_layers()
                     ),
-                    probe_grid=self.probe_grid,
+                    probe_grids=self.probe_grids,
                 )
                 gouraud_ready = True
 
@@ -2055,6 +2157,7 @@ struct Renderer(Movable):
                 tracks,
                 current_points^,
                 previous_points^,
+                depth_motions^,
                 paint,
                 in_uv_space,
                 self.viewport,
@@ -2169,6 +2272,7 @@ struct Renderer(Movable):
         casters_only: Bool = False,
         receivers_cast: Bool = False,
         distance_casters: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> List[RasterVertex]:
         """Turn the lines and the wireframes in a scene into segments, in
         draw order, recording each one's run.
@@ -2196,6 +2300,8 @@ struct Renderer(Movable):
                 the wireframes that receive; see `_draws`.
             distance_casters: Whether that view is a point light's; see
                 `_draws`.
+            fades: The crossfade state of each draw's node program; see
+                `renderers.lod_fades`. None by default.
 
         Returns:
             Raster vertices, two per segment, in draw order.
@@ -2269,7 +2375,7 @@ struct Renderer(Movable):
             # runs it too, for its mask and its cast shadow node.
             var program = _checked_nodes(assets, material.nodes)
             var physics = _Physics()
-            physics.nodes = program
+            physics.nodes = fades.program(scene, line.node, program)
             # A dashed line is three.js's `dashed` shader, which does not
             # dither; a plain one is its `basic` shader, which does. A
             # light's view takes the default state; see `_draw_state`.
@@ -2534,6 +2640,7 @@ struct Renderer(Movable):
                     casters_only,
                     receivers_cast,
                     distance_casters=distance_casters,
+                    fades=fades,
                 )
                 var offset = len(corners) // 2
                 corners.extend(Span(wired))
@@ -2638,6 +2745,7 @@ struct Renderer(Movable):
         mut spans: List[_Span],
         casters_only: Bool = False,
         receivers_cast: Bool = False,
+        fades: LodFades = LodFades(),
     ) raises -> List[RasterVertex]:
         """Turn the points in a scene into raster vertices, in draw order,
         recording each object's run.
@@ -2660,6 +2768,8 @@ struct Renderer(Movable):
                 shader sets no `gl_PointSize`, and WebGL draws one pixel.
             receivers_cast: Whether that view also holds the points that
                 receive; see `_draws`.
+            fades: The crossfade state of each draw's node program; see
+                `renderers.lod_fades`. None by default.
 
         Returns:
             Raster vertices, one per point, in draw order.
@@ -2734,7 +2844,7 @@ struct Renderer(Movable):
             # it does for a line.
             var program = _checked_nodes(assets, material.nodes)
             var physics = _Physics()
-            physics.nodes = program
+            physics.nodes = fades.program(scene, points.node, program)
             # three.js's `points` shader premultiplies and does not dither.
             # A light's view takes the default state; see `_draw_state`.
             var state = _draw_state(material, casters_only, False, False, True)
@@ -2998,10 +3108,13 @@ struct Renderer(Movable):
             self._state[].advance_camera(
                 camera.view_matrix_in(scene), camera.projection_matrix()
             )
+        # A draw in an LOD's crossfade runs a copy of its program; see
+        # `renderers.lod_fades`.
+        var fades = LodFades(scene, assets, self.contexts(assets))
         var corners: _Slim
         try:
             corners = self._prepared_slim(
-                scene, assets, camera, False, corner_spans
+                scene, assets, camera, False, corner_spans, fades=fades
             )
         finally:
             # Each object drawn keeps its matrix for the next frame, even
@@ -3010,10 +3123,12 @@ struct Renderer(Movable):
             self._state[].commit_worlds()
         var segment_spans = List[_Span]()
         var segments = self._prepared_lines(
-            scene, assets, camera, segment_spans
+            scene, assets, camera, segment_spans, fades=fades
         )
         var point_spans = List[_Span]()
-        var points = self._prepared_points(scene, assets, camera, point_spans)
+        var points = self._prepared_points(
+            scene, assets, camera, point_spans, fades=fades
+        )
         var opaque = List[_Span]()
         for span in range(len(corner_spans)):
             ref run = corner_spans[span]
@@ -3103,6 +3218,7 @@ struct Renderer(Movable):
         # The node programs, with this frame's time and view written in, as
         # three.js updates its `time` and camera nodes before a frame.
         var programs = assets.programs.copy()
+        fades.extend(scene, programs)
         programs.set_frame(self.time, camera.view_matrix_in(scene))
         return Frame(
             corners.take_corners(),
@@ -3818,7 +3934,7 @@ struct Renderer(Movable):
                     back=camera_back(scene, camera),
                     chosen=masks[index],
                     profiles=lighting.spot_profiles.copy(),
-                    probe_grid=self.probe_grid,
+                    probe_grids=self.probe_grids,
                 )
             )
         return lightings^
@@ -3851,7 +3967,7 @@ struct Renderer(Movable):
             spot_maps=self._projected(scene, assets, camera.visible_layers()),
             back=camera_back(scene, camera),
             profiles=self.spot_profiles(scene, assets, camera.visible_layers()),
-            probe_grid=self.probe_grid,
+            probe_grids=self.probe_grids,
         )
 
     def to_target[C: Camera](self, scene: Scene, camera: C) raises -> Matrix4:
@@ -4023,7 +4139,13 @@ struct Renderer(Movable):
             )
         var backs = List[_Span]()
         var turned = self._prepared(
-            scene, assets, camera, False, backs, transmissive_backs=True
+            scene,
+            assets,
+            camera,
+            False,
+            backs,
+            transmissive_backs=True,
+            fades=LodFades(scene, assets, self.contexts(assets)),
         )
         if len(backs) == 0:
             return seen^
@@ -4133,8 +4255,9 @@ struct Renderer(Movable):
         Args:
             scene: The transform hierarchy, updated, with its lights.
             assets: The geometry and materials the casters name.
-            visible: The camera's layers. A light or caster on none of
-                them is left out, as in three.js's shadow pass.
+            visible: The camera's layers. A light on none of them is left
+                out, and so is a caster, unless the light's shadow has
+                layers of its own; see `LightShadow.drawn_layers`.
             kept: Maps drawn before, each naming its light. Only a frozen
                 light's is used; the rest are dropped.
 
@@ -4183,7 +4306,7 @@ struct Renderer(Movable):
                     shadow.far,
                 )
                 camera.place(at, aimed)
-                camera.layers = visible
+                camera.layers = shadow.drawn_layers(visible)
                 target = self._casters(
                     scene,
                     assets,
@@ -4198,7 +4321,7 @@ struct Renderer(Movable):
                 var camera = _spot_camera(
                     light, at, aimed, projector_aspect(light, assets.textures)
                 )
-                camera.layers = visible
+                camera.layers = shadow.drawn_layers(visible)
                 target = self._casters(
                     scene,
                     assets,
@@ -4258,7 +4381,7 @@ struct Renderer(Movable):
             )
             camera.up = cube_up(face)
             camera.place(at, at + cube_direction(face))
-            camera.layers = visible
+            camera.layers = shadow.drawn_layers(visible)
             var target = self._casters(
                 scene,
                 assets,
@@ -4391,9 +4514,9 @@ struct Renderer(Movable):
         for `Lighting` to shape the lights with.
 
         One per spot light on the camera's layers that `needs_profile`:
-        an `IES_SPOT` with its profile's texture, three.js's `iesMap`, and
-        a `PROJECTOR_SPOT` with the frame of the camera its shadow would
-        be drawn through, at its aspect. `render_into` builds these itself
+        an `IES_SPOT` with its profile's texture, three.js's `iesMap`, or
+        a `PROJECTOR_SPOT`. Each has the frame of the camera its shadow
+        would be drawn through, at its aspect. `render_into` builds these itself
         in every shading mode, as the beam is not a surface's texture.
         Call this to hand the same profiles to `GpuRenderer.draw`,
         through `Lighting`.
@@ -4422,6 +4545,16 @@ struct Renderer(Movable):
             if not scene.light_shown(light):
                 continue
             var held = SIMD[DType.float32, 16](0)
+            var camera = _spot_camera(
+                light,
+                scene.world_position(light.node),
+                _light_aim(scene, light),
+                projector_aspect(light, assets.textures),
+            )
+            var frame = camera.projection_matrix()
+            frame.multiply(camera.view_matrix_in(scene))
+            for element in range(16):  # pragma: no branch
+                held[element] = frame.elements[element]
             if light.spot_shape == IES_SPOT:
                 profiles.append(
                     SpotProfile(
@@ -4433,16 +4566,6 @@ struct Renderer(Movable):
                     )
                 )
                 continue
-            var camera = _spot_camera(
-                light,
-                scene.world_position(light.node),
-                _light_aim(scene, light),
-                projector_aspect(light, assets.textures),
-            )
-            var frame = camera.projection_matrix()
-            frame.multiply(camera.view_matrix_in(scene))
-            for element in range(16):  # pragma: no branch
-                held[element] = frame.elements[element]
             profiles.append(
                 SpotProfile(index, PROJECTOR_SPOT, NO_TEXTURE, Texture(), held)
             )
@@ -4454,10 +4577,10 @@ struct Renderer(Movable):
 
         Bake it first, with
         `renderers.light_probe_grid_utils.bake_light_probe_grid`. An empty
-        grid, `LightProbeGrid.none()`, takes it away.
+        grid, `LightProbeGrid.none()`, takes every grid away.
 
         Args:
-            grid: The grid.
+            grid: The grid. It takes the place of each grid held before.
 
         Raises:
             Error: If the grid is not empty and is refused by
@@ -4465,7 +4588,25 @@ struct Renderer(Movable):
         """
         if not grid.is_empty():
             grid.validate()
-        self.probe_grid = grid^
+        self.probe_grids.clear()
+        if not grid.is_empty():
+            self.probe_grids.append(grid^)
+
+    def add_light_probe_grid(mut self, var grid: LightProbeGrid) raises:
+        """Hold one more box of light probes.
+
+        Where boxes overlap, the grid with the highest `priority` lights a
+        surface. On a tie, the last grid that was added lights it, as in
+        three.js.
+
+        Args:
+            grid: The grid.
+
+        Raises:
+            Error: If `LightProbeGrid.validate` refuses the grid.
+        """
+        grid.validate()
+        self.probe_grids.append(grid^)
 
     def _casters[
         C: Camera
@@ -4516,6 +4657,9 @@ struct Renderer(Movable):
         square.local_clipping_enabled = self.local_clipping_enabled
         # The slim corners, as the frame's pass takes them: a whole corner
         # is four times the size, and the map is only depth.
+        var fades = LodFades(scene, assets)
+        var programs = assets.programs.copy()
+        fades.extend(scene, programs)
         var frame = square._prepared_slim(
             scene,
             assets,
@@ -4525,6 +4669,7 @@ struct Renderer(Movable):
             True,
             receivers_cast,
             distance_casters=distance,
+            fades=fades,
         )
         var segments = square._prepared_lines(
             scene,
@@ -4534,9 +4679,10 @@ struct Renderer(Movable):
             True,
             receivers_cast,
             distance,
+            fades,
         )
         var points = square._prepared_points(
-            scene, assets, camera, spans, True, receivers_cast
+            scene, assets, camera, spans, True, receivers_cast, fades
         )
         ref state = self._state[]
         for index in range(len(spans)):
@@ -4572,7 +4718,7 @@ struct Renderer(Movable):
             cubes=assets.cube_textures,
             # A node material's mask and depth hold in the light's view
             # as in the camera's.
-            programs=assets.programs,
+            programs=programs,
             volumes=assets.data_3d_textures,
             arrays=assets.data_array_textures,
         )
@@ -4583,7 +4729,9 @@ struct Renderer(Movable):
         background if it has one, else this renderer's `background`.
 
         three.js's rule: `scene.background` as a color replaces the clear
-        color, and any other background is drawn over the clear color.
+        color, and any other background is drawn over the clear color. A
+        `Scene.background_node` is drawn in the place of the background, so
+        the clear color is the renderer's.
 
         Args:
             scene: The scene, for its background.
@@ -4595,7 +4743,10 @@ struct Renderer(Movable):
             Error: If the background is refused by `Background.validate`.
         """
         scene.background.validate()
-        if scene.background.kind == COLOR_BACKGROUND:
+        if (
+            scene.background.kind == COLOR_BACKGROUND
+            and scene.background_node == NO_NODES
+        ):
             return scene.background.color
         return self.background
 
@@ -4628,11 +4779,14 @@ struct Renderer(Movable):
         without turning it changes no pixel of the sky.
 
         The direction is turned by `Scene.background_rotation` before it
-        is read. Above a `background_blurriness` of zero a cube is read at
-        that roughness, from its PMREM when it has one, and a panorama
-        down its chain; see `CubeTexture.sample_rough`. Every background
+        is read. Above a `background_blurriness` of zero a cube is read
+        blurred, and a panorama down its chain; see
+        `CubeTexture.sample_blurred`. Every background
         image is multiplied by `background_intensity` before it is
         encoded, as three.js's shaders multiply it.
+
+        A `Scene.background_node` is drawn in the place of the background:
+        its program runs once a pixel. See `renderers.scene_nodes`.
 
         Only `SHADE_TEXTURE` draws an image background: the other two
         modes ignore every texture, and a background is one. Under either
@@ -4649,13 +4803,15 @@ struct Renderer(Movable):
         Raises:
             Error: If the background is refused by `Background.validate`,
                 the scene by `Scene.validate_environment`, the background
-                names a texture or a cube texture that is not there, or
+                names a texture or a cube texture that is not there,
+                `require_color_program` refuses the background node, or
                 the camera's matrices cannot be built.
         """
         scene.background.validate()
         scene.validate_environment()
         var backdrop = scene.background
-        if not backdrop.is_image() or self.shading != SHADE_TEXTURE:
+        var noded = scene.background_node != NO_NODES
+        if not (noded or backdrop.is_image()) or self.shading != SHADE_TEXTURE:
             return None
         # three.js's `backgroundIntensity`, on every background image.
         var shown = scene.background_intensity
@@ -4667,7 +4823,9 @@ struct Renderer(Movable):
             kept = self.scissor
         var viewport = self.viewport
         var top = viewport.top(self.height)
-        if backdrop.kind == TEXTURE_BACKGROUND:
+        if noded:
+            require_color_program(assets, scene.background_node)
+        elif backdrop.kind == TEXTURE_BACKGROUND:
             if backdrop.texture.value >= assets.textures.count():
                 raise Error("A background names a texture that is not there")
             ref picture = assets.textures.get(backdrop.texture)
@@ -4726,6 +4884,14 @@ struct Renderer(Movable):
             blur,
             shown,
         )
+        if noded:
+            # The program, with this frame's time and view written in.
+            var program = assets.programs.get(scene.background_node).copy()
+            program.set_frame(self.time, camera.view_matrix_in(scene))
+            paint_background_node(
+                image, rays, program, assets, bytes, self.workers
+            )
+            return image^
         # Each pixel is its own, so the rows are split over the workers.
         var bands = min(self.workers, self.height)
         if bands == 1:
@@ -4780,7 +4946,7 @@ struct Renderer(Movable):
         side.shadow_map_transmitted = self.shadow_map_transmitted
         side.ltc = self.ltc.copy()
         if copy_probe_grid:
-            side.probe_grid = self.probe_grid.copy()
+            side.probe_grids = self.probe_grids.copy()
         side.time = self.time
         side.override_material = self.override_material
         return side^

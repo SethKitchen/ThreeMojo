@@ -745,7 +745,7 @@ def test_gpu_job_keeps_pinned_toolchain_and_timeout() raises:
     assert_true('uv pip install "mojo==1.3.0" "max==26.8.0"' in job)
     assert_true(_has_line(job, "    name: test-gpu-host (MAX, no GPU)"))
     assert_true(_has_line(job, "    runs-on: ubuntu-latest"))
-    assert_true(_has_line(job, "    timeout-minutes: 30"))
+    assert_true(_has_line(job, "    timeout-minutes: 60"))
 
 
 def test_wiki_remains_main_push_only() raises:

@@ -40,13 +40,13 @@ face can still hold a chain, since it is a `Texture`, and one reader asks
 for it: a physical surface reads the chain by its *roughness* rather than
 by any footprint, through `sample_level`, because a rough surface reflects
 a blurred environment and a blurred face is what a coarser level holds.
-A box-filtered chain is coarser than three.js's PMREM, and a cube built
+A box-filtered chain is not three.js's PMREM, and a cube built
 with `mipmapped=False` reflects sharply at every roughness.
 
 **A prefiltered cube reads its PMREM instead.** `render.pmrem` builds one:
-the same six faces, and beside them `cube_uv`, the environment blurred once
-per roughness in three.js's cube UV layout. A physical surface reads that
-image through `sample_rough`, as three.js's `textureCubeUV` reads it, and
+the same six faces, and beside them `cube_uv`, three.js's cube of mips, one
+for each roughness, laid out on one flat image. A physical surface reads it
+through `sample_rough`, as three.js reads its cube with `textureLod`, and
 every other reader still reads the faces. See `render.cube_uv`.
 
 **A face is clamped.** A coordinate past a face's edge belongs to the next
@@ -102,10 +102,10 @@ from math.euler import Euler
 from math.vector2 import Vector2
 from math.vector3 import Vector3, mix_delta3
 from render.cube_uv import (
-    CUBE_UV_EXTRA_COPIES,
-    CUBE_UV_MIN_MIP,
-    CUBE_UV_MIN_TILE,
+    cube_uv_height,
     cube_uv_lod_max,
+    cube_uv_width,
+    sample_cube_blur,
     sample_cube_uv,
 )
 from render.framebuffer import (
@@ -506,13 +506,11 @@ def env_rotation(euler: Euler) raises -> Basis3:
     """Return the matrix that turns a lookup direction for an environment
     turned by `euler`: three.js's `envMapRotation` uniform.
 
-    three.js negates the three angles, keeps the order, and makes the
-    rotation, "to accommodate a left-handed frame". For a cube loaded from
-    images it negates y and z back and reads through `flipEnvMap`; this
-    port swapped those images into the camera's layout when it loaded
-    them, and the two flips cancel there. So every environment here --
-    six images, a render, a panorama or a PMREM -- turns by the one
-    matrix.
+    three.js makes the rotation and transposes it, which is its inverse.
+    For a cube loaded from images it then negates x; this port swapped those
+    images into the camera's layout when it loaded them. So every
+    environment here -- six images, a render, a panorama or a PMREM --
+    turns by the one matrix.
 
     Args:
         euler: The environment's rotation, three.js's `envMapRotation`,
@@ -525,9 +523,9 @@ def env_rotation(euler: Euler) raises -> Basis3:
         Error: If `check_rotation` refuses the rotation.
     """
     check_rotation(euler, "An environment rotation")
-    var negated = Euler(-euler.x, -euler.y, -euler.z, euler.order)
-    ref e = negated.to_matrix().elements
-    return Basis3(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10])
+    ref e = euler.to_matrix().elements
+    # The columns are read as rows, which transposes the matrix.
+    return Basis3(e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10])
 
 
 struct CubeTexture(Movable):
@@ -542,6 +540,12 @@ struct CubeTexture(Movable):
     # layout, or the blank texture for a cube that has none. Only
     # `render.pmrem` fills it; see `sample_rough`.
     var cube_uv: Texture
+    # The environment blurred for a background, and the
+    # `Scene.background_blurriness` it is blurred for; or the blank texture
+    # and zero. Only `render.background_blur` fills them; see
+    # `sample_blurred`.
+    var blurred: Texture
+    var blurriness: Float32
     # The equirectangular image the cube was made from, which every read
     # but the PMREM's samples directly, or the blank texture for a cube of
     # six images. `cube_of_panorama` fills it; see `sample`.
@@ -570,6 +574,8 @@ struct CubeTexture(Movable):
         self.faces = faces^
         self.size = 0
         self.cube_uv = Texture()
+        self.blurred = Texture()
+        self.blurriness = 0
         self.panorama = Texture()
         self.mapping = CUBE_REFLECTION_MAPPING
         self.validate()
@@ -583,6 +589,8 @@ struct CubeTexture(Movable):
             self.faces.append(Texture(copy=copy.faces[index]))
         self.size = copy.size
         self.cube_uv = Texture(copy=copy.cube_uv)
+        self.blurred = Texture(copy=copy.blurred)
+        self.blurriness = copy.blurriness
         self.panorama = Texture(copy=copy.panorama)
         self.mapping = copy.mapping
 
@@ -598,7 +606,8 @@ struct CubeTexture(Movable):
                 square, the faces are not all one size, any is wrapped
                 other than `CLAMP`, or any face's own `Texture.validate`
                 refuses it; or the cube has a `cube_uv` image that is
-                refused by `validate_cube_uv`; or the mapping is not a
+                refused by `validate_cube_uv`, or a `blurred` image that is
+                refused by `validate_cube_blur`; or the mapping is not a
                 cube mapping for a cube of six images, or not an
                 equirectangular mapping for a cube with a panorama, or the
                 panorama is refused by `Texture.validate`.
@@ -624,6 +633,8 @@ struct CubeTexture(Movable):
                 )
         if not self.cube_uv.is_blank():
             validate_cube_uv(self.cube_uv)
+        if not self.blurred.is_blank():
+            validate_cube_blur(self.blurred)
         if self.has_panorama():
             self.panorama.validate()
             if not self.mapping.is_equirectangular():
@@ -641,6 +652,39 @@ struct CubeTexture(Movable):
         """Return True if the cube was made from a panorama, which it
         samples directly."""
         return not self.panorama.is_blank()
+
+    def is_blurred_for(self, blurriness: Float32) -> Bool:
+        """Return True if the cube holds a background blurred for a
+        blurriness.
+
+        Args:
+            blurriness: `Scene.background_blurriness`.
+
+        Returns:
+            True if `blurred` holds an image made for exactly this value.
+        """
+        return not self.blurred.is_blank() and self.blurriness == blurriness
+
+    def sample_blurred(
+        self, direction: Vector3, blurriness: Float32
+    ) -> FloatColor:
+        """Return what a blurred background shows in a direction, linear.
+
+        The image that `render.background_blur.blur_background` made for
+        this blurriness is read through a cubic filter, as three.js's
+        `backgroundCube` shader reads it. A cube with none reads what a
+        surface of that roughness reflects, `sample_rough`.
+
+        Args:
+            direction: Which way to look from the center.
+            blurriness: `Scene.background_blurriness`, above zero.
+
+        Returns:
+            The light, linear.
+        """
+        if self.is_blurred_for(blurriness):
+            return sample_cube_blur(self.blurred, direction)
+        return self.sample_rough(direction, blurriness)
 
     def is_prefiltered(self) -> Bool:
         """Return True if the cube holds a PMREM, a `cube_uv` image."""
@@ -747,7 +791,7 @@ def rough_reflection(
 ) -> Vector3:
     """Return the direction a rough surface reflects the camera's view:
     three.js's `getIBLRadiance`, which bends `reflected` toward the normal
-    by the square of the roughness.
+    by the fourth power of the roughness.
 
     Mixing the reflection with the normal keeps a rough surface from
     gathering light from behind its own tangent plane, as three.js's
@@ -761,9 +805,35 @@ def rough_reflection(
     Returns:
         The unit direction to read the environment in.
     """
-    var bounce = reflected(toward_eye, normal)
-    var bend = roughness * roughness
-    var bent = mix_delta3(bounce, normal, bend)
+    return _bent_look(reflected(toward_eye, normal), normal, roughness)
+
+
+def rough_retro_reflection(
+    toward_eye: Vector3, normal: Vector3, roughness: Float32
+) -> Vector3:
+    """Return the direction a rough retroreflective surface is lit from:
+    three.js's `getIBLRetroRadiance`, the view itself, bent toward the
+    normal as `rough_reflection` bends the mirrored one.
+
+    A retroreflective lobe sends light back to where it came from, so what
+    reaches the eye came from the eye's side. Shared by both rasterizers.
+
+    Args:
+        toward_eye: Unit direction from the surface toward the camera.
+        normal: The surface's unit normal.
+        roughness: How rough the surface is, from zero to one.
+
+    Returns:
+        The unit direction to read the environment in.
+    """
+    return _bent_look(toward_eye, normal, roughness)
+
+
+def _bent_look(look: Vector3, normal: Vector3, roughness: Float32) -> Vector3:
+    """Return a direction mixed toward the normal by the fourth power of a
+    roughness, unit length again."""
+    var square = roughness * roughness
+    var bent = mix_delta3(look, normal, square * square)
     if bent.length() != 0:
         bent.normalize()
     return bent
@@ -972,22 +1042,6 @@ def cube_from_equirectangular(
     return CubeTexture(faces^)
 
 
-def cube_uv_width(lod_max: Int) -> Int:
-    """Return how wide a PMREM's layout image is, from its sharpest mip.
-
-    Three tiles across the sharpest copy, or across the seven sixteen-texel
-    copies side by side when those are wider: three.js's
-    `3 * max(cubeSize, 16 * 7)`.
-
-    Args:
-        lod_max: The sharpest copy's mip, at least four.
-
-    Returns:
-        The width in texels.
-    """
-    return 3 * max(1 << lod_max, CUBE_UV_MIN_TILE * (CUBE_UV_EXTRA_COPIES + 1))
-
-
 def validate_cube_uv(image: Texture) raises:
     """Refuse an image a PMREM sampler could not read as a cube UV layout.
 
@@ -997,8 +1051,8 @@ def validate_cube_uv(image: Texture) raises:
         Error: If `Texture.validate` refuses the image; it does not hold
             floats, is not `CLAMP` on both axes and `BILINEAR`, holds a mip
             chain, or has no `flip_y`; or
-            its height is not four times a power of two of at least sixteen,
-            or its width is not `cube_uv_width` of that.
+            its height is not `cube_uv_height` of a sharpest copy of eight
+            texels or more, or its width is not `cube_uv_width` of that.
     """
     image.validate()
     if image.texel_type != FLOAT_TYPE:
@@ -1013,13 +1067,31 @@ def validate_cube_uv(image: Texture) raises:
             " flip_y is set"
         )
     var lod_max = cube_uv_lod_max(image.height)
-    if lod_max < CUBE_UV_MIN_MIP or image.height != 4 << lod_max:
+    if image.height != cube_uv_height(lod_max):
         raise Error(
-            "A PMREM's cube UV image is four tiles of a power of two, at"
-            " least sixteen, tall"
+            "A PMREM's cube UV image is as tall as two tiles of every copy,"
+            " from a power of two down to eight texels"
         )
     if image.width != cube_uv_width(lod_max):
         raise Error("A PMREM's cube UV image is three tiles wide")
+
+
+def validate_cube_blur(image: Texture) raises:
+    """Refuse an image that `sample_cube_blur` could not read.
+
+    Raises:
+        Error: If `Texture.validate` refuses the image; it does not hold
+            floats, or has no `flip_y`; or it is not three square tiles
+            wide and two tall, each of one texel or more and a border.
+    """
+    image.validate()
+    if image.texel_type != FLOAT_TYPE or not image.flip_y:
+        raise Error(
+            "A blurred background holds floats and counts its rows up from"
+            " the bottom"
+        )
+    if image.height < 6 or image.width * 2 != image.height * 3:
+        raise Error("A blurred background is three tiles wide and two tall")
 
 
 def require_cube_images(count: Int) raises:

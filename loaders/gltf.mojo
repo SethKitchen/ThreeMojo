@@ -283,6 +283,7 @@ from loaders.meshopt import (
 from loaders.json import (
     ARRAY,
     NO_NODE,
+    NUMBER,
     OBJECT,
     STRING,
     JsonDocument,
@@ -317,6 +318,7 @@ from objects.skinned_mesh import (
 )
 from math.quaternion import Quaternion
 from math.vector2 import Vector2
+from math.vector3 import Vector3
 from objects.mesh import Mesh
 from objects.line import LOOP, SEGMENTS, STRIP, Line, LineMode
 from objects.points import Points
@@ -345,6 +347,7 @@ from loaders.gltf_format import (
     MATERIALS_ANISOTROPY,
     MATERIALS_BUMP,
     MATERIALS_CLEARCOAT,
+    MATERIALS_DIFFUSE_ROUGHNESS,
     MATERIALS_DISPERSION,
     MATERIALS_IOR,
     MATERIALS_IRIDESCENCE,
@@ -2248,8 +2251,9 @@ struct _Loader(Movable):
         when `KHR_materials_ior`, `KHR_materials_specular`,
         `KHR_materials_clearcoat`, `KHR_materials_transmission`,
         `KHR_materials_volume`, `KHR_materials_dispersion`,
-        `KHR_materials_sheen`, `KHR_materials_iridescence` or
-        `KHR_materials_anisotropy` is on it, with the emissive scaled by
+        `KHR_materials_sheen`, `KHR_materials_iridescence`,
+        `KHR_materials_diffuse_roughness` or `KHR_materials_anisotropy` is
+        on it, with the emissive scaled by
         `KHR_materials_emissive_strength` and the occlusion texture read as
         its ao map; see `occlusion_of`.
 
@@ -2466,6 +2470,17 @@ struct _Loader(Movable):
                 anisotropy_map = self.data_map_of(
                     stretch, "anisotropyTexture", assets
                 )
+        # three.js's `GLTFMaterialsDiffuseRoughnessExtension`.
+        var diffuse_roughness = Float32(0)
+        var diffuse_roughness_map = NO_TEXTURE
+        var chalk = self.extension(material, MATERIALS_DIFFUSE_ROUGHNESS)
+        if chalk != NO_NODE:
+            kind = PHYSICAL
+            diffuse_roughness = self.number(chalk, "diffuseRoughnessFactor", 0)
+            if diffuse_roughness > 0:
+                diffuse_roughness_map = self.data_map_of(
+                    chalk, "diffuseRoughnessTexture", assets
+                )
         return Material(
             color,
             map=map,
@@ -2518,6 +2533,8 @@ struct _Loader(Movable):
             clearcoat_roughness_map=clearcoat_roughness_map,
             clearcoat_normal_map=clearcoat_normal_map,
             clearcoat_normal_scale=clearcoat_normal_scale,
+            diffuse_roughness=diffuse_roughness,
+            diffuse_roughness_map=diffuse_roughness_map,
         )
 
     def material_for(
@@ -3152,8 +3169,50 @@ struct _Loader(Movable):
         var lamp = self.extension(node, LIGHTS_PUNCTUAL)
         if lamp != NO_NODE:
             self.add_light(self.required_integer(lamp, "light"), id, scene)
-        for child in self.listed(node, "children", "a node's children"):
+        var below = self.listed(node, "children", "a node's children")
+        for child in below:
             self.place(child, id, scene, assets)
+        if len(below) > 0:
+            self.restore_pivot(id, self.model.nodes[below[0]], scene)
+
+    def restore_pivot(
+        self, container: NodeId, held: NodeId, mut scene: Scene
+    ) raises:
+        """Turn the two nodes three.js's `GLTFExporter` writes for an
+        object with a pivot back into one that turns about it.
+
+        The container's `extras.pivot` says it is one. The container was
+        moved by the pivot and its first child back by it, so both moves
+        are undone, and the key is removed from the user data. A node
+        without three numbers under that key is left as it was: the key
+        is then the file's own.
+
+        Args:
+            container: The node with children.
+            held: Its first child.
+            scene: The scene both are in.
+
+        Raises:
+            Error: If one of the numbers does not fit in a `Float32`.
+        """
+        ref node = scene.node(container)
+        if not node.user_data.has("pivot"):
+            return
+        var document = parse_json(node.user_data.json("pivot"))
+        var list = document.root()
+        if not document.has_kind(list, ARRAY) or document.length(list) != 3:
+            return
+        for at in range(3):  # pragma: no branch
+            if not document.has_kind(document.at(list, at), NUMBER):
+                return
+        var pivot = document.finite_numbers(
+            list, "glTF: a node's extras.pivot must hold finite numbers"
+        )
+        var point = Vector3(pivot[0], pivot[1], pivot[2])
+        node.pivot = point
+        node.position = node.position - point
+        _ = node.user_data.remove("pivot")
+        scene.node(held).set_position(0, 0, 0)
 
     def node_user_data(self, node: Int, index: Int) raises -> UserData:
         """Return a node's user data as three.js's `GLTFLoader.loadNode`

@@ -189,6 +189,7 @@ struct Rig(Movable):
         var lens = PerspectiveCamera(
             Angle(50.0, DEGREE), 1.5, Length(0.1, METER), Length(100.0, METER)
         )
+        lens.zoom = 2
         lens.attach(eye)
         self.cameras.perspective.append(lens)
         var flat = self.scene.add(named("flat"))
@@ -200,6 +201,7 @@ struct Rig(Movable):
             Length(0.5, METER),
             Length(20.0, METER),
         )
+        box.zoom = 4
         box.attach(flat)
         self.cameras.orthographic.append(box^)
         var blob = self.scene.add(named("blob"))
@@ -470,9 +472,8 @@ def test_the_json_matches_three_js() raises:
                     number(ours, a, ["spot", key]),
                     number(theirs, b, ["spot", key]),
                 )
-    # The cameras. three.js names a camera by its type and writes twice the
-    # orthographic half-width; this names it by its node and writes the
-    # half-width the specification asks for.
+    # The cameras. three.js names one by its own name, and a camera here
+    # has the name of its node.
     var lens = at(ours, one, ["cameras", "0", "perspective"])
     var eye = at(theirs, two, ["cameras", "0", "perspective"])
     for key in [
@@ -485,16 +486,12 @@ def test_the_json_matches_three_js() raises:
     assert_equal(ours.string(at(ours, one, ["cameras", "0", "name"])), "eye")
     assert_equal(
         theirs.string(at(theirs, two, ["cameras", "0", "name"])),
-        "PerspectiveCamera",
+        ours.string(at(ours, one, ["cameras", "0", "name"])),
     )
     var box = at(ours, one, ["cameras", "1", "orthographic"])
     var flat = at(theirs, two, ["cameras", "1", "orthographic"])
-    assert_close(
-        number(ours, box, ["xmag"]) * 2, number(theirs, flat, ["xmag"])
-    )
-    assert_close(
-        number(ours, box, ["ymag"]) * 2, number(theirs, flat, ["ymag"])
-    )
+    assert_close(number(ours, box, ["xmag"]), number(theirs, flat, ["xmag"]))
+    assert_close(number(ours, box, ["ymag"]), number(theirs, flat, ["ymag"]))
     assert_close(number(ours, box, ["zfar"]), number(theirs, flat, ["zfar"]))
     assert_close(number(ours, box, ["znear"]), number(theirs, flat, ["znear"]))
     # The meshes: weights, target names, modes and attributes.
@@ -624,8 +621,7 @@ def test_both_files_read_to_the_same_scene() raises:
         assert_equal(a.distance, b.distance)
         assert_close(Float64(a.angle.to(RADIAN)), Float64(b.angle.to(RADIAN)))
         assert_close(Float64(a.penumbra), Float64(b.penumbra))
-    # The perspective camera is the same; three.js's orthographic box
-    # reads back twice as wide as it was.
+    # The two cameras are the same.
     var eye = ours.model.cameras[0].perspective()
     var lens = theirs.model.cameras[0].perspective()
     assert_close(Float64(eye.fov.to(DEGREE)), Float64(lens.fov.to(DEGREE)))
@@ -633,8 +629,8 @@ def test_both_files_read_to_the_same_scene() raises:
     assert_equal(eye.far.to(METER), lens.far.to(METER))
     var box = ours.model.cameras[1].orthographic()
     var flat = theirs.model.cameras[1].orthographic()
-    assert_equal(box.right.to(METER) * 2, flat.right.to(METER))
-    assert_equal(box.top.to(METER) * 2, flat.top.to(METER))
+    assert_equal(box.right.to(METER), flat.right.to(METER))
+    assert_equal(box.top.to(METER), flat.top.to(METER))
     # The morph targets, their names and the weights.
     ref face = ours.scene.meshes[0]
     ref other = theirs.scene.meshes[0]
@@ -720,12 +716,14 @@ def check_round_trip(container: GltfContainer) raises:
     assert_close(Float64(scene.lights[2].angle.to(RADIAN)), 0.5)
     # The cameras.
     var eye = back.model.cameras[0].perspective()
-    assert_close(Float64(eye.fov.to(DEGREE)), 50)
+    # What the zoom of two leaves of the 50 degrees.
+    assert_close(Float64(eye.fov.to(DEGREE)), 26.24853629)
     assert_equal(eye.aspect, 1.5)
     assert_equal(back.model.cameras[0].name, "eye")
     var box = back.model.cameras[1].orthographic()
-    assert_equal(box.left.to(METER), -2)
-    assert_equal(box.top.to(METER), 1)
+    # A quarter of the box, its zoom being four.
+    assert_equal(box.left.to(METER), -0.5)
+    assert_equal(box.top.to(METER), 0.25)
     assert_equal(box.far.to(METER), 20)
     # The morph targets and their weights.
     assert_equal(scene.meshes[0].morph_influence(1), 0.5)

@@ -16,12 +16,10 @@ number. The four presets are three.js's: `RAINBOW`, `COOL_TO_WARM`,
 `BLACKBODY` and `GRAYSCALE`. A custom map takes the place of three.js's
 `addColorMap`.
 
-**three.js's colors, kept.** three.js reads the first and the last stop with
-`new Color(hex)`, which decodes sRGB into linear light, and every sample
-between with `setHex(hex, LinearSRGBColorSpace)`, which does not. The two
-ends of `COOL_TO_WARM` are therefore darker than the stops next to them. The
-port keeps this, so a color here is the color three.js gives. `canvas_pixels`
-reads every stop without decoding, as three.js's `updateCanvas` does.
+**Color space.** Every stop is read as it is, with no sRGB decoding, as
+three.js does since r187 with `setHex(hex, LinearSRGBColorSpace)`. Before
+r187, three.js decoded the first and the last stop. `canvas_pixels` reads the
+stops in the same way, as three.js's `updateCanvas` does.
 
 **Refusals.** A preset that is not one of the four is refused: three.js
 falls back to the rainbow for a name it does not know. A count below one, a
@@ -31,7 +29,6 @@ them.
 """
 from core.ordinal import ordinal_valid, require_positive
 
-from render.color_spaces import srgb_to_linear_three
 from render.framebuffer import FloatColor
 from math.rounded_product import rounded_product
 from math.vector3 import vector3_from_float64
@@ -150,21 +147,17 @@ def _channels(hex: Int) -> Tuple[Float64, Float64, Float64]:
     )
 
 
-def _decoded(hex: Int) -> FloatColor:
-    """Return a hex color decoded from sRGB. three.js: `new Color(hex)`.
+def _sample(hex: Int) -> FloatColor:
+    """Return a hex color as a sample of the table, undecoded.
 
     Args:
         hex: The color as `0xRRGGBB`.
 
     Returns:
-        The color in linear light.
+        The color.
     """
     var c = _channels(hex)
-    return FloatColor(
-        Float32(srgb_to_linear_three(c[0])),
-        Float32(srgb_to_linear_three(c[1])),
-        Float32(srgb_to_linear_three(c[2])),
-    )
+    return FloatColor(Float32(c[0]), Float32(c[1]), Float32(c[2]))
 
 
 def _mix(
@@ -315,7 +308,7 @@ struct Lut(Copyable, Movable):
         require_lut_steps(count)
         var step = 1.0 / Float64(count)
         var lut = List[FloatColor]()
-        lut.append(_decoded(stops[0].hex))
+        lut.append(_sample(stops[0].hex))
         for i in range(1, count):
             var alpha = Float64(i) * step
             for j in range(len(stops) - 1):  # pragma: no branch
@@ -326,7 +319,7 @@ struct Lut(Copyable, Movable):
                     var c = _mix(stops[j], stops[j + 1], alpha)
                     var mixed = vector3_from_float64(c[0], c[1], c[2])
                     lut.append(FloatColor(mixed.x, mixed.y, mixed.z))
-        lut.append(_decoded(stops[len(stops) - 1].hex))
+        lut.append(_sample(stops[len(stops) - 1].hex))
         self.lut = lut^
         self.map = stops^
         self.n = count
@@ -389,9 +382,8 @@ struct Lut(Copyable, Movable):
         """Return the table as an image one pixel wide and `n` high, RGBA,
         top row first. three.js: `createCanvas` and `updateCanvas`.
 
-        The top row is the top of the map. Each row is the map at a value
-        stepped down from one, undecoded, as three.js draws it. A row the
-        steps do not reach stays opaque black.
+        Row `k` is the map at `(n - 1 - k) / n`, undecoded, as three.js draws
+        it since r188. The last row is the start of the map.
 
         Returns:
             `4 * n` bytes.
@@ -400,27 +392,17 @@ struct Lut(Copyable, Movable):
             Error: If the step count is below one or above 16777216.
         """
         require_lut_steps(self.n)
-        var data = List[UInt8](length=self.n * 4, fill=0)
+        var data = List[UInt8](length=self.n * 4, fill=255)
+        var step = 1.0 / Float64(self.n)
         # `n` is one or more.
         for row in range(self.n):  # pragma: no branch
-            data[row * 4 + 3] = 255
-        var k = 0
-        var step = 1.0 / Float64(self.n)
-        # The value steps from one down to zero, three.js's loop. One, the
-        # top, is inside no stop, so at most `n` rows are drawn.
-        var i = 1.0
-        while i >= 0:
+            var i = Float64(self.n - 1 - row) * step
+            # The stops run from zero to one, so one pair holds `i`.
             var j = len(self.map) - 1
-            while j >= 1:
-                var inside = (
-                    i < self.map[j].position and i >= self.map[j - 1].position
-                )
-                if inside:
-                    var c = _mix(self.map[j - 1], self.map[j], i)
-                    data[k * 4] = UInt8(js_round_int(c[0] * 255))
-                    data[k * 4 + 1] = UInt8(js_round_int(c[1] * 255))
-                    data[k * 4 + 2] = UInt8(js_round_int(c[2] * 255))
-                    k += 1
+            while i < self.map[j - 1].position:
                 j -= 1
-            i -= step
+            var c = _mix(self.map[j - 1], self.map[j], i)
+            data[row * 4] = UInt8(js_round_int(c[0] * 255))
+            data[row * 4 + 1] = UInt8(js_round_int(c[1] * 255))
+            data[row * 4 + 2] = UInt8(js_round_int(c[2] * 255))
         return data^

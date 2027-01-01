@@ -248,10 +248,9 @@ def read_fbx_animations(
 
     Raises:
         Error: If a curve has no key times or values, or not as many of
-            each; a curve drives a curve node that is not read; a curve
-            node drives nothing; a stack has no layer; a blend shape
-            channel is not connected to a model; or a track refuses its
-            keys.
+            each; a curve node drives nothing; a stack has no layer; a
+            blend shape channel is not connected to a model; or a track
+            refuses its keys.
     """
     var clips = List[AnimationClip]()
     if len(document.children_named(objects, "AnimationCurve")) == 0:
@@ -276,6 +275,9 @@ def read_fbx_animations(
             continue
         var owner = found[0].id
         var relation = found[0].relation
+        # A curve of a node that is not read, such as a visibility.
+        if owner not in nodes:
+            continue
         var axis: String
         if "X" in relation:
             axis = "x"
@@ -283,12 +285,10 @@ def read_fbx_animations(
             axis = "y"
         elif "Z" in relation:
             axis = "z"
-        elif "DeformPercent" in relation and owner in nodes:
+        elif "DeformPercent" in relation:
             axis = "morph"
         else:
             continue
-        if owner not in nodes:
-            raise Error("FBX: an animation curve drives no curve node")
         nodes[owner].curves[axis] = curve^
     var layers = Dict[Int, List[_Entry]]()
     for layer in document.children_named(objects, "AnimationLayer"):

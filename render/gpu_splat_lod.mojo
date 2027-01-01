@@ -61,11 +61,11 @@ from render.splat_lod import LOD_PIXELS, SplatLod, select_splats
 from render.splat_tiles import SPLAT_TILE, splat_tile_box, tile_count_across
 from render.splatrule import (
     CLIP_XY,
-    KERNEL_2D_SIZE,
     MAX_SCREEN_SPACE_SPLAT_SIZE,
     NEAREST_VIEW_Z,
     SPLAT_FLOATS,
     ProjectedSplat,
+    filter_opacity,
     stored_splat_depth,
 )
 from math.norm import squared_length2
@@ -98,7 +98,9 @@ comptime _U_TOP = 38
 comptime _U_LOG_SCALE = 39
 comptime _U_MODE = 40
 comptime _U_DEGREE = 41
-comptime _U_FLOATS = 42
+comptime _U_FILTER = 42
+comptime _U_ANTIALIASED = 43
+comptime _U_FLOATS = 44
 """The lanes of the frame's `Float32` uniforms."""
 comptime _D_NEAR = 0
 comptime _D_SCALE = 1
@@ -304,11 +306,12 @@ def splat_project_kernel(
         j00 * j11 * c01 + j00 * j12 * c02 + j02 * j11 * c12 + (j02 * j12 * c22)
     )
     var c_base = j11 * j11 * c11 + j11 * j12 * c12 * 2 + j12 * j12 * c22
-    var a = a_base + KERNEL_2D_SIZE
-    var c = c_base + KERNEL_2D_SIZE
-    var det_base = a_base * c_base - b * b
-    var det = a * c - b * b
-    var alpha_scale = sqrt(max(det_base / max(det, 0.000001), 0))
+    var filter_size = u[unsafe_offset=_U_FILTER]
+    var a = a_base + filter_size
+    var c = c_base + filter_size
+    var alpha_scale = Float32(1)
+    if u[unsafe_offset=_U_ANTIALIASED] != 0:
+        alpha_scale = filter_opacity(a_base, b, c_base, filter_size)
     var half_trace = (a + c) * 0.5
     var half_gap = (a - c) * 0.5
     var radius = sqrt(
@@ -1030,6 +1033,10 @@ struct GpuSplatScene(Movable):
         )
         self.uniforms_host[_U_MODE] = Float32(mode.value)
         self.uniforms_host[_U_DEGREE] = Float32(self.degree)
+        self.uniforms_host[_U_FILTER] = lod.splat.filter_size
+        self.uniforms_host[_U_ANTIALIASED] = Float32(
+            1 if lod.splat.antialiased else 0
+        )
         self.wide_host[_D_NEAR] = Float32(near)
         self.wide_host[_D_SCALE] = Float32(
             Float64(BIN_COUNT - 1) / (far - near)

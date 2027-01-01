@@ -262,6 +262,30 @@ def follow_camera[C: Camera](camera: C, view: Matrix4) raises -> VirtualCamera:
     )
 
 
+def mirror_camera[C: Camera](camera: C, view: Matrix4) raises -> VirtualCamera:
+    """Return a virtual camera that draws what a mirror shows `camera`.
+
+    The mirror's picture is flipped from left to right. So the projection is
+    flipped too: a frustum that reaches further right reaches further left in
+    the mirror. That changes only a frustum that is not symmetric, such as
+    one with a view offset.
+
+    Args:
+        camera: The camera to copy the projection of.
+        view: The world-to-camera matrix of the mirror's camera.
+
+    Returns:
+        The virtual camera.
+
+    Raises:
+        Error: If the camera's projection raises.
+    """
+    var seen = follow_camera(camera, view)
+    seen.projection.elements[8] *= -1
+    seen.projection.elements[12] *= -1
+    return seen
+
+
 def camera_world[C: Camera](camera: C, scene: Scene) raises -> Matrix4:
     """Return a camera's world matrix, three.js's `camera.matrixWorld`.
 
@@ -823,7 +847,7 @@ struct Reflector(Movable):
         var mirror = mirror_view(surface, camera_world(camera, scene))
         if mirror.facing_away and not self.force_update:
             return False
-        self.camera = follow_camera(camera, mirror.view)
+        self.camera = mirror_camera(camera, mirror.view)
         var cut = Plane(
             mirror.normal,
             -mirror.normal.dot(mirror.point) + self.clip_bias.to(METER),

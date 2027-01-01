@@ -371,6 +371,8 @@ from materials.nodes import (
     NO_NODES as _NO_NODES,
     OUTPUT_NODE as _OUTPUT_NODE,
     OFFSET_NODE,
+    SCATTERING_ANISOTROPY_NODE,
+    SCATTERING_EMISSIVE_NODE,
     SCATTERING_NODE,
     THICKNESS_COLOR_NODE,
     THICKNESS_POWER_NODE,
@@ -7477,6 +7479,48 @@ def test_both_backends_agree_on_a_mirror_ball_under_a_sky() raises:
     assert_equal(count_mismatches(cpu, gpu, tolerance=1), 0)
 
 
+def test_both_backends_agree_on_a_background_node() raises:
+    # The host runs the program, and both rasterizers start from its bytes.
+    if skipped_for_lack_of_a_gpu("both backends agree on a background node"):
+        return
+    from materials.nodes import COLOR_NODE, NodeGraph
+
+    var renderer = Renderer(24, 18)
+    renderer.set_background(BACKGROUND)
+    var assets = Assets()
+    var graph = NodeGraph()
+    graph.set_output(
+        COLOR_NODE,
+        graph.add(
+            graph.mul(graph.position_world(), graph.float(0.4)),
+            graph.float(0.5),
+        ),
+    )
+    var scene = Scene()
+    scene.background_node = assets.programs.add(graph.compile())
+    scene.update()
+    var camera = PerspectiveCamera(
+        Angle(50.0, DEGREE),
+        Float32(24) / Float32(18),
+        Length(0.5, METER),
+        Length(12.0, METER),
+    )
+    camera.place(Vector3(0.6, 0.8, 3.2), Vector3(0, 0, 0))
+    var backdrop = renderer.backdrop(scene, assets, camera)
+    assert_true(Bool(backdrop), "the program painted no backdrop")
+    var cpu = renderer.render(scene, assets, camera)
+    var gpu = render_triangles(
+        List[RasterVertex](),
+        24,
+        18,
+        BACKGROUND,
+        SHADE_TEXTURE,
+        backdrop=backdrop,
+    )
+    assert_equal(count_background(cpu, BACKGROUND), 0)
+    assert_equal(count_mismatches(cpu, gpu, tolerance=0), 0)
+
+
 # --- anisotropy and supersampling, both backends ----------------------------------
 
 
@@ -7783,6 +7827,56 @@ def test_both_backends_take_a_graphs_roughness_and_metalness_alike() raises:
             programs=store,
         )
         assert_equal(count_mismatches(cpu, gpu, tolerance=1), 0)
+
+
+def test_both_backends_take_light_from_another_pass_alike() raises:
+    # An irradiance and a radiance that cover a part of the surface's own,
+    # from the coordinates, on a matte, a toon and a layered surface.
+    if skipped_for_lack_of_a_gpu("both backends take another pass's light"):
+        return
+    from materials.node_program import (
+        INDIRECT_DIFFUSE_NODE,
+        INDIRECT_SPECULAR_NODE,
+    )
+
+    var graph = NodeGraph()
+    var uv = graph.uv()
+    var u = graph.swizzle(uv, "x")
+    var v = graph.swizzle(uv, "y")
+    var half = graph.float(0.5)
+    graph.set_output(INDIRECT_DIFFUSE_NODE, graph.join([u, half, v, v]))
+    graph.set_output(INDIRECT_SPECULAR_NODE, graph.join([v, u, half, u]))
+    graph.set_output(NODES_AO, half)
+    var store = NodeProgramStore()
+    var id = store.add(graph.compile())
+    var lighting = phong_lighting()
+    var made = physical_pair(PHYSICAL, 0.5, 0.5, 1.0, 0.3)
+    for kind in [PHYSICAL, LAMBERT, TOON]:
+        var corners = List[RasterVertex]()
+        for here in made:
+            corners.append(of_kind(here, kind, here.normal))
+        corners = with_nodes(corners^, id.value)
+        var target = RenderTarget(36, 30, BACKGROUND)
+        rasterize_all(
+            corners,
+            target,
+            SHADE_TEXTURE,
+            TextureStore(),
+            lighting,
+            1,
+            programs=store,
+        )
+        var gpu = render_triangles(
+            corners,
+            36,
+            30,
+            BACKGROUND,
+            SHADE_TEXTURE,
+            TextureStore(),
+            lighting,
+            programs=store,
+        )
+        assert_equal(count_mismatches(target.resolve(), gpu, tolerance=1), 0)
 
 
 def test_both_backends_reflect_a_physical_environment_alike() raises:
@@ -9571,7 +9665,7 @@ def a_pmrem_store() raises -> CubeTextureStore:
     """Return a store holding `a_gpu_cube` prefiltered, then the same cube
     plain."""
     var store = CubeTextureStore()
-    _ = store.add(pmrem_from_cube(a_gpu_cube()))
+    _ = store.add(pmrem_from_cube(a_gpu_cube(), minimum=16))
     _ = store.add(a_gpu_cube())
     return store^
 
@@ -10298,6 +10392,11 @@ def test_both_backends_keep_the_same_velocities() raises:
                 abs(want.x - got.x) <= 1e-5 and abs(want.y - got.y) <= 1e-5,
                 "the backends' velocities differ",
             )
+            assert_almost_equal(
+                cpu.depth_motion_at(x, y),
+                device.depth_motion_at(x, y),
+                atol=1e-5,
+            )
             if want.length() > 0.01:
                 moved += 1
     assert_true(moved > 100, "too little of the square moved")
@@ -10382,6 +10481,68 @@ def test_both_backends_shape_received_shadows_alike() raises:
             programs=frame.programs,
         )
         assert_equal(count_mismatches(cpu, device.read_back(), tolerance=1), 0)
+
+
+def test_both_backends_read_a_renderers_contexts_alike() raises:
+    # An occlusion and a colored shadow from the fragment's place on the
+    # frame, for the sun, the spot and the bulb in turn, on surfaces of each
+    # kind of lighting whose own graphs shape every shadow.
+    if skipped_for_lack_of_a_gpu("both backends read contexts alike"):
+        return
+    from materials.context_nodes import (
+        ShadowLight,
+        builtin_ao_context,
+        builtin_shadow_context,
+    )
+    from test_received_shadow import a_camera as shadow_camera
+    from test_received_shadow import a_shadowed_scene as shaped_scene
+    from test_received_shadow import paints, red_shadows
+
+    for paint in paints():
+        for light in range(3):
+            var assets = Assets()
+            var painted = paint.copy()
+            painted.nodes = assets.programs.add(red_shadows().compile())
+            var scene = shaped_scene(assets, painted, paint)
+            var camera = shadow_camera()
+            var graph = NodeGraph()
+            var place = graph.screen_uv()
+            var across = graph.swizzle(place, "x")
+            var down = graph.swizzle(place, "y")
+            builtin_ao_context(graph, down)
+            builtin_shadow_context(
+                graph,
+                graph.join([across, down, graph.float(0.5)]),
+                ShadowLight(light),
+            )
+            var renderer = Renderer(48, 36)
+            renderer.set_background(BACKGROUND)
+            var bare = renderer.render(scene, assets, camera)
+            renderer.context = assets.programs.add(graph.compile())
+            var cpu = renderer.render(scene, assets, camera)
+            assert_true(count_mismatches(cpu, bare) > 20, "no context was read")
+            var frame = renderer.prepare_frame(scene, assets, camera)
+            var lighting = Lighting(
+                scene,
+                camera.visible_layers(),
+                camera_position(scene, camera),
+                toward_camera(scene, camera),
+                camera_up(scene, camera),
+                back=camera_back(scene, camera),
+                shadows=renderer.shadow_maps(scene, assets),
+            )
+            var device = GpuRenderer(48, 36)
+            device.draw(
+                frame.whole_corners(),
+                BACKGROUND,
+                SHADE_TEXTURE,
+                lighting,
+                draws=frame.draws,
+                programs=frame.programs,
+            )
+            assert_equal(
+                count_mismatches(cpu, device.read_back(), tolerance=1), 0
+            )
 
 
 def test_both_backends_read_transmitted_shadows_alike() raises:
@@ -13921,6 +14082,7 @@ def _flags_on_both(
         programs=frame.programs,
         custom_tone_mapping=renderer.custom_tone_mapping,
         output_color_space=renderer.output_color_space,
+        dithering=renderer.dithering,
     )
     return (cpu^, device.read_back())
 
@@ -13943,6 +14105,9 @@ def test_both_backends_write_every_output_color_space_alike() raises:
         var both = _flags_on_both(renderer, scene, assets)
         # The matrix and the curve are `OutputEncoding`'s on both sides.
         assert_equal(count_mismatches(both[0], both[1], tolerance=1), 0)
+        renderer.dithering = True
+        var dithered = _flags_on_both(renderer, scene, assets)
+        assert_equal(count_mismatches(dithered[0], dithered[1], tolerance=1), 0)
 
 
 def test_both_backends_agree_on_the_material_flags() raises:
@@ -14174,7 +14339,7 @@ def a_ramp_profile() raises -> Texture:
     """Return an IES profile 180 texels wide and two high, as
     `loaders.ies.ies_texture` lays one out: the first row rises from zero
     on the axis to one straight back, and the second row is a half, so a
-    read of the wrong row shows."""
+    read of the wrong row shows. It repeats down."""
     var data = List[Float32]()
     for row in range(2):
         for column in range(180):
@@ -14183,7 +14348,9 @@ def a_ramp_profile() raises -> Texture:
             data.append(0)
             data.append(0)
             data.append(1)
-    return float_texture(180, 2, data^)
+    var profile = float_texture(180, 2, data^)
+    profile.wrap_t = REPEAT
+    return profile^
 
 
 def a_wide_slide() raises -> Texture:
@@ -14357,7 +14524,6 @@ def a_probe_grid() raises -> LightProbeGrid:
         Vector3(0, 1.5, 0),
     )
     grid.intensity = 1.5
-    grid.falloff = Length(1.0, METER)
     for index in range(grid.count()):
         var sh = SphericalHarmonics3()
         var shade = Float32(index) / 8
@@ -14365,6 +14531,21 @@ def a_probe_grid() raises -> LightProbeGrid:
         sh.set_coefficient(1, Vector3(0.1, 0.05 * shade, 0.0))
         sh.set_coefficient(3, Vector3(0.0, 0.1, 0.05))
         grid.probes[index] = sh
+    return grid^
+
+
+def a_corner_grid() raises -> LightProbeGrid:
+    """Return a grid of one probe over a corner of `a_probe_grid`."""
+    var grid = LightProbeGrid(
+        Length(3.0, METER),
+        Length(3.0, METER),
+        Length(6.0, METER),
+        1,
+        1,
+        1,
+        Vector3(1.5, 1.5, 0),
+    )
+    grid.probes[0].set_coefficient(0, Vector3(0.1, 0.9, 0.2))
     return grid^
 
 
@@ -14379,6 +14560,8 @@ def test_both_backends_agree_on_a_light_probe_grid() raises:
     var renderer = Renderer(48, 36)
     renderer.set_background(BACKGROUND)
     renderer.set_light_probe_grid(a_probe_grid())
+    # A second grid over a corner of the first, and it wins there.
+    renderer.add_light_probe_grid(a_corner_grid())
     var camera = shaped_camera()
     var corners = renderer.prepare(scene, assets, camera)
     var lighting = Lighting(
@@ -14391,7 +14574,7 @@ def test_both_backends_agree_on_a_light_probe_grid() raises:
         shadows=renderer.shadow_maps(scene, assets),
         spot_maps=renderer.spot_light_maps(scene, assets),
         profiles=renderer.spot_profiles(scene, assets),
-        probe_grid=a_probe_grid(),
+        probe_grids=[a_probe_grid(), a_corner_grid()],
     )
     var cpu = renderer.render(scene, assets, camera)
     var gpu = render_triangles(
@@ -14626,8 +14809,9 @@ def test_both_backends_let_light_through_a_sss_node_material_alike() raises:
 
 def test_both_backends_march_a_volume_node_material_alike() raises:
     # A box of light around a bulb and under a spot, with a scattering
-    # node that reads each step's position and an offset: from outside,
-    # and from inside, where the ray starts at the surface.
+    # node that reads each step's position, light of its own, scattering
+    # that leans forward, and an offset: from outside, and from inside,
+    # where the ray starts at the camera.
     if skipped_for_lack_of_a_gpu("both backends march a volume alike"):
         return
     var assets = Assets()
@@ -14648,6 +14832,11 @@ def test_both_backends_march_a_volume_node_material_alike() raises:
         ),
     )
     graph.set_output(OFFSET_NODE, graph.float(0.3))
+    graph.set_output(
+        SCATTERING_EMISSIVE_NODE,
+        graph.mul(graph.abs(graph.position_world()), graph.vec3(4, 2, 1)),
+    )
+    graph.set_output(SCATTERING_ANISOTROPY_NODE, graph.float(0.4))
     var program = assets.programs.add(graph.compile())
     var scene = Scene()
     var node = scene.add(Object3D())
@@ -14775,6 +14964,87 @@ def test_both_backends_run_a_compute_node_alike() raises:
         assert_equal(len(got), len(want))
         for at in range(len(want)):
             assert_equal(got[at], want[at])
+
+
+def test_both_backends_fill_a_storage_struct_alike() raises:
+    # A queue: ten invocations count its length and write their own padded
+    # element.
+    if skipped_for_lack_of_a_gpu("both backends fill a storage struct alike"):
+        return
+    from materials.compute_nodes import StorageStruct, StorageStructMember
+
+    var type = StorageStruct(
+        [
+            StorageStructMember("length", COMPUTE_FLOAT),
+            StorageStructMember.runtime_array("points", NODES_VEC3),
+        ]
+    )
+    var host = StorageBufferStore()
+    var device = StorageBufferStore()
+    var zeros = List[Float32](length=4 + 10 * 4, fill=0)
+    var queue = host.storage_struct(zeros.copy(), type)
+    var same = device.storage_struct(zeros^, type)
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    var one = kernel.graph.float(1)
+    _ = kernel.atomic_add(queue.member("length"), kernel.graph.float(0), one)
+    kernel.assign(
+        queue.member("points"),
+        index,
+        kernel.graph.join([index, one, index]),
+    )
+    var node = kernel.compute(10, 4)
+    run_compute(host, node)
+    var gpu = GpuCompute()
+    gpu.compute(device, node)
+    var want = host.array(queue)
+    var got = device.array(same)
+    for at in range(len(want)):
+        assert_equal(got[at], want[at])
+
+
+def test_both_backends_move_an_array_of_structs_alike() raises:
+    # Each invocation reads one padded struct and writes another, and all of
+    # them count on a member of the first.
+    if skipped_for_lack_of_a_gpu("both backends move an array of structs"):
+        return
+    from materials.compute_nodes import StorageStruct, StorageStructMember
+
+    var type = StorageStruct(
+        [
+            StorageStructMember("position", NODES_VEC3),
+            StorageStructMember("life", COMPUTE_FLOAT),
+            StorageStructMember("mass", COMPUTE_FLOAT),
+        ]
+    )
+    var floats = List[Float32]()
+    for at in range(10 * 8):
+        floats.append(Float32(at) * 0.5)
+    var host = StorageBufferStore()
+    var device = StorageBufferStore()
+    var source = host.instanced_array(floats.copy(), type)
+    var out = host.instanced_array(10, type)
+    _ = device.instanced_array(floats^, type)
+    var same = device.instanced_array(10, type)
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    kernel.assign(
+        out,
+        kernel.graph.sub(kernel.graph.float(9), index),
+        kernel.element(source, index),
+    )
+    kernel.storage_barrier()
+    _ = kernel.atomic_add(
+        out.member("life"), kernel.graph.float(0), kernel.graph.float(1)
+    )
+    var node = kernel.compute(10, 4)
+    run_compute(host, node)
+    var gpu = GpuCompute()
+    gpu.compute(device, node)
+    var want = host.array(out)
+    var got = device.array(same)
+    for at in range(len(want)):
+        assert_equal(got[at], want[at])
 
 
 def test_both_backends_bitonic_sort_alike() raises:

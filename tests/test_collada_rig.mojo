@@ -366,14 +366,21 @@ def test_refused_skins() raises:
         '<controller id="M"><morph source="#Blob-mesh"/></controller>'
         + '<controller id="E"/></library_controllers>',
     )
-    refused(
+    # three.js r188 draws the geometry of a morph controller with no target.
+    var scene = Scene()
+    var assets = Assets()
+    var morphed = load_collada(
         swap(
             others,
             'instance_controller url="#Blob-skin"',
             'instance_controller url="#M"',
         ),
-        "a morph controller is not read",
+        "",
+        scene,
+        assets,
     )
+    assert_true(morphed.mesh_count > 0)
+    assert_equal(len(scene.skinned_meshes), 0)
     refused(
         swap(
             others,

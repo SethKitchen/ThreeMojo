@@ -584,7 +584,10 @@ jobs:
       CI_SELECTION_SHA256: ${{ needs.scope.outputs.selection }}
     name: test-gpu-host (MAX, no GPU)
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    # A full selection compiles every GPU entry point one at a time, which
+    # takes a slow runner more than 30 minutes. This aggregate hang guard
+    # does not change any per-test timeout.
+    timeout-minutes: 60
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7

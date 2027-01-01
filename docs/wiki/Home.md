@@ -29,6 +29,7 @@ Get a task done.
 
 Look something up.
 
+- [Three.js parity](Three.js-parity)
 - [Scene graph](Scene-graph)
 - [Rotations](Rotations)
 - [Cameras](Cameras)
@@ -63,6 +64,7 @@ Look something up.
 - [GPU computation](GPU-computation)
 - [Compute nodes](Compute-nodes)
 - [Progressive light map](Progressive-light-map)
+- [Light mapper](Light-mapper)
 - [Gaussian splats](Gaussian-splats)
   - [GPU splats](GPU-splats)
 - [Voxel global illumination](Voxel-global-illumination)
@@ -94,6 +96,7 @@ Look something up.
   - [Why the energy conditions use the Eulerian frame](Why-the-energy-conditions-use-the-Eulerian-frame)
 - [Medical imaging](Medical-imaging)
 - [Molecular structures](Molecular-structures)
+- [Drafting](Drafting)
 - [Tetrahedral FEM](Tetrahedral-FEM)
 - [Finite-volume flow](Finite-volume-flow)
 - [Pipe networks](Pipe-networks)
@@ -113,6 +116,8 @@ Look something up.
 - [Harm from too much food](Harm-from-too-much-food)
 - [Reasons for the long-life diet](Reasons-for-the-long-life-diet)
 - [Blood markers and diet](Blood-markers-and-diet)
+- [Health records](Health-records)
+- [Health advice](Health-advice)
 - [Animals](Animals)
   - [Animal anatomy](Animal-anatomy)
   - [Anatomy validity](Anatomy-validity)

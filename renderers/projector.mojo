@@ -1105,7 +1105,9 @@ def _project(
                 continue
             material = mesh.materials[which]
         starts.append(group.start)
-        ends.append(group.start + group.count)
+        ends.append(
+            group.end(len(geometry.index) if indexed else len(vertices))
+        )
         materials.append(material)
     if len(geometry.groups) == 0:
         starts.append(0)

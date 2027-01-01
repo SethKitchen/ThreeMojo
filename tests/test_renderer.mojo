@@ -73,6 +73,7 @@ from lights.ltc import LtcTables, load_ltc_tables
 from core.layers import Layers
 from lights.lighting import Lighting, TOON_SHADE
 from lights.shadow import (
+    LightShadow,
     BASIC_SHADOW_MAP,
     PCF_SHADOW_MAP,
     PCF_SOFT_SHADOW_MAP,
@@ -5194,9 +5195,10 @@ def sum_red(image: Framebuffer) raises -> Int:
 
 
 def test_a_standard_sheet_scatters_and_a_metal_one_reflects() raises:
-    # Under one lamp straight on, a white chalk sheet is lit white; a red
-    # metal sheet scatters nothing and shows a quarter of red from its
-    # lobe; and a physical sheet at its defaults is the standard one.
+    # Under one lamp straight on, a white chalk sheet is lit nearly white,
+    # and its lobe sends off to the side the rest of what it reflects; a red
+    # metal sheet scatters nothing and shows the red of its lobe, with
+    # the bounces between its facets; and a physical sheet at its defaults is the standard one.
     var renderer = Renderer(WIDTH, HEIGHT)
     renderer.set_background(Color(0, 0, 0))
     var assets = Assets()
@@ -5210,13 +5212,14 @@ def test_a_standard_sheet_scatters_and_a_metal_one_reflects() raises:
         renderer, scene, assets, sheet_of(assets, chalk), camera_at(0, 0, 4)
     )
     var center = white.get_pixel(WIDTH // 2, HEIGHT // 2)
-    assert_equal(center.r, UInt8(255))
+    assert_equal(center.r, UInt8(252))
     var red = rendered(
         renderer, scene, assets, sheet_of(assets, metal), camera_at(0, 0, 4)
     )
     var spot = red.get_pixel(WIDTH // 2, HEIGHT // 2)
-    assert_true(spot.r > 100, "the metal's lobe did not show")
-    assert_true(spot.r < 200, "the metal scattered like chalk")
+    # r188's lobe is a quarter, over the 0.3453 that one bounce of a rough
+    # white metal sends back: 0.724, which sRGB writes as 221.
+    assert_true(abs(Int(spot.r) - 221) <= 2, "the metal's lobe is wrong")
     assert_equal(spot.g, UInt8(0))
     var same = rendered(
         renderer, scene, assets, sheet_of(assets, physical), camera_at(0, 0, 4)
@@ -5263,7 +5266,11 @@ def test_a_physical_sheet_reflects_the_environment_by_its_roughness() raises:
             env_map=SCENE_ENVIRONMENT,
         )
     )
-    var scene = scene_with_node_at(0)
+    var scene = Scene()
+    _ = scene.add(Object3D())
+    # No light but the sky: a metal reflects an ambient light too.
+    scene.add_light(ambient_light(Color(0, 0, 0)))
+    scene.update()
     scene.environment = sky
     var sharp = rendered(
         renderer, scene, assets, sheet_of(assets, smooth), camera_at(0, 0, 4)
@@ -5868,6 +5875,36 @@ def test_a_shadow_is_drawn_under_lit_shading_and_follows_the_layers() raises:
     scene.lights[0].layers = aside
     assert_equal(len(renderer.shadow_maps(scene, assets, Layers())), 0)
     assert_equal(len(renderer.shadow_maps(scene, assets)), 1)
+
+
+def test_a_shadow_camera_can_have_layers_of_its_own() raises:
+    # three.js r188: the shadow camera's layers are read when they hold a
+    # layer above zero, or else the drawing camera's are.
+    var own = Layers()
+    var seen = Layers()
+    seen.set(5)
+    var shadow = LightShadow()
+    assert_equal(shadow.drawn_layers(seen).mask, seen.mask)
+    own.set(3)
+    shadow.layers = own
+    assert_equal(shadow.drawn_layers(seen).mask, own.mask)
+    own.enable(0)
+    shadow.layers = own
+    assert_equal(shadow.drawn_layers(seen).mask, own.mask)
+    # The block is on layer three alone. The camera's layers leave it out
+    # of the map, and the shadow's own bring it back.
+    var assets = Assets()
+    var scene = shadow_scene(assets, True, True, "sun")
+    var renderer = Renderer(WIDTH, HEIGHT)
+    own.set(3)
+    for index in range(len(scene.meshes)):
+        var worn = scene.meshes[index].node
+        scene.node(worn).layers = own
+    scene.update()
+    var none = renderer.shadow_maps(scene, assets, Layers())
+    scene.lights[0].shadow.layers = own
+    var some = renderer.shadow_maps(scene, assets, Layers())
+    assert_true(none[0].depths != some[0].depths, "the layers changed nothing")
 
 
 def test_a_casting_light_on_its_target_looks_down_minus_z() raises:
@@ -6554,6 +6591,57 @@ def test_the_layers_are_carried_decoded_and_turned_in_the_renderer() raises:
         renderer, scene, assets, sheet_of(assets, plain), camera_at(0, 0, 4)
     )
     assert_false(standard[0].layers.is_layered())
+
+
+def test_a_diffuse_roughness_map_multiplies_in_the_renderer() raises:
+    # The map's red is 128 of 255, so the surface is the one whose diffuse
+    # roughness is that much less, and not the one with no map.
+    var assets = Assets()
+    var clay = Color(200, 150, 100)
+    var map = assets.textures.add(a_data_texel(128, 7, 7))
+    var ids = List[MaterialId]()
+    ids.append(
+        assets.materials.add(
+            physical_material(
+                clay, diffuse_roughness=1, diffuse_roughness_map=map
+            )
+        )
+    )
+    ids.append(
+        assets.materials.add(
+            physical_material(clay, diffuse_roughness=128.0 / 255)
+        )
+    )
+    ids.append(
+        assets.materials.add(physical_material(clay, diffuse_roughness=1))
+    )
+    var scene = scene_with_node_at(0)
+    light_the(scene)
+    scene.update()
+    var renderer = Renderer(WIDTH, HEIGHT)
+    renderer.set_background(Color(0, 0, 0))
+    var sums = List[Int]()
+    for index in range(len(ids)):
+        sums.append(
+            sum_red(
+                rendered(
+                    renderer,
+                    scene,
+                    assets,
+                    sheet_of(assets, ids[index]),
+                    camera_at(3, 0, 1),
+                )
+            )
+        )
+    assert_equal(sums[0], sums[1])
+    assert_true(sums[0] != sums[2], "the map changed nothing")
+    # Under lit shading the map is erased and the number kept.
+    renderer.set_shading(SHADE_LIT)
+    var lit = prepared(
+        renderer, scene, assets, sheet_of(assets, ids[0]), camera_at(0, 0, 4)
+    )
+    assert_equal(lit[0].layers.diffuse_roughness_map, NO_TEXTURE)
+    assert_equal(lit[0].layers.diffuse_roughness, Float32(1))
 
 
 def test_a_sheen_changes_the_picture_in_the_renderer() raises:

@@ -58,7 +58,7 @@ def test_resized_copies_keep_resources_flags_and_whole_target_bounds() raises:
     renderer.scissor_test = True
     renderer.viewport = Rect(1, 1, 2, 2)
     var grid = LightProbeGrid(
-        Length(1, METER), Length(1, METER), Length(1, METER)
+        Length(1, METER), Length(1, METER), Length(1, METER), 2, 2, 2
     )
     grid.probes[0] = uniform_sh(1, 0, 0)
     renderer.set_light_probe_grid(grid^)
@@ -76,10 +76,10 @@ def test_resized_copies_keep_resources_flags_and_whole_target_bounds() raises:
     assert_equal(small.viewport, Rect.whole(4, 3))
     assert_equal(small.scissor, Rect.whole(4, 3))
     assert_equal(small.scissor_test, False)
-    assert_equal(small.probe_grid.count(), 8)
-    assert_equal(small.probe_grid.probes[0].lanes[0], Float32(1))
-    small.probe_grid.probes[0].lanes[0] = 2
-    assert_equal(renderer.probe_grid.probes[0].lanes[0], Float32(1))
+    assert_equal(small.probe_grids[0].count(), 8)
+    assert_equal(small.probe_grids[0].probes[0].lanes[0], Float32(1))
+    small.probe_grids[0].probes[0].lanes[0] = 2
+    assert_equal(renderer.probe_grids[0].probes[0].lanes[0], Float32(1))
 
 
 def test_multisampling_keeps_only_the_selected_oit_draw() raises:
@@ -126,7 +126,7 @@ def test_resized_lighting_matches_a_same_size_renderer_with_the_grid() raises:
     renderer.set_light_probe_grid(grid^)
     var resized = renderer.resized(16, 16)
     var direct = Renderer(16, 16)
-    direct.set_light_probe_grid(renderer.probe_grid.copy())
+    direct.set_light_probe_grid(renderer.probe_grids[0].copy())
     var copied = resized.render(scene, assets, top_camera())
     var expected = direct.render(scene, assets, top_camera())
     assert_true(copied.get_pixel(8, 8).r > 40)

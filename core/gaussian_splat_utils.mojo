@@ -373,9 +373,14 @@ struct GaussianSplatGeometry(Copyable, Movable):
     var sh1: List[UInt8]
     var sh2: List[UInt8]
     var sh3: List[UInt8]
+    # Whether the splats were trained with antialiasing, as Mip-Splatting
+    # trains them: three.js's `userData.antialiased`. None where the file
+    # does not say.
+    var antialiased: Optional[Bool]
 
     def __init__(out self):
         """Start with no splats."""
+        self.antialiased = None
         self.centers = List[Float32]()
         self.covariances = List[Float32]()
         self.colors = List[UInt8]()

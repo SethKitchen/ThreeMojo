@@ -1,0 +1,4310 @@
+{
+  "schema_version": 1,
+  "upstream": "three.js r188",
+  "issue": 616,
+  "generation": "Independent Float64 scalar equations, not a WebGPU capture",
+  "sources": [
+    {
+      "path": "src/nodes/functions/BSDF/LTC.js",
+      "git_blob_sha": "0d496fc6cd7a99fc829a117838c0dffff971d585",
+      "url": "https://github.com/mrdoob/three.js/blob/r188/src/nodes/functions/BSDF/LTC.js"
+    },
+    {
+      "path": "src/nodes/functions/VolumetricLightingModel.js",
+      "git_blob_sha": "682f97390bc89f2ff9794ffb3434ab4f15ff8c03",
+      "url": "https://github.com/mrdoob/three.js/blob/r188/src/nodes/functions/VolumetricLightingModel.js"
+    },
+    {
+      "path": "src/nodes/lighting/RectAreaLightNode.js",
+      "git_blob_sha": "5ee46b3ab4af5bd6d71f83f01ec54f1c85a09124",
+      "url": "https://github.com/mrdoob/three.js/blob/r188/src/nodes/lighting/RectAreaLightNode.js"
+    },
+    {
+      "path": "src/nodes/display/ViewportDepthNode.js",
+      "git_blob_sha": "8e1f49a9157dd1fbcca2d635484f7d5b5234228b",
+      "url": "https://github.com/mrdoob/three.js/blob/r188/src/nodes/display/ViewportDepthNode.js"
+    },
+    {
+      "path": "src/nodes/lighting/LightUtils.js",
+      "git_blob_sha": "b701cde3c113e000cdd7f251c1ec5df018bc552b",
+      "url": "https://github.com/mrdoob/three.js/blob/r188/src/nodes/lighting/LightUtils.js"
+    },
+    {
+      "path": "src/nodes/lighting/SpotLightNode.js",
+      "git_blob_sha": "783cdc430a91b265ef6fae1f6e2057b023368f5c",
+      "url": "https://github.com/mrdoob/three.js/blob/r188/src/nodes/lighting/SpotLightNode.js"
+    }
+  ],
+  "scope": {
+    "accepted": "r188 direct light, ray ends, step length, light and coverage",
+    "depth": "Opaque positive camera-axis distance, where the ray ends",
+    "out_of_scope": "scatteringEmissiveNode, scatteringAnisotropyNode and shadows",
+    "normalization": "All reference normalizations are nonzero; native normalize(0) stays zero, while GPU normalize(0) is undefined",
+    "rounding": "Native Float32 may differ in final bits; sqrt(x)*x replaces power 1.5 and common view translation cancels before rotation",
+    "shadows": "These independent mixed scenes have no shadows, IES maps, or projectors; existing native regressions cover them"
+  },
+  "direct_cases": [
+    {
+      "name": "axis_front",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "light": {
+        "kind": "rectangle",
+        "position": [
+          0,
+          0,
+          1
+        ],
+        "half_width": [
+          1,
+          0,
+          0
+        ],
+        "half_height": [
+          0,
+          1,
+          0
+        ],
+        "radiance": [
+          4,
+          1,
+          0
+        ]
+      },
+      "form_factor": 0.5541262649761671,
+      "direct_light": [
+        3.299917562347724,
+        0.4124896952934655,
+        0.0
+      ]
+    },
+    {
+      "name": "off_axis",
+      "position": [
+        0.3,
+        -0.4,
+        -0.2
+      ],
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "light": {
+        "kind": "rectangle",
+        "position": [
+          0,
+          0,
+          1
+        ],
+        "half_width": [
+          1,
+          0,
+          0
+        ],
+        "half_height": [
+          0,
+          1,
+          0
+        ],
+        "radiance": [
+          4,
+          1,
+          0
+        ]
+      },
+      "form_factor": 0.42281059255452913,
+      "direct_light": [
+        2.199423067106491,
+        0.27492788338831137,
+        0.0
+      ]
+    },
+    {
+      "name": "yaw_90",
+      "position": [
+        0,
+        0,
+        0
+      ],
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          1,
+          0,
+          0
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "light": {
+        "kind": "rectangle",
+        "position": [
+          0,
+          0,
+          1
+        ],
+        "half_width": [
+          1,
+          0,
+          0
+        ],
+        "half_height": [
+          0,
+          1,
+          0
+        ],
+        "radiance": [
+          4,
+          1,
+          0
+        ]
+      },
+      "form_factor": 0.19757462727209377,
+      "direct_light": [
+        0.7025653775827242,
+        0.08782067219784052,
+        0.0
+      ]
+    },
+    {
+      "name": "back_side",
+      "position": [
+        0,
+        0,
+        2
+      ],
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "light": {
+        "kind": "rectangle",
+        "position": [
+          0,
+          0,
+          1
+        ],
+        "half_width": [
+          1,
+          0,
+          0
+        ],
+        "half_height": [
+          0,
+          1,
+          0
+        ],
+        "radiance": [
+          4,
+          1,
+          0
+        ]
+      },
+      "form_factor": 0.0,
+      "direct_light": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "on_emitter_plane",
+      "position": [
+        0,
+        0,
+        1
+      ],
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "light": {
+        "kind": "rectangle",
+        "position": [
+          0,
+          0,
+          1
+        ],
+        "half_width": [
+          1,
+          0,
+          0
+        ],
+        "half_height": [
+          0,
+          1,
+          0
+        ],
+        "radiance": [
+          4,
+          1,
+          0
+        ]
+      },
+      "form_factor": 0.9999999999999998,
+      "direct_light": [
+        7.999999999999997,
+        0.9999999999999997,
+        0.0
+      ]
+    }
+  ],
+  "scenes": [
+    {
+      "name": "outside_rectangle_none",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": null,
+      "blocker_relation": "none",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.2988982981447587,
+                "rgb": [
+                  1.3072996665598011,
+                  0.16341245831997514,
+                  0.020426557289996893
+                ]
+              }
+            ],
+            "light": [
+              1.3072996665598011,
+              0.16341245831997514,
+              0.020426557289996893
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.008463644166307438,
+              0.0010579555207884297,
+              0.0001322444400985537
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.15931530908265218,
+                "rgb": [
+                  0.5087170021208448,
+                  0.0635896252651056,
+                  0.0079487031581382
+                ]
+              }
+            ],
+            "light": [
+              0.5087170021208448,
+              0.0635896252651056,
+              0.0079487031581382
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.011735827837231956,
+              0.0014669784796539945,
+              0.00018337230995674932
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              0.0,
+              0.0,
+              -0.9485571585149868
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.09631701094562983,
+                "rgb": [
+                  0.23913573629233492,
+                  0.029891967036541865,
+                  0.003736495879567733
+                ]
+              }
+            ],
+            "light": [
+              0.23913573629233492,
+              0.029891967036541865,
+              0.003736495879567733
+            ],
+            "transmittance_after": 0.9807030450769648,
+            "outgoing_after": [
+              0.013264045013668787,
+              0.0016580056267085984,
+              0.0002072507033385748
+            ]
+          }
+        ],
+        "transmittance": 0.9807030450769648,
+        "outgoing": [
+          0.013264045013668787,
+          0.0016580056267085984,
+          0.0002072507033385748
+        ]
+      }
+    },
+    {
+      "name": "outside_rectangle_before",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 2.0,
+      "blocker_relation": "before",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        }
+      ],
+      "expected": {
+        "visible": false,
+        "near": 0.6,
+        "far": 0.4,
+        "step_size_m": 0.8660254037844386,
+        "samples": [],
+        "transmittance": 1.0,
+        "outgoing": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "outside_rectangle_inside",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 4.0,
+      "blocker_relation": "inside",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 0.8,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.2988982981447587,
+                "rgb": [
+                  1.3072996665598011,
+                  0.16341245831997514,
+                  0.020426557289996893
+                ]
+              }
+            ],
+            "light": [
+              1.3072996665598011,
+              0.16341245831997514,
+              0.020426557289996893
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.008463644166307438,
+              0.0010579555207884297,
+              0.0001322444400985537
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.15931530908265218,
+                "rgb": [
+                  0.5087170021208448,
+                  0.0635896252651056,
+                  0.0079487031581382
+                ]
+              }
+            ],
+            "light": [
+              0.5087170021208448,
+              0.0635896252651056,
+              0.0079487031581382
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.008463644166307438,
+              0.0010579555207884297,
+              0.0001322444400985537
+            ]
+          }
+        ],
+        "transmittance": 0.9935258576263698,
+        "outgoing": [
+          0.008463644166307438,
+          0.0010579555207884297,
+          0.0001322444400985537
+        ]
+      }
+    },
+    {
+      "name": "outside_rectangle_behind",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 6.0,
+      "blocker_relation": "behind",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.2988982981447587,
+                "rgb": [
+                  1.3072996665598011,
+                  0.16341245831997514,
+                  0.020426557289996893
+                ]
+              }
+            ],
+            "light": [
+              1.3072996665598011,
+              0.16341245831997514,
+              0.020426557289996893
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.008463644166307438,
+              0.0010579555207884297,
+              0.0001322444400985537
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.15931530908265218,
+                "rgb": [
+                  0.5087170021208448,
+                  0.0635896252651056,
+                  0.0079487031581382
+                ]
+              }
+            ],
+            "light": [
+              0.5087170021208448,
+              0.0635896252651056,
+              0.0079487031581382
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.011735827837231956,
+              0.0014669784796539945,
+              0.00018337230995674932
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              0.0,
+              0.0,
+              -0.9485571585149868
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.09631701094562983,
+                "rgb": [
+                  0.23913573629233492,
+                  0.029891967036541865,
+                  0.003736495879567733
+                ]
+              }
+            ],
+            "light": [
+              0.23913573629233492,
+              0.029891967036541865,
+              0.003736495879567733
+            ],
+            "transmittance_after": 0.9807030450769648,
+            "outgoing_after": [
+              0.013264045013668787,
+              0.0016580056267085984,
+              0.0002072507033385748
+            ]
+          }
+        ],
+        "transmittance": 0.9807030450769648,
+        "outgoing": [
+          0.013264045013668787,
+          0.0016580056267085984,
+          0.0002072507033385748
+        ]
+      }
+    },
+    {
+      "name": "outside_mixed_none",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": null,
+      "blocker_relation": "none",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  5.565217391304349,
+                  8.347826086956523,
+                  11.130434782608697
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  1.005769706723664,
+                  0.4023078826894656,
+                  0.2011539413447328
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.2988982981447587,
+                "rgb": [
+                  1.3072996665598011,
+                  0.16341245831997514,
+                  0.020426557289996893
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.40998212742995777,
+                "rgb": [
+                  0.03281386598485734,
+                  0.09281162861935685,
+                  0.7424930289548548
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              7.911100630572671,
+              9.00635805658532,
+              12.094508310198282
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.05121759181444311,
+              0.05830844432622474,
+              0.07830156873927727
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  1.3473684210526318,
+                  2.0210526315789474,
+                  2.6947368421052635
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.5032623297887395,
+                  0.2013049319154958,
+                  0.1006524659577479
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.15931530908265218,
+                "rgb": [
+                  0.5087170021208448,
+                  0.0635896252651056,
+                  0.0079487031581382
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.20877621332121585,
+                "rgb": [
+                  0.01192426275990483,
+                  0.03372690823271569,
+                  0.2698152658617255
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              2.3712720157221208,
+              2.3196740969922645,
+              3.0731532770828753
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.06647015372375197,
+              0.07322911666546293,
+              0.09806879084822104
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              0.0,
+              0.0,
+              -0.9485571585149868
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  0.4866920152091255,
+                  0.7300380228136882,
+                  0.973384030418251
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.28376097452235616,
+                  0.11350438980894245,
+                  0.056752194904471226
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.09631701094562983,
+                "rgb": [
+                  0.23913573629233492,
+                  0.029891967036541865,
+                  0.003736495879567733
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.12105419813401117,
+                "rgb": [
+                  0.005264774762349276,
+                  0.014891031743507869,
+                  0.11912825394806295
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              1.0148535007861659,
+              0.8883254114026804,
+              1.153000975150353
+            ],
+            "transmittance_after": 0.9807030450769648,
+            "outgoing_after": [
+              0.07295566097379563,
+              0.07890603544397343,
+              0.10543714123362374
+            ]
+          }
+        ],
+        "transmittance": 0.9807030450769648,
+        "outgoing": [
+          0.07295566097379563,
+          0.07890603544397343,
+          0.10543714123362374
+        ]
+      }
+    },
+    {
+      "name": "outside_mixed_before",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 2.0,
+      "blocker_relation": "before",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": false,
+        "near": 0.6,
+        "far": 0.4,
+        "step_size_m": 0.8660254037844386,
+        "samples": [],
+        "transmittance": 1.0,
+        "outgoing": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "outside_mixed_inside",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 4.0,
+      "blocker_relation": "inside",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 0.8,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  5.565217391304349,
+                  8.347826086956523,
+                  11.130434782608697
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  1.005769706723664,
+                  0.4023078826894656,
+                  0.2011539413447328
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.2988982981447587,
+                "rgb": [
+                  1.3072996665598011,
+                  0.16341245831997514,
+                  0.020426557289996893
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.40998212742995777,
+                "rgb": [
+                  0.03281386598485734,
+                  0.09281162861935685,
+                  0.7424930289548548
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              7.911100630572671,
+              9.00635805658532,
+              12.094508310198282
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.05121759181444311,
+              0.05830844432622474,
+              0.07830156873927727
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  1.3473684210526318,
+                  2.0210526315789474,
+                  2.6947368421052635
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.5032623297887395,
+                  0.2013049319154958,
+                  0.1006524659577479
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.15931530908265218,
+                "rgb": [
+                  0.5087170021208448,
+                  0.0635896252651056,
+                  0.0079487031581382
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.20877621332121585,
+                "rgb": [
+                  0.01192426275990483,
+                  0.03372690823271569,
+                  0.2698152658617255
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              2.3712720157221208,
+              2.3196740969922645,
+              3.0731532770828753
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.05121759181444311,
+              0.05830844432622474,
+              0.07830156873927727
+            ]
+          }
+        ],
+        "transmittance": 0.9935258576263698,
+        "outgoing": [
+          0.05121759181444311,
+          0.05830844432622474,
+          0.07830156873927727
+        ]
+      }
+    },
+    {
+      "name": "outside_mixed_behind",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 6.0,
+      "blocker_relation": "behind",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  5.565217391304349,
+                  8.347826086956523,
+                  11.130434782608697
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  1.005769706723664,
+                  0.4023078826894656,
+                  0.2011539413447328
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.2988982981447587,
+                "rgb": [
+                  1.3072996665598011,
+                  0.16341245831997514,
+                  0.020426557289996893
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.40998212742995777,
+                "rgb": [
+                  0.03281386598485734,
+                  0.09281162861935685,
+                  0.7424930289548548
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              7.911100630572671,
+              9.00635805658532,
+              12.094508310198282
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.05121759181444311,
+              0.05830844432622474,
+              0.07830156873927727
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  1.3473684210526318,
+                  2.0210526315789474,
+                  2.6947368421052635
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.5032623297887395,
+                  0.2013049319154958,
+                  0.1006524659577479
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.15931530908265218,
+                "rgb": [
+                  0.5087170021208448,
+                  0.0635896252651056,
+                  0.0079487031581382
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.20877621332121585,
+                "rgb": [
+                  0.01192426275990483,
+                  0.03372690823271569,
+                  0.2698152658617255
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              2.3712720157221208,
+              2.3196740969922645,
+              3.0731532770828753
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.06647015372375197,
+              0.07322911666546293,
+              0.09806879084822104
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              0.0,
+              0.0,
+              -0.9485571585149868
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  0.4866920152091255,
+                  0.7300380228136882,
+                  0.973384030418251
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.28376097452235616,
+                  0.11350438980894245,
+                  0.056752194904471226
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.09631701094562983,
+                "rgb": [
+                  0.23913573629233492,
+                  0.029891967036541865,
+                  0.003736495879567733
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.12105419813401117,
+                "rgb": [
+                  0.005264774762349276,
+                  0.014891031743507869,
+                  0.11912825394806295
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              1.0148535007861659,
+              0.8883254114026804,
+              1.153000975150353
+            ],
+            "transmittance_after": 0.9807030450769648,
+            "outgoing_after": [
+              0.07295566097379563,
+              0.07890603544397343,
+              0.10543714123362374
+            ]
+          }
+        ],
+        "transmittance": 0.9807030450769648,
+        "outgoing": [
+          0.07295566097379563,
+          0.07890603544397343,
+          0.10543714123362374
+        ]
+      }
+    },
+    {
+      "name": "inside_mixed_none",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          0.5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "inside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.0,
+      "scattering_scale": 0.75,
+      "scene_depth_m": null,
+      "blocker_relation": "none",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.0,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  3.5555555555555554,
+                  5.333333333333333,
+                  7.111111111111111
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.7848139705136419,
+                  0.31392558820545674,
+                  0.15696279410272837
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.23945650466691715,
+                "rgb": [
+                  0.93741078379696,
+                  0.11717634797462,
+                  0.0146470434968275
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.32374376777056163,
+                "rgb": [
+                  0.023025662685985136,
+                  0.06512640890629658,
+                  0.5210112712503726
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              5.300805972552142,
+              5.829561678419706,
+              7.803732219961039
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.03431817256129186,
+              0.0377414122819478,
+              0.05052247343771302
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.3660254037844386
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  0.9180521817765761,
+                  1.377078272664864,
+                  1.8361043635531522
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.41407334167643184,
+                  0.16562933667057272,
+                  0.08281466833528636
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.1334869734716813,
+                "rgb": [
+                  0.3901650077042441,
+                  0.048770625963030514,
+                  0.006096328245378814
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.1724015633508487,
+                "rgb": [
+                  0.008947914231365805,
+                  0.025308523321897498,
+                  0.20246818657517998
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              1.7312384453886178,
+              1.6167867586203648,
+              2.1274835467089974
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.04545389271190654,
+              0.04814095310497657,
+              0.06420693236611358
+            ]
+          }
+        ],
+        "transmittance": 0.9870936297722136,
+        "outgoing": [
+          0.04545389271190654,
+          0.04814095310497657,
+          0.06420693236611358
+        ]
+      }
+    },
+    {
+      "name": "inside_mixed_before_samples",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          0.5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "inside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.0,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 0.2,
+      "blocker_relation": "before_samples",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.0,
+        "far": 0.13333333333333333,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  3.5555555555555554,
+                  5.333333333333333,
+                  7.111111111111111
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.7848139705136419,
+                  0.31392558820545674,
+                  0.15696279410272837
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.23945650466691715,
+                "rgb": [
+                  0.93741078379696,
+                  0.11717634797462,
+                  0.0146470434968275
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.32374376777056163,
+                "rgb": [
+                  0.023025662685985136,
+                  0.06512640890629658,
+                  0.5210112712503726
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              5.300805972552142,
+              5.829561678419706,
+              7.803732219961039
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.03431817256129186,
+              0.0377414122819478,
+              0.05052247343771302
+            ]
+          }
+        ],
+        "transmittance": 0.9935258576263698,
+        "outgoing": [
+          0.03431817256129186,
+          0.0377414122819478,
+          0.05052247343771302
+        ]
+      }
+    },
+    {
+      "name": "inside_mixed_inside",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          0.5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "inside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.0,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 0.5,
+      "blocker_relation": "inside",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.0,
+        "far": 0.3333333333333333,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  3.5555555555555554,
+                  5.333333333333333,
+                  7.111111111111111
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.7848139705136419,
+                  0.31392558820545674,
+                  0.15696279410272837
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.23945650466691715,
+                "rgb": [
+                  0.93741078379696,
+                  0.11717634797462,
+                  0.0146470434968275
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.32374376777056163,
+                "rgb": [
+                  0.023025662685985136,
+                  0.06512640890629658,
+                  0.5210112712503726
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              5.300805972552142,
+              5.829561678419706,
+              7.803732219961039
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.03431817256129186,
+              0.0377414122819478,
+              0.05052247343771302
+            ]
+          }
+        ],
+        "transmittance": 0.9935258576263698,
+        "outgoing": [
+          0.03431817256129186,
+          0.0377414122819478,
+          0.05052247343771302
+        ]
+      }
+    },
+    {
+      "name": "inside_mixed_equality",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          0.5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "inside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.0,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 0.75,
+      "blocker_relation": "equality",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.0,
+        "far": 0.5,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  3.5555555555555554,
+                  5.333333333333333,
+                  7.111111111111111
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.7848139705136419,
+                  0.31392558820545674,
+                  0.15696279410272837
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.23945650466691715,
+                "rgb": [
+                  0.93741078379696,
+                  0.11717634797462,
+                  0.0146470434968275
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.32374376777056163,
+                "rgb": [
+                  0.023025662685985136,
+                  0.06512640890629658,
+                  0.5210112712503726
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              5.300805972552142,
+              5.829561678419706,
+              7.803732219961039
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.03431817256129186,
+              0.0377414122819478,
+              0.05052247343771302
+            ]
+          }
+        ],
+        "transmittance": 0.9935258576263698,
+        "outgoing": [
+          0.03431817256129186,
+          0.0377414122819478,
+          0.05052247343771302
+        ]
+      }
+    },
+    {
+      "name": "inside_mixed_behind",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          0.5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "inside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.0,
+      "scattering_scale": 0.75,
+      "scene_depth_m": 2.5,
+      "blocker_relation": "behind",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.0,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  3.5555555555555554,
+                  5.333333333333333,
+                  7.111111111111111
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.7848139705136419,
+                  0.31392558820545674,
+                  0.15696279410272837
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.23945650466691715,
+                "rgb": [
+                  0.93741078379696,
+                  0.11717634797462,
+                  0.0146470434968275
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.32374376777056163,
+                "rgb": [
+                  0.023025662685985136,
+                  0.06512640890629658,
+                  0.5210112712503726
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              5.300805972552142,
+              5.829561678419706,
+              7.803732219961039
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.03431817256129186,
+              0.0377414122819478,
+              0.05052247343771302
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.3660254037844386
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  0.9180521817765761,
+                  1.377078272664864,
+                  1.8361043635531522
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.41407334167643184,
+                  0.16562933667057272,
+                  0.08281466833528636
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.1334869734716813,
+                "rgb": [
+                  0.3901650077042441,
+                  0.048770625963030514,
+                  0.006096328245378814
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.1724015633508487,
+                "rgb": [
+                  0.008947914231365805,
+                  0.025308523321897498,
+                  0.20246818657517998
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              1.7312384453886178,
+              1.6167867586203648,
+              2.1274835467089974
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.04545389271190654,
+              0.04814095310497657,
+              0.06420693236611358
+            ]
+          }
+        ],
+        "transmittance": 0.9870936297722136,
+        "outgoing": [
+          0.04545389271190654,
+          0.04814095310497657,
+          0.06420693236611358
+        ]
+      }
+    },
+    {
+      "name": "outside_rectangle_back_side",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": null,
+      "blocker_relation": "none",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            -2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.7834936490538904
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.0,
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              -0.08253175473054819
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.0,
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              0.0,
+              0.0,
+              -0.9485571585149868
+            ],
+            "direct_terms": [
+              {
+                "kind": "rectangle",
+                "form_factor": 0.0,
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              0.0,
+              0.0,
+              0.0
+            ],
+            "transmittance_after": 0.9807030450769648,
+            "outgoing_after": [
+              0.0,
+              0.0,
+              0.0
+            ]
+          }
+        ],
+        "transmittance": 0.9807030450769648,
+        "outgoing": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "outside_rotated_camera_mixed",
+      "camera": {
+        "eye": [
+          4,
+          0,
+          0
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          1,
+          0,
+          0
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        -1,
+        0,
+        0
+      ],
+      "steps": 4,
+      "offset": 0.25,
+      "scattering_scale": 0.75,
+      "scene_depth_m": null,
+      "blocker_relation": "none",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0.25,
+            0.5,
+            1
+          ],
+          "radiance": [
+            2,
+            3,
+            4
+          ],
+          "decay": 2,
+          "cutoff": 0
+        },
+        {
+          "kind": "spot",
+          "position": [
+            0,
+            0,
+            3
+          ],
+          "radiance": [
+            5,
+            2,
+            1
+          ],
+          "toward_light_axis": [
+            0,
+            0,
+            1
+          ],
+          "decay": 2,
+          "cutoff": 8,
+          "cone_cos": 0.5000000000000001,
+          "penumbra_cos": 0.7071067811865476
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0,
+            0,
+            2.5
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            4,
+            1,
+            0.25
+          ]
+        },
+        {
+          "kind": "rectangle",
+          "position": [
+            0.5,
+            -0.2,
+            2
+          ],
+          "half_width": [
+            1,
+            0,
+            0
+          ],
+          "half_height": [
+            0,
+            1,
+            0
+          ],
+          "radiance": [
+            0.25,
+            0.5,
+            2
+          ]
+        },
+        {
+          "kind": "directional",
+          "radiance": [
+            100,
+            100,
+            100
+          ]
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.8660254037844386,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.7834936490538904,
+              0.0,
+              0.0
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  1.3032580698103138,
+                  1.9548871047154708,
+                  2.6065161396206276
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.4968758121965467,
+                  0.19875032487861868,
+                  0.09937516243930934
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.05369121971496252,
+                "rgb": [
+                  0.09952791176222807,
+                  0.012440988970278509,
+                  0.0015551236212848136
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.06432093927963578,
+                "rgb": [
+                  0.0020391002585148916,
+                  0.005767446481260488,
+                  0.0461395718500839
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              1.9017008940276035,
+              2.1718458650456283,
+              2.7535859975313057
+            ],
+            "transmittance_after": 0.9935258576263698,
+            "outgoing_after": [
+              0.01231188233999454,
+              0.014060839343885436,
+              0.017827107786052204
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              -0.08253175473054819,
+              0.0,
+              0.0
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  1.4699641837206094,
+                  2.204946275580914,
+                  2.939928367441219
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.5333638778792337,
+                  0.21334555115169346,
+                  0.10667277557584673
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.028078871533632387,
+                "rgb": [
+                  0.03764085344675101,
+                  0.004705106680843877,
+                  0.0005881383351054846
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.07931721351905545,
+                "rgb": [
+                  0.002792294275724074,
+                  0.007897800869731488,
+                  0.0631824069578519
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              2.043761209322318,
+              2.430894734283183,
+              3.110371688310023
+            ],
+            "transmittance_after": 0.9870936297722136,
+            "outgoing_after": [
+              0.02545782011784144,
+              0.029696908164263274,
+              0.037833727196378675
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              -0.9485571585149868,
+              0.0,
+              0.0
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  0.7444521761210808,
+                  1.1166782641816213,
+                  1.4889043522421617
+                ]
+              },
+              {
+                "kind": "spot",
+                "rgb": [
+                  0.48118252721328103,
+                  0.1924730108853124,
+                  0.0962365054426562
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.05719942927875223,
+                "rgb": [
+                  0.10944036436491156,
+                  0.013680045545613945,
+                  0.001710005693201743
+                ]
+              },
+              {
+                "kind": "rectangle",
+                "form_factor": 0.08873785850821843,
+                "rgb": [
+                  0.003304254032366105,
+                  0.009345841732196268,
+                  0.07476673385757014
+                ]
+              },
+              {
+                "kind": "directional",
+                "rgb": [
+                  0.0,
+                  0.0,
+                  0.0
+                ]
+              }
+            ],
+            "light": [
+              1.3383793217316395,
+              1.3321771623447438,
+              1.6616175972355898
+            ],
+            "transmittance_after": 0.9807030450769648,
+            "outgoing_after": [
+              0.03401084652773703,
+              0.038210299149303475,
+              0.0484524351826284
+            ]
+          }
+        ],
+        "transmittance": 0.9807030450769648,
+        "outgoing": [
+          0.03401084652773703,
+          0.038210299149303475,
+          0.0484524351826284
+        ]
+      }
+    },
+    {
+      "name": "depth_constant_outside_before",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 5,
+      "offset": 0.0,
+      "scattering_scale": 1.0,
+      "scene_depth_m": 1.5,
+      "blocker_relation": "before",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0,
+            5,
+            0
+          ],
+          "radiance": [
+            10,
+            10,
+            10
+          ],
+          "decay": 0,
+          "cutoff": 0
+        }
+      ],
+      "expected": {
+        "visible": false,
+        "near": 0.6,
+        "far": 0.3,
+        "step_size_m": 0.6928203230275509,
+        "samples": [],
+        "transmittance": 1.0,
+        "outgoing": [
+          0.0,
+          0.0,
+          0.0
+        ]
+      }
+    },
+    {
+      "name": "depth_constant_outside_inside",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 5,
+      "offset": 0.0,
+      "scattering_scale": 1.0,
+      "scene_depth_m": 3.5,
+      "blocker_relation": "inside",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0,
+            5,
+            0
+          ],
+          "radiance": [
+            10,
+            10,
+            10
+          ],
+          "decay": 0,
+          "cutoff": 0
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 0.7,
+        "step_size_m": 0.6928203230275509,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  10.0,
+                  10.0,
+                  10.0
+                ]
+              }
+            ],
+            "light": [
+              10.0,
+              10.0,
+              10.0
+            ],
+            "transmittance_after": 0.9930957414399658,
+            "outgoing_after": [
+              0.06904258560034182,
+              0.06904258560034182,
+              0.06904258560034182
+            ]
+          }
+        ],
+        "transmittance": 0.9930957414399658,
+        "outgoing": [
+          0.06904258560034182,
+          0.06904258560034182,
+          0.06904258560034182
+        ]
+      }
+    },
+    {
+      "name": "depth_constant_outside_behind",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 5,
+      "offset": 0.0,
+      "scattering_scale": 1.0,
+      "scene_depth_m": 6.0,
+      "blocker_relation": "behind",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0,
+            5,
+            0
+          ],
+          "radiance": [
+            10,
+            10,
+            10
+          ],
+          "decay": 0,
+          "cutoff": 0
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.6,
+        "far": 1.0,
+        "step_size_m": 0.6928203230275509,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              1.0
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  10.0,
+                  10.0,
+                  10.0
+                ]
+              }
+            ],
+            "light": [
+              10.0,
+              10.0,
+              10.0
+            ],
+            "transmittance_after": 0.9930957414399658,
+            "outgoing_after": [
+              0.06904258560034182,
+              0.06904258560034182,
+              0.06904258560034182
+            ]
+          },
+          {
+            "index": 1,
+            "position": [
+              0.0,
+              0.0,
+              0.3071796769724491
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  10.0,
+                  10.0,
+                  10.0
+                ]
+              }
+            ],
+            "light": [
+              10.0,
+              10.0,
+              10.0
+            ],
+            "transmittance_after": 0.9862391516661955,
+            "outgoing_after": [
+              0.1376084833380456,
+              0.1376084833380456,
+              0.1376084833380456
+            ]
+          },
+          {
+            "index": 2,
+            "position": [
+              0.0,
+              0.0,
+              -0.38564064605510184
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  10.0,
+                  10.0,
+                  10.0
+                ]
+              }
+            ],
+            "light": [
+              10.0,
+              10.0,
+              10.0
+            ],
+            "transmittance_after": 0.9794299015610632,
+            "outgoing_after": [
+              0.2057009843893674,
+              0.2057009843893674,
+              0.2057009843893674
+            ]
+          }
+        ],
+        "transmittance": 0.9794299015610632,
+        "outgoing": [
+          0.2057009843893674,
+          0.2057009843893674,
+          0.2057009843893674
+        ]
+      }
+    },
+    {
+      "name": "depth_constant_inside",
+      "camera": {
+        "eye": [
+          0,
+          0,
+          0.5
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "inside",
+      "fragment": [
+        0,
+        0,
+        -1
+      ],
+      "steps": 5,
+      "offset": 0.0,
+      "scattering_scale": 1.0,
+      "scene_depth_m": 0.5,
+      "blocker_relation": "inside",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0,
+            5,
+            0
+          ],
+          "radiance": [
+            10,
+            10,
+            10
+          ],
+          "decay": 0,
+          "cutoff": 0
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.0,
+        "far": 0.3333333333333333,
+        "step_size_m": 0.6928203230275509,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.0,
+              0.0,
+              0.5
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  10.0,
+                  10.0,
+                  10.0
+                ]
+              }
+            ],
+            "light": [
+              10.0,
+              10.0,
+              10.0
+            ],
+            "transmittance_after": 0.9930957414399658,
+            "outgoing_after": [
+              0.06904258560034182,
+              0.06904258560034182,
+              0.06904258560034182
+            ]
+          }
+        ],
+        "transmittance": 0.9930957414399658,
+        "outgoing": [
+          0.06904258560034182,
+          0.06904258560034182,
+          0.06904258560034182
+        ]
+      }
+    },
+    {
+      "name": "depth_constant_oblique",
+      "camera": {
+        "eye": [
+          3,
+          0,
+          4
+        ],
+        "up": [
+          0,
+          1,
+          0
+        ],
+        "back": [
+          0,
+          0,
+          1
+        ],
+        "near": 0.1,
+        "far": 100.0,
+        "projection": "perspective"
+      },
+      "camera_relation": "outside",
+      "fragment": [
+        0,
+        0,
+        0
+      ],
+      "steps": 5,
+      "offset": 0.0,
+      "scattering_scale": 1.0,
+      "scene_depth_m": 3.5,
+      "blocker_relation": "inside",
+      "volume_bounds": {
+        "min": [
+          -1,
+          -1,
+          -1
+        ],
+        "max": [
+          1,
+          1,
+          1
+        ]
+      },
+      "lights": [
+        {
+          "kind": "point",
+          "position": [
+            0,
+            5,
+            0
+          ],
+          "radiance": [
+            10,
+            10,
+            10
+          ],
+          "decay": 0,
+          "cutoff": 0
+        }
+      ],
+      "expected": {
+        "visible": true,
+        "near": 0.75,
+        "far": 0.875,
+        "step_size_m": 0.6928203230275509,
+        "samples": [
+          {
+            "index": 0,
+            "position": [
+              0.75,
+              0.0,
+              1.0
+            ],
+            "direct_terms": [
+              {
+                "kind": "point",
+                "rgb": [
+                  10.0,
+                  10.0,
+                  10.0
+                ]
+              }
+            ],
+            "light": [
+              10.0,
+              10.0,
+              10.0
+            ],
+            "transmittance_after": 0.9930957414399658,
+            "outgoing_after": [
+              0.06904258560034182,
+              0.06904258560034182,
+              0.06904258560034182
+            ]
+          }
+        ],
+        "transmittance": 0.9930957414399658,
+        "outgoing": [
+          0.06904258560034182,
+          0.06904258560034182,
+          0.06904258560034182
+        ]
+      }
+    }
+  ]
+}

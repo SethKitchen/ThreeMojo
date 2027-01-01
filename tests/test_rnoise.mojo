@@ -4,10 +4,10 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for three.js's `bindAnalyticNoise`: its four numbers against
-`assets/ssr_denoise/reference.py`, a transcription of three.js r186's
+`assets/ssr_denoise/reference.py`, a transcription of three.js r188's
 `RNoise.js`, and the denoiser's first number."""
 
-from postprocessing.rnoise import analytic_noise4
+from postprocessing.rnoise import analytic_noise4, r2_sequence
 from postprocessing.temporal_denoise import analytic_noise
 from std.testing import (
     TestSuite,
@@ -29,6 +29,15 @@ def test_the_four_numbers_are_three_js_s() raises:
     assert_almost_equal(later.y, 0.7966003, atol=1e-4)
     assert_almost_equal(later.z, 0.6150665, atol=1e-4)
     assert_almost_equal(later.w, 0.8830719, atol=1e-4)
+    # A long run keeps the tile's place: the sequence's steps are whole.
+    var place = r2_sequence(728)
+    assert_almost_equal(place.x, 0.550941, atol=1e-5)
+    assert_equal(Int(place.y * 32), 26)
+    var long_run = analytic_noise4(3, 5, 100000, 47)
+    assert_almost_equal(long_run.x, 0.6439896, atol=1e-4)
+    assert_almost_equal(long_run.y, 0.1648941, atol=1e-4)
+    assert_almost_equal(long_run.z, 0.5486984, atol=1e-4)
+    assert_almost_equal(long_run.w, 0.3025208, atol=1e-4)
     # A pixel past the tile wraps into it. The seed is the environment's.
     var wrapped = analytic_noise4(40, 3, 1, 59)
     assert_almost_equal(wrapped.x, 0.9614944, atol=1e-4)

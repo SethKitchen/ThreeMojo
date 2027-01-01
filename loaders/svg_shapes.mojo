@@ -4,15 +4,16 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Fills and strokes of SVG outlines, from three.js's
-`SVGLoader.createShapes`, `getStrokeStyle` and `pointsToStroke`.
+`ShapePath.toShapes`, `SVGLoader.getStrokeStyle` and
+`SVGLoader.pointsToStroke` (r188).
 
 **Fills.** `create_shapes` sorts the outlines of an `SvgShapePath` into
-shapes with holes, by the path's `fill-rule`. It runs a horizontal line
-through the middle of each outline's bounding box, and counts the other
-outlines that the line crosses before it reaches the outline. With
-`evenodd`, an outline inside an odd number of others is a hole. With
-`nonzero`, the default, an outline is a hole when the outlines around it
-change direction, as three.js counts them.
+shapes with holes, by the path's `fill-rule`. It takes the largest outline
+first, finds the innermost outline around each one, and adds the turns of
+the outlines around a point: one for each that runs counterclockwise, less
+one for each that runs clockwise. With `nonzero`, the default, a point is
+filled when that sum is not zero. With `evenodd`, a point is filled when
+the sum is odd. An outline with the fill on both sides of it is left out.
 
 **Strokes.** `points_to_stroke` turns a list of points into triangles
 around them, as wide as the style's `stroke-width`: straight segments,
@@ -21,9 +22,8 @@ joins where the points turn (`miter`, `miter-clip`, `round` or
 `square`). A closed list, with its last point equal to its first, has no
 caps. `u` runs along the line and `v` across it, as in three.js.
 
-**Where this port differs.** three.js throws a `TypeError` when the line
-through an outline does not cross it, and when the fill rule is not
-known. This refuses both. three.js returns `null` for a stroke with no
+**Where this port differs.** three.js warns of a fill rule that is not
+known and reads it as `nonzero`. This refuses one. three.js returns `null` for a stroke with no
 triangles. Here the stroke has a `count` of zero, and
 `SvgStroke.to_geometry` refuses it.
 
@@ -53,12 +53,8 @@ from loaders.svg_path import (
     same_point,
 )
 from math.path import Shape
-from std.math import fma, acos, cos, floor, isfinite, log10, pi, sin, sqrt
+from std.math import fma, acos, cos, isfinite, max, min, pi, sin, sqrt
 from core.ordinal import require_valid, require_positive
-
-
-# three.js's `BIGNUMBER`.
-comptime BIG_NUMBER = Float64(999999999)
 
 
 @fieldwise_init
@@ -225,7 +221,7 @@ struct SvgStrokeStyle(Copyable, Movable):
 
 
 struct SvgShape(Copyable, Movable):
-    """A filled outline with holes, three.js's `Shape` as `createShapes`
+    """A filled outline with holes, three.js's `Shape` as `toShapes`
     makes it."""
 
     var outline: SvgSubPath
@@ -255,38 +251,6 @@ struct SvgShape(Copyable, Movable):
         return shape^
 
 
-@fieldwise_init
-struct _Simple(Copyable, Movable):
-    """One outline as `createShapes` sees it: its points, its turn, and its
-    bounding box."""
-
-    var sub: Int
-    var points: List[SvgVector]
-    var is_cw: Bool
-    var low: SvgVector
-    var high: SvgVector
-
-
-struct _Crossing(Copyable, Movable):
-    """Where the scan line crosses an outline."""
-
-    var identifier: Int
-    var is_cw: Bool
-    var point: SvgVector
-
-    def __init__(out self, identifier: Int, is_cw: Bool, point: SvgVector):
-        """Hold a crossing.
-
-        Args:
-            identifier: Which outline.
-            is_cw: Whether it runs clockwise.
-            point: Where.
-        """
-        self.identifier = identifier
-        self.is_cw = is_cw
-        self.point = point
-
-
 def shape_area(contour: List[SvgVector]) -> Float64:
     """Return the signed area of a contour, three.js's `ShapeUtils.area`.
 
@@ -300,396 +264,194 @@ def shape_area(contour: List[SvgVector]) -> Float64:
     var a = Float64(0)
     var p = n - 1
     for q in range(n):
-        a += contour[p][0] * contour[q][1] - contour[q][0] * contour[p][1]
+        # Each product is rounded, so that a contour that comes back on
+        # itself has an area of exactly zero, as in JavaScript.
+        a += rounded_product(contour[p][0], contour[q][1]) - rounded_product(
+            contour[q][0], contour[p][1]
+        )
         p = q
     return a * 0.5
 
 
-def _power_of_ten(k: Int) -> Float64:
-    """Return `10^k` for `k` of zero or more, exact through `10^22`."""
-    var power = Float64(1)
-    for _ in range(k):
-        power *= 10
-    return power
-
-
-def _digits(magnitude: Float64, e: Int) -> Float64:
-    """Return `magnitude` over `10^(e - 9)`, rounded half up: its ten
-    significant digits when `e` is its exponent."""
-    var shift = 9 - e
-    var scaled = magnitude * _power_of_ten(shift) if shift >= 0 else (
-        magnitude / _power_of_ten(-shift)
-    )
-    return floor(scaled + 0.5)
-
-
-def to_precision_10(x: Float64) -> Float64:
-    """Return `+x.toPrecision(10)`: `x` rounded to ten significant digits.
-
-    The ten digits `n` are a whole number, and the result is `n` times
-    or over a power of ten. Both are exact through `10^22`, so the one
-    rounding of the product or quotient is JavaScript's rounding of the
-    decimal. Past that, beyond `1e31` or below `1e-13`, the power is
-    rounded too.
-
-    Args:
-        x: The number.
-
-    Returns:
-        The rounded number. Zero, an infinity and NaN come back as they
-        are.
-    """
-    var plain = x == 0 or not isfinite(x)
-    if plain:
-        return x
-    var magnitude = abs(x)
-    var e = Int(floor(log10(magnitude)))
-    var n = _digits(magnitude, e)
-    if n >= 1e10:
-        # Rounding carried into an eleventh digit, or `log10` came out a
-        # hair low.
-        n = floor(n / 10 + 0.5)
-        e += 1
-    var k = e - 9
-    var rounded = n * _power_of_ten(k) if k >= 0 else n / _power_of_ten(-k)
-    return -rounded if x < 0 else rounded
-
-
 @fieldwise_init
-struct PointLocation(Equatable, ImplicitlyCopyable, Writable):
-    """Where a point lies against an edge, three.js's
-    `IntersectionLocationType`, as a type rather than a bare int.
+struct _Entry(Copyable, Movable):
+    """One outline as `toShapes` sorts it."""
 
-    `find_edge_intersection` reads only what `classify_point` gives, so
-    nothing takes one from outside; `is_valid` says which there are.
-    """
+    var sub: Int
+    var points: List[SvgVector]
+    var low: SvgVector
+    var high: SvgVector
+    var inside: SvgVector
+    var area: Float64
+    var winding: Int
+    # The entry around this one, or -1.
+    var container: Int
+    var excluded: Bool
+    var hole: Bool
 
-    var value: Int
-
-    def is_valid(self) -> Bool:
-        """Return True if this is one of the seven locations."""
-        return self.value >= LOCATION_ORIGIN.value and (
-            self.value <= LOCATION_BEYOND.value
+    def holds(self, other: Self) -> Bool:
+        """Return whether another outline's box is inside this one's, and
+        its interior point inside this outline."""
+        return (
+            self.low[0] <= other.low[0]
+            and other.high[0] <= self.high[0]
+            and self.low[1] <= other.low[1]
+            and other.high[1] <= self.high[1]
+            and _in_polygon(other.inside, self.points)
         )
 
 
-comptime LOCATION_ORIGIN = PointLocation(0)
-comptime LOCATION_DESTINATION = PointLocation(1)
-comptime LOCATION_BETWEEN = PointLocation(2)
-comptime LOCATION_LEFT = PointLocation(3)
-comptime LOCATION_RIGHT = PointLocation(4)
-comptime LOCATION_BEHIND = PointLocation(5)
-comptime LOCATION_BEYOND = PointLocation(6)
+def _crosses(a: SvgVector, b: SvgVector, y: Float64) -> Bool:
+    """Return whether an edge crosses a horizontal line, each vertex
+    counted once."""
+    return (a[1] > y) != (b[1] > y)
 
 
-def classify_point(
-    p: SvgVector, edge_start: SvgVector, edge_end: SvgVector
-) -> Tuple[PointLocation, Float64]:
-    """Return where a point lies against an edge, and how far along,
-    three.js's `classifyPoint`.
-
-    Args:
-        p: The point.
-        edge_start: The edge's start.
-        edge_end: Its end.
-
-    Returns:
-        The location, and for `LOCATION_BETWEEN`, `LOCATION_ORIGIN` and
-        `LOCATION_DESTINATION` how far along the edge the point is; zero
-        for the others.
-    """
-    var ax = edge_end[0] - edge_start[0]
-    var ay = edge_end[1] - edge_start[1]
-    var bx = p[0] - edge_start[0]
-    var by = p[1] - edge_start[1]
-    var sa = ax * by - bx * ay
-    if same_point(p, edge_start):
-        return (LOCATION_ORIGIN, Float64(0))
-    if same_point(p, edge_end):
-        return (LOCATION_DESTINATION, Float64(1))
-    if sa < -JS_EPSILON:
-        return (LOCATION_LEFT, Float64(0))
-    if sa > JS_EPSILON:
-        return (LOCATION_RIGHT, Float64(0))
-    var behind = ax * bx < 0 or ay * by < 0
-    if behind:
-        return (LOCATION_BEHIND, Float64(0))
-    if length2(ax, ay) < length2(bx, by):
-        return (LOCATION_BEYOND, Float64(0))
-    var t: Float64
-    if ax != 0:
-        t = bx / ax
-    else:
-        t = by / ay
-    return (LOCATION_BETWEEN, t)
+def _crossing(a: SvgVector, b: SvgVector, y: Float64) -> Float64:
+    """Return the x at which an edge crosses a horizontal line, for an edge
+    that `_crosses` it."""
+    return a[0] + (y - a[1]) * (b[0] - a[0]) / (b[1] - a[1])
 
 
-def find_edge_intersection(
-    a0: SvgVector, a1: SvgVector, b0: SvgVector, b1: SvgVector
-) -> Optional[SIMD[DType.float64, 4]]:
-    """Return where two edges meet, three.js's `findEdgeIntersection`.
+def _in_polygon(p: SvgVector, polygon: List[SvgVector]) -> Bool:
+    """Return whether a point is inside a polygon by the even-odd rule,
+    three.js's `pointInPolygon`."""
+    var inside = False
+    var j = len(polygon) - 1
+    # An entry has three points or more: the loop always runs.
+    for i in range(len(polygon)):  # pragma: no branch
+        var a = polygon[i]
+        var b = polygon[j]
+        if _crosses(a, b, p[1]):
+            if p[0] < _crossing(a, b, p[1]):
+                inside = not inside
+        j = i
+    return inside
 
-    Args:
-        a0: The first edge's start.
-        a1: Its end.
-        b0: The second edge's start.
-        b1: Its end.
 
-    Returns:
-        The point's x and y, how far along the first edge it is, and a
-        zero; or none when the edges do not meet.
-    """
-    var x1 = a0[0]
-    var x2 = a1[0]
-    var x3 = b0[0]
-    var x4 = b1[0]
-    var y1 = a0[1]
-    var y2 = a1[1]
-    var y3 = b0[1]
-    var y4 = b1[1]
-    # Each product is rounded before the difference, as in JavaScript, so
-    # that an edge that ends on the first edge's start gives a `t1` of
-    # exactly zero.
-    var nom1 = rounded_product(x4 - x3, y1 - y3) - rounded_product(
-        y4 - y3, x1 - x3
-    )
-    var nom2 = rounded_product(x2 - x1, y1 - y3) - rounded_product(
-        y2 - y1, x1 - x3
-    )
-    var denom = rounded_product(y4 - y3, x2 - x1) - rounded_product(
-        x4 - x3, y2 - y1
-    )
-    var t1 = nom1 / denom
-    var t2 = nom2 / denom
-    var ends: List[SvgVector] = [b0, b1]
-    if _misses(denom, nom1, t1, t2):
-        return None
-    var colinear = nom1 == 0 and denom == 0
-    if colinear:
-        for end in ends:  # pragma: no branch
-            var c = classify_point(end, a0, a1)
-            if c[0] == LOCATION_ORIGIN:
-                return SIMD[DType.float64, 4](end[0], end[1], c[1], 0)
-            if c[0] == LOCATION_BETWEEN:
-                return SIMD[DType.float64, 4](
-                    to_precision_10(x1 + c[1] * (x2 - x1)),
-                    to_precision_10(y1 + c[1] * (y2 - y1)),
-                    c[1],
-                    0,
-                )
-        return None
-    # three.js next returns an end of the second edge that lies on the
-    # first edge's start. Such an end makes `t1` zero, which `_misses`
-    # has refused already, so that test is left out.
-    return SIMD[DType.float64, 4](
-        to_precision_10(x1 + t1 * (x2 - x1)),
-        to_precision_10(y1 + t1 * (y2 - y1)),
-        t1,
-        0,
+def _interior_point(polygon: List[SvgVector], center: SvgVector) -> SvgVector:
+    """Return a point inside a polygon, three.js's `getInteriorPoint`: the
+    middle of its box, or the middle of the first run of the horizontal
+    line through that middle."""
+    if _in_polygon(center, polygon):
+        return center
+    var found = List[Float64]()
+    # An entry has three points or more: the loop always runs.
+    for i in range(len(polygon)):  # pragma: no branch
+        var a = polygon[i]
+        var b = polygon[(i + 1) % len(polygon)]
+        if _crosses(a, b, center[1]):
+            found.append(_crossing(a, b, center[1]))
+    # None for a coordinate that is not a number.
+    if len(found) < 2:
+        return center
+    sort(found)
+    return SvgVector((found[0] + found[1]) / 2, center[1])
+
+
+def _filled(winding: Int, rule: SvgFillRule) -> Bool:
+    """Return whether a winding number is inside the fill."""
+    return winding != 0 if rule == SVG_NONZERO else winding % 2 != 0
+
+
+def _entry(sub: Int, var points: List[SvgVector], area: Float64) -> _Entry:
+    """Return an outline ready to be sorted, on its own so far."""
+    var low = points[0]
+    var high = points[0]
+    # An entry has three points or more: the loop always runs.
+    for p in points:  # pragma: no branch
+        low = min(low, p)
+        high = max(high, p)
+    var inside = _interior_point(points, (low + high) * 0.5)
+    return _Entry(
+        sub,
+        points^,
+        low,
+        high,
+        inside,
+        abs(area),
+        -1 if area < 0 else 1,
+        -1,
+        False,
+        False,
     )
 
 
-def _misses(denom: Float64, nom1: Float64, t1: Float64, t2: Float64) -> Bool:
-    """Return True when two edges are parallel apart, or do not reach each
-    other: three.js's first test, NaN comparisons and all."""
-    return (denom == 0 and nom1 != 0) or t1 <= 0 or t1 >= 1 or t2 < 0 or t2 > 1
-
-
-def _add_intersections(
-    mut crossings: List[_Crossing],
-    line: List[SvgVector],
-    path: _Simple,
-    identifier: Int,
-):
-    """Add where a line crosses a path's edges, each distinct `t` once,
-    three.js's `getIntersections`."""
-    var ts = List[Float64]()
-    for index in range(1, len(line)):  # pragma: no branch
-        for index2 in range(1, len(path.points)):  # pragma: no branch
-            var hit = find_edge_intersection(
-                line[index - 1],
-                line[index],
-                path.points[index2 - 1],
-                path.points[index2],
-            )
-            if not hit:
-                continue
-            var found = hit.value()
-            var seen = False
-            for t in ts:
-                var seen_t = t <= found[2] + JS_EPSILON and (
-                    t >= found[2] - JS_EPSILON
-                )
-                if seen_t:
-                    seen = True
-            if seen:
-                continue
-            ts.append(found[2])
-            crossings.append(
-                _Crossing(identifier, path.is_cw, SvgVector(found[0], found[1]))
-            )
-
-
-def _center(path: _Simple) -> SvgVector:
-    """Return the middle of an outline's bounding box."""
-    return (path.low + path.high) * 0.5
-
-
-def _out_of_order(crossings: List[_Crossing], j: Int) -> Bool:
-    """Return True if crossing `j` lies left of the one before it."""
-    return j > 0 and crossings[j - 1].point[0] > crossings[j].point[0]
-
-
-def _before(crossings: List[_Crossing], i: Int, x: Float64) -> Bool:
-    """Return True if crossing `i` exists and lies left of `x`."""
-    return i < len(crossings) and crossings[i].point[0] < x
-
-
-def _sort_by_x(mut crossings: List[_Crossing]):
-    """Sort crossings by x, keeping equal ones in order, as JavaScript's
-    stable `sort` does."""
-    for i in range(1, len(crossings)):
-        var j = i
-        while _out_of_order(crossings, j):
-            crossings.swap_elements(j - 1, j)
-            j -= 1
-
-
-def _is_hole_to(
-    simple: Int,
-    paths: List[_Simple],
-    min_x: Float64,
-    max_x: Float64,
-    rule: SvgFillRule,
-) raises -> Tuple[Bool, Int]:
-    """Return whether an outline is a hole, and which outline it is a hole
-    in, three.js's `isHoleTo`."""
-    var center = _center(paths[simple])
-    var line: List[SvgVector] = [
-        SvgVector(min_x, center[1]),
-        SvgVector(max_x, center[1]),
-    ]
-    var all = List[_Crossing]()
-    for identifier in range(len(paths)):  # pragma: no branch
-        ref other = paths[identifier]
-        var inside = (
-            center[0] >= other.low[0]
-            and center[0] <= other.high[0]
-            and center[1] >= other.low[1]
-            and center[1] <= other.high[1]
+def _contain(mut entries: List[_Entry], i: Int, rule: SvgFillRule):
+    """Find the entry around entry `i`, among the larger ones before it, and
+    leave entry `i` out if its edge does not change what is filled."""
+    var around = 0
+    for j in range(i - 1, -1, -1):
+        if not entries[j].holds(entries[i]):
+            continue
+        entries[i].container = (
+            entries[j].container if entries[j].excluded else j
         )
-        if inside:
-            _add_intersections(all, line, other, identifier)
-    _sort_by_x(all)
-    var base_x = Float64(0)
-    var found = False
-    var others = List[_Crossing]()
-    for crossing in all:
-        if crossing.identifier == simple:
-            if not found:
-                base_x = crossing.point[0]
-                found = True
-        else:
-            others.append(crossing.copy())
-    if not found:
-        raise Error(
-            "SVG: the scan line through outline "
-            + String(simple)
-            + " does not cross it"
-        )
-    var stack = List[Int]()
-    var i = 0
-    while _before(others, i, base_x):
-        var id = others[i].identifier
-        var closes = len(stack) > 0 and stack[len(stack) - 1] == id
-        if closes:
-            _ = stack.pop()
-        else:
-            stack.append(id)
-        i += 1
-    stack.append(simple)
-    if rule == SVG_EVENODD:
-        var hole = len(stack) % 2 == 0
-        var hole_for = stack[len(stack) - 2] if len(stack) >= 2 else -1
-        return (hole, hole_for)
-    var is_hole = True
-    var hole_for = -1
-    var last_cw = False
-    for identifier in stack:  # pragma: no branch
-        if is_hole:
-            last_cw = paths[identifier].is_cw
-            is_hole = False
-            hole_for = identifier
-        elif last_cw != paths[identifier].is_cw:
-            last_cw = paths[identifier].is_cw
-            is_hole = True
-    return (is_hole, hole_for)
+        around = entries[j].winding
+        entries[i].winding += around
+        break
+    entries[i].excluded = _filled(entries[i].winding, rule) == _filled(
+        around, rule
+    )
 
 
 def create_shapes_with_rule(
     shape_path: SvgShapePath, rule: SvgFillRule
 ) raises -> List[SvgShape]:
-    """Sort a shape path's outlines into shapes with holes by a fill rule.
+    """Sort a shape path's outlines into shapes with holes by a fill rule,
+    three.js's `ShapePath.toShapes`.
 
     Args:
         shape_path: The outlines.
         rule: `SVG_NONZERO` or `SVG_EVENODD`.
 
     Returns:
-        One shape for each outline that is not a hole, in order, each with
-        its holes. An outline of fewer than two points is left out.
+        One shape for each outline that is not a hole, the largest first,
+        each with its holes. An outline of fewer than three points or of no
+        area is left out, and so is one whose edge has the fill on both
+        sides.
 
     Raises:
-        Error: If the rule is not valid, or the scan line through an
-            outline does not cross it.
+        Error: If the rule is not valid.
     """
     require_valid(rule.is_valid(), "SVG: a fill rule that is not valid")
-    var min_x = BIG_NUMBER
-    var max_x = -BIG_NUMBER
-    var simple = List[_Simple]()
+    var entries = List[_Entry]()
     for sub in range(len(shape_path.sub_paths)):
         var points = shape_path.sub_paths[sub].get_points()
-        var low = SvgVector(BIG_NUMBER, BIG_NUMBER)
-        var high = SvgVector(-BIG_NUMBER, -BIG_NUMBER)
-        for p in points:
-            if p[1] > high[1]:
-                high[1] = p[1]
-            if p[1] < low[1]:
-                low[1] = p[1]
-            if p[0] > high[0]:
-                high[0] = p[0]
-            if p[0] < low[0]:
-                low[0] = p[0]
-        if max_x <= high[0]:
-            max_x = high[0] + 1
-        if min_x >= low[0]:
-            min_x = low[0] - 1
-        if len(points) > 1:
-            var cw = shape_area(points) < 0
-            simple.append(_Simple(sub, points^, cw, low, high))
-    var holes = List[Tuple[Bool, Int]]()
-    for index in range(len(simple)):
-        holes.append(_is_hole_to(index, simple, min_x, max_x, rule))
-    var shapes = List[SvgShape]()
-    for index in range(len(simple)):
-        if holes[index][0]:
+        if len(points) < 3:
             continue
-        var shape = SvgShape(shape_path.sub_paths[simple[index].sub].copy())
-        shape.outline.auto_close = False
-        # This outline is one of them: the loop always runs.
-        for other in range(len(simple)):  # pragma: no branch
-            var is_mine = holes[other][0] and holes[other][1] == index
-            if is_mine:
-                var hole = shape_path.sub_paths[simple[other].sub].copy()
-                hole.auto_close = False
-                shape.holes.append(hole^)
-        shapes.append(shape^)
+        var area = shape_area(points)
+        if area == 0:
+            continue
+        var entry = _entry(sub, points^, area)
+        # The largest first, and equal ones in order.
+        var at = len(entries)
+        while at > 0 and entries[at - 1].area < entry.area:
+            at -= 1
+        entries.insert(at, entry^)
+    var shapes = List[SvgShape]()
+    # The shape each entry made, or -1.
+    var made = List[Int](length=len(entries), fill=-1)
+    for i in range(len(entries)):
+        _contain(entries, i, rule)
+        if entries[i].excluded:
+            continue
+        var outline = shape_path.sub_paths[entries[i].sub].copy()
+        outline.auto_close = False
+        var container = entries[i].container
+        # A container comes first, so its part is known.
+        entries[i].hole = container >= 0 and not entries[container].hole
+        if entries[i].hole:
+            shapes[made[container]].holes.append(outline^)
+        else:
+            made[i] = len(shapes)
+            shapes.append(SvgShape(outline^))
     return shapes^
 
 
 def create_shapes(shape_path: SvgShapePath) raises -> List[SvgShape]:
     """Sort a shape path's outlines into shapes with holes, three.js's
-    `SVGLoader.createShapes`, by the path's own `fill-rule`.
+    `ShapePath.toShapes`, by the path's own `fill-rule`.
 
     Args:
         shape_path: The outlines, with their style.
@@ -779,6 +541,11 @@ def _normalize(v: SvgVector) -> SvgVector:
 def _dot(a: SvgVector, b: SvgVector) -> Float64:
     """Return the dot product."""
     return fma(a[0], b[0], Float64(0)) + fma(a[1], b[1], Float64(0))
+
+
+def _cross(a: SvgVector, b: SvgVector) -> Float64:
+    """Return the cross product, each product rounded."""
+    return fma(a[0], b[1], Float64(0)) - fma(a[1], b[0], Float64(0))
 
 
 def _normal(p1: SvgVector, p2: SvgVector) -> SvgVector:
@@ -907,6 +674,19 @@ struct _Stroker:
         self.out.vertices[at] = p[0]
         self.out.vertices[at + 1] = p[1]
 
+    def collapse_flipped(mut self):
+        """Flatten each triangle that turns clockwise: its neighbors cover
+        what it covers."""
+        ref v = self.out.vertices
+        for t in range(0, len(v), 9):  # pragma: no branch
+            var a = SvgVector(v[t], v[t + 1])
+            var b = SvgVector(v[t + 3], v[t + 4])
+            var c = SvgVector(v[t + 6], v[t + 7])
+            # Twice `ShapeUtils.area`, added in its order.
+            if _cross(c, a) + _cross(a, b) + _cross(b, c) < 0:
+                v[t + 3] = a[0]
+                v[t + 4] = a[1]
+
     def sector(
         mut self,
         center: SvgVector,
@@ -976,8 +756,8 @@ struct _Stroker:
             self.add(current, u, 0.5)
         else:
             self.add(self.current_r, u, 1)
-            self.add(self.next_r, u, 0)
             self.add(current, u, 0.5)
+            self.add(self.next_r, u, 1)
 
     def middle(mut self, left: Bool, modified: Bool, current: SvgVector):
         """Add a segment with a middle section, three.js's
@@ -1059,6 +839,14 @@ struct _Stroker:
                     self.put(self.t4, vl - 12)
 
 
+def _no_length(points: List[SvgVector], min_distance: Float64) -> Bool:
+    """Return True for one point, or for two that are one, three.js's
+    `isZeroLength`."""
+    if len(points) == 1:
+        return True
+    return len(points) == 2 and _length(points[0] - points[1]) < min_distance
+
+
 def points_to_stroke(
     points_in: List[SvgVector],
     style: SvgStrokeStyle,
@@ -1069,14 +857,16 @@ def points_to_stroke(
     `pointsToStrokeWithBuffers`.
 
     Args:
-        points_in: The points, two or more; closed when the last equals the
-            first.
+        points_in: The points; closed when the last equals the first. One
+            point, or two that are one, is a dot with a round or a square
+            cap.
         style: The stroke's width, join, cap and miter limit.
         arc_divisions: How many triangles a round join or cap takes.
         min_distance: Points closer than this are one.
 
     Returns:
-        The triangles. None when fewer than two points are left.
+        The triangles. None when fewer than two points are left and the
+        caps are butt.
 
     Raises:
         Error: If the join or the cap is not valid, or `arc_divisions` is
@@ -1089,6 +879,9 @@ def points_to_stroke(
         arc_divisions, "SVG: a stroke needs at least one arc division"
     )
     var points = remove_duplicated_points(points_in, min_distance)
+    # A stroke of no length is a dot along x, when its caps draw.
+    if style.cap != SVG_CAP_BUTT and _no_length(points, min_distance):
+        points = [points[0], points[0] + SvgVector(min_distance, 0)]
     var n = len(points)
     var s = _Stroker(style, arc_divisions)
     if n < 2:
@@ -1152,13 +945,22 @@ def points_to_stroke(
                 s.t6 = next - current
                 var next_length = _length(s.t6)
                 s.t6 = s.t6 * (1 / next_length)
-                var clear = _dot(s.t4, s.inner) < prev_length and (
+                var clear = -_dot(s.t4, s.inner) < prev_length and (
                     _dot(s.t6, s.inner) < next_length
                 )
                 if clear:
                     modified = True
                 s.outer = s.t5 + current
                 s.inner = s.inner + current
+                if modified:
+                    # An inner point that folds the segment over itself is
+                    # put on the segment's own inner corner.
+                    var corner = s.last_r if left else s.last_l
+                    var outer = s.outer - corner
+                    var inner = s.inner - corner
+                    var fold = _cross(outer, inner)
+                    if fold < 0 if left else fold > 0:
+                        s.inner = corner
                 is_miter = False
                 if modified:
                     if left:
@@ -1222,6 +1024,7 @@ def points_to_stroke(
                 s.put(last_inner, 9)
                 if is_miter:
                     s.put(last_outer, 0)
+    s.collapse_flipped()
     return s^.take()
 
 
@@ -1245,14 +1048,14 @@ def _miter_clip(
         s.t6 = (s.outer - s.current_r) * fraction + s.current_r
         s.t7 = (s.outer - s.next_r) * fraction + s.next_r
         s.add(s.current_r, s.u1, 1)
-        s.add(s.t6, s.u1, 1)
-        s.add(current, s.u1, 0.5)
         s.add(current, s.u1, 0.5)
         s.add(s.t6, s.u1, 1)
-        s.add(s.t7, s.u1, 1)
         s.add(current, s.u1, 0.5)
         s.add(s.t7, s.u1, 1)
+        s.add(s.t6, s.u1, 1)
+        s.add(current, s.u1, 0.5)
         s.add(s.next_r, s.u1, 1)
+        s.add(s.t7, s.u1, 1)
 
 
 def _miter(mut s: _Stroker, left: Bool, modified: Bool, current: SvgVector):
@@ -1283,8 +1086,8 @@ def _miter(mut s: _Stroker, left: Bool, modified: Bool, current: SvgVector):
         s.add(s.next_l, s.u1, 0)
     else:
         s.add(s.current_r, s.u1, 1)
-        s.add(s.outer, s.u1, 1)
-        s.add(current, s.u1, 0.5)
         s.add(current, s.u1, 0.5)
         s.add(s.outer, s.u1, 1)
+        s.add(current, s.u1, 0.5)
         s.add(s.next_r, s.u1, 1)
+        s.add(s.outer, s.u1, 1)

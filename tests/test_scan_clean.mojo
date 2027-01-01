@@ -168,7 +168,9 @@ def test_a_subset_keeps_each_splat_and_its_harmonics() raises:
     var scan = create_gaussian_splat_geometry(
         centers^, covariances^, colors^, degree_one^
     )
+    scan.antialiased = False
     var picked = splat_subset(scan, [3, 1])
+    assert_equal(picked.antialiased.value(), False)
     assert_equal(picked.count(), 2)
     assert_equal(picked.centers[0], 3.0)
     assert_equal(picked.centers[4], 10.0)

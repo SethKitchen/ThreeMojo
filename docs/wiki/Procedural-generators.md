@@ -84,7 +84,7 @@ A lot, a street, or a sidewalk of 2000 meters or more is refused. More than 16 b
 - The furniture walks each curb edge: streetlights, street trees, a hydrant, sometimes a bench, pedestrians, parked cars and a few cars in the lanes. Two corners take a traffic signal, and every corner takes a litter basket.
 - One seeded generator draws the towers lot by lot, then the furniture edge by edge, in three.js's order.
 
-`build_proxy(plan)` returns three.js's `buildProxy`: one plain box a tower, for a global illumination bake.
+`build_proxy(plan)` returns one plain box a tower, for a global illumination bake. It is the `buildProxy` of three.js r187, which r188 took away. Each `TowerPlan` holds the box's `color`, from `pick_tower_color`, as r188's `towers` do.
 
 The sidewalk needs a curb with a height. With a curb height of zero, `City.sidewalk` is none. three.js then builds a sidewalk with no instance.
 

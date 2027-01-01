@@ -43,11 +43,11 @@ from units.si import (
 )
 
 
-# How a program begins: where each of the twenty-five outputs starts and how many
+# How a program begins: where each of the thirty-one outputs starts and how many
 # instructions it holds, then the frame's time in seconds, then the view
 # matrix, sixteen floats, column-major. The renderer writes the last two
 # every frame, as three.js updates its `time` and `cameraViewMatrix` nodes.
-comptime NODE_OUTPUT_COUNT = 25
+comptime NODE_OUTPUT_COUNT = 31
 
 
 comptime PROGRAM_TIME = NODE_OUTPUT_COUNT * 2
@@ -224,7 +224,7 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
     var value: Int
 
     def is_valid(self) -> Bool:
-        """Return True if this is one of the twenty-five outputs there are.
+        """Return True if this is one of the thirty-one outputs there are.
 
         Returns:
             Whether the value names an output.
@@ -237,9 +237,10 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
         Returns:
             `NODE_FLOAT` for the opacity, the mask, the ambient occlusion,
             the depth, the size, the backdrop's alpha, the roughness, the
-            metalness, the five thickness numbers, the scattering and the
-            offset, `NODE_VEC4` for the fragment and the cast shadow, and
-            `NODE_VEC3` for the rest.
+            metalness, the five thickness numbers, the scattering, the
+            offset, the scattering's anisotropy and a context's occlusion,
+            `NODE_VEC4` for the fragment, the cast shadow, the two indirect
+            lights and a context's shadow, and `NODE_VEC3` for the rest.
         """
         return NODE_FLOAT if (
             self == OPACITY_NODE
@@ -257,9 +258,14 @@ struct NodeOutput(Equatable, ImplicitlyCopyable, Writable):
             or self == THICKNESS_SCALE_NODE
             or self == SCATTERING_NODE
             or self == OFFSET_NODE
+            or self == SCATTERING_ANISOTROPY_NODE
+            or self == CONTEXT_AO_NODE
         ) else (
             NODE_VEC4 if self == FRAGMENT_NODE
-            or self == CAST_SHADOW_NODE else NODE_VEC3
+            or self == CAST_SHADOW_NODE
+            or self == INDIRECT_DIFFUSE_NODE
+            or self == INDIRECT_SPECULAR_NODE
+            or self == CONTEXT_SHADOW_NODE else NODE_VEC3
         )
 
 
@@ -317,8 +323,40 @@ comptime SCATTERING_NODE = NodeOutput(23)
 comptime OFFSET_NODE = NodeOutput(24)
 
 
+# The light the volume gives off at a step of the ray, and how far it
+# scatters forward or backward, from minus one to one.
+comptime SCATTERING_EMISSIVE_NODE = NodeOutput(25)
+
+
+comptime SCATTERING_ANISOTROPY_NODE = NodeOutput(26)
+
+
+# three.js r188's `builtinIndirectDiffuseContext` and
+# `builtinIndirectSpecularContext`: light in the first three components and
+# how much of the surface's own it replaces in the fourth.
+comptime INDIRECT_DIFFUSE_NODE = NodeOutput(27)
+
+
+comptime INDIRECT_SPECULAR_NODE = NodeOutput(28)
+
+
+# three.js's `builtinAOContext` and `builtinShadowContext`: an occlusion that
+# multiplies the surface's own, and a shadow in the first three components
+# that multiplies the one of the light the fourth names. Set them with
+# `materials.context_nodes`.
+comptime CONTEXT_AO_NODE = NodeOutput(29)
+
+
+comptime CONTEXT_SHADOW_NODE = NodeOutput(30)
+
+
+comptime MAX_SHADOW_CASCADES = 64
+"""One more than the most cascades a shadow context's light can have: its
+fourth component is the first light's index times this, plus how many."""
+
+
 def require_node_output(output: NodeOutput) raises:
-    """Refuse a node output that is none of the twenty-five.
+    """Refuse a node output that is none of the thirty-one.
 
     Nothing. The call returns when the output is named.
 
@@ -326,10 +364,10 @@ def require_node_output(output: NodeOutput) raises:
         output: The output.
 
     Raises:
-        Error: If the output is none of the twenty-five.
+        Error: If the output is none of the thirty-one.
     """
     require_valid(
-        output.is_valid(), "A node output that is none of the twenty-five"
+        output.is_valid(), "A node output that is none of the thirty-one"
     )
 
 
@@ -408,6 +446,9 @@ struct NodeProgram(Copyable, Movable):
     var attribute_names: List[String]
     var attribute_offsets: List[Int]
     var attribute_widths: List[Int]
+    # What each float of the custom attributes is for a geometry that does
+    # not have its attribute, at the attributes' offsets.
+    var attribute_defaults: SIMD[DType.float32, 8]
     # Whether a node reads the opaque scene behind the surface, so the
     # renderer draws that scene first; see `NodeGraph.viewport_texture`.
     var reads_scene: Bool
@@ -434,6 +475,7 @@ struct NodeProgram(Copyable, Movable):
         self.attribute_names = List[String]()
         self.attribute_offsets = List[Int]()
         self.attribute_widths = List[Int]()
+        self.attribute_defaults = SIMD[DType.float32, 8](0)
         self.reads_scene = False
 
     def list_maps(mut self):
@@ -457,16 +499,29 @@ struct NodeProgram(Copyable, Movable):
         """Return True if the program sets an output.
 
         Args:
-            output: One of the twenty-five outputs.
+            output: One of the thirty-one outputs.
 
         Returns:
             Whether a graph node feeds it.
 
         Raises:
-            Error: If the output is none of the twenty-five.
+            Error: If the output is none of the thirty-one.
         """
         require_node_output(output)
         return self.code[output.value * 2 + 1] > 0
+
+    def clear_output(mut self, output: NodeOutput) raises:
+        """Take an output away, as a graph that never set it.
+
+        Args:
+            output: One of the thirty-one outputs.
+
+        Raises:
+            Error: If the output is none of the thirty-one.
+        """
+        require_node_output(output)
+        self.code[output.value * 2] = 0
+        self.code[output.value * 2 + 1] = 0
 
     def _find(self, name: String, type: ValueType) raises -> Int:
         """Return where a uniform's floats are.

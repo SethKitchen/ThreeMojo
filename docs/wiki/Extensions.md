@@ -30,6 +30,8 @@ The molecule subject reads mmCIF structures, builds ideal peptides, and draws ri
 
 The fem subject solves static elasticity on tetrahedral meshes, from a box or from the voxels of a label. See [Tetrahedral FEM](Tetrahedral-FEM). These three subjects are for research and teaching. They are not medical devices.
 
+The health subject reads the export of an Apple Watch and the Health app. It measures the days, the sleep and the workouts, and joins them to the nutrition subject to rank what to change first. It holds no data of a person, and it is not medical advice. See [Health records](Health-records), [Health advice](Health-advice) and [Nutrition and longevity](Nutrition-and-longevity).
+
 The CARLA subject ports the CARLA driving simulator without its game engine and its network transport. It covers maps, physics, the world, sensors, traffic, agents, recording and rendering. See [CARLA](CARLA).
 
 The gamepad subject ports the gamepad subsystem of SDL. It reads Xbox, PlayStation, Nintendo and other controllers on Linux and through a host's own gamepad API, and names their controls by position. It runs their rumble, lights, motion sensors and touchpads. See [Gamepads](Gamepads).
@@ -37,6 +39,8 @@ The gamepad subject ports the gamepad subsystem of SDL. It reads Xbox, PlayStati
 The warp subject ports WarpFactory. It finds the stress-energy tensor that a warp drive metric needs, and checks the energy conditions. It adds exact derivatives, more metrics, energy totals, curvilinear grids and geodesics. See [Warp drives](Warp-drives).
 
 The Streamline subject types NVIDIA's DLSS 4.5 Super Resolution and Ray Reconstruction: modes, presets, options, per-frame constants and buffer checks. It has a CPU fallback upscaler, and a native Windows host that runs both features through `sl.interposer`. See [Streamline](Streamline).
+
+The drafting subject holds two-dimensional drawings of lines, arcs, splines, polylines, text and blocks on layers. It reads and writes them as DXF text, reads binary DXF files, reads them from DWG files, and turns them into strokes. See [Drafting](Drafting).
 
 See [Femur](Femur), [Tibia](Tibia), [Fibula](Fibula), [Patella](Patella), [Knee](Knee) and [Muscles](Muscles). See [Vessels](Vessels), [Lymph](Lymph), [Nerves](Nerves), [Integument](Integument), [Leg](Leg) and [Foot](Foot).
 
@@ -278,6 +282,16 @@ extensions/
     density.mojo          materials from CT density
     modal.mojo            mass matrices and natural frequencies
     thermal.mojo          heat conduction with Pennes' bioheat term
+  drafting/
+    ids.mojo              layer ids, block ids, entity kinds and units
+    tags.mojo             the group codes and values of DXF text and of binary DXF
+    drawing.mojo          layers, blocks, entities, and the DXF reader and writer
+    strokes.mojo          chords of arcs and bulges, and placed blocks
+    dwg.mojo              the pages and sections of a DWG file
+    dwg_2007.mojo         the R2007 pages of an AC1021 DWG file
+    dwg_objects.mojo      the objects of a DWG file as a drawing
+    extract.mojo          inserts counted by their attribute values
+    geometry.mojo         strokes as line segments with layer colors
 ```
 
 Import from the module that defines the symbol. Do not put original content in `geometries/` or `objects/`. Those packages follow three.js.

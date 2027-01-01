@@ -5,10 +5,10 @@
 
 """Tests for `objects.marching_cubes`.
 
-The reference surfaces come from three.js 0.180's `MarchingCubes` run under
-Node on the same fields: `assets/scene_objects/reference.mjs` writes them
-to `reference.json`. Each vertex, normal, color and coordinate must be the
-same float.
+The reference surfaces come from three.js 0.188's `MarchingCubes` run under
+Node on the same fields: `assets/marching_cubes/three_marching_cubes.mjs`
+writes them to `surfaces.json`. Each vertex, normal, color and coordinate
+must be the same float, and each index the same.
 """
 
 from core.assets import Assets
@@ -20,6 +20,7 @@ from render.framebuffer import FloatColor
 from std.math import inf, nan
 from std.testing import (
     TestSuite,
+    assert_almost_equal,
     assert_equal,
     assert_false,
     assert_raises,
@@ -34,7 +35,7 @@ def reference() raises -> JsonDocument:
         String(
             StringSpan(
                 unsafe_from_utf8=open(
-                    "assets/scene_objects/reference.json", "r"
+                    "assets/marching_cubes/surfaces.json", "r"
                 ).read_bytes()
             )
         )
@@ -54,7 +55,10 @@ def assert_floats(
 def assert_surface(doc: JsonDocument, key: String, cubes: MarchingCubes) raises:
     """Assert a surface equals three.js's, vertex for vertex."""
     var node = doc.get(doc.root(), key)
-    assert_equal(cubes.count, doc.integer(doc.get(node, "count")))
+    var index = doc.get(node, "index")
+    assert_equal(len(cubes.index), doc.length(index))
+    for at in range(len(cubes.index)):
+        assert_equal(cubes.index[at], doc.integer(doc.at(index, at)))
     assert_floats(doc, node, "position", cubes.positions)
     assert_floats(doc, node, "normal", cubes.normals)
     if doc.has(node, "uv"):
@@ -77,16 +81,15 @@ def test_metaballs_and_a_wall_match_three_js() raises:
     var cubes = balls()
     cubes.update()
     assert_surface(doc, "balls", cubes)
-    # Without a reset, the first field's normals stay cached.
+    # A third ball on the same field, whose normals are worked out again.
     cubes.add_ball(0.4, 0.4, 0.4, 0.3, 12)
     cubes.update()
-    assert_surface(doc, "cached", cubes)
+    assert_surface(doc, "third", cubes)
 
 
-def test_flat_normals_walls_and_a_blur_match_three_js() raises:
+def test_walls_a_hole_and_a_blur_match_three_js() raises:
     var doc = reference()
     var cubes = MarchingCubes(8)
-    cubes.flat_shading = True
     cubes.isolation = 60
     cubes.add_ball(0.5, 0.5, 0.5, 0.9, 10)
     cubes.add_ball(0.55, 0.45, 0.5, -0.2, 20)
@@ -95,11 +98,18 @@ def test_flat_normals_walls_and_a_blur_match_three_js() raises:
     cubes.set_cell(4, 4, 4, 300)
     cubes.blur(0.5)
     cubes.update()
-    assert_surface(doc, "flat", cubes)
-    var node = doc.get(doc.root(), "flat")
-    assert_equal(
-        cubes.get_cell(3, 4, 4), Float32(doc.number(doc.get(node, "cell")))
-    )
+    assert_surface(doc, "blurred", cubes)
+    assert_floats(doc, doc.root(), "half", cubes.field)
+    # None at all, then the whole way.
+    cubes.blur(0)
+    assert_floats(doc, doc.root(), "half", cubes.field)
+    cubes.blur()
+    assert_floats(doc, doc.root(), "whole", cubes.field)
+    # One cell has no neighbor to blur with.
+    var one = MarchingCubes(1)
+    one.set_cell(0, 0, 0, 5)
+    one.blur()
+    assert_equal(one.get_cell(0, 0, 0), 5)
 
 
 def test_the_geometry_holds_the_surface() raises:
@@ -107,7 +117,7 @@ def test_the_geometry_holds_the_surface() raises:
     cubes.update()
     var surface = cubes.geometry()
     assert_equal(surface.vertex_count(), cubes.count)
-    assert_false(surface.is_indexed())
+    assert_equal(len(surface.index), len(cubes.index))
     assert_true(surface.has_attribute(String(UV)))
     assert_true(surface.has_attribute(String(COLOR)))
     var plain = MarchingCubes(8)
@@ -123,6 +133,49 @@ def test_the_geometry_holds_the_surface() raises:
     var id = assets.geometries.add(cube(Length(1.0, METER)))
     plain.replace_geometry(assets, id)
     assert_equal(assets.geometries.get(id).vertex_count(), plain.count)
+
+
+def test_a_ball_makes_a_closed_surface() raises:
+    """Each edge is in two triangles, once each way: the vertices are
+    shared and no triangle is missing. The normals are of unit length."""
+    var cubes = MarchingCubes(12)
+    cubes.add_ball(0.5, 0.5, 0.5, 0.5, 12)
+    cubes.update()
+    var ways = Dict[Int, Int]()
+    var faces = len(cubes.index) // 3
+    for face in range(faces):
+        for corner in range(3):
+            var a = cubes.index[face * 3 + corner]
+            var b = cubes.index[face * 3 + (corner + 1) % 3]
+            var key = a * cubes.count + b
+            assert_false(key in ways)
+            ways[key] = 1
+    for way in ways.keys():
+        assert_true(
+            (way % cubes.count) * cubes.count + way // cubes.count in ways
+        )
+    # Euler: a sphere.
+    assert_equal(cubes.count - len(ways) // 2 + faces, 2)
+    for at in range(cubes.count):
+        var length2 = Float64(0)
+        for k in range(3):
+            length2 += Float64(cubes.normals[at * 3 + k]) ** 2
+        assert_almost_equal(length2, 1, atol=1e-6)
+
+
+def test_colors_that_overlap_are_blended() raises:
+    """Two white balls on one place stay white, where their sum is not."""
+    var cubes = MarchingCubes(10, enable_colors=True)
+    var white = FloatColor(1, 1, 1, 1)
+    for _ in range(3):
+        cubes.add_ball(0.5, 0.5, 0.5, 0.5, 12, white)
+    # A ball that takes away leaves no color.
+    cubes.add_ball(0.5, 0.5, 0.5, -0.1, 12, FloatColor(0, 0, 0, 1))
+    cubes.update()
+    assert_true(cubes.count > 0)
+    for channel in cubes.colors:
+        assert_true(channel <= 1)
+        assert_true(channel > 0.5)
 
 
 def test_an_empty_field_has_no_surface() raises:
@@ -149,8 +202,11 @@ def test_a_reset_clears_the_field() raises:
 
 def test_a_ball_with_no_reach_or_far_away_changes_nothing() raises:
     var cubes = MarchingCubes(8)
-    # A negative subtract gives no radius: three.js's loops never run.
+    # A subtract of zero or less gives no ball.
     cubes.add_ball(0.5, 0.5, 0.5, 0.5, -12)
+    cubes.add_ball(0.5, 0.5, 0.5, 0.5, 0)
+    # A reach too short for the nearest cell's share.
+    cubes.add_ball(0.5, 0.5, 0.5, 1e-7, 12)
     # A ball far outside the cube reaches none of its cells.
     cubes.add_ball(1e300, -1e300, 50, 0.5, 12)
     # One axis in reach and the next not: the inner loops never run.
@@ -160,18 +216,20 @@ def test_a_ball_with_no_reach_or_far_away_changes_nothing() raises:
     cubes.add_ball(0.5, 0.5, 0.5, 0, 12)
     for i in range(len(cubes.field)):
         assert_equal(cubes.field[i], 0)
-    # A subtract of zero reaches every cell but the outer layer, which
-    # three.js leaves out.
+    # A ball never touches the outer layer. A wall with a subtract or a
+    # strength of zero or less adds nothing.
     var whole = MarchingCubes(8)
-    whole.add_ball(0.5, 0.5, 0.5, 0.5, 0)
+    whole.add_ball(0.5, 0.5, 0.5, 0.5, 0.1)
     assert_true(whole.get_cell(1, 1, 1) > 0)
     assert_true(whole.get_cell(6, 6, 6) > 0)
     assert_equal(whole.get_cell(0, 3, 3), 0)
     assert_equal(whole.get_cell(7, 3, 3), 0)
-    # So does a wall, and a wall with a negative subtract reaches nothing.
     whole.add_plane_x(0.5, 0)
     whole.add_plane_x(0.5, -1)
-    assert_equal(whole.get_cell(0, 3, 3), Float32(0.5 / 0.0001))
+    whole.add_plane_x(-0.5, 1)
+    assert_equal(whole.get_cell(0, 3, 3), 0)
+    # One that reaches past the far side is on every cell.
+    whole.add_plane_x(0.5, 0.1)
     assert_true(whole.get_cell(7, 3, 3) > 0)
 
 

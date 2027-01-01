@@ -487,7 +487,7 @@ struct _Shape(Movable):
         elif not kept:
             for g in geometry.groups:  # pragma: no branch
                 var start = max(0, g.start)
-                var past = min(corners, g.start + g.count)
+                var past = g.end(corners)
                 self.parts.append(
                     _part(
                         geometry,

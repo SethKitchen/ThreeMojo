@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.usd_geometry`: faces cut into triangles, and a
-mesh's attributes laid out as three.js r186's `USDComposer` lays them out,
+mesh's attributes laid out as three.js r188's `USDComposer` lays them out,
 with its groups for subsets. `tests/test_usd.mojo` compares whole meshes
 with three.js."""
 
@@ -355,6 +355,10 @@ def test_geometry_computes_normals() raises:
         var bare = UsdMeshArrays()
         bare.points = UsdArray(_square())
         _ = build_usd_geometry(bare)
+    var flat = _quad()
+    flat.smooth = False
+    geometry = build_usd_geometry(flat)
+    assert_false(geometry.has_attribute(String(NORMAL)))
     with assert_raises(contains="no corner indices"):
         var faces = UsdMeshArrays()
         faces.points = UsdArray(_square())
@@ -548,13 +552,20 @@ def test_subset_layouts() raises:
         var faces = _split()
         faces.indices = UsdArray()
         _ = build_usd_geometry_with_subsets(faces, [[0]])
-    with assert_raises(contains="no normals and no corners"):
-        var flat = UsdMeshArrays()
-        flat.points = UsdArray(_square())
-        flat.indices = UsdArray(List[Float64]())
-        flat.counts = UsdArray([0])
-        flat.uvs = UsdArray(List[Float64]())
-        _ = build_usd_geometry_with_subsets(flat, [[0]])
+    # With no corners there are no normals.
+    var none = UsdMeshArrays()
+    none.points = UsdArray(_square())
+    none.indices = UsdArray(List[Float64]())
+    none.counts = UsdArray([0])
+    none.uvs = UsdArray(List[Float64]())
+    geometry = build_usd_geometry_with_subsets(none, [[0]])
+    assert_false(geometry.has_attribute(String(NORMAL)))
+    # A mesh that is not smooth has none either.
+    mesh = _split()
+    mesh.smooth = False
+    mesh.normals = UsdArray()
+    geometry = build_usd_geometry_with_subsets(mesh, [[0]])
+    assert_false(geometry.has_attribute(String(NORMAL)))
 
 
 def test_subset_face_varying_coordinates() raises:

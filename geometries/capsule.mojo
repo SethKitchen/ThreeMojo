@@ -138,12 +138,13 @@ def capsule(
             normal_y = r * sin(angle)
             arc = cap_arc + height + progress * cap_arc
         var v = clamp(arc / total, Float64(0), Float64(1))
-        # The poles' vertices sit half a step round, as three.js's do.
+        # The poles' vertices sit half a step round, toward the edge
+        # their triangles share, as three.js's do since r188.
         var u_offset = Float64(0)
         if iy == 0:
-            u_offset = 0.5 / Float64(radial_segments)
-        elif iy == rows:
             u_offset = -0.5 / Float64(radial_segments)
+        elif iy == rows:
+            u_offset = 0.5 / Float64(radial_segments)
         for ix in range(radial_segments + 1):  # pragma: no branch
             var u = Float64(ix) / Float64(radial_segments)
             var theta = u * pi * 2

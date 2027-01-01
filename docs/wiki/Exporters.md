@@ -61,6 +61,10 @@ var files = export_gltf(
 
 Each node becomes a glTF node with its name, its translation, its rotation, its scale and its children. A node with `matrix_auto_update` off writes its `matrix` instead. glTF does not let an animated node have a `matrix`. Thus, in a file with animations, that node writes the translation, rotation and scale of its matrix. The writer leaves out a transform that moves nothing, as three.js does.
 
+A node with a [`pivot`](Rotations) becomes two glTF nodes, as in three.js. The first is at the position plus the pivot. It has the name, the rotation, the scale and the animations of the node, and `extras.pivot`. The second is its child, moved back by the pivot. It has the mesh, the camera, the skin, the light and the children of the node.
+
+`read_gltf` gives the first node its pivot back, and leaves the second at the origin. three.js drops `extras.pivot` when the object has user data, and puts a light on the first node. This port keeps the pivot, and puts the light on the second node.
+
 The nodes keep the scene order. Node `k` of the file is the `k`th node that the writer keeps. With `only_visible`, the default, a hidden node is left out, with its descendants and its meshes. This is three.js's `onlyVisible`.
 
 ### User data and options
@@ -150,6 +154,7 @@ A `PHYSICAL` material writes its sheen, its thin film and its stretched lobe, wi
 
 | Property | Extension |
 |---|---|
+| `diffuse_roughness`, `diffuse_roughness_map` | `KHR_materials_diffuse_roughness`: `diffuseRoughnessFactor` and `diffuseRoughnessTexture`. |
 | `sheen`, `sheen_color`, `sheen_roughness`, `sheen_color_map`, `sheen_roughness_map` | `KHR_materials_sheen`: `sheenColorFactor` in linear light, times `sheen`. `sheenRoughnessFactor`, `sheenColorTexture` and `sheenRoughnessTexture`. |
 | `iridescence`, `iridescence_ior`, the thickness range, `iridescence_map`, `iridescence_thickness_map` | `KHR_materials_iridescence`: `iridescenceFactor`, `iridescenceIor`, `iridescenceThicknessMinimum` and `iridescenceThicknessMaximum` in nanometers, `iridescenceTexture` and `iridescenceThicknessTexture`. |
 | `anisotropy`, `anisotropy_rotation`, `anisotropy_map` | `KHR_materials_anisotropy`: `anisotropyStrength`, `anisotropyRotation` in radians, and `anisotropyTexture`. |
@@ -190,7 +195,7 @@ The `cameras` argument is a `CameraList`. Each camera rides a node of the scene,
 | `PerspectiveCamera` | `perspective`: `aspectRatio`, `yfov` in radians, `zfar` and `znear` in meters. |
 | `OrthographicCamera` | `orthographic`: `xmag` and `ymag`, half the width and half the height, and `zfar` and `znear` in meters. |
 
-The camera's `name` is the node's name. The zoom and the view offset are not written, as three.js does not write them.
+The camera's `name` is the node's name. glTF has no zoom, so `yfov`, `xmag` and `ymag` are what the zoom leaves of the view, as in three.js since r188. The view offset is not written, as three.js does not write it.
 
 #### Morph targets
 
@@ -287,7 +292,7 @@ A line and points are written as three.js's `OBJExporter` writes them:
 | A `Line` of `LOOP` | An `o` and the positions as `v`. three.js writes no `l` for a `LineLoop`. |
 | A `Points` | An `o`, the positions as `v`, and one `p` through every vertex. When the geometry has colors, each `v` has the color after the position, in sRGB. |
 
-The index of a line or points is not read, as in three.js. `read_obj` skips `l` and `p`.
+A line with an index goes through the vertices of its index, as in three.js since r187. The index of points is not read. The `v` of a mesh with colors also has the color after the position.
 
 ## STL
 
@@ -311,7 +316,7 @@ A skinned mesh is written where its bones hold it now, as three.js's `applyBoneT
 | `x`, `y`, `z` | Always, as `float`. |
 | `nx`, `ny`, `nz` | When a mesh has normals. |
 | `s`, `t` | When a mesh has texture coordinates. |
-| `red`, `green`, `blue` | When a mesh has colors, as `uchar` in sRGB. |
+| `red`, `green`, `blue` | When a mesh has colors, as `float` in sRGB, as three.js writes them since r187. |
 
 A mesh without a property writes zeros for a normal and a texture coordinate, and white for a color, as three.js does. The format is `PlyFormat` from `loaders/ply.mojo`: `PLY_ASCII`, the default, `PLY_BINARY_LITTLE_ENDIAN` or `PLY_BINARY_BIG_ENDIAN`.
 
@@ -391,18 +396,20 @@ var archive = export_usdz(scene, assets, cameras)
 The archive is a ZIP file that is not compressed. Each file's data starts at a multiple of 64 bytes. It holds:
 
 - `model.usda`: a `Root` `Xform`, a `Scenes` scope and a `Scene` `Xform` that holds the nodes, then a `Materials` scope.
-- `geometries/Geometry_<id>.usda`: one `Mesh` for each geometry, with its triangles, normals, points, texture coordinates and colors.
+- `geometries/Geometry_<id>.usda`: one `Mesh` for each geometry, with its triangles, normals, points, texture coordinates and colors. A geometry with a `flat_shading` material is written without normals, to `Geometry_<id>_flat.usda`.
 - `textures/Texture_<id>_<flip_y>.png`: one PNG for each texture, named `true` or `false` by its `flip_y`, as three.js names it by its `flipY`.
 
 The glTF, USDZ and scene JSON writers compress each PNG with `render.png_compress.encode_compressed`, at DEFLATE level 6. The archive itself is not compressed, as USDZ asks. See [Write a compressed PNG](Image-files#write-a-compressed-png).
 
 | Node | USD |
 |---|---|
-| A node with one mesh of a `STANDARD` or `PHYSICAL` material | An `Xform` that references its geometry file and binds its material. A skinned mesh is a mesh at rest. An instanced mesh is a mesh of its one geometry. |
-| A node with one mesh of another material | Not written, and nothing under it, as in three.js. |
-| A node with one camera of `cameras` | A `Camera`, with its clipping range and apertures. A perspective camera has a film gauge of 35 and a focus of 10, as in three.js. |
+| A node with one mesh | An `Xform` that references its geometry file and binds its material. A skinned mesh is a mesh at rest. An instanced mesh is a mesh of its one geometry. |
+| A node with one mesh that has a list of materials | An `Xform` that holds the geometry. Each group of the geometry is a `GeomSubset`, with its faces and its material. A group whose material is not in the list is not written. |
+| A node with one camera of `cameras` | A `Camera`, with its clipping range and apertures. A perspective camera writes its film gauge and its focus, and its focal length times its zoom. An orthographic camera divides its apertures by its zoom, and writes an aperture offset when its box is not centered on its axis. |
 | A node with more than one mesh or camera | An `Xform` with one child for each. three.js has no such node. |
 | Any other node | An `Xform`. |
+
+A node with a `pivot` writes the operations `xformOp:translate`, `xformOp:translate:pivot`, `xformOp:orient` and `xformOp:scale`, as three.js does. Every other node writes one matrix.
 
 | `UsdzOptions` field | three.js option | Default |
 |---|---|---|
@@ -413,7 +420,7 @@ The glTF, USDZ and scene JSON writers compress each PNG with `render.png_compres
 | `quick_look_compatible` | `quickLookCompatible` | `False` |
 | `max_texture_size` | `maxTextureSize` | `1024` |
 
-Each material is a `UsdPreviewSurface`. It has the color or the map, the emissive color or map, the normal map, the ao map, the roughness, the metalness and the opacity. A `PHYSICAL` material also has the clear coat and the index of refraction. Each map has a `UsdTransform2d` of the texture's repeat, offset and rotation.
+Each material, of any kind, is a `UsdPreviewSurface`. It has the color or the map, the emissive color or map, the normal map, the ao map, the roughness, the metalness and the opacity. A `PHYSICAL` material also has the clear coat and the index of refraction. Each map has a `UsdTransform2d` of the texture's repeat, offset and rotation.
 
 ### Numbers
 
@@ -432,14 +439,10 @@ The text is the text that three.js writes for a scene whose numbers are short de
 - A texture file is named for the texture's id. three.js names it for the id of its source.
 - Each file's data starts at a multiple of 64 bytes. three.js pads each file by a count that is right only for the first file.
 - A geometry that is not whole triangles is refused. three.js throws a `RangeError`.
-- Three texture inputs are written as the `UsdPreviewSurface` specification asks, and as three.js 0.186 writes them. OpenUSD's validators report each one in a file of three.js 0.180:
-  - A reader's `inputs:varname` is a `string`. three.js 0.180 writes a `token`.
-  - A transform's `inputs:in` is a `float2`. three.js 0.180 writes a `token`.
-  - A normal map's texture has `inputs:scale` and `inputs:bias`. They turn a byte from 0 to 1 into a normal from -1 to 1. For x and y they are twice the material's `normal_scale.x` and its negative. For z they are 2 and -1. three.js 0.180 writes neither, so a renderer reads each normal as it is in the file, from 0 to 1.
 
 Set a normal map's color space to `LINEAR`. Its texture is then `raw`, which is what OpenUSD asks of a normal map.
 
-`read_usd` reads the archive back with the same normal scale. three.js 0.186 reads it back with twice the normal scale. See [USD](More-model-files#usd).
+`read_usd` reads the archive back with the same normal scale. See [USD](More-model-files#usd).
 
 ## Draco
 
@@ -512,7 +515,6 @@ JSON numbers are written as the shortest text that reads back to the same `Float
 
 ## Differences from three.js
 
-- A PLY color is clamped to zero through one before it is encoded.
 - An OBJ point color above the linear part of the sRGB curve goes through the C library's `pow`. V8's `Math.pow` can give a different last digit.
 - `KHR_materials_emissive_strength` is written for every kind of material. three.js writes it only for a standard or physical material.
 - A texture's `center` is folded into the `offset` of its transform. three.js drops the `center`.
@@ -531,7 +533,7 @@ JSON numbers are written as the shortest text that reads back to the same `Float
 ## Not written
 
 - Ambient, hemisphere and rect area lights, and light probes. glTF has no form for them.
-- The decay of a light, the target of a directional or spot light, and the zoom and view offset of a camera.
+- The decay of a light, the target of a directional or spot light, and the view offset of a camera.
 - Tracks of the visibility, a material, a light or a camera.
 - A morph target of colors. glTF allows only positions, normals and tangents.
 - Batched meshes and sprites.
@@ -592,7 +594,7 @@ The writers raise for:
 
 `tests/test_gltf_exporter.mojo` writes a scene in the three containers and reads each file back with `read_gltf`. `tests/test_model_exporters.mojo` does the same for OBJ, STL and PLY. `tests/test_exr_export.mojo` compares EXR files with the files that three.js r187 writes, in `assets/exr_export/three.json`. `assets/exr_export/three_exr_export.mjs` writes that fixture. `tests/test_deflate.mojo` compares zlib and DEFLATE streams with fflate's, in `assets/deflate/fflate.json`, and Huffman code lengths with fflate's, in `assets/deflate/trees.json`.
 
-`tests/test_ktx2_export.mojo` compares KTX2 files with the files that three.js writes, in `assets/ktx2_export/three.json`. `tests/test_usdz.mojo` compares the `.usda` files with the files that three.js writes, in `assets/usdz/three.json`. It changes the three texture inputs of the USDZ differences in the three.js text before it compares. `tests/test_js_number.mojo` compares the number text with V8's, in `assets/js_number/v8.json`.
+`tests/test_ktx2_export.mojo` compares KTX2 files with the files that three.js writes, in `assets/ktx2_export/three.json`. `tests/test_usdz.mojo` compares the `.usda` files with the files that three.js writes, in `assets/usdz/three.json`. `assets/usdz/three_usdz.mjs` writes that fixture. `tests/test_js_number.mojo` compares the number text with V8's, in `assets/js_number/v8.json`.
 
 `tests/test_draco_export.mojo` compares Draco files with the files that three.js writes, in `assets/draco/export/three.json` and `three.bin`. It checks a representative subset of the 323 cases: each encoder method, both traversals, each KD-tree level and each class of quantization. It reads the files of the smaller geometries back with `decode_draco` and finds each triangle of the geometry in them. To check all 323 cases, run `make draco-export-check`. This target is not part of `make check` or `make coverage`. `assets/draco/export/three_export.mjs` writes the three.js files in Node.
 

@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""The layer that three.js r186's USD parsers give its `USDComposer`: the
+"""The layer that three.js r188's USD parsers give its `USDComposer`: the
 `{ specsByPath }` object of `examples/jsm/loaders/usd/USDAParser.js` and
 `USDCParser.js`.
 

@@ -722,25 +722,11 @@ comptime SLOPE = 0.4472135901451111
 comptime RISE = 0.8944271802902222
 
 
-def split_normals(kept: Bool) -> List[Float64]:
-    """Return the normals three.js gives the split tent: 27 vertices."""
+def split_normals() -> List[Float64]:
+    """Return the normals three.js gives the split tent: 27 vertices. Every
+    vertex on the ridge is split, so each gets a new normal."""
     var out: List[Float64] = [0, -SLOPE, RISE, 0, -SLOPE, RISE, 0, -SLOPE, RISE]
-    if kept:
-        out.extend(
-            [
-                0,
-                0.16439898312091827,
-                0.986393928527832,
-                0,
-                0,
-                1,
-                0,
-                -0.16439898312091827,
-                0.986393928527832,
-            ]
-        )
-    else:
-        out.extend([0, SLOPE, RISE, 0, -SLOPE, RISE, 0, -SLOPE, RISE])
+    out.extend([0, SLOPE, RISE, 0, -SLOPE, RISE, 0, -SLOPE, RISE])
     out.extend([0, SLOPE, RISE, 0, SLOPE, RISE, 0, SLOPE, RISE])
     out.extend(List[Float64](length=15 * 3, fill=0))
     out.extend([0, -SLOPE, RISE, 0, SLOPE, RISE, 0, SLOPE, RISE])
@@ -789,7 +775,7 @@ def test_an_edge_split_matches_three() raises:
             split, String(POSITION), List[Float64](length=45, fill=0), 27
         )
         check_numbers(split, String(UV), [0, 0.5, 0.5, 0.5, 1, 0.5], 48)
-        check_numbers(split, String(NORMAL), split_normals(keep), 0, 1e-6)
+        check_numbers(split, String(NORMAL), split_normals(), 0, 1e-6)
 
 
 def test_a_wide_angle_splits_nothing() raises:
@@ -824,7 +810,12 @@ def test_a_wide_angle_splits_nothing() raises:
             7,
         ],
     )
-    var expected = split_normals(True)
+    # Nothing split, so every vertex keeps the normal it had.
+    var expected: List[Float64] = [0, -SLOPE, RISE, 0, -SLOPE, RISE]
+    expected.extend([0, -SLOPE, RISE])
+    expected.extend([0, 0.16439898312091827, 0.986393928527832, 0, 0, 1])
+    expected.extend([0, -0.16439898312091827, 0.986393928527832])
+    expected.extend([0, SLOPE, RISE, 0, SLOPE, RISE, 0, SLOPE, RISE])
     expected.resize(72, 0)
     check_numbers(split, String(NORMAL), expected, 0, 1e-6)
 
@@ -1001,8 +992,6 @@ def test_an_edge_split_parts_three_faces_at_a_corner() raises:
         ],
         54,
     )
-    var third = 0.5773502588272095
-    var half = 0.7071067690849304
     var normals: List[Float64] = [
         0,
         0,
@@ -1016,17 +1005,17 @@ def test_an_edge_split_parts_three_faces_at_a_corner() raises:
         1,
         0,
         0,
-        third,
-        third,
-        third,
         0,
         0,
         1,
-        half,
         0,
-        half,
-        half,
-        half,
+        0,
+        1,
+        0,
+        0,
+        1,
+        1,
+        0,
         0,
     ]
     normals.extend(List[Float64](length=30, fill=0))
@@ -1086,12 +1075,31 @@ def test_an_edge_split_refuses_what_it_cannot_split() raises:
     past.index[3] = 40
     with assert_raises():
         _ = edge_split(past, angle)
-    var lonely = tent()
-    lonely.set_attribute(
-        String(POSITION), BufferAttribute(List[Float32](length=30, fill=0), 3)
+    var crowded = BufferGeometry()
+    crowded.set_attribute(
+        String(POSITION), BufferAttribute(List[Float32](length=12, fill=0), 3)
     )
-    with assert_raises():
-        _ = edge_split(lonely, angle)
+    crowded.set_index([0, 1, 2])
+    with assert_raises(contains="a corner for every vertex"):
+        _ = edge_split(crowded, angle)
+
+
+def test_an_edge_split_leaves_a_lonely_vertex_alone() raises:
+    """Two faces back to back, and a vertex in neither: three.js r188."""
+    var lonely = BufferGeometry()
+    lonely.set_attribute(
+        String(POSITION),
+        BufferAttribute([0, 0, 0, 9, 9, 9, 1, 0, 0, 0, 1, 0], 3),
+    )
+    lonely.set_index([0, 2, 3, 0, 3, 2])
+    var split = edge_split(lonely, Angle(Float32(0.5), RADIAN))
+    check_index(split, [0, 2, 3, 6, 8, 7])
+    check_numbers(
+        split,
+        String(POSITION),
+        [0, 0, 0, 9, 9, 9, 1, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    )
+    check_numbers(split, String(POSITION), [1, 0, 0, 0, 1, 0], 21)
 
 
 def main() raises:

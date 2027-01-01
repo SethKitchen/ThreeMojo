@@ -531,6 +531,8 @@ struct SvgStyle(Copyable, Movable):
     them.
     """
 
+    # `color`, which `currentColor` names. It starts at `#000`.
+    var color: String
     # `fill`: a CSS color, `none`, or empty. It starts at `#000`.
     var fill: String
     # `fill-opacity`, zero to one.
@@ -553,11 +555,14 @@ struct SvgStyle(Copyable, Movable):
     var stroke_miter_limit: Float64
     # `visibility` as written, or empty.
     var visibility: String
+    # `display` as written, or empty. An element of `none` draws nothing.
+    var display: String
 
     def __init__(out self):
-        """Start with three.js's root style: a black fill, opacities of
+        """Start with three.js's root style: a black color and fill, opacities of
         one, a stroke one unit wide, miter joins, butt caps and a miter
         limit of four."""
+        self.color = "#000"
         self.fill = "#000"
         self.fill_opacity = 1
         self.fill_rule = String()
@@ -570,6 +575,7 @@ struct SvgStyle(Copyable, Movable):
         self.stroke_line_cap = "butt"
         self.stroke_miter_limit = 4
         self.visibility = String()
+        self.display = String()
 
 
 struct SvgShapePath(Copyable, Movable):

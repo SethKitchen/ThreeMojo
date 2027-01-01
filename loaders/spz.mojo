@@ -68,6 +68,8 @@ comptime SPZ_MAGIC = 0x5053474E
 comptime SPZ_HEADER_BYTES = 16
 # The flag that adds six bytes a splat of levels of detail.
 comptime SPZ_FLAG_LOD = 0x80
+# The flag of splats trained with antialiasing.
+comptime SPZ_FLAG_ANTIALIASED = 0x01
 # The flag that says a version 4 file carries vendor extensions.
 comptime SPZ_FLAG_EXTENSIONS = 0x02
 # The most splats a file is read with, as `MAX_KSPLAT_SPLATS`.
@@ -204,6 +206,7 @@ struct _Fields(Movable):
     var fractional_bits: Int
     var degree: Int
     var stored_degree: Int
+    var antialiased: Bool
 
 
 def parse_spz(bytes: List[UInt8]) raises -> GaussianSplatGeometry:
@@ -277,6 +280,7 @@ def parse_raw_spz(bytes: List[UInt8]) raises -> GaussianSplatGeometry:
         Int(bytes[13]),
         min(stored, 3),
         stored,
+        (Int(bytes[14]) & SPZ_FLAG_ANTIALIASED) != 0,
     )
     return _attributes(fields)
 
@@ -397,6 +401,7 @@ def parse_raw_spz_v4(bytes: List[UInt8]) raises -> GaussianSplatGeometry:
         Int(bytes[13]),
         min(stored, 3),
         stored,
+        (Int(bytes[14]) & SPZ_FLAG_ANTIALIASED) != 0,
     )
     return _attributes(parts)
 
@@ -442,7 +447,7 @@ def _attributes(fields: _Fields) raises -> GaussianSplatGeometry:
             bands.append(_band(fields, degree))
         else:
             bands.append(List[UInt8]())
-    return create_gaussian_splat_geometry(
+    var geometry = create_gaussian_splat_geometry(
         centers^,
         covariances^,
         colors^,
@@ -450,6 +455,8 @@ def _attributes(fields: _Fields) raises -> GaussianSplatGeometry:
         bands.pop(0),
         bands.pop(0),
     )
+    geometry.antialiased = fields.antialiased
+    return geometry^
 
 
 def _rotation(

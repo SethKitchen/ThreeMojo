@@ -27,13 +27,18 @@ from materials.nodes import (
     run_nodes,
 )
 from materials.tsl_utils import (
+    dither,
+    get_parallax_correct_normal,
+    safe_half_float,
     equirect_direction,
     equirect_uv,
     matcap_uv,
     osc_sawtooth,
+    orthonormal_basis,
     osc_sine,
     osc_square,
     osc_triangle,
+    pack_normal_to_octahedral,
     pack_normal_to_rgb,
     position_world_direction,
     remap_clamp,
@@ -42,6 +47,7 @@ from materials.tsl_utils import (
     triplanar_texture,
     triplanar_textures,
     unpack_normal,
+    unpack_octahedral_to_normal,
     unpack_rgb_to_normal,
 )
 from math.euler import EulerOrder, XYZ, YZX, ZYX
@@ -49,7 +55,7 @@ from math.matrix4 import Matrix4
 from math.vector3 import Vector3
 from render.framebuffer import FloatColor
 from render.texture_store import TextureId
-from std.math import pi
+from std.math import floor, pi, sqrt
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -370,6 +376,109 @@ def test_a_normal_packs_to_a_color_and_back() raises:
     assert_near(value_of(g, unpack_normal(g, g.vec2(1, 1))), 1, 1, 0)
     with assert_raises(contains="unpackNormal reads a vec2, not a vec3"):
         _ = unpack_normal(g, g.vec3(1, 2, 3))
+
+
+def test_a_direction_packs_to_an_octahedron_and_back() raises:
+    var g = NodeGraph()
+    # Above, the direction over the sum of its sizes. Below, folded.
+    assert_near(
+        value_of(g, pack_normal_to_octahedral(g, g.vec3(1, -2, 1))), 0.25, -0.5
+    )
+    assert_near(
+        value_of(g, pack_normal_to_octahedral(g, g.vec3(1, -2, -1))),
+        0.5,
+        -0.75,
+    )
+    # The poles stay apart, because zero counts as positive.
+    assert_near(
+        value_of(g, pack_normal_to_octahedral(g, g.vec3(0, 0, 1))), 0, 0
+    )
+    assert_near(
+        value_of(g, pack_normal_to_octahedral(g, g.vec3(0, 0, -1))), 1, 1
+    )
+    var size = Float32(1) / sqrt(Float32(14))
+    for x in [Float32(1), -1]:
+        for z in [Float32(3), -3]:
+            var packed = pack_normal_to_octahedral(g, g.vec3(x, 2, z))
+            assert_near(
+                value_of(g, unpack_octahedral_to_normal(g, packed)),
+                x * size,
+                2 * size,
+                z * size,
+            )
+    with assert_raises(contains="packNormalToOctahedral reads a vec3"):
+        _ = pack_normal_to_octahedral(g, g.vec2(1, 2))
+    with assert_raises(contains="unpackOctahedralToNormal reads a vec2"):
+        _ = unpack_octahedral_to_normal(g, g.vec3(1, 2, 3))
+
+
+def test_a_normal_gets_a_right_handed_basis() raises:
+    var g = NodeGraph()
+    # The numbers of Duff et al.'s formula at (0.6, 0, 0.8) and below.
+    var above = orthonormal_basis(g, g.vec3(0.6, 0, 0.8))
+    assert_near(value_of(g, g.column(above, 0)), 0.8, 0, -0.6)
+    assert_near(value_of(g, g.column(above, 1)), 0, 1, 0)
+    assert_near(value_of(g, g.column(above, 2)), 0.6, 0, 0.8)
+    var below = orthonormal_basis(g, g.vec3(0.6, 0, -0.8))
+    var across = g.cross(g.column(below, 0), g.column(below, 1))
+    assert_near(value_of(g, across), 0.6, 0, -0.8)
+    with assert_raises(contains="orthonormalBasis reads a vec3"):
+        _ = orthonormal_basis(g, g.vec2(1, 2))
+
+
+def test_a_color_is_made_safe_for_half_floats() raises:
+    var g = NodeGraph()
+    var broken = g.div(g.float(0), g.float(0))
+    var made = value_of(
+        g, safe_half_float(g, g.join([broken, g.vec3(-1, 1e9, 0.5)]))
+    )
+    assert_near(made, 0, 0, 65504)
+    assert_equal(made[3], 0.5)
+    with assert_raises(contains="safeHalfFloat reads a vec4"):
+        _ = safe_half_float(g, g.vec3(1, 2, 3))
+
+
+def test_a_dither_moves_a_color_by_half_a_step_at_most() raises:
+    var g = NodeGraph()
+    # `fragment` has no pixel of its own, so its place is (0.5, 0.5).
+    var made = value_of(g, dither(g, g.vec4(0.5, 0.5, 0.5, 0.25)))
+    var place = value_of(g, g.frag_coord())
+    var wave = 171 * place[0] + 231 * place[1]
+    var steps: List[Float32] = [103, 71, 97]
+    for lane in range(3):
+        var share = wave / steps[lane]
+        share -= floor(share)
+        assert_almost_equal(made[lane], 0.5 + (share - 0.5) / 255, atol=1e-5)
+    assert_equal(made[3], 0.25)
+    with assert_raises(contains="dither reads a vec4"):
+        _ = dither(g, g.vec3(1, 2, 3))
+
+
+def test_a_direction_is_moved_to_the_walls_of_a_box() raises:
+    var g = NodeGraph()
+    # From (1, 2, 3) along +x to the wall of a box ten wide about
+    # (1, 0, 0): x = 6, which is (5, 2, 3) from the middle.
+    var size = g.vec3(10, 10, 10)
+    var middle = g.vec3(1, 0, 0)
+    assert_near(
+        value_of(
+            g, get_parallax_correct_normal(g, g.vec3(2, 0, 0), size, middle)
+        ),
+        5,
+        2,
+        3,
+    )
+    # Down and back, the floor is seven meters away and the wall eight.
+    assert_near(
+        value_of(
+            g, get_parallax_correct_normal(g, g.vec3(0, -1, -1), size, middle)
+        ),
+        0,
+        -5,
+        -4,
+    )
+    with assert_raises(contains="getParallaxCorrectNormal reads a vec3"):
+        _ = get_parallax_correct_normal(g, g.vec2(1, 2), size, middle)
 
 
 def main() raises:

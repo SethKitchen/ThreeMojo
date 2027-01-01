@@ -17,6 +17,7 @@ from materials.glsl import (
     compile_raw_shader_material,
     compile_shader_material,
     compile_shader_toy,
+    glsl_fn,
     shader_graph,
 )
 from materials.nodes import (
@@ -32,8 +33,10 @@ from materials.nodes import (
     POSITION_NODE,
     SIZE_NODE,
     NodeContext,
+    NodeGraph,
     NodeInputs,
     NodeProgram,
+    NodeRef,
     NodeSource,
     here_inputs,
     moved_position,
@@ -3379,6 +3382,73 @@ def test_the_corners_of_the_subset() raises:
         + " 0); }\n",
     )
     assert_equal(len(modern.textures), 1)
+
+
+comptime BLENDED = """
+uniform float amount;
+const float HALF = 0.5;
+float halved(float x) { return x * HALF; }
+vec3 blended(vec3 a, float b) {
+    float sum = 0.0;
+    for (int i = 0; i < 3; i++) { sum += halved(b); }
+    if (b > 100.0) { return vec3(9.0); }
+    return a * amount + sum;
+}
+void nothing(vec3 a) {}
+mat3 turned(vec3 a) { return mat3(1.0); }
+struct Pair { float a; float b; };
+Pair paired(vec3 a) { return Pair(1.0, 2.0); }
+float held(Pair p) { return p.a; }
+float given(out float a) { a = 1.0; return a; }
+float colored(float a) { gl_FragColor = vec4(a); return a; }
+"""
+
+
+def test_a_glsl_function_is_a_node() raises:
+    """TSL's `glslFn`. Two prefixes make two functions of one text, each
+    with its own uniform."""
+    var graph = NodeGraph()
+    var a = graph.vec3(1, 2, 3)
+    var first = glsl_fn(graph, BLENDED, "blended", [a, graph.float(4)])
+    var second = glsl_fn(
+        graph, BLENDED, "blended", [first, graph.float(200)], "other_"
+    )
+    graph.set_output(COLOR_NODE, graph.add(first, second))
+    var program = graph.compile()
+    program.set_uniform("amount", Float32(10))
+    program.set_uniform("other_amount", Float32(1))
+    var color = run(program)
+    # 10 a + 3 * 2, and the early return's 9.
+    assert_equal(color[0], 10 + 6 + 9)
+    assert_equal(color[1], 20 + 6 + 9)
+    assert_equal(color[2], 30 + 6 + 9)
+
+
+def call_refused(name: String, count: Int, why: String) raises:
+    """Assert that a function of `BLENDED` is refused, called with `count`
+    floats."""
+    var graph = NodeGraph()
+    var args = List[NodeRef]()
+    for _ in range(count):
+        args.append(graph.float(1))
+    with assert_raises(contains=why):
+        _ = glsl_fn(graph, BLENDED, name, args)
+
+
+def test_a_glsl_function_that_does_not_fit_is_refused() raises:
+    call_refused("missing", 0, "the function missing is not declared")
+    call_refused("nothing", 1, "returns a float or a vector")
+    call_refused("turned", 1, "returns a float or a vector")
+    call_refused("paired", 1, "returns a float or a vector")
+    call_refused("held", 1, "takes floats and vectors in")
+    call_refused("given", 1, "takes floats and vectors in")
+    call_refused("blended", 2, "takes a vec3 as argument 1")
+    call_refused("halved", 0, "the function halved takes 1 arguments")
+    call_refused("halved", 2, "the function halved takes 1 arguments")
+    call_refused("colored", 1, "gl_FragColor")
+    var graph = NodeGraph()
+    with assert_raises():
+        _ = glsl_fn(graph, BLENDED, "halved", [NodeRef(99)])
 
 
 def main() raises:

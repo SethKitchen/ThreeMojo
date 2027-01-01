@@ -22,7 +22,7 @@ from postprocessing.temporal_denoise import (
     DenoiseInputs,
     DenoiseMode,
     NO_ALPHA,
-    RAY_LENGTH_ALPHA,
+    FilteredPixel,
     ReprojectCamera,
     ReprojectInputs,
     SPECULAR_DENOISE,
@@ -33,7 +33,7 @@ from postprocessing.temporal_denoise import (
     from_ycocg,
     hit_dist_factor,
     inverse_view_normal,
-    karis_blend,
+    karis_raw_weight,
     lobe_normal_falloff,
     normal_curvature,
     project_world_to_uv,
@@ -41,7 +41,6 @@ from postprocessing.temporal_denoise import (
     recurrent_denoise_pixel,
     reproject_hit_point,
     sample_history,
-    sample_history_confidence,
     screen_position,
     specular_dominant_direction,
     specular_history,
@@ -70,7 +69,8 @@ comptime SIDE = 4
 
 def test_the_settings_are_checked() raises:
     check_temporal_denoise(TemporalDenoiseSettings())
-    assert_false(AlphaSource(3).is_valid())
+    assert_true(NO_ALPHA.is_valid())
+    assert_false(AlphaSource(2).is_valid())
     var bad = TemporalDenoiseSettings()
     bad.alpha_source = AlphaSource(-1)
     with assert_raises(contains="alpha source"):
@@ -108,15 +108,23 @@ def test_the_helpers_are_three_js_s() raises:
     assert_almost_equal(back.y, 0.5, atol=1e-6)
     assert_almost_equal(back.z, 0.9, atol=1e-6)
     # Inside the box a point is kept; outside it is pulled to the box.
+    var low = SIMD[DType.float32, 4](0, 0, 0, 0)
+    var high = SIMD[DType.float32, 4](1, 1, 1, 1)
     var inside = clip_to_aabb(
-        Vector3(0.5, 0.5, 0.5), Vector3(0, 0, 0), Vector3(1, 1, 1)
+        SIMD[DType.float32, 4](0.5, 0.5, 0.5, 0.5), low, high
     )
-    assert_equal(inside.x, 0.5)
+    assert_equal(inside[0], 0.5)
     var outside = clip_to_aabb(
-        Vector3(3, 0.5, 0.5), Vector3(0, 0, 0), Vector3(1, 1, 1)
+        SIMD[DType.float32, 4](3, 0.5, 0.5, 0.5), low, high
     )
-    assert_almost_equal(outside.x, 1, atol=1e-5)
-    assert_almost_equal(outside.y, 0.5, atol=1e-5)
+    assert_almost_equal(outside[0], 1, atol=1e-5)
+    assert_almost_equal(outside[1], 0.5, atol=1e-5)
+    # An alpha outside the box pulls the color with it.
+    var faint = clip_to_aabb(SIMD[DType.float32, 4](1, 0.5, 0, 2.5), low, high)
+    assert_almost_equal(faint[0], 0.625, atol=1e-5)
+    assert_almost_equal(faint[1], 0.5, atol=1e-5)
+    assert_almost_equal(faint[2], 0.375, atol=1e-5)
+    assert_almost_equal(faint[3], 1, atol=1e-5)
     # The normal is turned by the view's transpose and made unit length.
     var turned = inverse_view_normal(Vector3(0, 0, 2), Matrix4())
     assert_almost_equal(turned.z, 1, atol=1e-6)
@@ -136,10 +144,10 @@ def test_the_helpers_are_three_js_s() raises:
     assert_almost_equal(lobe_normal_falloff(1, 1, -4), 77.2776, atol=1e-2)
     assert_almost_equal(hit_dist_factor(1, 2, 0.5), 0.5, atol=1e-6)
     assert_almost_equal(hit_dist_factor(9, 2, 0.5), 1, atol=1e-6)
-    var blended = karis_blend(
+    var share = karis_raw_weight(
         Vector3(0.2, 0.2, 0.2), Vector3(0.8, 0.8, 0.8), 0.25, 1, 0, 0, 0
     )
-    assert_almost_equal(blended.x, 0.26, atol=1e-5)
+    assert_almost_equal(share, 0.1, atol=1e-5)
 
 
 def plane_of[T: Copyable](value: T) -> List[T]:
@@ -153,9 +161,11 @@ def reproject_inputs(
     depth: Float32 = 0.9,
     previous_normal: Vector3 = Vector3(0, 0, 1),
     velocity: Vector2 = Vector2(0, 0),
+    history_weight: Float32 = 0.5,
+    hit_distance: Float32 = 1,
 ) raises -> ReprojectInputs:
-    """Return a still 4 by 4 frame of one signal, one history, one depth
-    and normals facing the camera."""
+    """Return a still 4 by 4 frame of one signal, one history, one depth,
+    one hit distance and normals facing the camera."""
     return ReprojectInputs(
         SIDE,
         SIDE,
@@ -166,6 +176,8 @@ def reproject_inputs(
         plane_of(Vector3(0, 0, 1)),
         plane_of(previous_normal),
         plane_of(velocity),
+        hit_distance=plane_of(hit_distance),
+        history_weight=plane_of(history_weight),
     )
 
 
@@ -177,23 +189,26 @@ def test_a_still_history_is_kept() raises:
     )
     assert_almost_equal(stretch_confidence(inputs, 1, 2), 1, atol=1e-5)
     var kept = temporal_reproject_pixel(inputs, camera, 1, 2, settings)
-    assert_almost_equal(kept.r, 0.5, atol=1e-5)
+    assert_almost_equal(kept.color.r, 0.5, atol=1e-5)
     # Two frames held, one more with full confidence: one over three.
-    assert_almost_equal(kept.a, 1.0 / 3.0, atol=1e-5)
+    assert_almost_equal(kept.frame_weight, 1.0 / 3.0, atol=1e-5)
+    # The alpha is clipped as the color is: a quarter of the way to one.
+    assert_almost_equal(kept.color.a, 0.75, atol=1e-5)
     # The sky has no surface.
     var sky = reproject_inputs(
         FloatColor(0.5, 0.5, 0.5, 1), FloatColor(0.5, 0.5, 0.5, 0.5), depth=1
     )
     var cleared = temporal_reproject_pixel(sky, camera, 1, 2, settings)
-    assert_equal(cleared.r, 0)
-    assert_equal(cleared.a, 1)
+    assert_equal(cleared.color.r, 0)
+    assert_equal(cleared.color.a, 1)
+    assert_equal(cleared.frame_weight, 0)
 
 
 def test_a_history_that_does_not_match_is_dropped() raises:
     var settings = TemporalDenoiseSettings()
     var camera = ReprojectCamera(settings)
     # The last frame's normals face away: no texel matches, and the raw
-    # signal stands in with an alpha of one.
+    # signal stands in and holds one frame.
     var turned = reproject_inputs(
         FloatColor(0.5, 0.5, 0.5, 1),
         FloatColor(0.1, 0.1, 0.1, 0.5),
@@ -206,17 +221,18 @@ def test_a_history_that_does_not_match_is_dropped() raises:
         0.4,
         Vector3(0, 0, 0),
         Vector3(0, 0, 1),
-        FloatColor(0.5, 0.5, 0.5, 1),
+        FloatColor(0.5, 0.5, 0.5, 0.75),
     )
-    assert_equal(fallback.a, 1)
-    assert_almost_equal(fallback.r, 0.5, atol=1e-6)
+    assert_equal(fallback.frame_weight, 1)
+    assert_equal(fallback.color.a, 0.75)
+    assert_almost_equal(fallback.color.r, 0.5, atol=1e-6)
     # A history far outside the neighbors' box loses all confidence, and
     # the raw signal takes its place.
     var far = reproject_inputs(
         FloatColor(0, 0, 0, 1), FloatColor(10, 10, 10, 0.5)
     )
     var fresh = temporal_reproject_pixel(far, camera, 2, 1, settings)
-    assert_almost_equal(fresh.r, 0, atol=1e-5)
+    assert_almost_equal(fresh.color.r, 0, atol=1e-5)
     # A fast velocity weighs the new frame up.
     var fast = reproject_inputs(
         FloatColor(0.5, 0.5, 0.5, 1),
@@ -224,7 +240,7 @@ def test_a_history_that_does_not_match_is_dropped() raises:
         velocity=Vector2(0.5, 0.5),
     )
     var moved = temporal_reproject_pixel(fast, camera, 2, 1, settings)
-    assert_true(moved.a > 0 and moved.a <= 1)
+    assert_true(moved.frame_weight > 0 and moved.frame_weight <= 1)
     with assert_raises(contains="one of each input"):
         _ = ReprojectInputs(
             SIDE,
@@ -240,7 +256,10 @@ def test_a_history_that_does_not_match_is_dropped() raises:
 
 
 def denoise_inputs(
-    history: FloatColor, raw: FloatColor, depth: Float32 = 0.25
+    history: FloatColor,
+    raw: FloatColor,
+    depth: Float32 = 0.25,
+    hit_distance: List[Float32] = List[Float32](),
 ) raises -> DenoiseInputs:
     """Return an even 4 by 4 frame facing the camera, through identity
     matrices."""
@@ -253,6 +272,8 @@ def denoise_inputs(
         plane_of(Vector3(0, 0, 1)),
         Matrix4(),
         Matrix4(),
+        hit_distance=hit_distance,
+        frame_weight=plane_of(Float32(0.25)),
     )
 
 
@@ -280,49 +301,71 @@ def test_a_depth_past_an_integer_reads_the_edge() raises:
 def test_an_even_frame_denoises_to_karis_s_blend() raises:
     # Every tap is alike, so the denoise leaves the history and the raw
     # signal as they are and mixes them by Karis's weights.
-    var inputs = denoise_inputs(
-        FloatColor(0.2, 0.2, 0.2, 0.25), FloatColor(0.8, 0.8, 0.8, 1)
-    )
+    var before = FloatColor(0.2, 0.2, 0.2, 0.5)
+    var now = FloatColor(0.8, 0.8, 0.8, 1)
+    var inputs = denoise_inputs(before, now)
     var sources = List[AlphaSource]()
     sources.append(AO_ALPHA)
-    sources.append(RAY_LENGTH_ALPHA)
     sources.append(NO_ALPHA)
-    for at in range(3):
+    for at in range(2):
         var settings = TemporalDenoiseSettings()
         settings.alpha_source = sources[at]
         var out = recurrent_denoise_pixel(inputs, 1, 1, settings)
-        assert_almost_equal(out.r, 0.26, atol=1e-4)
-        assert_almost_equal(out.a, 0.25, atol=1e-5)
+        assert_almost_equal(out.color.r, 0.26, atol=1e-4)
+        # The alpha blends as the color does.
+        assert_almost_equal(out.color.a, 0.55, atol=1e-4)
+        assert_almost_equal(out.frame_weight, 0.25, atol=1e-5)
     # With adaptive trust, the flicker suppression halves.
     var trusting = TemporalDenoiseSettings()
     trusting.adaptive_trust = 0.5
     var trusted = recurrent_denoise_pixel(inputs, 2, 2, trusting)
-    assert_almost_equal(trusted.r, 0.270588, atol=1e-4)
+    assert_almost_equal(trusted.color.r, 0.270588, atol=1e-4)
     # A ray that reached the environment reads as a quarter meter.
-    var env = denoise_inputs(
-        FloatColor(0.2, 0.2, 0.2, 0.25), FloatColor(0.8, 0.8, 0.8, 2000)
-    )
+    var env = denoise_inputs(before, now, 0.25, plane_of(Float32(2000)))
     var rays = TemporalDenoiseSettings()
-    rays.alpha_source = RAY_LENGTH_ALPHA
+    rays.alpha_source = NO_ALPHA
     assert_almost_equal(
-        recurrent_denoise_pixel(env, 1, 2, rays).r, 0.26, atol=1e-4
+        recurrent_denoise_pixel(env, 1, 2, rays).color.r, 0.26, atol=1e-4
     )
-    # A black raw signal is left out of its own mean.
-    var dark = denoise_inputs(
-        FloatColor(0.2, 0.2, 0.2, 0.25), FloatColor(0, 0, 0, 1)
-    )
-    assert_almost_equal(
-        recurrent_denoise_pixel(dark, 1, 1, TemporalDenoiseSettings()).r,
-        0.1,
-        atol=1e-4,
-    )
+    # A black raw signal is a good sample: it takes its share of the blend,
+    # and the coverage falls with the color.
+    var dark = denoise_inputs(before, FloatColor(0, 0, 0, 0))
+    var dimmed = recurrent_denoise_pixel(dark, 1, 1, rays)
+    assert_almost_equal(dimmed.color.r, 0.1, atol=1e-4)
+    assert_almost_equal(dimmed.color.a, 0.25, atol=1e-4)
     # The sky has no surface.
-    var sky = denoise_inputs(
-        FloatColor(0.2, 0.2, 0.2, 0.25), FloatColor(0.8, 0.8, 0.8, 1), 1
+    var sky = denoise_inputs(before, now, 1)
+    var cleared = recurrent_denoise_pixel(sky, 1, 1, TemporalDenoiseSettings())
+    assert_equal(cleared.color.a, 1)
+    assert_equal(cleared.frame_weight, 0)
+
+
+def test_a_missed_ray_dims_its_neighbors() raises:
+    # Half of the raw pixels missed. They weigh in the raw mean, so the
+    # denoised coverage of a pixel that hit is below its own.
+    var raw = plane_of(FloatColor(0.8, 0.8, 0.8, 1))
+    for slot in range(SIDE * SIDE):
+        if slot % 2 == 0:
+            raw[slot] = FloatColor(0, 0, 0, 0)
+    var inputs = DenoiseInputs(
+        SIDE,
+        SIDE,
+        raw.copy(),
+        raw.copy(),
+        plane_of(Float32(0.25)),
+        plane_of(Vector3(0, 0, 1)),
+        Matrix4(),
+        Matrix4(),
     )
-    assert_equal(
-        recurrent_denoise_pixel(sky, 1, 1, TemporalDenoiseSettings()).a, 1
-    )
+    var settings = TemporalDenoiseSettings()
+    settings.alpha_source = NO_ALPHA
+    settings.radius = 40
+    settings.luma_phi = 0
+    var hit = recurrent_denoise_pixel(inputs, 1, 1, settings)
+    assert_true(hit.color.a > 0 and hit.color.a < 0.9)
+    assert_almost_equal(hit.color.r, hit.color.a * 0.8, atol=1e-3)
+    # The frame weights default to one frame each.
+    assert_equal(hit.frame_weight, 1)
 
 
 def test_a_tilted_surface_and_a_far_environment_denoise() raises:
@@ -338,49 +381,54 @@ def test_a_tilted_surface_and_a_far_environment_denoise() raises:
         Matrix4(),
     )
     var out = recurrent_denoise_pixel(tilted, 1, 1, TemporalDenoiseSettings())
-    assert_true(out.r > 0 and out.r < 1)
+    assert_true(out.color.r > 0 and out.color.r < 1)
     # A wide disk reaches a column whose rays reached the environment,
     # though the pixel's own neighbors' did not.
-    var raw = plane_of(FloatColor(0.8, 0.8, 0.8, 1))
+    var rays = plane_of(Float32(1))
     for y in range(SIDE):
-        raw[y * SIDE + 3] = FloatColor(0.8, 0.8, 0.8, 2000)
+        rays[y * SIDE + 3] = 2000
     var wide = DenoiseInputs(
         SIDE,
         SIDE,
         plane_of(FloatColor(0.2, 0.2, 0.2, 0.25)),
-        raw^,
-        plane_of(Float32(0.25)),
-        plane_of(Vector3(0, 0, 1)),
-        Matrix4(),
-        Matrix4(),
-    )
-    var settings = TemporalDenoiseSettings()
-    settings.alpha_source = RAY_LENGTH_ALPHA
-    settings.radius = 200
-    var far = recurrent_denoise_pixel(wide, 0, 1, settings)
-    assert_true(far.r > 0 and far.r < 1)
-
-
-def test_a_newer_neighbor_smooths_the_frame_count() raises:
-    var history = plane_of(FloatColor(0.2, 0.2, 0.2, 0.25))
-    for slot in range(SIDE * SIDE):
-        if slot % 2 == 0:
-            history[slot] = FloatColor(0.2, 0.2, 0.2, 0.5)
-    var inputs = DenoiseInputs(
-        SIDE,
-        SIDE,
-        history^,
         plane_of(FloatColor(0.8, 0.8, 0.8, 1)),
         plane_of(Float32(0.25)),
         plane_of(Vector3(0, 0, 1)),
         Matrix4(),
         Matrix4(),
+        hit_distance=rays,
+        frame_weight=plane_of(Float32(0.25)),
     )
     var settings = TemporalDenoiseSettings()
+    settings.alpha_source = NO_ALPHA
+    settings.radius = 200
+    var far = recurrent_denoise_pixel(wide, 0, 1, settings)
+    assert_true(far.color.r > 0 and far.color.r < 1)
+
+
+def test_a_newer_neighbor_smooths_the_frame_count() raises:
+    var weights = plane_of(Float32(0.25))
+    for slot in range(SIDE * SIDE):
+        if slot % 2 == 0:
+            weights[slot] = 0.5
+    var inputs = DenoiseInputs(
+        SIDE,
+        SIDE,
+        plane_of(FloatColor(0.2, 0.2, 0.2, 1)),
+        plane_of(FloatColor(0.8, 0.8, 0.8, 1)),
+        plane_of(Float32(0.25)),
+        plane_of(Vector3(0, 0, 1)),
+        Matrix4(),
+        Matrix4(),
+        frame_weight=weights,
+    )
+    var settings = TemporalDenoiseSettings()
+    settings.radius = 40
     var smoothed = recurrent_denoise_pixel(inputs, 1, 1, settings)
     settings.smooth_disocclusions = False
     var plain = recurrent_denoise_pixel(inputs, 1, 1, settings)
-    assert_true(smoothed.a >= plain.a - 1e-6)
+    assert_almost_equal(plain.frame_weight, 0.25, atol=1e-6)
+    assert_true(smoothed.frame_weight > plain.frame_weight + 1e-3)
     with assert_raises(contains="one of each input"):
         _ = DenoiseInputs(
             SIDE,
@@ -392,6 +440,36 @@ def test_a_newer_neighbor_smooths_the_frame_count() raises:
             Matrix4(),
             Matrix4(),
         )
+    # A short list of hit distances or frame weights is refused.
+    var short = List[Float32](length=3, fill=1)
+    for at in range(2):
+        with assert_raises(contains="one of each input"):
+            _ = DenoiseInputs(
+                SIDE,
+                SIDE,
+                plane_of(FloatColor(0, 0, 0, 1)),
+                plane_of(FloatColor(0, 0, 0, 1)),
+                plane_of(Float32(0.25)),
+                plane_of(Vector3(0, 0, 1)),
+                Matrix4(),
+                Matrix4(),
+                hit_distance=short.copy() if at == 0 else List[Float32](),
+                frame_weight=short.copy() if at == 1 else List[Float32](),
+            )
+        with assert_raises(contains="one of each input"):
+            _ = ReprojectInputs(
+                SIDE,
+                SIDE,
+                plane_of(FloatColor(0, 0, 0, 1)),
+                plane_of(FloatColor(0, 0, 0, 1)),
+                plane_of(Float32(0.5)),
+                plane_of(Float32(0.5)),
+                plane_of(Vector3(0, 0, 1)),
+                plane_of(Vector3(0, 0, 1)),
+                plane_of(Vector2(0, 0)),
+                hit_distance=short.copy() if at == 0 else List[Float32](),
+                history_weight=short.copy() if at == 1 else List[Float32](),
+            )
     var flat = Matrix4()
     flat.elements[0] = 0
     with assert_raises(contains="invertible"):
@@ -484,7 +562,9 @@ def test_the_loop_keeps_its_history() raises:
     assert_equal(settings.frame_id, 2)
     # An even signal stays even and bounded.
     assert_true(second[5].r > 0.3 and second[5].r < 0.5)
-    assert_true(second[5].a > 0 and second[5].a <= 1)
+    assert_almost_equal(second[5].a, 0.8, atol=1e-4)
+    # Two frames are held.
+    assert_almost_equal(settings.history_weight[5], 1.0 / 3.0, atol=1e-3)
     # A history of another height is seeded again, even at the same width.
     settings.history_height = SIDE + 1
     var third = temporal_denoise(raw, view, normals, still, Matrix4(), settings)
@@ -499,7 +579,7 @@ def test_the_loop_keeps_its_history() raises:
 #
 # The expected numbers of the grid tests come from
 # `assets/ssr_denoise/reference.py`: a Python transcription of three.js
-# r186's `TemporalReprojectNode.js` and `RecurrentDenoiseNode.js`, in
+# r188's `TemporalReprojectNode.js` and `RecurrentDenoiseNode.js`, in
 # doubles, on the same 6 by 6 frame. Its diffuse results agree with the
 # port's diffuse mode, which the tests above pin by hand.
 
@@ -541,27 +621,40 @@ def grid_normals() -> List[Vector3]:
     return out^
 
 
-def grid_signal(env_slot: Int = 15) -> List[FloatColor]:
-    """Return a raw signal whose alpha is a ray length, with one ray that
-    reached the environment."""
+def grid_hits() -> List[Float32]:
+    """Return hit distances, with one ray that reached the environment."""
+    var out = List[Float32]()
+    for i in range(GRID * GRID):
+        out.append(Float32(0.5 + 0.25 * Float64((i * 7) % 4)))
+    out[15] = 1e4
+    return out^
+
+
+def grid_signal() -> List[FloatColor]:
+    """Return a raw signal whose alpha is a coverage."""
     var out = List[FloatColor]()
     for i in range(GRID * GRID):
-        var ray = Float32(0.5 + 0.25 * Float64((i * 7) % 4))
-        if i == env_slot:
-            ray = 1e4
         out.append(
             FloatColor(
                 Float32(0.2 + 0.05 * Float64((i * 3) % 7)),
                 Float32(0.1 + 0.04 * Float64((i * 5) % 6)),
                 Float32(0.3 + 0.03 * Float64((i * 2) % 5)),
-                ray,
+                Float32(0.4 + 0.15 * Float64((i * 3) % 5)),
             )
         )
     return out^
 
 
+def grid_weights() -> List[Float32]:
+    """Return the history's frame weights."""
+    var out = List[Float32]()
+    for i in range(GRID * GRID):
+        out.append(Float32(0.1 + 0.05 * Float64((i * 3) % 4)))
+    return out^
+
+
 def grid_history() -> List[FloatColor]:
-    """Return a history whose alpha is one over a frame count."""
+    """Return a history whose alpha is a coverage."""
     var out = List[FloatColor]()
     for i in range(GRID * GRID):
         out.append(
@@ -569,7 +662,7 @@ def grid_history() -> List[FloatColor]:
                 Float32(0.25 + 0.04 * Float64((i * 5) % 7)),
                 Float32(0.15 + 0.03 * Float64((i * 3) % 6)),
                 Float32(0.28 + 0.02 * Float64((i * 4) % 5)),
-                Float32(0.1 + 0.05 * Float64((i * 3) % 4)),
+                Float32(0.5 + 0.1 * Float64((i * 2) % 5)),
             )
         )
     return out^
@@ -602,7 +695,7 @@ def grid_settings(mode: DenoiseMode) raises -> TemporalDenoiseSettings:
     """Return settings whose last camera stood a little to the side."""
     var settings = TemporalDenoiseSettings()
     settings.mode = mode
-    settings.alpha_source = RAY_LENGTH_ALPHA
+    settings.alpha_source = NO_ALPHA
     settings.projection = grid_projection()
     settings.projection_inverse = settings.projection
     settings.projection_inverse.invert()
@@ -627,17 +720,25 @@ def grid_reproject(
         grid_normals(),
         grid_normals(),
         grid_velocities(),
+        hit_distance=grid_hits(),
+        history_weight=grid_weights(),
     )
 
 
-def assert_color(
-    seen: FloatColor, r: Float32, g: Float32, b: Float32, a: Float32
+def assert_pixel(
+    seen: FilteredPixel,
+    r: Float32,
+    g: Float32,
+    b: Float32,
+    a: Float32,
+    weight: Float32,
 ) raises:
-    """Assert a color against the reference, to four places."""
-    assert_almost_equal(seen.r, r, atol=1e-4)
-    assert_almost_equal(seen.g, g, atol=1e-4)
-    assert_almost_equal(seen.b, b, atol=1e-4)
-    assert_almost_equal(seen.a, a, atol=1e-4)
+    """Assert a pixel against the reference, to four places."""
+    assert_almost_equal(seen.color.r, r, atol=1e-4)
+    assert_almost_equal(seen.color.g, g, atol=1e-4)
+    assert_almost_equal(seen.color.b, b, atol=1e-4)
+    assert_almost_equal(seen.color.a, a, atol=1e-4)
+    assert_almost_equal(seen.frame_weight, weight, atol=1e-4)
 
 
 def test_the_mode_is_checked() raises:
@@ -674,18 +775,25 @@ def test_the_ray_lengths_are_gathered() raises:
     var sky = ReprojectInputs(
         SIDE,
         SIDE,
-        plane_of(FloatColor(1, 1, 1, 1e4)),
+        plane_of(FloatColor(1, 1, 1, 0)),
         plane_of(FloatColor(1, 1, 1, 1)),
         plane_of(Float32(0.5)),
         plane_of(Float32(0.5)),
         plane_of(Vector3(0, 0, 1)),
         plane_of(Vector3(0, 0, 1)),
         plane_of(Vector2(0, 0)),
+        hit_distance=plane_of(Float32(1e4)),
     )
     var lost = ray_length_stats(sky, 1, 1)
     assert_equal(lost[0], Float32(1e4))
     assert_equal(lost[1], 1)
     assert_almost_equal(lost[2], 1e-3, atol=1e-7)
+    # Without hit distances, each ray counts as one that got away.
+    sky.hit_distance = List[Float32]()
+    var none = ray_length_stats(sky, 1, 1)
+    assert_equal(none[0], Float32(1e4))
+    assert_equal(none[1], 1)
+    assert_almost_equal(none[2], 1e-3, atol=1e-7)
 
 
 def test_a_point_is_projected_onto_the_last_frame() raises:
@@ -758,65 +866,73 @@ def test_the_reprojection_is_three_js_s() raises:
     var diffuse = grid_settings(DIFFUSE_DENOISE)
     var camera = ReprojectCamera(diffuse)
     assert_almost_equal(camera.world_position.x, 0, atol=1e-7)
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 2, 3, diffuse),
         0.3097275,
         0.1700345,
         0.2817334,
+        0.5621509,
         0.1960328,
     )
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 0, 5, diffuse),
         0.3726319,
         0.1491538,
         0.2875588,
+        0.5155929,
         0.2068595,
     )
     # The specular mode mixes in the history where the hit point was.
     var specular = grid_settings(SPECULAR_DENOISE)
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 2, 3, specular),
         0.3183373,
         0.1675138,
         0.2820567,
+        0.5525342,
         0.1907335,
     )
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 3, 2, specular),
         0.4258844,
         0.2321361,
         0.2899344,
+        0.5414364,
         0.2010348,
     )
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 4, 1, specular),
         0.3050828,
         0.1589892,
         0.2855891,
+        0.5467201,
         0.2124656,
     )
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 0, 5, specular),
         0.3722587,
         0.1493885,
         0.2854826,
+        0.5102794,
         0.2377670,
     )
     # Without the hit point, the color is the surface history's, and the
     # confidence is the surface tap's.
     specular.hit_point_reprojection = False
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 2, 3, specular),
         0.3097275,
         0.1700345,
         0.2817334,
+        0.5621509,
         0.2255587,
     )
-    assert_color(
+    assert_pixel(
         temporal_reproject_pixel(inputs, camera, 4, 1, specular),
         0.3097180,
         0.1586277,
         0.2867479,
+        0.5539343,
         0.2162631,
     )
 
@@ -836,7 +952,7 @@ def test_a_history_off_the_image_is_not_trusted() raises:
     )
     var world = Vector3(-0.25, -0.25, 0.8)
     var normal = Vector3(0, 0, 1)
-    var surface = sample_history_confidence(
+    var surface = sample_history(
         gone, camera, -1.625, 0.625, world, normal, signal
     )
     var from_hit = specular_history(
@@ -852,17 +968,37 @@ def test_a_history_off_the_image_is_not_trusted() raises:
         0,
         settings,
     )
-    assert_almost_equal(from_hit[0].r, 0.2, atol=1e-5)
-    assert_almost_equal(from_hit[1], 1, atol=1e-5)
-    assert_almost_equal(from_hit[2], 1, atol=1e-5)
+    assert_almost_equal(from_hit.color.r, 0.2, atol=1e-5)
+    assert_almost_equal(from_hit.confidence, 1, atol=1e-5)
+    assert_almost_equal(from_hit.trust, 1, atol=1e-5)
+    # With no hit point either, no history counts: the raw signal stands
+    # in, new.
+    var surface_only = TemporalDenoiseSettings()
+    surface_only.mode = SPECULAR_DENOISE
+    surface_only.hit_point_reprojection = False
+    var alone = specular_history(
+        gone,
+        camera,
+        1,
+        2,
+        Vector2(-1.625, 0.625),
+        surface,
+        world,
+        normal,
+        signal,
+        0,
+        surface_only,
+    )
+    assert_equal(alone.color.r, 0.5)
+    assert_equal(alone.color.a, 1)
+    assert_equal(alone.frame_weight, 1)
+    assert_equal(alone.trust, 0)
     # A ray that reached the environment has its hit point off the
     # image, so only the surface's history counts.
     var far = reproject_inputs(
-        FloatColor(0.5, 0.5, 0.5, 1e4), FloatColor(0.2, 0.2, 0.2, 0.5)
+        signal, FloatColor(0.2, 0.2, 0.2, 0.75), hit_distance=1e4
     )
-    surface = sample_history_confidence(
-        far, camera, 0.375, 0.625, world, normal, signal
-    )
+    surface = sample_history(far, camera, 0.375, 0.625, world, normal, signal)
     var from_surface = specular_history(
         far,
         camera,
@@ -876,14 +1012,14 @@ def test_a_history_off_the_image_is_not_trusted() raises:
         0,
         settings,
     )
-    assert_almost_equal(from_surface[0].r, 0.2, atol=1e-5)
-    assert_almost_equal(from_surface[0].a, 0.5, atol=1e-5)
-    assert_equal(from_surface[2], 0)
-    # A black history is no history: the raw signal stands in, new.
-    var dark = reproject_inputs(signal, FloatColor(0, 0, 0, 0.5))
-    surface = sample_history_confidence(
-        dark, camera, 0.375, 0.625, world, normal, signal
-    )
+    assert_almost_equal(from_surface.color.r, 0.2, atol=1e-5)
+    assert_almost_equal(from_surface.color.a, 0.75, atol=1e-5)
+    assert_almost_equal(from_surface.frame_weight, 0.5, atol=1e-5)
+    assert_equal(from_surface.trust, 0)
+    # A history of no coverage is no history: the raw signal stands in,
+    # new.
+    var dark = reproject_inputs(signal, FloatColor(0, 0, 0, 0))
+    surface = sample_history(dark, camera, 0.375, 0.625, world, normal, signal)
     var fresh = specular_history(
         dark,
         camera,
@@ -897,30 +1033,24 @@ def test_a_history_off_the_image_is_not_trusted() raises:
         0,
         settings,
     )
-    assert_equal(fresh[0].r, 0.5)
-    assert_equal(fresh[0].a, 1)
+    assert_equal(fresh.color.r, 0.5)
+    assert_equal(fresh.color.a, 1)
+    assert_equal(fresh.frame_weight, 1)
 
 
-def test_a_pixel_with_no_reflection_holds_one_frame_less() raises:
-    var diffuse = TemporalDenoiseSettings()
+def test_a_pixel_with_no_reflection_counts_a_frame() raises:
     var specular = TemporalDenoiseSettings()
     specular.mode = SPECULAR_DENOISE
-    var camera = ReprojectCamera(diffuse)
+    var camera = ReprojectCamera(specular)
+    # The clip toward the black neighbors costs a little confidence. The
+    # count still goes up from two frames.
     var inputs = reproject_inputs(
         FloatColor(0, 0, 0, 0), FloatColor(0.001, 0.001, 0.001, 0.5)
     )
-    var kept = temporal_reproject_pixel(inputs, camera, 1, 2, diffuse)
     var missed = temporal_reproject_pixel(inputs, camera, 1, 2, specular)
-    # Two frames held. The clip toward the black neighbors costs a little
-    # confidence: less in the specular mode, which trusts its hit point.
-    assert_almost_equal(1 / kept.a, 2.948713, atol=1e-3)
-    assert_almost_equal(1 / missed.a, 1.974190, atol=1e-3)
-    # The count does not go below one frame.
-    var new_inputs = reproject_inputs(
-        FloatColor(0, 0, 0, 0), FloatColor(10, 10, 10, 0.5)
-    )
-    var newest = temporal_reproject_pixel(new_inputs, camera, 1, 2, specular)
-    assert_equal(newest.a, 1)
+    assert_almost_equal(1 / missed.frame_weight, 2.974190, atol=1e-3)
+    # The coverage goes down with the clip.
+    assert_almost_equal(missed.color.a, 0.375, atol=1e-3)
 
 
 def test_a_smaller_raw_signal_is_read_by_texel() raises:
@@ -939,6 +1069,7 @@ def test_a_smaller_raw_signal_is_read_by_texel() raises:
         grid_velocities(),
         3,
         3,
+        List[Float32](length=9, fill=1),
     )
     assert_equal(inputs.signal_width, 3)
     var first = inputs.signal_texel(0, 0)
@@ -1013,6 +1144,8 @@ def grid_denoise(
         Matrix4(),
         grid_projection(),
         grid_surfaces(),
+        hit_distance=grid_hits(),
+        frame_weight=grid_weights(),
     )
 
 
@@ -1031,59 +1164,66 @@ def test_the_denoise_is_three_js_s() raises:
     assert_almost_equal(surface.y, 0.35, atol=1e-5)
     var diffuse = grid_settings(DIFFUSE_DENOISE)
     diffuse.radius = 12
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 2, 3, diffuse),
-        0.3293408,
-        0.1593540,
-        0.2837939,
-        0.1026310,
+        0.3355315,
+        0.1593339,
+        0.2834955,
+        0.5013418,
+        0.1015077,
     )
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 3, 2, diffuse),
-        0.4328491,
-        0.2366405,
-        0.2837906,
-        0.1504276,
+        0.4306505,
+        0.2367095,
+        0.2845080,
+        0.4876941,
+        0.1506395,
     )
     # The specular mode lays its disk across the reflected lobe, and
     # weighs each tap by its roughness.
     var specular = grid_settings(SPECULAR_DENOISE)
     specular.radius = 12
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 2, 3, specular),
         0.3360066,
         0.1593618,
         0.2826941,
+        0.4970834,
         0.1007526,
     )
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 3, 2, specular),
         0.4307894,
         0.2365343,
         0.2845118,
+        0.4894403,
         0.1508964,
     )
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 4, 1, specular),
         0.2951957,
         0.1559329,
         0.2859182,
+        0.4892749,
         0.2000018,
     )
     specular.adaptive_trust = 0.5
     specular.frame_id = 3
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 2, 3, specular),
         0.3348530,
         0.1592636,
         0.2824957,
+        0.4973778,
         0.1009738,
     )
-    assert_color(
+    assert_pixel(
         recurrent_denoise_pixel(inputs, 4, 1, specular),
         0.2990578,
         0.1555688,
         0.2849869,
+        0.4933504,
         0.2000000,
     )
 
@@ -1188,11 +1328,12 @@ def test_the_specular_loop_keeps_its_history() raises:
     )
     # The reflections are a quarter of the frame's pixels.
     var raw = List[FloatColor]()
+    var rays = List[Float32](length=9, fill=0.75)
     for i in range(9):
-        raw.append(FloatColor(0.3 + 0.05 * Float32(i), 0.2, 0.1, 0.75))
+        raw.append(FloatColor(0.3 + 0.05 * Float32(i), 0.2, 0.1, 0.9))
     var settings = TemporalDenoiseSettings()
     settings.mode = SPECULAR_DENOISE
-    settings.alpha_source = RAY_LENGTH_ALPHA
+    settings.alpha_source = NO_ALPHA
     var first = temporal_denoise(
         raw,
         view,
@@ -1203,6 +1344,7 @@ def test_the_specular_loop_keeps_its_history() raises:
         grid_surfaces(),
         3,
         3,
+        rays,
     )
     assert_equal(len(first), GRID * GRID)
     assert_equal(settings.history_width, GRID)
@@ -1220,10 +1362,13 @@ def test_the_specular_loop_keeps_its_history() raises:
         grid_surfaces(),
         3,
         3,
+        rays,
     )
     assert_equal(settings.frame_id, 2)
     assert_true(second[14].r > 0.25 and second[14].r < 0.75)
-    assert_true(second[14].a > 0 and second[14].a <= 1)
+    assert_almost_equal(second[14].a, 0.9, atol=1e-3)
+    assert_equal(len(settings.history_weight), GRID * GRID)
+    assert_true(settings.history_weight[14] < 1)
     # A raw signal that does not fill its size is refused before the
     # history moves on.
     with assert_raises(contains="one of each input"):

@@ -10,6 +10,8 @@
   extracellular fluid after a change of the energy intake.
 - `WeightHistory` holds the masses at each step.
 - `resting_energy` gives the resting expenditure of Mifflin and St Jeor.
+- `fat_mass` gives the fat of a person, and `tissue_energy` the energy of a
+  kilogram of weight.
 
 The model is that of Hall and others, "Quantification of the effect of
 energy imbalance on bodyweight", Lancet 378, 2011, 826-837, which is behind
@@ -37,7 +39,7 @@ from extensions.humanoid.sex import FEMALE, Sex
 from extensions.nutrition.foods import GRAM64, KILOGRAM64
 from std.math import exp, floor, isfinite, log
 from units.quantity import Quantity, Unit
-from units.si import DAY64, Duration64, Length64, YEAR64
+from units.si import DAY64, Duration64, Length64, Mass64, YEAR64
 
 comptime EnergyRate64 = Quantity[2, 1, -3, 0, 0, DType.float64]
 """Energy in a time, such as the energy of one day's food."""
@@ -45,6 +47,8 @@ comptime KILOCALORIE_PER_DAY = Unit[2, 1, -3, 0, 0, DType.float64](
     4184.0 / 86400.0, "kcal/d"
 )
 """One thermochemical kilocalorie each day."""
+comptime SpecificEnergy64 = Quantity[2, 0, -2, 0, 0, DType.float64]
+"""Energy in a mass, such as the energy of a kilogram of fat."""
 
 comptime MAX_WEIGHT_STEPS = 100000
 """The most steps of one simulation."""
@@ -201,6 +205,56 @@ struct WeightHistory(Copyable, Movable):
         )
 
 
+def fat_mass(person: Adult) raises -> Mass64:
+    """Return the fat mass that the model gives an adult.
+
+    Args:
+        person: The adult.
+
+    Returns:
+        The share of Jackson and others, 2002, times the weight.
+
+    Raises:
+        Error: If the person is so light that the share is not above 0.
+    """
+    var weight = person.weight.to(KILOGRAM64)
+    var years = person.age.to(YEAR64)
+    var index = log(weight / (person.height.value * person.height.value))
+    var share = 0.14 * years + 37.31 * index - 103.94
+    if person.sex == FEMALE:
+        share = 0.14 * years + 39.96 * index - 102.01
+    if not (share > 0):
+        raise Error("The model gives no fat to so light a person")
+    return Mass64(weight * share / 100.0, KILOGRAM64)
+
+
+def tissue_energy(fat: Mass64) raises -> SpecificEnergy64:
+    """Return the energy that a kilogram of lasting weight change holds.
+
+    Forbes's curve splits the change into fat and lean tissue: a person with
+    more fat changes more of it. The result has the energy of the two tissues
+    and the work to build them. It does not hold for the first weeks of a
+    diet, when the weight of the water changes too.
+
+    Args:
+        fat: The fat mass. Above 0 and finite.
+
+    Returns:
+        The energy of a kilogram, about 7400 kcal at 25 kg of fat.
+
+    Raises:
+        Error: If the fat mass is out of range.
+    """
+    var kilograms = fat.to(KILOGRAM64)
+    if not (0 < kilograms <= Float64.max_finite):
+        raise Error("A fat mass must be above 0 and finite")
+    var ratio = kilograms / _FORBES
+    var kilocalories = ((_RHO_F + _ETA_F) * ratio + _RHO_L + _ETA_L) / (
+        ratio + 1.0
+    )
+    return SpecificEnergy64(kilocalories * 4184.0)
+
+
 @fieldwise_init
 struct _Body(Copyable, Movable):
     """The constants of one simulation, in kg, kcal and days."""
@@ -267,16 +321,11 @@ def _body(
     var weight = person.weight.to(KILOGRAM64)
     var height = person.height.value
     var years = person.age.to(YEAR64)
-    var index = log(weight / (height * height))
-    var share = 0.14 * years + 37.31 * index - 103.94
     var fluid = 0.025 * years + 9.57 * height + 0.191 * weight - 12.4
     if person.sex == FEMALE:
-        share = 0.14 * years + 39.96 * index - 102.01
         fluid = -4.0 + 5.98 * height + 0.167 * weight
-    var fat = weight * share / 100.0
+    var fat = fat_mass(person).to(KILOGRAM64)
     var lean = weight - fat - fluid - _WATER * _GLYCOGEN
-    if not (fat > 0):
-        raise Error("The model gives no fat to so light a person")
     var rest = resting_energy(person).to(KILOCALORIE_PER_DAY)
     var intake = rest * person.activity
     if not (intake + change >= 0):

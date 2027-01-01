@@ -175,5 +175,6 @@ struct MeadowDevice(Movable):
             programs=frame.programs,
             custom_tone_mapping=renderer.custom_tone_mapping,
             output_color_space=renderer.output_color_space,
+            dithering=renderer.dithering,
         )
         return self.device.read_back()

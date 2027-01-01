@@ -81,6 +81,11 @@ def test_one_layer_is_normal_blending() raises:
     var none = OitAccumulation(1)
     var kept = oit_composite(FloatColor(0.3, 0.2, 0.1, 1), none.accum[0], 1)
     assert_almost_equal(kept.r, 0.3, atol=1e-6)
+    # Over an empty background the layer brings its own alpha.
+    var alone = oit_composite(
+        FloatColor(0, 0, 0, 0), sums.accum[0], sums.revealage[0]
+    )
+    assert_almost_equal(alone.a, 0.5, atol=1e-6)
 
 
 def test_the_order_does_not_matter() raises:

@@ -18,6 +18,7 @@ from render.framebuffer import (
     Framebuffer,
     HSL,
     SrgbBytes,
+    rounded_byte,
     unit_byte,
     _encoded,
     rgb_is_black,
@@ -479,6 +480,14 @@ def test_lerp_moves_every_channel_and_lerp_hsl_goes_round_the_wheel() raises:
     var red = FloatColor(1, 0, 0, 0.5)
     red.lerp_hsl(FloatColor(0, 0, 1), 0.5)
     assert_linear(red, 0, 1, 0, 0.5)
+    # A gray has no hue. It takes the other color's on either side: from
+    # white to blue goes through light blue, in node with three.js 0.188.
+    var white = FloatColor(1, 1, 1)
+    white.lerp_hsl(FloatColor(0, 0, 1), 0.5)
+    assert_linear(white, 0.625, 0.625, 0.875, 1)
+    var blue = FloatColor(0, 0, 1)
+    blue.lerp_hsl(FloatColor(1, 1, 1), 0.5)
+    assert_linear(blue, 0.625, 0.625, 0.875, 1)
 
 
 def test_offset_hsl_turns_the_hue_and_shifts_the_rest() raises:
@@ -652,6 +661,13 @@ def _assert_same(left: Color, right: Color) raises:
 def _to_byte_of(light: Float32) -> UInt8:
     """The encoding the table stands in for, worked out with the power."""
     return FloatColor(light, 0, 0, 1).encode().r
+
+
+def test_rounded_byte_holds_and_rounds_a_number() raises:
+    assert_equal(rounded_byte(Float64(-3)), 0)
+    assert_equal(rounded_byte(Float64(127.5)), 128)
+    assert_equal(rounded_byte(Float64(127.25)), 127)
+    assert_equal(rounded_byte(Float64(300)), 255)
 
 
 def main() raises:

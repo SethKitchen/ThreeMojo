@@ -40,7 +40,7 @@ from extensions.vegetation.noise import value_noise
 from math.smoothstep import smoothstep
 from math.utils import rec709_luminance
 from math.vector3 import Vector3
-from objects.sky import Sky
+from objects.clear_sky import ClearSky
 from render.cube_texture import FACE_COUNT, CubeTexture, face_direction
 from render.cube_texture_store import CubeTextureId
 from render.framebuffer import Color
@@ -219,7 +219,7 @@ def paint_sky(
     var scene = Scene()
     var dome = Object3D()
     dome.set_scale(40, 40, 40)
-    var sky = Sky(assets, scene.add(dome^))
+    var sky = ClearSky(assets, scene.add(dome^))
     scene.add_mesh(sky.mesh)
     ref program = assets.programs.get(sky.program)
     program.set_uniform("turbidity", look.turbidity)

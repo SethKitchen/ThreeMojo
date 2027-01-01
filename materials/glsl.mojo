@@ -121,6 +121,7 @@ from math.vector4 import Vector4
 from render.texture_store import NO_TEXTURE
 from std.math import isfinite, trunc
 from std.memory import bitcast
+from materials.uniform_array import index_constant, pick_element
 from materials.glsl_lexer import (
     MAX_ARRAY_SIZE,
     MAX_WHILE_COUNT,
@@ -528,6 +529,8 @@ struct _Compiler(Movable):
     var toy: Bool
     # three.js's `material.defines`, each `NAME` or `NAME tokens`.
     var defines: List[String]
+    # What goes before a uniform's name in the graph, for `glsl_fn`.
+    var prefix: String
 
     def __init__(
         out self,
@@ -541,6 +544,7 @@ struct _Compiler(Movable):
         self.raw = raw
         self.toy = toy
         self.defines = defines.copy()
+        self.prefix = String("")
         self.stage = _VERTEX
         self.version = 0
         self.tokens = List[_Token]()
@@ -748,11 +752,11 @@ struct _Compiler(Movable):
 
     # --- the shader ---------------------------------------------------------
 
-    def shader(mut self, text: String, stage: Int) raises:
-        """Parse, check and build one whole shader.
+    def begin(mut self, text: String, stage: Int) raises:
+        """Read a shader's tokens, and declare the built-ins it can read.
 
         Raises:
-            Error: If the shader is outside the subset or is not GLSL.
+            Error: If the text is not GLSL.
         """
         self.stage = stage
         self.loop_exhaustion = self.graph.Var(self.graph.float(0))
@@ -771,23 +775,23 @@ struct _Compiler(Movable):
         self.functions = List[_Function]()
         self.structs = List[_Struct]()
         self.open()
-        self.declare_outputs()
-        if not self.raw:
-            self.declare_builtins()
+
+    def globals(mut self) raises:
+        """Parse every declaration at the top of a shader.
+
+        Raises:
+            Error: If one is outside the subset.
+        """
         self.open()
         while not self.at_end():
             self.global_declaration()
-        var main = -1
-        for index in range(len(self.functions)):
-            if self.functions[index].name == "main":
-                main = index
-        if main < 0:
-            raise self.error("the shader has no main")
-        var found = self.functions[main].copy()
-        if found.result != _VOID or len(found.types) > 0:
-            self.at = found.first
-            raise self.error("main is void main()")
-        _ = self.inline(main, List[_Value]())
+
+    def finish(mut self) raises:
+        """Prove that every loop stops, and fold what the proof knows.
+
+        Raises:
+            Error: If a loop has no proof.
+        """
         var proof_root = self.graph.get(self.loop_exhaustion)
         var proof = _loop_constants(self.graph, proof_root)
         var exhausted = proof[proof_root.value]
@@ -800,6 +804,90 @@ struct _Compiler(Movable):
             )
         _simplify_proved_control(self.graph, proof)
         _fold_integer_constants(self.graph)
+
+    def shader(mut self, text: String, stage: Int) raises:
+        """Parse, check and build one whole shader.
+
+        Raises:
+            Error: If the shader is outside the subset or is not GLSL.
+        """
+        self.begin(text, stage)
+        self.declare_outputs()
+        if not self.raw:
+            self.declare_builtins()
+        self.globals()
+        var main = self.function_named("main")
+        if main < 0:
+            raise self.error("the shader has no main")
+        var found = self.functions[main].copy()
+        if found.result != _VOID or len(found.types) > 0:
+            self.at = found.first
+            raise self.error("main is void main()")
+        _ = self.inline(main, List[_Value]())
+        self.finish()
+
+    def function_named(self, name: String) -> Int:
+        """Return the place of one of the shader's functions, or -1."""
+        for index in range(len(self.functions)):
+            if self.functions[index].name == name:
+                return index
+        return -1
+
+    def answer(
+        mut self, text: String, name: String, args: List[NodeRef]
+    ) raises -> NodeRef:
+        """Build one function of a text into the graph, called with nodes.
+
+        Raises:
+            Error: If the text is outside the subset, or the arguments do not
+                fit the function.
+        """
+        self.begin(text, _FRAGMENT)
+        self.declare_builtins()
+        self.globals()
+        var index = self.function_named(name)
+        if index < 0:
+            raise self.error("the function " + name + " is not declared")
+        var called = self.functions[index].copy()
+        self.at = called.first
+        if (
+            called.result.is_struct()
+            or called.result.is_matrix()
+            or called.result == _VOID
+        ):
+            raise self.error(
+                "a function of the graph returns a float or a vector"
+            )
+        var values = List[_Value]()
+        for arg in range(len(args)):
+            self.graph._check(args[arg])
+            if arg < len(called.types):
+                var type = called.types[arg]
+                if type.is_struct() or called.modes[arg] != _IN:
+                    raise self.error(
+                        "a function of the graph takes floats and vectors in"
+                    )
+                if type.graph_type() != self.graph.type_of(args[arg]):
+                    raise self.error(
+                        "the function "
+                        + name
+                        + " takes a "
+                        + type.name()
+                        + " as argument "
+                        + String(arg + 1)
+                    )
+                values.append(_plain(type, args[arg].value))
+        if len(args) != len(called.types):
+            raise self.error(
+                "the function "
+                + name
+                + " takes "
+                + String(len(called.types))
+                + " arguments"
+            )
+        var result = self.node(self.call_function(index, values))
+        self.finish()
+        return result
 
     def declare_outputs(mut self) raises:
         """Declare GLSL's outputs this shader and version have: a vertex's
@@ -1322,34 +1410,35 @@ struct _Compiler(Movable):
                 self.declare(self.uniforms[index].copy())
                 return
         var node: NodeRef
+        var shown = self.prefix + name
         if type.is_uint():
-            node = self.graph.uniform_uint(name, type.graph_type())
+            node = self.graph.uniform_uint(shown, type.graph_type())
         elif type == _SAMPLER:
-            node = self.graph.texture_uniform(name, NO_TEXTURE)
+            node = self.graph.texture_uniform(shown, NO_TEXTURE)
         elif type == _SAMPLER_CUBE:
-            node = self.graph.cube_uniform(name, NO_CUBE_TEXTURE)
+            node = self.graph.cube_uniform(shown, NO_CUBE_TEXTURE)
         elif type == _SAMPLER_3D:
-            node = self.graph.volume_uniform(name, NO_DATA_3D_TEXTURE)
+            node = self.graph.volume_uniform(shown, NO_DATA_3D_TEXTURE)
         elif type == _SAMPLER_ARRAY:
-            node = self.graph.array_uniform(name, NO_DATA_ARRAY_TEXTURE)
+            node = self.graph.array_uniform(shown, NO_DATA_ARRAY_TEXTURE)
         elif type == _MAT3:
-            node = self.graph.uniform(name, Matrix3.diagonal(0, 0, 0))
+            node = self.graph.uniform(shown, Matrix3.diagonal(0, 0, 0))
         elif type == _MAT4:
             var zero = Matrix4()
             for index in range(0, 16, 5):  # pragma: no branch
                 zero.elements[index] = 0
-            node = self.graph.uniform(name, zero)
+            node = self.graph.uniform(shown, zero)
         else:
             var width = type.width()
             if width == 2:
-                node = self.graph.uniform(name, Vector2(0, 0))
+                node = self.graph.uniform(shown, Vector2(0, 0))
             elif width == 3:
-                node = self.graph.uniform(name, Vector3(0, 0, 0))
+                node = self.graph.uniform(shown, Vector3(0, 0, 0))
             elif width == 4:
                 # A mat2 is set as a Vector4 of its two columns.
-                node = self.graph.uniform(name, Vector4(0, 0, 0, 0))
+                node = self.graph.uniform(shown, Vector4(0, 0, 0, 0))
             else:
-                node = self.graph.uniform(name, Float32(0))
+                node = self.graph.uniform(shown, Float32(0))
             if type.is_int():
                 node = self.graph.to_int(node)
             elif type.is_bool():
@@ -2720,26 +2809,12 @@ struct _Compiler(Movable):
     def index_literal(mut self, index: NodeRef, number: Int) raises -> NodeRef:
         """Return a small index constant in the index's exact register family.
         """
-        var type = self.graph.type_of(index)
-        if type.is_unsigned():
-            return self.graph.uint(UInt32(number))
-        if type.is_signed():
-            return self.graph.int32(Int32(number))
-        return self.graph.float(Float32(number))
+        return index_constant(self.graph, index, number)
 
     def pick(mut self, values: List[NodeRef], index: NodeRef) raises -> NodeRef:
         """Return the value an index picks where the shader runs, the first
         where it picks none."""
-        var picked = values[0]
-        # A vector's lanes, its halves and a matrix's columns: at least
-        # two, so the loop runs.
-        for at in range(1, len(values)):  # pragma: no branch
-            picked = self.graph.select(
-                self.graph.equal(index, self.index_literal(index, at)),
-                values[at],
-                picked,
-            )
-        return picked
+        return pick_element(self.graph, values, index)
 
     def draw(mut self, target: _Value, value: _Value) raises:
         """Take `gl_Position`: `projectionMatrix * modelViewMatrix * vec4(p,
@@ -4553,6 +4628,45 @@ def _compile(
     if depth >= 0:
         compiler.graph.set_output(DEPTH_NODE, NodeRef(depth))
     return compiler.graph.copy()
+
+
+def glsl_fn(
+    mut graph: NodeGraph,
+    source: String,
+    name: String,
+    args: List[NodeRef],
+    prefix: String = "",
+) raises -> NodeRef:
+    """Return the answer of a GLSL function as a node of a graph: TSL's
+    `glslFn`.
+
+    The text can declare uniforms, constants and other functions before the
+    one that is called. A uniform becomes a uniform of the graph, zero until
+    the caller sets it. The function can read what a fragment shader reads,
+    such as `cameraPosition`, but it
+    cannot write an output such as `gl_FragColor`.
+
+    Args:
+        graph: The graph to build into. After an error, do not use it again.
+        source: The GLSL.
+        name: The function to call.
+        args: One node for each parameter.
+        prefix: What goes before the name of each uniform. With another
+            prefix for each call, one text can be built more than one time.
+
+    Returns:
+        The node: a float or a vector.
+
+    Raises:
+        Error: If the text is outside the subset, the function is not there,
+            an argument does not fit, or a uniform's name is taken.
+    """
+    var compiler = _Compiler(False)
+    compiler.prefix = prefix
+    swap(compiler.graph, graph)
+    var answer = compiler.answer(source, name, args)
+    swap(compiler.graph, graph)
+    return answer
 
 
 def shader_graph(

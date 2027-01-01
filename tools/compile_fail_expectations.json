@@ -1001,6 +1001,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_day_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 20,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Day'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_denoise_mode_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -1412,6 +1422,90 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_drafting_block_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 19,
+        "message": "invalid call to 'require_block': value passed to 'block' cannot be converted from 'IntLiteral[0]' to 'BlockId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_dwg_version_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "invalid call to 'require_dwg_version': value passed to 'version' cannot be converted from 'IntLiteral[1]' to 'DwgVersion'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_entity_kind_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "invalid call to 'require_entity_kind': value passed to 'kind' cannot be converted from 'IntLiteral[1]' to 'EntityKind'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_layer_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 19,
+        "message": "invalid call to 'require_layer': value passed to 'layer' cannot be converted from 'IntLiteral[0]' to 'LayerId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_line_type_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 23,
+        "message": "invalid call to 'require_line_type': value passed to 'line_type' cannot be converted from 'IntLiteral[0]' to 'LineTypeId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_text_anchor_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "invalid call to 'require_text_anchor': value passed to 'anchor' cannot be converted from 'IntLiteral[1]' to 'TextAnchor'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_drafting_text_style_id_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 24,
+        "message": "invalid call to 'require_text_style': value passed to 'style' cannot be converted from 'IntLiteral[0]' to 'TextStyleId'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_drag_action_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -1480,6 +1574,18 @@
       }
     ],
     "notes": []
+  },
+  "tests/compile_fail/a_drawing_unit_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 26,
+        "message": "invalid call to 'require_drawing_unit': value passed to 'unit' cannot be converted from 'IntLiteral[1]' to 'DrawingUnit'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
   },
   "tests/compile_fail/a_driver_signature_is_not_a_bare_int.mojo": {
     "errors": [
@@ -2182,6 +2288,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_habit_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 24,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Habit'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_hair_part_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -2425,6 +2541,26 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_health_signal_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 26,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'Signal'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/a_heart_zone_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 27,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'HeartZone'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_helper_size_is_not_a_bare_float.mojo": {
     "errors": [
@@ -3590,6 +3726,18 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_pass_denoiser_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 44,
+        "line": 12,
+        "message": "invalid call to 'ssgi_pass': value passed to 'denoiser' cannot be converted from 'IntLiteral[1]' to 'PassDenoiser'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_pass_kind_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -4382,6 +4530,18 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_sculptor_mirror_axis_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 30,
+        "line": 17,
+        "message": "invalid call to 'set_mirror_axis': value passed to 'value' cannot be converted from 'IntLiteral[1]' to 'MirrorAxis'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_secondary_structure_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -4487,6 +4647,18 @@
         "column": 26,
         "line": 13,
         "message": "invalid call to 'set_shading': value passed to 'mode' cannot be converted from 'IntLiteral[1]' to 'ShadeMode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_shadow_light_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 14,
+        "column": 51,
+        "message": "invalid call to 'builtin_shadow_context': value passed to 'light' cannot be converted from 'IntLiteral[0]' to 'ShadowLight'"
       }
     ],
     "notes": [
@@ -4630,6 +4802,16 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_sleep_stage_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 29,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'SleepStage'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_sleeve_is_not_a_bare_int.mojo": {
     "errors": [
@@ -4914,6 +5096,18 @@
     "notes": [
       "candidate not viable: value passed to 'array' cannot be converted from 'IntLiteral[3]' to 'WorkgroupArrayId'",
       "candidate not viable: value passed to 'buffer' cannot be converted from 'IntLiteral[3]' to 'StorageBufferId'"
+    ]
+  },
+  "tests/compile_fail/a_storage_struct_is_not_a_storage_buffer.mojo": {
+    "errors": [
+      {
+        "column": 27,
+        "line": 24,
+        "message": "invalid call to 'atomic_add': value passed to 'buffer' cannot be converted from 'StorageStructNode' to 'StorageBufferNode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
     ]
   },
   "tests/compile_fail/a_storey_id_is_not_a_bare_int.mojo": {
@@ -6605,6 +6799,18 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/an_array_of_structs_is_not_a_storage_buffer.mojo": {
+    "errors": [
+      {
+        "column": 27,
+        "line": 24,
+        "message": "invalid call to 'atomic_add': value passed to 'buffer' cannot be converted from 'StorageStructArrayNode' to 'StorageBufferNode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/an_arrow_length_is_not_a_bare_float.mojo": {
     "errors": [
       {
@@ -7199,6 +7405,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/an_impostor_blend_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 21,
+        "line": 13,
+        "message": "cannot implicitly convert 'IntLiteral[1]' value to 'ImpostorBlend'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/an_input_kind_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -7374,16 +7590,6 @@
       "candidate not viable: value passed to 'join' cannot be converted from 'IntLiteral[2]' to 'SvgLineJoin'"
     ]
   },
-  "tests/compile_fail/an_svg_point_location_is_not_a_bare_int.mojo": {
-    "errors": [
-      {
-        "column": 35,
-        "line": 12,
-        "message": "cannot implicitly convert 'IntLiteral[3]' value to 'PointLocation'"
-      }
-    ],
-    "notes": []
-  },
   "tests/compile_fail/an_svg_quality_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -7408,6 +7614,26 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/an_svgf_alpha_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 22,
+        "line": 13,
+        "message": "cannot implicitly convert 'IntLiteral[1]' value to 'SvgfAlpha'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/an_svgf_quality_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 24,
+        "line": 13,
+        "message": "cannot implicitly convert 'IntLiteral[1]' value to 'SvgfQuality'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/an_unsigned_uniform_is_not_a_float.mojo": {
     "errors": [
       {
@@ -7422,6 +7648,21 @@
       "candidate not viable: value passed to 'value' cannot be converted from 'Float32' to 'SIMD[.uint32, 4]'",
       "candidate not viable: value passed to 'value' cannot be converted from 'Float32' to 'SIMD[.uint32, width]'",
       "candidate not viable: value passed to 'value' cannot be converted from 'Float32' to 'UInt32'"
+    ]
+  },
+  "tests/compile_fail/an_unwrap_mode_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 22,
+        "line": 12,
+        "message": "no matching function in initialization"
+      }
+    ],
+    "notes": [
+      "candidate not viable: missing required argument: 'copy'",
+      "candidate not viable: missing required argument: 'mode'",
+      "candidate not viable: missing required argument: 'move'",
+      "candidate not viable: value passed to 'mode' cannot be converted from 'IntLiteral[1]' to 'UnwrapMode'"
     ]
   },
   "tests/compile_fail/an_up_axis_is_not_a_bare_int.mojo": {

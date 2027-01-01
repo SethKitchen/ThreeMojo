@@ -96,8 +96,8 @@ def test_atom_colors() raises:
 
 def test_unknown_element_and_one_b_factor() raises:
     var text = String(
-        "ATOM      1  X   ALA A   1       0.000   0.000   0.000  1.00  5.00   "
-        "        XX\n"
+        "ATOM      1  Q   ALA A   1       0.000   0.000   0.000  1.00  5.00   "
+        "        QQ\n"
     )
     var s = parse_pdb_structure(text, ALL_LOCATIONS)
     var gray = atom_color(s, ModelId(0), 0, COLOR_BY_ELEMENT)
@@ -105,6 +105,14 @@ def test_unknown_element_and_one_b_factor() raises:
     # One B-factor in the model: white.
     var flat = atom_color(s, ModelId(0), 0, COLOR_BY_B_FACTOR)
     assert_almost_equal(flat.y, 0.96)
+    # Element X is an unknown atom with a color of its own since r188.
+    var placeholder = parse_pdb_structure(
+        text.replace("  Q ", "  X ").replace("QQ", " X"), ALL_LOCATIONS
+    )
+    var pink = atom_color(placeholder, ModelId(0), 0, COLOR_BY_ELEMENT)
+    assert_almost_equal(pink.x, 1)
+    assert_almost_equal(pink.y, 20.0 / 255)
+    assert_almost_equal(pink.z, 147.0 / 255)
 
 
 def _points(values: List[Float32]) raises -> BufferGeometry:

@@ -924,6 +924,28 @@ def test_a_half_worn_target_is_met_half_way() raises:
     assert_equal(len(elsewhere.intersect_mesh(scene, assets, 0)), 0)
 
 
+def test_a_worn_mesh_gives_the_normal_it_is_drawn_with() raises:
+    # Half of a target that turns the normal from +z by +x, as three.js
+    # 0.188 reads it through `getVertexAttribute`.
+    var assets = Assets()
+    var scene = morphed_scene()
+    var mesh = morphed_mesh(assets, 0.5)
+    var geometry = assets.geometries.get(mesh.geometry).clone()
+    geometry.set_attribute(
+        String(NORMAL), BufferAttribute([0, 0, 1, 0, 0, 1, 0, 0, 1], 3)
+    )
+    geometry.morph_normals = [BufferAttribute([2, 0, 0, 2, 0, 0, 2, 0, 0], 3)]
+    mesh.geometry = assets.geometries.add(geometry^)
+    scene.add_mesh(mesh)
+    scene.update()
+    var onto = Raycaster(Vector3(5.25, 0.25, 1), Vector3(0, 0, -1))
+    var met = onto.intersect_mesh(scene, assets, 0)
+    assert_equal(len(met), 1)
+    var normal = met[0].vertex_normal.value()
+    assert_almost_equal(normal.x / normal.z, Float32(1), atol=TOLERANCE)
+    assert_almost_equal(normal.y, Float32(0), atol=TOLERANCE)
+
+
 def test_picking_a_scene_sees_the_worn_mesh_too() raises:
     # `intersect_scene` walks the same path, so the whole-scene query has
     # to agree with the single-mesh one.

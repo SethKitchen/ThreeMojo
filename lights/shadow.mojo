@@ -75,6 +75,7 @@ was drawn. It is compared in the map's zero-to-one depth, as three.js
 compares `gl_FragCoord.z`, so a bias means the same number here as there.
 """
 
+from core.layers import Layers
 from core.ordinal import ordinal_valid, require_valid, require_positive
 from lights.light_slot import LightSlot
 
@@ -236,17 +237,19 @@ comptime VSM_DARK = Float32(0.3)
 comptime VSM_LIT = Float32(0.95)
 # How many floats a shadow map's header takes in the flat light buffer:
 # its size, its bias, its normal bias, its radius, its sixteen-float
-# frame, then its `ShadowMapType`, its intensity and where its colors
-# start; the depths follow, then the colors. See
+# frame, then its `ShadowMapType`, its intensity, where its colors start
+# and its light; the depths follow, then the colors. See
 # `render.gpu.flatten_lights`. A point light's cube puts its bulb's
 # position, its near plane and its far plane in the first five of the
 # frame's floats instead, and zeros after them.
-comptime SHADOW_HEADER = 23
+comptime SHADOW_HEADER = 24
 # Where in the header the `ShadowMapType` is, the intensity, and how far
 # past the map's start its colors begin, zero for a map with none.
 comptime SHADOW_TYPE_AT = 20
 comptime SHADOW_INTENSITY_AT = 21
 comptime SHADOW_COLORS_AT = 22
+# Which of the scene's lights cast it.
+comptime SHADOW_LIGHT_AT = 23
 # How many faces a point light's cube has, and how many texels of one
 # face of its map the nine taps spread `radius` over: three.js lays the six
 # out on a texture four faces wide and two high and offsets a tap by the
@@ -307,6 +310,10 @@ struct LightShadow(ImplicitlyCopyable):
     # `SpotLightShadow.focus`: one for the whole cone, a half for its
     # middle half. Read only for a spot light. See `spot_field_of_view`.
     var focus: Float32
+    # Which layers the map draws, three.js's `shadow.camera.layers`. When it
+    # holds no layer above zero, the default, the map draws the layers of
+    # the camera that the frame is drawn through. See `drawn_layers`.
+    var layers: Layers
 
     def __init__(out self):
         """Start at three.js's defaults."""
@@ -325,6 +332,21 @@ struct LightShadow(ImplicitlyCopyable):
         self.auto_update = True
         self.needs_update = False
         self.focus = 1
+        self.layers = Layers()
+
+    def drawn_layers(self, visible: Layers) -> Layers:
+        """Return which layers cast into the map.
+
+        Args:
+            visible: The layers of the camera the frame is drawn through.
+
+        Returns:
+            `layers` when it holds a layer above zero, or else `visible`,
+            as three.js's `WebGLShadowMap` chooses.
+        """
+        if self.layers.mask & ~UInt32(1) != 0:
+            return self.layers
+        return visible
 
     def set_extent(mut self, extent: Length):
         """Make a directional light's camera see `extent` to each side of
@@ -623,12 +645,19 @@ struct ShadowMap(Copyable, LightSlot, Movable):
             self._unweakened(position, normal), self.intensity
         )
 
-    def through(self, position: Vector3, normal: Vector3) -> Vector3:
+    def through[
+        single: Bool = False
+    ](self, position: Vector3, normal: Vector3) -> Vector3:
         """Return how much of the light's red, green and blue reach a
         surface: `lit` in every channel, or for a map with colors three.js's
         transmitted shadow, `transmitted_shadow` of what the depths let
         through and the color the light sees there. A surface outside the
         map is lit in full, as `lit` lights it.
+
+        Parameters:
+            single: Whether one sample of the map answers, three.js's
+                `volumetricShadowFilter`: the steps of a volume's ray smooth
+                its shadow. A variance map reads its variance.
 
         Args:
             position: Where the surface is, in world space.
@@ -638,7 +667,9 @@ struct ShadowMap(Copyable, LightSlot, Movable):
             The fractions of the light that arrive.
         """
         if len(self.colors) == 0:
-            var through = self.lit(position, normal)
+            var through = shadow_strength(
+                self._unweakened[single](position, normal), self.intensity
+            )
             return Vector3(through, through, through)
         var away = biased_position(position, normal, self.normal_bias)
         var seen: SIMD[DType.float32, 4]
@@ -686,19 +717,23 @@ struct ShadowMap(Copyable, LightSlot, Movable):
                 bilinear(blue_alpha, 4, across, down),
             )
         return transmitted_shadow(
-            self._unweakened(position, normal), seen, self.intensity
+            self._unweakened[single](position, normal), seen, self.intensity
         )
 
-    def _unweakened(self, position: Vector3, normal: Vector3) -> Float32:
+    def _unweakened[
+        single: Bool = False
+    ](self, position: Vector3, normal: Vector3) -> Float32:
         """Return what the map lets through at full intensity."""
         if self.cube:
-            return self._cube_lit(position, normal)
+            return self._cube_lit[single](position, normal)
         var place = shadow_coordinate(
             self.frame, biased_position(position, normal, self.normal_bias)
         )
         if not inside_shadow_map(place, self.bias):
             return 1
-        if self.shadow_type == BASIC_SHADOW_MAP:
+        if self.shadow_type == BASIC_SHADOW_MAP or (
+            single and self.shadow_type != VSM_SHADOW_MAP
+        ):
             return shadow_tap(
                 self.depths[shadow_texel(place, CENTER_TAP, 0, self.size)],
                 place.z,
@@ -737,7 +772,9 @@ struct ShadowMap(Copyable, LightSlot, Movable):
             total += shadow_tap(self.depths[texel], place.z, self.bias)
         return total / Float32(PCF_TAPS)
 
-    def _cube_lit(self, position: Vector3, normal: Vector3) -> Float32:
+    def _cube_lit[
+        single: Bool = False
+    ](self, position: Vector3, normal: Vector3) -> Float32:
         """Return what a point light's cube lets through to a surface."""
         var away = biased_position(position, normal, self.normal_bias)
         var toward = Vector3(
@@ -754,7 +791,7 @@ struct ShadowMap(Copyable, LightSlot, Movable):
         var way = Vector3(
             toward.x / distance, toward.y / distance, toward.z / distance
         )
-        if self.shadow_type == BASIC_SHADOW_MAP:
+        if single or self.shadow_type == BASIC_SHADOW_MAP:
             return cube_tap(self.depths[cube_texel(way, self.size)], depth)
         var spread = point_shadow_spread(self.radius, self.size)
         var total = Float32(0)
@@ -1158,6 +1195,19 @@ trait ShadowShape:
         """
         ...
 
+    def given_shadow(self, light: Int) -> Vector3:
+        """Return what another pass's shadow lets through of one light,
+        three.js's `builtinShadowContext`: a multiplier over the light's
+        whole shadow, however the surface shapes that.
+
+        Args:
+            light: The light's index in `Scene.lights`.
+
+        Returns:
+            The red, green and blue multipliers.
+        """
+        ...
+
 
 @fieldwise_init
 struct Unshaped(ImplicitlyCopyable, ShadowShape):
@@ -1173,6 +1223,17 @@ struct Unshaped(ImplicitlyCopyable, ShadowShape):
             The same.
         """
         return shadow
+
+    def given_shadow(self, light: Int) -> Vector3:
+        """Return that no other pass shadows a light.
+
+        Args:
+            light: The light's index in `Scene.lights`.
+
+        Returns:
+            One in each channel.
+        """
+        return Vector3(1, 1, 1)
 
 
 def shadow_strength(through: Float32, intensity: Float32) -> Float32:

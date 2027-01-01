@@ -9,12 +9,17 @@ the camera or an object moves between frames."""
 
 from cameras.orthographic_camera import OrthographicCamera, centered
 from core.assets import Assets
+from core.buffer_attribute import BufferAttribute
+from core.buffer_geometry import BufferGeometry
+from core.morph import MorphInfluences
 from core.object3d import Object3D
 from core.scene import Scene
 from geometries.plane import plane
-from materials.material import BASIC, Material
+from materials.material import BASIC, PHONG, Material
+from math.matrix4 import Matrix4
 from math.vector2 import Vector2
 from math.vector3 import Vector3
+from objects.instanced_mesh import InstancedMesh
 from objects.mesh import Mesh
 from render.framebuffer import Color, FloatColor
 from postprocessing.composer import (
@@ -43,6 +48,7 @@ from render.target import (
     RenderTarget,
     TargetOutput,
 )
+from render.texture import IGNORED, data_texture
 from renderers.renderer import Renderer
 from std.testing import (
     TestSuite,
@@ -233,6 +239,61 @@ def test_the_first_frame_has_not_moved() raises:
     assert_equal(target.velocity_at(8, 8).y, 0)
 
 
+def test_the_change_of_view_depth_is_kept_beside_the_velocity() raises:
+    # three.js's `velocityViewZ`: the view-space z now less the one of the
+    # frame before. A surface that comes nearer has a larger z.
+    var assets = Assets()
+    var scene = Scene()
+    a_square(assets, scene)
+    var renderer = Renderer(SIZE, SIZE)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_equal(target.depth_motion_at(8, 8), 0)
+    var id = scene.meshes[0].node
+    var held = scene.get(id)
+    held.set_position(0, 0, 0.75)
+    scene.set(id, held^)
+    scene.update()
+    target = drawn(renderer, scene, assets, a_camera())
+    # A parallel camera sees no motion on the screen, and the depth moved.
+    assert_almost_equal(target.velocity_at(8, 8).x, 0, atol=1e-6)
+    assert_almost_equal(target.depth_motion_at(8, 8), 0.75, atol=1e-5)
+    assert_equal(target.depth_motion_at(0, 0), 0)
+    # The square then turns about y by 30 degrees: its right
+    # half goes away by x times the sine, and its left half comes nearer.
+    held = scene.get(id)
+    held.set_euler(Angle(0.0, DEGREE), Angle(30.0, DEGREE), Angle(0.0, DEGREE))
+    scene.set(id, held^)
+    scene.update()
+    target = drawn(renderer, scene, assets, a_camera())
+    # Its edges are 3.464 pixels from the axis, which the rasterizer snaps
+    # to 3 7/16, and their z moved by 0.25. Pixel 10's center is 2.5 pixels
+    # from the axis, so z fell by 0.25 * 2.5 / 3.4375.
+    assert_almost_equal(target.depth_motion_at(10, 8), -0.1818182, atol=1e-5)
+    assert_almost_equal(target.depth_motion_at(5, 8), 0.1818182, atol=1e-5)
+
+
+def test_a_target_keeps_resolves_and_clears_the_depth_motion() raises:
+    var target = RenderTarget(4, 2, Color(0, 0, 0), FLOAT_TARGET, moving())
+    target.write(0, 0, FloatColor(1, 1, 1, 1), depth_motion=4)
+    target.write(1, 1, FloatColor(1, 1, 1, 1), depth_motion=-8)
+    assert_equal(target.depth_motion_at(0, 0), 4)
+    assert_equal(target.depth_motion_in(5), -8)
+    target.blend(0, 0, FloatColor(0, 0, 1, 0.5))
+    assert_equal(target.depth_motion_at(0, 0), 4)
+    assert_equal(target.downsampled(2).depth_motion_at(0, 0), -1)
+    var buffer = target.multisample_buffer()
+    assert_equal(buffer.depth_motion_at(0, 0), 4)
+    target.clear_inside(Rect(0, 0, 4, 2), Color(0, 0, 0))
+    assert_equal(target.depth_motion_at(0, 0), 0)
+    var plain = RenderTarget(1, 1, Color(0, 0, 0))
+    plain.write(0, 0, FloatColor(1, 0, 0, 1), depth_motion=1)
+    assert_equal(plain.depth_motion_in(0), 0)
+    with assert_raises(contains="no velocity attachment"):
+        _ = plain.depth_motion_at(0, 0)
+    with assert_raises(contains="out of bounds"):
+        _ = plain.depth_motion_at(1, 0)
+
+
 def test_an_object_that_moved_leaves_its_velocity() raises:
     var assets = Assets()
     var scene = Scene()
@@ -250,6 +311,110 @@ def test_an_object_that_moved_leaves_its_velocity() raises:
     # Still, the next frame has not moved.
     target = drawn(renderer, scene, assets, a_camera())
     assert_almost_equal(target.velocity_at(9, 8).x, 0, atol=1e-6)
+
+
+def a_sliding_square() raises -> BufferGeometry:
+    """Return a meter-wide square whose morph target is a meter to the
+    right."""
+    var square = plane(Length(1.0, METER), Length(1.0, METER))
+    var offsets = List[Float32]()
+    for _ in range(square.attribute_view(String("position")).count()):
+        offsets.append(1)
+        offsets.append(0)
+        offsets.append(0)
+    square.add_morph_target(BufferAttribute(offsets^, 3))
+    square.morph_relative = True
+    return square^
+
+
+def test_a_morph_leaves_its_velocity() raises:
+    # three.js r188's `positionPrevious` wears the last frame's weights:
+    # a quarter of a meter on a two-meter view is a quarter in device
+    # coordinates.
+    var assets = Assets()
+    var scene = Scene()
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(a_sliding_square()),
+            assets.materials.add(Material(Color(255, 255, 255), kind=BASIC)),
+            scene.add(Object3D()),
+        )
+    )
+    scene.update()
+    var renderer = Renderer(SIZE, SIZE)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_equal(target.velocity_at(8, 8).x, 0)
+    scene.meshes[0].set_morph_influence(0, 0.25)
+    target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(9, 8).x, 0.25, atol=1e-5)
+    assert_almost_equal(target.velocity_at(9, 8).y, 0, atol=1e-6)
+    # The same weight again has not moved.
+    target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(9, 8).x, 0, atol=1e-6)
+    # The object's own motion adds to the morph's.
+    move(scene, 0, 0.125)
+    scene.meshes[0].set_morph_influence(0, 0.5)
+    target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(11, 8).x, 0.375, atol=1e-5)
+
+
+def test_each_instance_leaves_its_own_morph_s_velocity() raises:
+    var assets = Assets()
+    var scene = Scene()
+    var group = InstancedMesh(
+        assets.geometries.add(a_sliding_square()),
+        assets.materials.add(Material(Color(255, 255, 255), kind=BASIC)),
+        scene.add(Object3D()),
+        2,
+    )
+    # One instance on the left and one on the right, a half as large.
+    for index in range(2):
+        var placed = Matrix4()
+        placed.elements[0] = 0.5
+        placed.elements[5] = 0.5
+        placed.elements[12] = Float32(index) - 0.5
+        group.set_matrix_at(index, placed)
+    scene.add_instanced_mesh(group^)
+    scene.update()
+    var renderer = Renderer(SIZE, SIZE)
+    _ = drawn(renderer, scene, assets, a_camera())
+    var weights = MorphInfluences()
+    weights.set(0, 0.25)
+    scene.instanced_meshes[0].set_morph_at(0, weights)
+    weights.set(0, -0.5)
+    scene.instanced_meshes[0].set_morph_at(1, weights)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(5, 8).x, 0.125, atol=1e-5)
+    assert_almost_equal(target.velocity_at(10, 8).x, -0.25, atol=1e-5)
+
+
+def test_a_displaced_morph_leaves_its_velocity() raises:
+    # A flat white map moves every vertex a tenth of a meter toward the
+    # camera in both frames, so only the morph is motion.
+    var assets = Assets()
+    var scene = Scene()
+    var height: List[Float32] = [1.0]
+    var material = Material(Color(255, 255, 255), kind=PHONG)
+    material.set_displacement(
+        assets.textures.add(
+            data_texture(1, 1, height, channels=1, alpha=IGNORED)
+        ),
+        Length(0.1, METER),
+    )
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(a_sliding_square()),
+            assets.materials.add(material),
+            scene.add(Object3D()),
+        )
+    )
+    scene.update()
+    var renderer = Renderer(SIZE, SIZE)
+    _ = drawn(renderer, scene, assets, a_camera())
+    scene.meshes[0].set_morph_influence(0, 0.25)
+    var target = drawn(renderer, scene, assets, a_camera())
+    assert_almost_equal(target.velocity_at(9, 8).x, 0.25, atol=1e-5)
+    assert_almost_equal(target.depth_motion_at(9, 8), 0, atol=1e-5)
 
 
 def test_a_camera_that_moved_moves_the_world_the_other_way() raises:
@@ -379,27 +544,22 @@ def a_bright_column() raises -> RenderTarget:
 def test_a_motion_blur_spreads_light_along_the_velocity() raises:
     var frame = a_bright_column()
     var settings = DisplaySettings()
-    # Three samples, as three.js takes them: the pixel, then the pixel
-    # again, half the velocity ahead and the whole of it ahead, divided
-    # by three. The alpha is summed so too, to four thirds, and the frame
-    # holds the light scaled by it.
+    # Three samples, as three.js r188 takes them: half the velocity behind,
+    # the pixel, and half the velocity ahead, divided by three.
     settings.motion_samples = 3
     motion_blur_light(frame, settings)
-    var third = Float32(4) / 3
-    assert_almost_equal(frame.colors[4 * SIZE + 6].r, third, atol=1e-5)
-    assert_almost_equal(frame.colors[4 * SIZE + 7].r, third, atol=1e-5)
-    assert_almost_equal(frame.colors[4 * SIZE + 8].r, 2 * third, atol=1e-5)
-    assert_equal(frame.colors[4 * SIZE + 9].r, 0)
-    # An amount of zero takes the pixel seventeen times, over sixteen.
+    assert_equal(frame.colors[4 * SIZE + 6].r, 0)
+    assert_almost_equal(frame.colors[4 * SIZE + 7].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[4 * SIZE + 8].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[4 * SIZE + 8].a, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[4 * SIZE + 9].r, 1, atol=1e-5)
+    # An amount of zero gives the frame back.
     frame = a_bright_column()
     settings.motion_samples = 16
     settings.motion_amount = 0
     motion_blur_light(frame, settings)
-    var over = Float32(17) / 16
-    assert_almost_equal(
-        frame.colors[4 * SIZE + 8].r, 3 * over * over, atol=1e-5
-    )
-    # A velocity up the image reads the rows below, as three.js's does.
+    assert_almost_equal(frame.colors[4 * SIZE + 8].r, 3, atol=1e-5)
+    # A velocity up the image spreads the row up and down.
     frame = RenderTarget(SIZE, SIZE, Color(0, 0, 0), FLOAT_TARGET, moving())
     for x in range(SIZE):
         frame.colors[8 * SIZE + x] = FloatColor(3, 3, 3, 1)
@@ -408,8 +568,9 @@ def test_a_motion_blur_spreads_light_along_the_velocity() raises:
     settings.motion_samples = 3
     settings.motion_amount = 1
     motion_blur_light(frame, settings)
-    assert_almost_equal(frame.colors[7 * SIZE + 4].r, third, atol=1e-5)
-    assert_equal(frame.colors[9 * SIZE + 4].r, 0)
+    assert_almost_equal(frame.colors[7 * SIZE + 4].r, 1, atol=1e-5)
+    assert_almost_equal(frame.colors[9 * SIZE + 4].r, 1, atol=1e-5)
+    assert_equal(frame.colors[6 * SIZE + 4].r, 0)
     # A frame with no velocities cannot be blurred by them.
     var plain = RenderTarget(SIZE, SIZE, Color(0, 0, 0))
     with assert_raises(contains="velocity attachment"):

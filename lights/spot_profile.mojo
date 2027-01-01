@@ -43,7 +43,7 @@ struct SpotProfile(Copyable, LightSlot, Movable):
     # The profile itself, for the host. Blank for a projector.
     var image: Texture
     # World space to the light's clip space, column major: the shadow
-    # camera, with its aspect. Read only by a projector.
+    # camera, with its aspect.
     var frame: SIMD[DType.float32, 16]
 
     def slot_light(self) -> Int:
@@ -108,8 +108,7 @@ struct SpotProfile(Copyable, LightSlot, Movable):
         Args:
             angle_cos: The cosine of the angle between the way to the
                 light and its axis. Read by an IES profile.
-            position: Where the surface is, in world space. Read by a
-                projector.
+            position: Where the surface is, in world space.
             penumbra_cos: `cos( angle * ( 1 - penumbra ) )`. Read by a
                 projector.
 
@@ -117,7 +116,14 @@ struct SpotProfile(Copyable, LightSlot, Movable):
             The IES profile's red at the angle, or the projector's fade.
         """
         if self.shape == IES_SPOT:
-            var place = ies_coordinate(angle_cos, self.image.flip_y)
+            var place = ies_coordinate(
+                angle_cos,
+                self.frame,
+                position,
+                self.image.width,
+                self.image.height,
+                self.image.flip_y,
+            )
             return self.image.sample_level(place.u, place.v, 0).r
         return projector_attenuation(self.frame, position, penumbra_cos)
 

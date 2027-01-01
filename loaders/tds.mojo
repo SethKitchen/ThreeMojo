@@ -5,7 +5,7 @@
 
 """3DS files, from three.js `examples/jsm/loaders/TDSLoader.js`.
 
-Autodesk's 3D Studio format is a tree of chunks. Each chunk is a
+The 3D Studio format is a tree of chunks. Each chunk is a
 little-endian 16-bit id, a 32-bit size that counts its own six bytes,
 and a body that holds values and more chunks. `parse_3ds` reads the
 chunks three.js reads and steps over the others.
@@ -22,8 +22,9 @@ the editor chunk `0x3D3D`. In it:
 - Each named object with a triangle mesh becomes a node under the root:
   its points, texture coordinates, faces, material groups and matrix.
 
-**Colors.** three.js reads a color's bytes over 255 as linear light,
-and the material keeps them as the sRGB bytes that give that light.
+**Colors.** A color in the file is sRGB, as bytes or as floats. A
+material with a color map draws the map alone: three.js makes its color
+white, as 3ds Max replaces the diffuse color.
 
 **Materials of a mesh.** A mesh takes the materials its groups name, in
 order, as three.js does, and skips a name no material entry has had yet.
@@ -38,8 +39,8 @@ so does this.
 
 **Maps.** three.js's `TextureLoader` loads each map's file from the
 directory the model is in. This port reads it with `decode_image` when
-the file is there, as a linear texture: three.js leaves the color space
-of a loaded texture unset. When the file is not there, the map is kept
+the file is there. The color map is sRGB, and the others are linear, as
+in three.js. When the file is not there, the map is kept
 with no texture, as three.js keeps a texture whose image never loads.
 
 **Where this port differs.** three.js reads past a chunk that runs past
@@ -75,7 +76,7 @@ from math.vector2 import Vector2
 from math.vector3 import Vector3
 from objects.mesh import Mesh
 from render.framebuffer import Color, FloatColor
-from render.srgb import LINEAR, srgb_to_linear
+from render.srgb import LINEAR, SRGB, ColorSpace, srgb_to_linear
 from render.texture import BILINEAR, CLAMP, COVERAGE, texture_from
 from render.texture_store import NO_TEXTURE, TextureId
 from std.memory import bitcast
@@ -318,6 +319,11 @@ struct TdsMaterial(Copyable, Movable):
         )
 
 
+def _authored(r: Float32, g: Float32, b: Float32) -> FloatColor:
+    """Return an sRGB color of the file as linear light."""
+    return FloatColor(srgb_to_linear(r), srgb_to_linear(g), srgb_to_linear(b))
+
+
 def _texture(map: Optional[TdsMap]) -> TextureId:
     """Return a map's texture, or `NO_TEXTURE` for no map."""
     if Bool(map):
@@ -409,12 +415,12 @@ struct _Loader[origin: Origin[mut=False]]:
             var rgb = List[Float32]()
             for _ in range(3):  # pragma: no branch
                 rgb.append(Float32(self.r.byte(sub)) / 255)
-            return FloatColor(rgb[0], rgb[1], rgb[2])
+            return _authored(rgb[0], rgb[1], rgb[2])
         if floats:
             var red = self.r.float(sub)
             var green = self.r.float(sub)
             var blue = self.r.float(sub)
-            return FloatColor(red, green, blue)
+            return _authored(red, green, blue)
         return FloatColor(1, 1, 1)
 
     def percentage(self, mut c: _Chunk) raises -> Float32:
@@ -427,8 +433,13 @@ struct _Loader[origin: Origin[mut=False]]:
             return self.r.float(sub)
         return 0
 
-    def map(mut self, mut c: _Chunk, mut assets: Assets) raises -> TdsMap:
-        """Read a map, three.js's `readMap`.
+    def map(
+        mut self,
+        mut c: _Chunk,
+        mut assets: Assets,
+        color_space: ColorSpace = LINEAR,
+    ) raises -> TdsMap:
+        """Read a map in a color space, three.js's `readMap`.
 
         Raises:
             Error: If an offset or a scale comes before the file name, or
@@ -466,7 +477,7 @@ struct _Loader[origin: Origin[mut=False]]:
                 decode_image(file.read_bytes()),
                 CLAMP,
                 BILINEAR,
-                LINEAR,
+                color_space,
                 True,
                 COVERAGE,
             )
@@ -508,7 +519,7 @@ struct _Loader[origin: Origin[mut=False]]:
                 m.opacity = 1 - self.percentage(sub)
                 m.transparent = m.opacity < 1
             elif sub.id == _MAT_TEXMAP:
-                m.map = self.map(sub, assets)
+                m.map = self.map(sub, assets, SRGB)
             elif sub.id == _MAT_BUMPMAP:
                 m.bump_map = self.map(sub, assets)
             elif sub.id == _MAT_OPACMAP:
@@ -516,6 +527,8 @@ struct _Loader[origin: Origin[mut=False]]:
             elif sub.id == _MAT_SPECMAP:
                 m.specular_map = self.map(sub, assets)
             next = self.r.next(c)
+        if Bool(m.map):
+            m.color = FloatColor(1, 1, 1)
         var id = assets.materials.add(m.build())
         self.model.materials.append(m^)
         self.model.material_ids.append(id)

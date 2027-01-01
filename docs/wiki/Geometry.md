@@ -288,7 +288,7 @@ var bend = torus(Length(2.0, METER), Length(0.5, METER), 12, 48, Angle(90.0, DEG
 
 A tube bent around a circle in the xy plane, centered on the origin. The first radius runs from the center to the middle of the tube. The second is the tube's own. Vertices run in rows, one row per step around the tube, one vertex per step along it and one more for the seam. Each normal points away from the middle of the tube, so the shading is smooth. `u` runs along the tube and `v` around it.
 
-The arc runs from +x toward +y. A full turn is the default. A shorter arc makes a bent pipe with open ends. A grid of more than 16777216 cells is refused.
+The arc runs from +x toward +y. A full turn is the default. A shorter arc makes a bent pipe with open ends. `theta_start` and `theta_length` keep a part of the tube's circle. They start at the outside of the ring and run toward +z. A grid of more than 16777216 cells is refused.
 
 The arithmetic is three.js's, in doubles, and each number is rounded to `Float32` once when it is stored. So a thin tube keeps its normals. The default arc is a `Float32` full turn, which is 1.7e-7 more than three.js's `Math.PI * 2`. So a vertex of a full torus can be up to 1.7e-7 of its distance from the center away from three.js's.
 
@@ -330,7 +330,7 @@ A cylinder with a hemisphere on each end, standing on the y axis and centered on
 
 Vertices run in rows from the bottom pole to the top, one vertex per step around and one more for the seam. The sweep starts at -x. A capsule of no length keeps both rims and a side of no height between them. A grid of more than 16777216 cells is refused.
 
-`u` runs around, and a pole's vertices sit half a step round, as in three.js. `v` runs up the profile by distance along it, from zero at the bottom pole to one at the top. A texture stays put when the segment counts change.
+`u` runs around, and a pole's vertices sit half a step round, toward the edge that their triangles share, as in three.js since r188. `v` runs up the profile by distance along it, from zero at the bottom pole to one at the top. A texture stays put when the segment counts change.
 
 The normals come from the profile exactly. On a cap they run along its radius, and on the side straight out. The half of each cell against a pole has no area. three.js keeps it, and so does this.
 
@@ -345,7 +345,7 @@ A profile revolved around the y axis. Each point has `x` out from the axis and `
 
 The normals come from the profile's segments, as in three.js. A corner faces the sum of its two segments' normals, each as long as its segment, made unit length. A longer segment pulls the corner its way. The first point faces the way its segment does.
 
-The last point faces the way its own segment does, and its normal is as long as that segment. three.js does not make it unit length, and this keeps that. The builder refuses a final segment normal whose components cannot fit in `Float32`.
+The last point faces the way its own segment does. Its normal is unit length, as in three.js since r187.
 
 The arithmetic is three.js's, in doubles, and each number is rounded to `Float32` once when it is stored. No difference of `Float32` points overflows a double. three.js clamps the sweep to `Math.PI * 2`, and so does this, so a `Float32` full turn gives three.js's full turn.
 
@@ -435,7 +435,7 @@ With a bevel, earcut cuts the contours moved out by `bevel_offset`, as three.js 
 
 `extrude` builds the same arrays as three.js's `ExtrudeGeometry`, in the same order.
 
-1. An outline that runs counter-clockwise turns clockwise. Only then does each clockwise hole turn counter-clockwise. An outline drawn clockwise keeps its holes as they are drawn.
+1. An outline that runs counter-clockwise turns clockwise. Each clockwise hole turns counter-clockwise, whatever the direction of the outline, as in three.js since r187.
 2. A point on top of the point before it is merged, the closing point included. This takes out the *first* point of each contour.
 3. The back cap's triangles come first, then the front cap's triangles.
 4. The walls follow, contour by contour, each contour from its last point back to its first.
@@ -713,7 +713,7 @@ creased.center()
 |---|---|
 | `merge_geometries(geometries, use_groups)` | Joins parts into one geometry. |
 | `merge_vertices(geometry, tolerance)` | Welds vertices that agree on every attribute, and adds an index. |
-| `to_creased_normals(geometry, crease_angle)` | Smooths normals across gentle edges and keeps creases sharp. |
+| `to_creased_normals(geometry, crease_angle, tolerance)` | Smooths normals across gentle edges and keeps creases sharp. |
 | `geometry.to_non_indexed()` | Gives every triangle its own three corners. |
 | `geometry.center()` | Centers the bounding box on the origin. |
 | `geometry.compute_tangents()` | Writes a four-number `tangent` for normal maps. |
@@ -768,7 +768,7 @@ Welding keeps the draw range and groups because each triangle keeps its place in
 
 The default is `DEFAULT_CREASE`, an `Angle64` that holds three.js's `Math.PI / 3`. The angle, the turns and the normals are in doubles, as in three.js. This is important where two faces turn by the crease angle itself, as the sides of a six-sided prism do. You can give an `Angle64` or an `Angle`. An `Angle` is widened to an `Angle64`. A `Float32` sixty degrees is a little wider than three.js's, so it can join such faces.
 
-Positions are matched by key, not by distance. The key is each coordinate times one hundred, truncated, as in three.js. Points closer than about a centimeter share a key, whatever the scale of the geometry.
+Positions are matched by key, not by distance. The key is each coordinate divided by the `tolerance`, truncated, as in three.js. Points closer than about the tolerance share a key. The tolerance is `0.0001` unless you give another, as in three.js since r188.
 
 The triangles are summed one by one, and a face of two triangles can count once or twice at a corner. So a rounded cube corner leans toward some faces more than others. three.js gives the same result.
 

@@ -37,7 +37,7 @@ into one `BufferGeometry`, a `geometryInfo` and an `instanceInfo` entry
 for each, and the instance matrices and colors in the `Float32Array` data
 textures `matricesTexture` and `colorsTexture`, with the
 `indirectTexture` three.js also reads. A sprite's `center` is written
-when it is not the middle; three.js writes none and reads none.
+when it is not the middle.
 
 **Geometry** is a `BufferGeometry` with every attribute as a
 `Float32Array`, the index as a `Uint16Array` or a `Uint32Array` as three.js
@@ -133,6 +133,7 @@ from core.user_data import json_value_text
 from loaders.json import parse_json
 from loaders.curve_json import write_shape
 from math.path import Shape
+from lights.shadow import DEFAULT_BLUR_SAMPLES
 from lights.light import (
     DIRECTIONAL,
     HEMISPHERE,
@@ -150,6 +151,7 @@ from loaders.object_loader import (
     LINEAR_SRGB_COLOR_SPACE,
     NEAREST_FILTER,
     NO_BLENDING,
+    RED_FORMAT,
     RED_INTEGER_FORMAT,
     RGBA_FORMAT,
     SRGB_COLOR_SPACE,
@@ -420,6 +422,8 @@ struct _Header(Copyable, Movable):
     var auto: Bool
     # The node's `up`, which three.js writes for every object.
     var up: List[Float32]
+    # The node's `pivot`, or empty for none.
+    var pivot: List[Float32]
 
     def __init__(out self, uuid: String, node: Object3D) raises:
         """Start from a node: its type, name, visibility, user data,
@@ -443,6 +447,10 @@ struct _Header(Copyable, Movable):
         self.auto = node.matrix_auto_update
         self.matrix = node.local_matrix() if self.auto else node.matrix
         self.up = [node.up.x, node.up.y, node.up.z]
+        self.pivot = List[Float32]()
+        if node.pivot:
+            var pivot = node.pivot.value()
+            self.pivot = [pivot.x, pivot.y, pivot.z]
 
     def __init__(out self, uuid: String, layers: Layers):
         """Start a part: unnamed, visible, at the identity."""
@@ -459,6 +467,7 @@ struct _Header(Copyable, Movable):
         self.matrix = Matrix4()
         self.auto = True
         self.up = [0, 1, 0]
+        self.pivot = List[Float32]()
 
     def set_draw(
         mut self,
@@ -506,6 +515,9 @@ struct _Header(Copyable, Movable):
         _matrix(writer, self.matrix)
         writer.key("up")
         writer.numbers(self.up)
+        if len(self.pivot) > 0:
+            writer.key("pivot")
+            writer.numbers(self.pivot)
         if not self.auto:
             writer.key("matrixAutoUpdate")
             writer.boolean(False)
@@ -691,7 +703,11 @@ struct _Library(Movable):
                 writer.key("start")
                 writer.integer(group.start)
                 writer.key("count")
-                writer.integer(group.count)
+                if group.is_open():
+                    # `JSON.stringify` writes `Infinity` as null.
+                    writer.null()
+                else:
+                    writer.integer(group.count)
                 writer.key("materialIndex")
                 writer.integer(group.material_index.value)
                 writer.end_object()
@@ -1022,14 +1038,16 @@ struct _Library(Movable):
     def data_texture(
         mut self,
         values: List[Float32],
-        side: Int,
+        width: Int,
+        height: Int,
         format: Int,
         type: Int,
         color_space: String,
     ) raises -> String:
-        """Write a square three.js `DataTexture` and its image as new
-        entries, as `Texture.toJSON` writes one, and return the texture's
-        text: `BatchedMesh.toJSON` writes it inline as well."""
+        """Write a three.js `DataTexture` and its image as new entries, as
+        `Texture.toJSON` writes one, and return the texture's text:
+        `BatchedMesh.toJSON` and `InstancedMesh.toJSON` write it inline as
+        well."""
         var at = len(self.texture_keys)
         var image = JsonWriter()
         image.begin_object()
@@ -1047,9 +1065,9 @@ struct _Library(Movable):
                 image.integer(Int(value))
         image.end_array()
         image.key("width")
-        image.integer(side)
+        image.integer(width)
         image.key("height")
-        image.integer(side)
+        image.integer(height)
         image.key("type")
         image.string("Float32Array" if floats else "Uint32Array")
         image.end_object()
@@ -1394,6 +1412,19 @@ struct _Library(Movable):
                     material.clearcoat_normal_scale.y,
                 ],
             )
+        writer.key("diffuseRoughness")
+        writer.number(material.diffuse_roughness)
+        self.map(
+            writer,
+            "diffuseRoughnessMap",
+            material.diffuse_roughness_map,
+            assets,
+        )
+        # `Material.toJSON` leaves this one out, so a scene would lose it.
+        # It is written only when it is not the default.
+        if material.retroreflectivity != 0:
+            writer.key("retroreflectivity")
+            writer.number(material.retroreflectivity)
         writer.key("sheen")
         writer.number(material.sheen)
         writer.key("sheenColor")
@@ -1410,13 +1441,10 @@ struct _Library(Movable):
         writer.number(material.iridescence)
         writer.key("iridescenceIOR")
         writer.number(material.iridescence_ior)
-        writer.key("iridescenceThicknessRange")
-        writer.numbers(
-            [
-                material.iridescence_thickness_minimum.to(NANOMETER),
-                material.iridescence_thickness_maximum.to(NANOMETER),
-            ],
-        )
+        writer.key("iridescenceThicknessMinimum")
+        writer.number(material.iridescence_thickness_minimum.to(NANOMETER))
+        writer.key("iridescenceThicknessMaximum")
+        writer.number(material.iridescence_thickness_maximum.to(NANOMETER))
         self.map(writer, "iridescenceMap", material.iridescence_map, assets)
         self.map(
             writer,
@@ -1792,7 +1820,7 @@ struct _Writer(Movable):
         elif category == _INSTANCED:
             self.instanced(writer, header^, scene, which, assets)
         elif category == _LIGHT:
-            self.light(writer, header^, scene, which)
+            self.light(writer, header^, scene, which, assets)
         elif category == _PERSPECTIVE:
             self.perspective(writer, header^, cameras.perspective[which])
         elif category == _ORTHOGRAPHIC:
@@ -1853,7 +1881,9 @@ struct _Writer(Movable):
         which: Int,
         assets: Assets,
     ) raises:
-        """Write an instanced mesh's header and fields."""
+        """Write an instanced mesh's header and fields: its matrices, its
+        colors when it has any and its morph weights when it has any, as
+        three.js's `morphTexture` holds them."""
         ref mesh = scene.instanced_meshes[which]
         header.set_draw(
             "InstancedMesh",
@@ -1874,6 +1904,36 @@ struct _Writer(Movable):
             append_elements(data, matrix.elements)
         writer.key("instanceMatrix")
         _attribute(writer, BufferAttribute(data^, 16))
+        if len(mesh.colors) > 0:
+            var tints = List[Float32]()
+            for at in range(mesh.count()):
+                var tint = FloatColor(srgb=mesh.color_at(at))
+                tints.extend([tint.r, tint.g, tint.b])
+            writer.key("instanceColor")
+            _attribute(writer, BufferAttribute(tints^, 3))
+        ref shape = assets.geometries.get(mesh.geometry)
+        var targets = shape.morph_count()
+        if len(mesh.morphs) == 0 or mesh.count() == 0 or targets == 0:
+            return
+        # Each row is one instance: what is left for the shape itself, then
+        # its weights.
+        var weights = List[Float32]()
+        for at in range(mesh.count()):  # pragma: no branch
+            var worn = mesh.morph_at(at)
+            var row = List[Float32]()
+            var sum = Float32(0)
+            for target in range(targets):  # pragma: no branch
+                var weight = worn[target] if target < len(worn) else Float32(0)
+                row.append(weight)
+                sum += weight
+            weights.append(1 if shape.morph_relative else 1 - sum)
+            weights.extend(row^)
+        writer.key("morphTexture")
+        writer.raw(
+            self.library.data_texture(
+                weights, targets + 1, mesh.count(), RED_FORMAT, FLOAT_TYPE, ""
+            )
+        )
 
     def batched(
         mut self,
@@ -1984,7 +2044,7 @@ struct _Writer(Movable):
         writer.key("matricesTexture")
         writer.raw(
             self.library.data_texture(
-                matrices, side, RGBA_FORMAT, FLOAT_TYPE, ""
+                matrices, side, side, RGBA_FORMAT, FLOAT_TYPE, ""
             )
         )
         # `_initIndirectTexture` and `_initColorsTexture`: a texel an
@@ -1994,6 +2054,7 @@ struct _Writer(Movable):
         writer.raw(
             self.library.data_texture(
                 List[Float32](length=square * square, fill=0),
+                square,
                 square,
                 RED_INTEGER_FORMAT,
                 UNSIGNED_INT_TYPE,
@@ -2011,6 +2072,7 @@ struct _Writer(Movable):
             writer.raw(
                 self.library.data_texture(
                     colors,
+                    square,
                     square,
                     RGBA_FORMAT,
                     FLOAT_TYPE,
@@ -2140,6 +2202,9 @@ struct _Writer(Movable):
         header.write(writer)
         writer.key("autoUpdate")
         writer.boolean(lod.auto_update)
+        if lod.transition:
+            writer.key("transition")
+            writer.boolean(True)
         writer.key("levels")
         writer.begin_array()
         for level in lod.levels:
@@ -2159,6 +2224,7 @@ struct _Writer(Movable):
         var header: _Header,
         scene: Scene,
         which: Int,
+        assets: Assets,
     ) raises:
         """Write a light's header and fields."""
         var light = scene.lights[which]
@@ -2184,6 +2250,7 @@ struct _Writer(Movable):
             writer.number(light.angle.to(RADIAN))
             writer.key("penumbra")
             writer.number(light.penumbra)
+            self.library.map(writer, "map", light.map, assets)
         if kind == LIGHT_PROBE:
             # three.js's `LightProbe.toJSON`: the 27 numbers, `sh.toArray`.
             writer.key("sh")
@@ -2387,7 +2454,8 @@ def _view(mut writer: JsonWriter, view: ViewOffset) raises:
 
 def _shadow(mut writer: JsonWriter, light: Light) raises:
     """Write a directional, point or spot light's shadow, as
-    `LightShadow.toJSON` writes it: a point light's camera is ninety
+    `LightShadow.toJSON` writes it, but `autoUpdate` and `blurSamples` only
+    when they are not three.js's defaults. A point light's camera is ninety
     degrees wide, as `PointLightShadow` builds it."""
     ref shadow = light.shadow
     writer.key("shadow")
@@ -2401,6 +2469,12 @@ def _shadow(mut writer: JsonWriter, light: Light) raises:
     writer.number(shadow.normal_bias)
     writer.key("radius")
     writer.number(shadow.radius)
+    if not shadow.auto_update:
+        writer.key("autoUpdate")
+        writer.boolean(False)
+    if shadow.blur_samples != DEFAULT_BLUR_SAMPLES:
+        writer.key("blurSamples")
+        writer.integer(shadow.blur_samples)
     writer.key("mapSize")
     writer.begin_array()
     writer.integer(shadow.map_size)

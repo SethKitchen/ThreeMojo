@@ -8,10 +8,10 @@ as `lights.vxgi_volume` and `postprocessing.vxgi_node` run them on the
 host.
 
 **A thread a voxel.** three.js voxelizes with a thread a triangle, which
-sets bits with `atomicOr` and races to write the voxel's last triangle.
+sets bits with `atomicOr` and keeps the nearest triangle with `atomicMax`.
 Here a thread owns a voxel and asks every triangle in turn with
 `VoxelTriangle.covers`, the same arithmetic the host's walk uses. The
-last triangle that covers the voxel wins, as it does on the host. So the
+triangle nearest to the voxel's center wins, as it does on the host. So the
 two backends give the same bits and the same triangles.
 
 **The rest.** The resolve, the opacity levels, the injection, the
@@ -83,11 +83,11 @@ def voxelize_kernel(
     header: MutPointer[Float32, MutAnyOrigin],
     triangle_count: Int32,
 ):
-    """Find one voxel's bits and last triangle: `voxel_bits`.
+    """Find one voxel's bits and nearest triangle: `voxel_bits`.
 
     Args:
         occupancy: Each voxel's sub-voxel bits, written.
-        ids: One more than each voxel's last triangle, written.
+        ids: One more than each voxel's nearest triangle, written.
         triangles: The triangle records.
         header: The grid's floats.
         triangle_count: How many records there are.
@@ -107,6 +107,7 @@ def voxelize_kernel(
 def resolve_kernel(
     opacity: MutPointer[Float32, MutAnyOrigin],
     occupancy: MutPointer[Int32, MutAnyOrigin],
+    solid: MutPointer[Int32, MutAnyOrigin],
     header: MutPointer[Float32, MutAnyOrigin],
 ):
     """Resolve one voxel's opacity from its bits: `resolve_voxel`.
@@ -114,13 +115,15 @@ def resolve_kernel(
     Args:
         opacity: The opacity chain, its level zero written.
         occupancy: Each voxel's sub-voxel bits.
+        solid: The sub-voxel bits inside the closed meshes.
         header: The grid's floats.
     """
     var grid = VxgiGrid(header=_read(header))
     var index = Int(global_idx.x)
     if index >= grid.level_count(0):
         return
-    _put(opacity, index, resolve_voxel(Int(occupancy[unsafe_offset=index])))
+    var bits = occupancy[unsafe_offset=index] | solid[unsafe_offset=index]
+    _put(opacity, index, resolve_voxel(Int(bits)))
 
 
 def opacity_mip_kernel(
@@ -192,7 +195,7 @@ def inject_kernel(
         lights: The light records.
         opacity: The opacity chain.
         occupancy: Each voxel's sub-voxel bits.
-        ids: One more than each voxel's last triangle.
+        ids: One more than each voxel's nearest triangle.
         header: The grid's floats.
         light_count: How many lights.
         shadow_tan: The tangent of half a shadow cone's aperture.
@@ -240,7 +243,7 @@ def bounce_kernel(
         triangles: The triangle records.
         opacity: The opacity chain.
         occupancy: Each voxel's sub-voxel bits.
-        ids: One more than each voxel's last triangle.
+        ids: One more than each voxel's nearest triangle.
         header: The grid's floats.
         tan_half: The tangent of half a cone's aperture.
         trace_distance: How far a cone may reach.
@@ -399,6 +402,7 @@ struct GpuVxgi(Movable):
         var triangles = self._floats(volume.triangles)
         var occupancy = self._ints(volume.occupancy)
         var ids = self._ints(volume.triangle_ids)
+        var solid = self._ints(volume.solid)
         var opacity = self._floats(volume.opacity)
         self.context.enqueue_function[voxelize_kernel](
             occupancy.unsafe_ptr(),
@@ -412,6 +416,7 @@ struct GpuVxgi(Movable):
         self.context.enqueue_function[resolve_kernel](
             opacity.unsafe_ptr(),
             occupancy.unsafe_ptr(),
+            solid.unsafe_ptr(),
             header.unsafe_ptr(),
             grid_dim=ceildiv(count, BLOCK),
             block_dim=BLOCK,

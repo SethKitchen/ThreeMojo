@@ -262,6 +262,56 @@ def test_an_ascii_triangle_is_indexed() raises:
     assert_false(geometry.has_attribute(String(COLOR)))
 
 
+def test_a_color_is_scaled_by_its_type() raises:
+    """Half red, whatever the type: three.js's `getColorScale`."""
+    var types: List[String] = ["float", "double", "ushort", "int", "uchar"]
+    var halves: List[String] = ["0.6", "0.6", "39321", "153", "153"]
+    for at in range(5):
+        var kind = types[at]
+        var half = halves[at]
+        var channels = String()
+        for name in [String("red"), String("green"), String("blue")]:
+            channels += "property " + kind + " " + name + "\n"
+        var row = half + " 0 0"
+        var points = parse_ply(
+            text_bytes(
+                "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\n"
+                + "property float y\nproperty float z\n"
+                + channels
+                + "property "
+                + kind
+                + " alpha\nelement face 1\n"
+                + "property list uchar int vertex_index\nend_header\n"
+                + "0 0 0 "
+                + row
+                + " "
+                + half
+                + "\n1 0 0 0 0 0 0\n0 1 0 0 0 0 0\n3 0 1 2\n"
+            )
+        )
+        ref color = points.attribute_view(String(COLOR))
+        assert_almost_equal(
+            color.component(0, 0), srgb_to_linear(Float32(0.6)), atol=1e-6
+        )
+        assert_almost_equal(color.component(0, 3), 0.6, atol=1e-6)
+        # A face's own color.
+        var faces = parse_ply(
+            text_bytes(
+                "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\n"
+                + "property float y\nproperty float z\nelement face 1\n"
+                + "property list uchar int vertex_index\n"
+                + channels
+                + "end_header\n0 0 0\n1 0 0\n0 1 0\n3 0 1 2 "
+                + row
+                + "\n"
+            )
+        )
+        ref worn = faces.attribute_view(String(COLOR))
+        assert_almost_equal(
+            worn.component(2, 0), srgb_to_linear(Float32(0.6)), atol=1e-6
+        )
+
+
 def test_normals_uvs_and_colors_are_read() raises:
     var geometry = parse_ply(
         text_bytes(

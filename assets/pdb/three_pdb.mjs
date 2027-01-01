@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes pdb.json: what three.js 0.180's `PDBLoader.parse` makes of
-// fixture.pdb, for `tests/test_pdb.mojo`. Run it with three 0.180 installed
+// Writes pdb.json: what three.js 0.188's `PDBLoader.parse` makes of
+// fixture.pdb, for `tests/test_pdb.mojo`. Run it with three 0.188 installed
 // beside it: `node three_pdb.mjs > pdb.json`.
 
 import { readFileSync } from 'fs';

@@ -244,7 +244,7 @@ from math.finite import (
 )
 from math.vector2 import Vector2
 from math.vector3 import Vector3
-from std.math import inf, isfinite, min
+from std.math import inf, isfinite, max, min
 from units.si import Angle, Length, METER, NANOMETER, RADIAN
 
 # No dash and no gap: a solid line, and what a material says unless asked.
@@ -950,6 +950,16 @@ struct MaterialKind(Equatable, ImplicitlyCopyable, Writable):
         """
         return not (self.is_data() or self == SHADOW)
 
+    def dims_indirect(self) -> Bool:
+        """Return True if an ambient occlusion from another pass dims this
+        kind: a kind the lights reach, or `BASIC`, whose whole color is
+        indirect light. three.js's other lighting models have none.
+
+        Returns:
+            Whether the kind reads `CONTEXT_AO_NODE`.
+        """
+        return self.is_lit() or self == BASIC
+
     def has_specular_map(self) -> Bool:
         """Return True if a material of this kind can carry a specular map:
         `BASIC`, `LAMBERT` or `PHONG`.
@@ -1251,6 +1261,13 @@ struct Material(ImplicitlyCopyable):
     var clearcoat_roughness_map: TextureId
     var clearcoat_normal_map: TextureId
     var clearcoat_normal_scale: Vector2
+    # How rough a `PHYSICAL` surface's diffuse reflection is, from zero for
+    # Lambert's to one, three.js's `diffuseRoughness`; the map whose red
+    # channel multiplies it, `diffuseRoughnessMap`; and how much of the
+    # highlight goes back toward the light, `retroreflectivity`.
+    var diffuse_roughness: Float32
+    var diffuse_roughness_map: TextureId
+    var retroreflectivity: Float32
     # How much of a `PHYSICAL` surface's diffuse light is the opaque scene
     # behind it seen through it instead, from zero to one, three.js's
     # `transmission`, and a map whose red channel multiplies it, three.js's
@@ -1473,6 +1490,9 @@ struct Material(ImplicitlyCopyable):
         clearcoat_roughness_map: TextureId = NO_TEXTURE,
         clearcoat_normal_map: TextureId = NO_TEXTURE,
         clearcoat_normal_scale: Vector2 = UNIT_NORMAL_SCALE,
+        diffuse_roughness: Float32 = 0.0,
+        diffuse_roughness_map: TextureId = NO_TEXTURE,
+        retroreflectivity: Float32 = 0.0,
         nodes: NodeProgramId = NO_NODES,
         env_map_rotation: Euler = NO_ENV_ROTATION,
         refraction_ratio: Float32 = DEFAULT_REFRACTION_RATIO,
@@ -1698,6 +1718,18 @@ struct Material(ImplicitlyCopyable):
             clearcoat_normal_scale: What the coat's normal map's x and y
                 are scaled by, three.js's `clearcoatNormalScale`. One and
                 one by default.
+            diffuse_roughness: How rough a `PHYSICAL` surface's diffuse
+                reflection is, from zero to one, three.js's
+                `diffuseRoughness`. Zero, the default, is Lambert's cosine
+                lobe; clay and stone are rougher, and look flatter. See
+                `lights.eon`.
+            diffuse_roughness_map: Id of a texture whose red channel
+                multiplies the diffuse roughness, or `NO_TEXTURE`. Data:
+                `LINEAR`, `IGNORED`.
+            retroreflectivity: How much of a `PHYSICAL` surface's highlight
+                goes back toward the light instead of on, from zero to one,
+                three.js's `retroreflectivity`. A road sign has a lot. Zero
+                by default.
             nodes: Id of a compiled node graph that replaces parts of the
                 shading, or `NO_NODES`: a node material. See
                 `materials.nodes`.
@@ -1818,7 +1850,11 @@ struct Material(ImplicitlyCopyable):
                 other than `NO_TEXTURE`, a `clearcoat_normal_scale` that is
                 not finite, or that is not one with no clearcoat normal
                 map, a clearcoat map with no clear coat, and a specular map
-                on a kind that is not `PHYSICAL` are refused. A `nodes` id that is a negative other than
+                on a kind that is not `PHYSICAL` are refused. A
+                `diffuse_roughness` or a `retroreflectivity` outside zero to
+                one or not finite, a diffuse roughness map with no diffuse
+                roughness, and any of the three on a kind that is not
+                `PHYSICAL` are refused. A `nodes` id that is a negative other than
                 `NO_NODES`, or one on a kind that `takes_nodes` refuses or
                 on a wireframe, is
                 refused. An `env_map_rotation` whose angles are not finite
@@ -2303,6 +2339,33 @@ struct Material(ImplicitlyCopyable):
         self.clearcoat_roughness_map = clearcoat_roughness_map
         self.clearcoat_normal_map = clearcoat_normal_map
         self.clearcoat_normal_scale = clearcoat_normal_scale
+        # The rough diffuse lobe and the lobe back toward the light, which
+        # only the physical shader has.
+        require_unit_finite(
+            Float64(diffuse_roughness),
+            "A diffuse roughness must be between zero and one",
+        )
+        require_unit_finite(
+            Float64(retroreflectivity),
+            "A retroreflectivity must be between zero and one",
+        )
+        if diffuse_roughness_map.value < NO_TEXTURE.value:
+            raise Error(
+                "A material's diffuse roughness map id cannot be negative"
+            )
+        if diffuse_roughness_map != NO_TEXTURE and diffuse_roughness == 0:
+            raise Error(
+                "A diffuse roughness map needs a diffuse roughness to multiply"
+            )
+        if kind != PHYSICAL and max(diffuse_roughness, retroreflectivity) > 0:
+            raise Error(
+                "Only a physical material has a diffuse roughness or a"
+                " retroreflectivity: give it kind=PHYSICAL, or build it with"
+                " physical_material"
+            )
+        self.diffuse_roughness = diffuse_roughness
+        self.diffuse_roughness_map = diffuse_roughness_map
+        self.retroreflectivity = retroreflectivity
         # A node graph replaces parts of a surface's shading, so a kind that
         # shows data or a shadow has nothing for it to replace. A wireframe
         # is drawn as lines, which run no graph.
@@ -2531,7 +2594,9 @@ struct Material(ImplicitlyCopyable):
         self.tone_mapped = True
         self.alpha_hash = False
         self.alpha_to_coverage = False
-        self.premultiplied_alpha = False
+        # three.js's `VolumeNodeMaterial` sets it: a ray's light is already
+        # multiplied by what the volume covers.
+        self.premultiplied_alpha = kind == VOLUME
         self.blend_color = Color(0, 0, 0)
         self.blend_alpha = 0
         self.check_data()
@@ -2846,7 +2911,7 @@ struct Material(ImplicitlyCopyable):
         """Set whether this volume reads the captured opaque-scene depth.
 
         Args:
-            enabled: True to gate each ray sample against scene depth.
+            enabled: True to end each ray at the opaque scene.
 
         Raises:
             Error: If this material is not VOLUME.
@@ -3275,6 +3340,9 @@ def physical_material(
     clearcoat_roughness_map: TextureId = NO_TEXTURE,
     clearcoat_normal_map: TextureId = NO_TEXTURE,
     clearcoat_normal_scale: Vector2 = UNIT_NORMAL_SCALE,
+    diffuse_roughness: Float32 = 0.0,
+    diffuse_roughness_map: TextureId = NO_TEXTURE,
+    retroreflectivity: Float32 = 0.0,
 ) raises -> Material:
     """Return a physically shaded material with an index of refraction, a
     clear coat, transmission, a sheen, a thin film and a stretched lobe,
@@ -3369,6 +3437,12 @@ def physical_material(
         clearcoat_normal_map: Id of a texture of the coat's own
             tangent-space normals, or `NO_TEXTURE`.
         clearcoat_normal_scale: What that map's x and y are scaled by.
+        diffuse_roughness: How rough the diffuse reflection is, from zero
+            for Lambert's to one.
+        diffuse_roughness_map: Id of a texture whose red multiplies the
+            diffuse roughness, or `NO_TEXTURE`.
+        retroreflectivity: How much of the highlight goes back toward the
+            light, from zero to one.
 
     Returns:
         The material, of kind `PHYSICAL`.
@@ -3433,6 +3507,9 @@ def physical_material(
         clearcoat_roughness_map=clearcoat_roughness_map,
         clearcoat_normal_map=clearcoat_normal_map,
         clearcoat_normal_scale=clearcoat_normal_scale,
+        diffuse_roughness=diffuse_roughness,
+        diffuse_roughness_map=diffuse_roughness_map,
+        retroreflectivity=retroreflectivity,
     )
 
 

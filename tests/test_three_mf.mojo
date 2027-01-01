@@ -527,6 +527,34 @@ comptime BASES = (
 )
 
 
+def test_groups_come_in_the_order_the_file_names_them() raises:
+    # three.js keeps them in `Map`s: object 7 is built before object 3, and
+    # the material of the first triangle comes first.
+    var scene = Scene()
+    var assets = Assets()
+    var text = model_text(
+        BASES
+        + mesh_object(
+            "7",
+            'pid="1"',
+            '<triangle v1="0" v2="1" v3="2" p1="1"/>'
+            + '<triangle v1="0" v2="2" v3="1" p1="0"/>',
+        )
+        + mesh_object(
+            "3", 'pid="1" pindex="0"', '<triangle v1="0" v2="1" v3="2"/>'
+        ),
+        '<item objectid="3"/><item objectid="7"/>',
+    )
+    var model = parse_3mf(
+        zip_archive(
+            [entry("_rels/.rels", RELS), entry("3D/3dmodel.model", text)]
+        ),
+        scene,
+        assets,
+    )
+    assert_equal(model.material_names, ["b", "a"])
+
+
 def test_base_materials_are_made_once_and_checked() raises:
     var scene = Scene()
     var assets = Assets()

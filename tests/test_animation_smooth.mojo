@@ -593,11 +593,33 @@ def test_make_clip_additive_takes_the_curve_off_and_keeps_tangents() raises:
         out_tangents=[1, 0],
     )
     var made = make_clip_additive(AnimationClip("bump", [track^]), 15, 30)
-    # The curve at half a second is one. three.js gets not a number here;
-    # see `animation.animation_utils`.
+    # The curve at half a second is one.
     assert_numbers(made.tracks[0].values, [-1, 1])
     assert_numbers(made.tracks[0].in_tangents, [0, 1])
     assert_numbers(made.tracks[0].out_tangents, [1, 0])
+
+
+def test_make_clip_additive_turns_a_rotations_tangents() raises:
+    """The numbers are three.js r188's `makeClipAdditive` at frame zero,
+    whose reference is a quarter turn about x."""
+    var half = Float32(sqrt(0.5))
+    var track = KeyframeTrack(
+        node_target(NodeId(0), QUATERNION),
+        seconds([0, 1]),
+        in_tangents=[0, 0, 0, 0, 0, 0.5, 0, -0.2],
+        values=[half, 0, 0, half, 0, half, 0, half],
+        out_tangents=[0, 0.8, 0, 0.1, 0, 0, 0, 0],
+    )
+    var made = make_clip_additive(AnimationClip("turn", [track^]), 0, 30)
+    assert_numbers(made.tracks[0].values, [0, 0, 0, 1, -0.5, 0.5, -0.5, 0.5])
+    assert_numbers(
+        made.tracks[0].in_tangents,
+        [0, 0, 0, 0, 0.141421, 0.353553, -0.353553, -0.141421],
+    )
+    assert_numbers(
+        made.tracks[0].out_tangents,
+        [-0.070711, 0.565685, -0.565685, 0.070711, 0, 0, 0, 0],
+    )
 
 
 def main() raises:

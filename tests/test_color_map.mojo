@@ -5,7 +5,7 @@
 
 """Tests for `render.lut`, three.js's `Lut`: color maps.
 
-The expected colors were calculated by three.js 0.180, by node on
+The expected colors were calculated by three.js 0.188, by node on
 `examples/jsm/math/Lut.js`: the nine samples of each preset at eight steps,
 lookups in a range, and the pixels `updateCanvas` draws.
 """
@@ -102,14 +102,14 @@ def test_rainbow_matches_three() raises:
     assert_equal(len(default.lut), 33)
 
 
-def test_cool_to_warm_decodes_its_ends_as_three_does() raises:
-    """The first and last samples are decoded from sRGB, the rest not."""
+def test_cool_to_warm_keeps_its_ends_as_three_does() raises:
+    """No sample is decoded, the first and the last included: three.js r187."""
     assert_table(
         Lut(COOL_TO_WARM, 8),
         [
-            0.045186204379104991,
-            0.076185381473219113,
-            0.53947948900337483,
+            0.23529411764705882,
+            0.3058823529411765,
+            0.7607843137254902,
             0.46813725490196079,
             0.57549019607843144,
             0.91029411764705881,
@@ -131,9 +131,9 @@ def test_cool_to_warm_decodes_its_ends_as_three_does() raises:
             0.86764705882352944,
             0.40539215686274516,
             0.38186274509803930,
-            0.45641102317066595,
-            0.0012141079341176470,
-            0.019382360952473074,
+            0.7058823529411765,
+            0.01568627450980392,
+            0.14901960784313725,
         ],
     )
 
@@ -219,10 +219,10 @@ def test_get_color_matches_three() raises:
     lut.set_min(-2)
     lut.set_max(6)
     var first = FloatColor(
-        0.045186204379104991, 0.076185381473219113, 0.53947948900337483
+        0.23529411764705882, 0.3058823529411765, 0.7607843137254902
     )
     var last = FloatColor(
-        0.45641102317066595, 0.0012141079341176470, 0.019382360952473074
+        0.7058823529411765, 0.01568627450980392, 0.14901960784313725
     )
     assert_color(
         lut.get_color(-5), Float64(first.r), Float64(first.g), Float64(first.b)
@@ -404,6 +404,15 @@ def test_canvas_matches_three() raises:
             255,
         ],
     )
+
+
+def test_the_canvas_draws_its_last_row() raises:
+    """Every row is drawn, whatever the step count: three.js r188."""
+    assert_bytes(
+        Lut(RAINBOW, 3).canvas_pixels(),
+        [142, 255, 0, 255, 0, 255, 142, 255, 0, 0, 255, 255],
+    )
+    assert_bytes(Lut(RAINBOW, 1).canvas_pixels(), [0, 0, 255, 255])
 
 
 def test_one_step() raises:
