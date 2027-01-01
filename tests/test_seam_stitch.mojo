@@ -270,6 +270,96 @@ def test_gutters_of_an_odd_map() raises:
     assert_equal(black.data[0], 0)
 
 
+def test_what_is_empty_has_no_seams() raises:
+    var scene = Scene()
+    var assets = Assets()
+    assert_equal(len(find_seams(scene, assets, List[Int]())), 0)
+    var nothing = BufferGeometry()
+    nothing.set_attribute("position", BufferAttribute(List[Float32](), 3))
+    nothing.set_attribute(UV, BufferAttribute(List[Float32](), 2))
+    add(scene, assets, nothing^)
+    assert_equal(len(find_seams(scene, assets, [0])), 0)
+
+
+def test_a_mesh_with_no_index_has_the_same_seams() raises:
+    assert_equal(len(seams_of(tube(16, 3).to_non_indexed())), 3)
+
+
+def quad(
+    points: List[Float32], uv: List[Float32], normals: List[Float32]
+) raises -> BufferGeometry:
+    """Return two triangles of their own six corners."""
+    var out = BufferGeometry()
+    out.set_attribute("position", BufferAttribute(points.copy(), 3))
+    out.set_attribute(UV, BufferAttribute(uv.copy(), 2))
+    if len(normals) > 0:
+        out.set_attribute(NORMAL, BufferAttribute(normals.copy(), 3))
+    return out^
+
+
+def test_both_ends_of_a_seam_must_agree() raises:
+    """Two triangles share the edge from (1, 0) to (0, 1), at two places of
+    the map. The normals agree at its first end, then at neither."""
+    # fmt: off
+    var points: List[Float32] = [
+        0, 0, 0, 1, 0, 0, 0, 1, 0,
+        1, 1, 0, 0, 1, 0, 1, 0, 0,
+    ]
+    var uv: List[Float32] = [
+        0, 0, 0.4, 0, 0, 0.4,
+        1, 1, 0.6, 1, 1, 0.6,
+    ]
+    var flat: List[Float32] = [
+        0, 0, 1, 0, 0, 1, 0, 0, 1,
+        0, 0, 1, 0, 0, 1, 0, 0, 1,
+    ]
+    # fmt: on
+    assert_equal(len(seams_of(quad(points, uv, flat))), 1)
+    var bent = flat.copy()
+    # The corner at (0, 1) of the second triangle leans away.
+    bent[12] = 1
+    bent[14] = 0
+    assert_equal(len(seams_of(quad(points, uv, bent))), 0)
+    # No normal on one side agrees with any normal.
+    bent[12] = 0
+    assert_equal(len(seams_of(quad(points, uv, bent))), 1)
+    # A triangle whose first two corners meet has an edge of no length, and
+    # the edges that are left are one edge, twice.
+    var sharp: List[Float32] = [0, 0, 0, 0, 0, 0, 0, 1, 0]
+    var strip = quad(sharp, [0, 0, 0.5, 0, 0, 0.5], List[Float32]())
+    var seams = seams_of(strip^)
+    assert_equal(len(seams), 1)
+    assert_equal(abs(seams[0].ax - seams[0].cx), 0.5)
+
+
+def test_a_seam_on_the_edges_of_a_map_reads_inside_it() raises:
+    """Half of the texels a filter reads at u = 0 and at u = 1 are outside
+    of the map, and read as black. So each side reads half of its color, 0.5
+    and 1.5, and the solver keeps its texels between those."""
+    var map = stitch_seams(two_sides(), [Seam(0, 0, 0, 1, 1, 0, 1, 1)])
+    for y in range(4):
+        var left = map.data[(y * 8) * 4]
+        var right = map.data[(y * 8 + 7) * 4]
+        assert_true(right - left < 0.2)
+        assert_true(left >= 1)
+        assert_true(right <= 1.5)
+        assert_equal(map.data[(y * 8 + 1) * 4], 1)
+        assert_equal(map.data[(y * 8 + 6) * 4], 3)
+
+
+def test_gutters_of_a_column_and_of_one_texel() raises:
+    """Each level halves the height alone until one texel is left."""
+    var data = List[Float32](length=4 * 4, fill=0)
+    data[0] = 3
+    data[3] = 1
+    var filled = fill_gutters(float_texture(1, 4, data^, alpha=IGNORED))
+    for texel in range(4):
+        assert_equal(filled.data[texel * 4], 3)
+    var dot: List[Float32] = [7, 0, 0, 1]
+    var same = fill_gutters(float_texture(1, 1, dot^, alpha=IGNORED))
+    assert_equal(same.data[0], 7)
+
+
 def test_what_cannot_be_filled_is_refused() raises:
     var bytes = Texture()
     with assert_raises(contains="gutters to fill must hold floats"):

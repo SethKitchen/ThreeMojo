@@ -345,6 +345,9 @@ def test_empty_texels_take_the_nearest_colors_of_their_view() raises:
     assert_true(values[5 * 40 + 20] == Vector3(0, 0, 0))
     with assert_raises(contains="one value for each texel"):
         fill_empty_texels(values, [Float32(1)], 40, layout)
+    var short = List[Vector3](length=799, fill=Vector3(0, 0, 0))
+    with assert_raises(contains="one value for each texel"):
+        fill_empty_texels(short, coverage, 40, layout)
 
 
 def _camera(distance: Float32) raises -> PerspectiveCamera:
@@ -649,6 +652,8 @@ def test_refusals() raises:
         _ = ImpostorLayout(points, 1, 1, level, 0)
     with assert_raises(contains="quarter turn"):
         _ = ImpostorLayout(points, 1, 1, Angle(Float32(pi) / 2, RADIAN), 8)
+    with assert_raises(contains="quarter turn"):
+        _ = ImpostorLayout(points, 1, 1, Angle(-0.1, RADIAN), 8)
     var layout = ImpostorLayout(points, 2, 2, level, 8)
     with assert_raises(contains="no such view"):
         _ = layout.camera(0, 2)
@@ -656,6 +661,8 @@ def test_refusals() raises:
         _ = layout.anchor(2)
     with assert_raises(contains="direction to its camera"):
         _ = layout.card(Vector3(0, 0, 0), True)
+    with assert_raises(contains="direction to its camera"):
+        _ = layout.card(Vector3(inf[DType.float32](), 0, 0), True)
     # Every row at the horizon: a camera above reads the first.
     assert_equal(layout.card(Vector3(0, 1, 1), True).row, 0)
     points.append(Vector3(inf[DType.float32](), 0, 0))
@@ -668,6 +675,29 @@ def test_refusals() raises:
     var card = about.card(Vector3(0, 0, 1), False)
     assert_equal(card.corners[0].z, 0)
     assert_almost_equal(card.corners[2].z, -about.half_width.value)
+
+
+def test_a_mesh_with_no_vertices_does_not_change_the_layout() raises:
+    var scene = Scene()
+    var assets = Assets()
+    var tree = _tree(scene, assets)
+    var options = _options(2, 1, 8)
+    var before = ImpostorAtlas(scene, assets, tree, options)
+    var nothing = BufferGeometry()
+    nothing.set_attribute("position", BufferAttribute(List[Float32](), 3))
+    nothing.set_attribute("normal", BufferAttribute(List[Float32](), 3))
+    var paint = _paint(assets)
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(nothing^),
+            paint,
+            scene.attach(Object3D(), tree),
+        )
+    )
+    scene.update()
+    var after = ImpostorAtlas(scene, assets, tree, options)
+    assert_true(after.layout.center == before.layout.center)
+    assert_equal(after.layout.half_width.value, before.layout.half_width.value)
 
 
 def main() raises:

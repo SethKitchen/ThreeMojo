@@ -680,9 +680,9 @@ def sky_noise_texture() raises -> Texture:
     var cell = Float32(NOISE_CELLS) / Float32(NOISE_SIZE)
     # Row zero of a texture is its top, and three.js draws its first row at
     # the bottom.
-    for row in range(NOISE_SIZE):
+    for row in range(NOISE_SIZE):  # pragma: no branch
         var y = (Float32(NOISE_SIZE - 1 - row) + 0.5) * cell
-        for column in range(NOISE_SIZE):
+        for column in range(NOISE_SIZE):  # pragma: no branch
             data.append(sky_noise((Float32(column) + 0.5) * cell, y))
             data.append(0)
             data.append(0)

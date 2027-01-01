@@ -98,6 +98,21 @@ def test_a_long_row_of_shrinking_triangles_builds() raises:
     assert_equal(hit.triangle, 79)
 
 
+def test_a_middle_that_rounds_past_every_center_still_splits() raises:
+    # Three of the smallest numbers. Half of it rounds up, so the middle of
+    # the centers is past all of them, and the list is halved instead.
+    var x = Float32(from_bits=UInt32(3))
+    var corners = List[Vector3]()
+    for _ in range(9):
+        corners.append(Vector3(x, 0, 0))
+        corners.append(Vector3(x, 1, 0))
+        corners.append(Vector3(x, 0, 1))
+    var bvh = TriangleBvh(corners^)
+    var hit = bvh.first_hit(Vector3(-1, 0.25, 0.25), Vector3(1, 0, 0))
+    assert_equal(hit.value().distance, 1)
+    assert_false(bvh.any_hit(Vector3(-1, 0.75, 0.75), Vector3(1, 0, 0)))
+
+
 def test_an_empty_list_is_never_hit() raises:
     var bvh = TriangleBvh(List[Vector3]())
     assert_false(bvh.any_hit(Vector3(0, 0, 0), Vector3(0, 0, 1)))
