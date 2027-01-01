@@ -1,6 +1,6 @@
 # Gaussian splats
 
-A Gaussian splat is a small 3D Gaussian with a color and an opacity. Many of them make a scene that a 3D Gaussian Splatting trainer made from photos. This port reads the four splat file formats and the glTF extension, and draws the splats on both rasterizers. It follows three.js r186: `examples/jsm/objects/GaussianSplat.js`, the splat loaders and `utils/GaussianSplatUtils.js`.
+A Gaussian splat is a small 3D Gaussian with a color and an opacity. Many of them make a scene that a 3D Gaussian Splatting trainer made from photos. This port reads the four splat file formats and the glTF extension, and draws the splats on both rasterizers. It follows three.js r188: `examples/jsm/objects/GaussianSplat.js`, the splat loaders and `utils/GaussianSplatUtils.js`.
 
 ![Colored splats turn in a loose cloud](out/gaussian.png)
 
@@ -27,6 +27,7 @@ var image = target.resolve()
 | `covariances` | Six floats: `c00 c01 c02 c11 c12 c22`, the upper triangle of the 3D covariance. |
 | `colors` | Four bytes: red, green, blue and opacity. A byte `b` is `b / 255`. |
 | `sh1`, `sh2`, `sh3` | The bytes of the higher spherical harmonics bands. A byte `b` is `(b - 128) / 128`. |
+| `antialiased` | Whether the splats were trained with antialiasing. None when the file does not say. |
 
 A band of degree `d` has `2d + 1` coefficients, with three channels each. The bytes of one splat hold one coefficient after the other, and red, green and blue in each. `sh_band_words(d)` gives the 32-bit words of one splat in a band: 3, 4 or 6. `band_words` gives the words as three.js packs them. A band whose byte count does not fit in an integer is refused.
 
@@ -121,7 +122,16 @@ The projection takes the ellipse's axis from the half-angle formulas, with two s
 
 On four cores, the tomatoes at 640 by 360 take about 46 milliseconds a frame, and 145 on one thread. To draw a larger scan in real time, draw it with [levels of detail](Splat-level-of-detail).
 
-The projection is the vertex shader of three.js. The 3D covariance goes into view space, and the Jacobian of the perspective divide takes it onto the screen. The 2D covariance gets 0.3 pixels squared on its diagonal. The opacity is scaled by `sqrt(det / det')`, so the filter does not make a splat brighter. The axes of the ellipse are the eigenvectors of the 2D covariance.
+The projection is the vertex shader of three.js. The 3D covariance goes into view space, and the Jacobian of the perspective divide takes it onto the screen. The 2D covariance gets `filter_size` on its diagonal. The axes of the ellipse are the eigenvectors of the 2D covariance.
+
+`GaussianSplat.antialiased` and `filter_size` are the `antialiased` and `filterSize` options of three.js r188. They must match how the splats were trained:
+
+| Training | `antialiased` | `filter_size` | Opacity |
+|---|---|---|---|
+| Mip-Splatting | `True` | 0.1 pixels squared | Scaled by `sqrt(det / det')`, so the filter does not make a splat brighter |
+| 3D Gaussian Splatting | `False` | 0.3 pixels squared | Not scaled |
+
+A `.spz` file says how its splats were trained, and the loader puts that in `GaussianSplatGeometry.antialiased`. When a file does not say, the splats count as `True`. Give the constructor `antialiased` or `filter_size` to replace either value.
 
 The fragment is the fragment shader of three.js. A pixel center has an offset of `u` and `v` standard deviations along the two axes. The pixel is discarded where `u^2 + v^2` is more than 4. Other pixels get the opacity `a exp(-(u^2 + v^2) / 2)`.
 

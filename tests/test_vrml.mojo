@@ -5,7 +5,7 @@
 
 """Tests for `loaders.vrml`.
 
-`assets/vrml/<name>.json` is each object three.js 0.180's `VRMLLoader`
+`assets/vrml/<name>.json` is each object three.js 0.188's `VRMLLoader`
 gives for the `.wrl` files in `assets/vrml/`, in node, in the order of
 `scene.traverse`: its type, name, transform and children, and the data
 of its geometry and material. `tex.png` is the image `scene.wrl` names;
@@ -294,11 +294,7 @@ def check_material(
     near(Float64(t.center.x), doc.number(doc.at(center, 0)), what)
     near(Float64(t.center.y), doc.number(doc.at(center, 1)), what)
     var rotation = doc.get(map, "rotation")
-    if doc.kind(rotation) == doc.kind(doc.get(map, "name")):
-        # three.js sets a `Vector2` as the rotation; this turns by zero.
-        assert_equal(t.rotation, 0, what)
-    else:
-        near(t.rotation, doc.number(rotation), what)
+    near(t.rotation, doc.number(rotation), what)
     var image = doc.get(map, "image")
     if doc.is_null(image):
         assert_equal(len(t.data), 0, what)
@@ -333,6 +329,37 @@ def test_pixels_match_three_js() raises:
 
 def test_empty_nodes_match_three_js() raises:
     check("edges.wrl")
+
+
+def test_r188_changes_match_three_js() raises:
+    check("r188.wrl")
+    # A `USE` of an image texture has an image of its own.
+    var scene = Scene()
+    var assets = Assets()
+    var model = read_vrml("assets/vrml/r188.wrl", scene, assets)
+    var ids = List[Int]()
+    for texture in model.textures:
+        if texture.url == "tex.png":
+            assert_true(texture.id != NO_TEXTURE)
+            ids.append(texture.id.value)
+    assert_equal(len(ids), 2)
+    assert_true(ids[0] != ids[1])
+    # A copy of a texture whose file is not there has no image either.
+    var held = assets.textures.count()
+    var gone = parse_vrml(
+        (
+            "#VRML V2.0 utf8\nShape { appearance Appearance { texture DEF T"
+            ' ImageTexture { url "gone.png" } } geometry Box { } }\nShape {'
+            " appearance Appearance { texture USE T } geometry Box { } }"
+        ),
+        scene,
+        assets,
+    )
+    assert_equal(len(gone.textures), 2)
+    for texture in gone.textures:
+        assert_equal(texture.url, "gone.png")
+        assert_true(texture.id == NO_TEXTURE)
+    assert_equal(assets.textures.count(), held)
 
 
 def refuses(body: String, message: String) raises:
@@ -409,7 +436,7 @@ def test_refusals() raises:
     refuses("DEF G Group { children [ USE G ] }", "uses itself")
     refuses("Background { skyColor [ 0 0 1, 1 1 1 ] }", "needs skyAngle")
     refuses("Background { skyColor [ 0 0 ] }", "needs 3 numbers")
-    refuses("Background { groundColor [ 0 0 1 ] }", "two colors")
+    refuses("Background { groundColor [ 0 0 ] }", "needs 3 numbers")
     refuses("Background { groundColor [ 0 0 1, 1 1 1 ] }", "groundAngle")
     refuses("Shape { appearance Box { } }", "needs an Appearance")
     refuses("Shape { geometry Group { } }", "geometry node")
@@ -432,13 +459,6 @@ def test_refusals() raises:
     refuses("Shape { geometry PointSet { coord Box { } } }", "needs a Color")
     refuses("Shape { geometry PointSet { coord Coordinate { } } }", "no values")
     refuses("Shape { geometry IndexedLineSet { } }", "no coordIndex")
-    refuses(
-        (
-            "Shape { geometry IndexedLineSet { coordIndex [ ] color Color {"
-            " color [ ] } } }"
-        ),
-        "no colorIndex",
-    )
     refuses(
         "Shape { geometry PointSet { coord Coordinate { point [ 0 0 ] } } }",
         "whole points",

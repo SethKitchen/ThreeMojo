@@ -39,10 +39,9 @@ them by name and type.
 
 A `CUBIC_SPLINE` key is three numbers deep: in-tangent, value and
 out-tangent. `subclip` keeps all three of every key it keeps, as three.js
-keeps a glTF key's whole stride. `make_clip_additive` changes the values
-alone and leaves the tangents, as three.js does: a number less a constant
-has the same slope. A rotation's tangents are left unturned, which is
-three.js's arithmetic too.
+keeps a glTF key's whole stride. `make_clip_additive` leaves the tangents of
+a number or a color: a number less a constant has the same slope. It turns a
+rotation's tangents as it turns the rotation, as three.js r188 does.
 
 ## Bezier tracks
 
@@ -63,9 +62,7 @@ zero or less. Here such a rate is refused, since a caller who asked for it
 asked for something else. A frame below zero is refused too.
 
 A cubic spline reference read between two of its keys gives the value of
-its curve there. three.js slices that value out of its result as though
-the result held the tangents as well, which it does not, and takes off
-nothing it can use: every key of the target comes out not a number.
+its curve there. three.js does the same since r187.
 
 A subclip is a clip and must last longer than no time, so a range that
 keeps one key of every track, or none, is refused. three.js returns a
@@ -331,6 +328,10 @@ def make_clip_additive(
                 var undo = Quaternion(pose[0], pose[1], pose[2], pose[3])
                 undo.normalize()
                 _turn_back(changed.values, start, 1, undo)
+                if changed.interpolation == CUBIC_SPLINE:
+                    # A tangent of a turned curve is the turned tangent.
+                    _turn_back(changed.in_tangents, start, 1, undo)
+                    _turn_back(changed.out_tangents, start, 1, undo)
                 if changed.interpolation == BEZIER:
                     # A Bezier control point's values turn as the key's do,
                     # and its times stay.

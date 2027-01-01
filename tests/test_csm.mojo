@@ -318,6 +318,13 @@ def test_a_csm_sizes_each_shadow_camera_to_its_slice() raises:
     csm.update_frustums(scene, camera)
     var wider = scene.lights[csm.lights[0]].shadow.right.to(METER)
     assert_true(wider > width / 2)
+    # The margin is measured to the camera's far plane, which is nearer
+    # than `max_far`, as three.js r188 measures it.
+    var span = camera.far_distance() - camera.near_distance()
+    var depth = csm.frustums[0].far[0].z / span
+    assert_almost_equal(
+        wider, (width + 0.25 * depth * depth * span) / 2, atol=0.1
+    )
     assert_true(scene.lights[csm.lights[0]].cascade.fade)
     # A near slice whose far diagonal is shorter than its long one takes
     # the long one.

@@ -52,7 +52,7 @@ from lights.light import directional_light
 from lights.shadow import PCF_SOFT_SHADOW_MAP
 from math.vector3 import Vector3
 from objects.mesh import Mesh
-from objects.sky import Sky
+from objects.clear_sky import ClearSky
 from render.framebuffer import Color, Framebuffer
 from render.jpeg import decode
 from render.tonemap import ACES_FILMIC_TONE_MAPPING
@@ -149,7 +149,7 @@ struct CastleScene(Movable):
     # A scene of the sky alone, which is drawn into the cube that lights the
     # castle, and the sky that is in it.
     var heaven: Scene
-    var heaven_sky: Sky
+    var heaven_sky: ClearSky
     var water: WaterScene
     var bed: PebbleBed
     # The height of the water in the frame of the scene: y up, with the ground
@@ -176,7 +176,7 @@ struct CastleScene(Movable):
         var scene: Scene,
         var assets: Assets,
         var heaven: Scene,
-        heaven_sky: Sky,
+        heaven_sky: ClearSky,
         var water: WaterScene,
         var bed: PebbleBed,
         level: Float32,
@@ -204,11 +204,13 @@ struct CastleScene(Movable):
         self.layers = List[SplatLayer]()
 
 
-def _add_sky(mut assets: Assets, mut scene: Scene, sun: Vector3) raises -> Sky:
+def _add_sky(
+    mut assets: Assets, mut scene: Scene, sun: Vector3
+) raises -> ClearSky:
     """Add a daylight sky dome to a scene."""
     var dome = Object3D()
     dome.set_scale(3000, 3000, 3000)
-    var sky = Sky(assets, scene.add(dome^))
+    var sky = ClearSky(assets, scene.add(dome^))
     ref program = assets.programs.get(sky.program)
     program.set_uniform("turbidity", Float32(4.0))
     program.set_uniform("rayleigh", Float32(2.6))
@@ -247,7 +249,7 @@ def _finish(
     var scene: Scene,
     var assets: Assets,
     var heaven: Scene,
-    heaven_sky: Sky,
+    heaven_sky: ClearSky,
     dome: NodeId,
     plan: CastlePlan,
     settings: SceneSettings,

@@ -197,7 +197,6 @@ struct LDrawMaterial(Copyable, Movable):
     var opacity: Float64
     var transparent: Bool
     var depth_write: Bool
-    var premultiplied_alpha: Bool
     var polygon_offset: Bool
     var polygon_offset_factor: Float64
     # three.js's `edgeMaterialCache` and `conditionalEdgeMaterialCache`: the
@@ -223,7 +222,6 @@ struct LDrawMaterial(Copyable, Movable):
         self.opacity = 1
         self.transparent = False
         self.depth_write = True
-        self.premultiplied_alpha = False
         self.polygon_offset = False
         self.polygon_offset_factor = 0
         self.edge = -1
@@ -272,9 +270,15 @@ struct LDrawFace(Copyable, Movable):
     var normals: List[Int]
     var face_normal: Vec
     var has_face_normal: Bool
+    # Drawn from its back too, three.js's `doubleSided`.
+    var double_sided: Bool
 
     def __init__(
-        out self, var color_code: String, material: Int, var vertices: List[Vec]
+        out self,
+        var color_code: String,
+        material: Int,
+        var vertices: List[Vec],
+        double_sided: Bool = False,
     ):
         """Make a face with no normals yet.
 
@@ -282,6 +286,7 @@ struct LDrawFace(Copyable, Movable):
             color_code: Its color.
             material: Its material, or -1.
             vertices: Its three or four corners.
+            double_sided: Whether it is drawn from its back too.
         """
         self.color_code = color_code^
         self.material = material
@@ -289,6 +294,7 @@ struct LDrawFace(Copyable, Movable):
         self.vertices = vertices^
         self.face_normal = Vec(0)
         self.has_face_normal = False
+        self.double_sided = double_sided
 
 
 struct LDrawSegment(Copyable, Movable):
@@ -493,10 +499,8 @@ struct LDrawLoader(Movable):
             "LDrawConditionalLineMaterial", "__DEFAULT"
         )
         conditional.color = missing.color
-        # three.js's constructor caches the missing edge's conditional edge
-        # before `setConditionalLineMaterial` makes it, so the cache holds
-        # null, and a missing color's conditional edges have no material.
         self.all.append(conditional^)
+        edge.conditional = 0
         self.all.append(edge^)
         missing.edge = 1
         self.all.append(missing^)
@@ -698,7 +702,6 @@ struct LDrawLoader(Movable):
         if Bool(fill_color):
             material.color = fill_color.value()
         material.transparent = transparent
-        material.premultiplied_alpha = True
         material.opacity = alpha
         material.depth_write = not transparent
         material.polygon_offset = True
@@ -992,13 +995,10 @@ struct LDrawLoader(Movable):
                     vertices.append(lp.vector())
                 if not ccw:
                     vertices.reverse()
-                var back = vertices.copy()
-                back.reverse()
-                info.faces.append(LDrawFace(code, material, vertices^))
-                info.total_faces += corners - 2
-                if double_sided:
-                    info.faces.append(LDrawFace(code, material, back^))
-                    info.total_faces += corners - 2
+                info.faces.append(
+                    LDrawFace(code, material, vertices^, double_sided)
+                )
+                info.total_faces += (corners - 2) * (2 if double_sided else 1)
             else:
                 raise Error(
                     'LDrawLoader: Unknown line type "'

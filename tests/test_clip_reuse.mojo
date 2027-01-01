@@ -44,6 +44,7 @@ def _vertex(x: Float32, y: Float32, z: Float32, value: Float32) -> ClipVertex:
     out.gouraud_back_direct = Vector3(value + 33, value + 34, value + 35)
     out.gouraud_back_indirect = Vector3(value + 36, value + 37, value + 38)
     out.current = Vector3(value + 39, value + 40, value + 41)
+    out.depth_motion = value + 45
     out.previous = Vector3(value + 42, value + 43, value + 44)
     return out
 
@@ -87,6 +88,7 @@ def _same(a: List[ClipVertex], b: List[ClipVertex]) raises:
         _same_vector(x.gouraud_back_direct, y.gouraud_back_direct)
         _same_vector(x.gouraud_back_indirect, y.gouraud_back_indirect)
         _same_vector(x.current, y.current)
+        assert_equal(x.depth_motion, y.depth_motion)
         _same_vector(x.previous, y.previous)
 
 

@@ -313,6 +313,40 @@ struct _Track(SpaceCurve):
         return chord_tangent(self, t)
 
 
+@fieldwise_init
+struct _TrackBack(SpaceCurve):
+    """The same curve run backward, whose heading turns past half a turn the
+    other way."""
+
+    def point3(self, t: Float64) raises -> Point3:
+        """Return the point at `t`.
+
+        Args:
+            t: Where on the curve.
+
+        Returns:
+            The point.
+
+        Raises:
+            Error: Never.
+        """
+        return _Track().point3(1 - t)
+
+    def tangent3(self, t: Float64) raises -> Point3:
+        """Return three.js's base tangent at `t`.
+
+        Args:
+            t: Where on the curve.
+
+        Returns:
+            The direction.
+
+        Raises:
+            Error: Never.
+        """
+        return chord_tangent(self, t)
+
+
 def _assert_attributes(
     geometry: BufferGeometry, doc: JsonDocument, want: Int
 ) raises:
@@ -356,6 +390,11 @@ def test_a_roller_coaster_track_matches_three_js() raises:
         doc,
         _coaster(doc, "shadow"),
     )
+    _assert_attributes(
+        roller_coaster_geometry(_TrackBack(), 3),
+        doc,
+        _coaster(doc, "track_back"),
+    )
     with assert_raises(contains="one division"):
         _ = roller_coaster_geometry(_Track(), 0)
     with assert_raises(contains="larger than this port"):
@@ -393,18 +432,10 @@ def test_a_sky_and_trees_match_three_js() raises:
 # --- the tube painter ------------------------------------------------------
 
 
-def test_a_tube_painter_draws_as_three_js_draws() raises:
-    var painter = TubePainter()
-    assert_equal(painter.update()[1], 0)
-    painter.move_to(Vector3(0, 1, 0))
-    painter.line_to(Vector3(0.3, 1.1, 0.2))
-    painter.set_size(2)
-    painter.line_to(Vector3(0.5, 1.4, -0.1))
-    # A stroke to where the pen is draws nothing.
-    painter.line_to(Vector3(0.5, 1.4, -0.1))
-    painter.line_to(Vector3(0.2, 1.6, 0.4))
+def _check_painted(mut painter: TubePainter, name: String) raises:
+    """Assert what a painter drew matches the reference's entry."""
     var doc = _reference()
-    var want = doc.get(doc.root(), "tube_painter")
+    var want = doc.get(doc.root(), name)
     assert_equal(painter.count(), doc.integer(doc.get(want, "count")))
     var drawn = painter.update()
     assert_equal(drawn[0], 0)
@@ -422,6 +453,29 @@ def test_a_tube_painter_draws_as_three_js_draws() raises:
                 doc.number(doc.at(list, index)),
                 atol=1e-5,
             )
+
+
+def test_a_tube_painter_draws_as_three_js_draws() raises:
+    var painter = TubePainter()
+    assert_equal(painter.update()[1], 0)
+    painter.move_to(Vector3(0, 1, 0))
+    painter.line_to(Vector3(0.3, 1.1, 0.2))
+    painter.set_size(2)
+    painter.line_to(Vector3(0.5, 1.4, -0.1))
+    # A stroke to where the pen is draws nothing.
+    painter.line_to(Vector3(0.5, 1.4, -0.1))
+    painter.line_to(Vector3(0.2, 1.6, 0.4))
+    _check_painted(painter, "tube_painter")
+
+
+def test_a_stroke_straight_up_matches_three_js() raises:
+    var painter = TubePainter()
+    painter.move_to(Vector3(0, 0, 0))
+    painter.line_to(Vector3(0, 1, 0))
+    # The second stroke does not turn, so its ring does not either.
+    painter.line_to(Vector3(0, 2, 0))
+    painter.line_to(Vector3(0.5, 2.5, 0))
+    _check_painted(painter, "tube_painter_up")
 
 
 # --- the convex object breaker ---------------------------------------------

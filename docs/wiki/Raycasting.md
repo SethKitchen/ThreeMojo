@@ -120,9 +120,9 @@ A line is met where the ray passes within `line_threshold` of a segment. The hit
 
 Points are met where the ray passes within `points_threshold` of a point. The hit's `point` is the ray's point nearest that point.
 
-three.js measures the gap in the object's own space. It divides the threshold by the mean of the object's own scale. This port measures the gap in world space. It multiplies the threshold by the mean world scale, and divides it by the mean own scale.
+The gap is measured in the object's own space. The threshold is divided by the largest scale of the world matrix, as in three.js since r188. So under an even scale the threshold is a gap in the world, whatever the scale.
 
-The two agree when the world scale is even, and a parent's scale counts in both. Under an uneven world scale, the two can differ. A node whose own scale has a mean of zero keeps the threshold as it is. three.js divides by zero there.
+Under an uneven scale the threshold is a gap in the world along the most stretched axis. It is less along the other axes. A line or points on a node that is flattened to nothing are not met.
 
 A sprite is met on its two triangles, laid flat to the kept camera with its center, rotation and size, as the renderer lays them.
 

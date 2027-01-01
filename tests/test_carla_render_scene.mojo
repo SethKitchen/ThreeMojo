@@ -155,6 +155,7 @@ from extensions.carla.render_sky import (
     GROUND,
     NIGHT_ZENITH,
     cloud_density,
+    sky_key,
     sky_texel,
 )
 from extensions.carla.transform import CarlaRotation, CarlaTransform
@@ -1346,6 +1347,15 @@ def test_a_road_set_with_no_roughness_and_a_town_with_no_trees() raises:
     )
     for tag in bare.tags:
         assert_false(tag == VEGETATION)
+
+
+def test_a_sky_key_follows_the_sun_then_the_clouds() raises:
+    assert_equal(sky_key(weather_preset("ClearNight")), "sky.night")
+    assert_equal(sky_key(weather_preset("ClearSunset")), "sky.low_sun")
+    assert_equal(sky_key(weather_preset("ClearNoon")), "sky.clear")
+    var clouds = weather_preset("ClearNoon")
+    clouds.cloudiness = 60
+    assert_equal(sky_key(clouds), "sky.overcast")
 
 
 def main() raises:

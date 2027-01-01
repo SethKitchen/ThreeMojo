@@ -42,8 +42,8 @@ var fast = Renderer(1280, 720, workers=available_workers())
 | `render_cube(scene, assets, camera) -> CubeTexture` | Six faces through a [CubeCamera](Cameras#cubecamera), as a cube texture. |
 | `render_into_layer(target, layer, level, scene, assets, camera)` | `render_into` one layer and one level of a [layered target](Render-target-and-framebuffer#layered-render-targets). three.js's `setRenderTarget(target, activeCubeFace, activeMipmapLevel)`. |
 | `render_cube_into(target, scene, assets, camera)` | Six faces through a CubeCamera, into level zero of a cube target. |
-| `clear_color(scene) -> Color` | What a frame is cleared to: the scene's color background, or `background`. |
-| `backdrop(scene, assets, camera) -> Optional[Framebuffer]` | The scene's image background as the camera sees it, or none. See [Scene graph](Scene-graph#background-and-environment). |
+| `clear_color(scene) -> Color` | What a frame is cleared to: the scene's color background, or `background`. A scene with a `background_node` clears to `background`. |
+| `backdrop(scene, assets, camera) -> Optional[Framebuffer]` | The scene's image background or background node as the camera sees it, or none. See [Scene graph](Scene-graph#background-and-environment). |
 | `tone_curve() -> ToneMapping` | The curve `render` resolves through: the one set, or none in the uv view. |
 | `set_viewport(rect)` | Where the image lands on the target. See below. |
 | `set_scissor(rect)`, `set_scissor_test(enabled)` | Which pixels a draw may touch, and whether that is enforced. See below. |

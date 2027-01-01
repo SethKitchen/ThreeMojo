@@ -5,20 +5,12 @@
 
 """Independent scene-depth checks for issue 616.
 
-The reference is three.js r186's `VolumetricLightingModel.scatteringLight`:
-the scene's linear depth must be at least the sample's linear depth. Its
-`ViewportDepthNode` converts perspective depth through view z. These tests
-use analytic plane depths and explicit sample counts, not the native marcher
-to calculate an expected value. The native, previously accepted
-`1 - transmittance` output is tested separately from that r186 depth gate;
-this suite does not claim r186 rendered-color parity.
-
-Source blobs inspected for the gate and depth conversion:
-`VolumetricLightingModel.js`: d37d3a6c2362170e043b8624958afbe16ae87137.
-`ViewportDepthNode.js`: 7e96a52c22bbc0bc356a241b38c2e409da0740fc.
-Both are under https://github.com/mrdoob/three.js/tree/r186/src/nodes/.
-`tools/reference_volume_lighting.mojo` also records these analytic scenes in
-`assets/volume_lighting/r186.json`, independently of the native marcher.
+The reference is three.js r188's `VolumetricLightingModel.start`: the
+opaque scene ends a ray that would pass it, and hides a volume whose ray it
+ends before the box around it. These tests use analytic plane depths and
+explicit step counts, not the native marcher, to calculate an expected
+value. `tools/reference_volume_lighting.mojo` also records these scenes in
+`assets/volume_lighting/r188.json`, independently of the native marcher.
 """
 
 from cameras.orthographic_camera import OrthographicCamera
@@ -42,10 +34,15 @@ from materials.nodes import (
     ProgramSource,
 )
 from materials.volume_node_material import (
+    DENSITY_SCALE,
     RayLights,
+    VolumeBounds,
+    VolumeRay,
+    volume_bounds,
     volume_node_material,
     volumetric_light,
 )
+from math.bounds import Box3
 from math.matrix4 import Matrix4
 from math.vector3 import Vector3
 from objects.mesh import Mesh
@@ -67,7 +64,7 @@ from render.target import RenderTarget
 from render.transmission import TransmissionTarget
 from renderers.draw_filter import ONE_OIT_DRAW
 from renderers.renderer import Renderer
-from std.math import exp, inf, log2, nan
+from std.math import exp, inf, log2, nan, sqrt
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -112,11 +109,43 @@ def _surface() -> NodeInputs:
     return NodeInputs(0, 0, zero, Vector3(0, 0, 1), zero, zero, False)
 
 
-def _expect_ray(ray: Vector3, optical_depth: Float32) raises:
-    """Check the analytic Beer result for a counted sample distance."""
-    assert_almost_equal(ray.x, 1 - exp(-optical_depth), atol=1e-6)
-    assert_almost_equal(ray.y, 1 - exp(-optical_depth * 0.5), atol=1e-6)
-    assert_equal(ray.z, Float32(0))
+def _bounds(high: Vector3 = Vector3(0, 0, 2)) -> VolumeBounds:
+    """Return a box from the origin to a corner."""
+    return volume_bounds(Box3(Vector3(0, 0, 0), high), Matrix4())
+
+
+def _expect_ray(ray: VolumeRay, marched: Float32) raises:
+    """Check the analytic Beer result for the length a ray marched."""
+    assert_true(ray.visible)
+    var covered = 1 - exp(-DENSITY_SCALE * marched)
+    assert_almost_equal(ray.coverage, covered, atol=1e-6)
+    assert_almost_equal(ray.light.x, 100 * covered, atol=1e-5)
+    assert_almost_equal(ray.light.y, 50 * covered, atol=1e-5)
+    assert_equal(ray.light.z, Float32(0))
+
+
+def _ray(
+    eye: Vector3,
+    depth: Float32 = inf[DType.float32](),
+    offset: Float32 = 0,
+    steps: Int = 4,
+    bounds: VolumeBounds = _bounds(),
+    back: Vector3 = Vector3(0, 0, 1),
+) raises -> VolumeRay:
+    """March a ray of constant light from the eye to the origin."""
+    var program = _program()
+    return volumetric_light(
+        _ConstantRay(),
+        ProgramSource(Pointer(to=program)),
+        False,
+        _surface(),
+        eye,
+        bounds,
+        steps,
+        offset,
+        Length(depth, METER),
+        back,
+    )
 
 
 def _camera(z: Float32 = 4) raises -> PerspectiveCamera:
@@ -178,121 +207,62 @@ def _scene(
     return scene^
 
 
-def _expect_pixel(pixel: Color, optical_depth: Float32) raises:
-    """Compare with an analytic constant-density color, within one byte."""
-    var light = 1 - exp(-optical_depth)
+def _covered(steps: Int) -> Float32:
+    """Return what a volume of `_scene` covers in some of five steps."""
+    var step = 2 * sqrt(Float32(3)) / 5
+    return 1 - exp(-DENSITY_SCALE * step * Float32(steps))
+
+
+def _expect_pixel(pixel: Color, steps: Int) raises:
+    """Compare with what so many steps gather, within one byte."""
+    var light = 10 * _covered(steps)
     var expected = FloatColor(light, light, light).encode()
     assert_true(abs(Int(pixel.r) - Int(expected.r)) <= 1)
     assert_true(abs(Int(pixel.g) - Int(expected.g)) <= 1)
     assert_true(abs(Int(pixel.b) - Int(expected.b)) <= 1)
 
 
-def test_a_far_ray_uses_an_inclusive_per_sample_gate() raises:
-    # Original samples have depths 0, .5, 1, 1.5 and step size .5.
-    # A bound of .5 admits two. Truncating and redividing the ray would
-    # produce a different optical depth and cannot pass this check.
-    var program = _program()
-    var ray = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 2),
-        0.5,
-        4,
-        0,
-        Length(0.5, METER),
-    )
-    _expect_ray(ray, 1)
-    var none = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 2),
-        0.5,
-        4,
-        0,
-        Length(-0.1, METER),
-    )
-    _expect_ray(none, 0)
+def test_the_opaque_scene_ends_a_ray() raises:
+    # The camera is two meters from the box, and the fragment four. A step
+    # is half a meter, a quarter of the box's diagonal.
+    var eye = Vector3(0, 0, 4)
+    _expect_ray(_ray(eye), 2)
+    _expect_ray(_ray(eye, 6), 2)
+    _expect_ray(_ray(eye, 3), 1)
+    # A ray that ends inside a step takes the step whole.
+    _expect_ray(_ray(eye, 3.25), 1.5)
+    # What is in front of the box hides the volume.
+    for depth in [Float32(2), Float32(1), Float32(-0.1)]:
+        assert_false(_ray(eye, depth).visible)
 
 
-def test_a_near_ray_keeps_its_direction_and_offset() raises:
-    # Back-to-front depths 2, 1.5, 1, .5 admit one sample at .5.
-    # An offset of one preserves the .5-meter steps but adds the eye
-    # sample, so two now pass. The gate must not terminate this ray early.
-    var program = _program()
-    var ray = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 2),
-        2,
-        4,
-        0,
-        Length(0.5, METER),
-    )
-    _expect_ray(ray, 0.5)
-    var offset = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 2),
-        2,
-        4,
-        1,
-        Length(0.5, METER),
-    )
-    _expect_ray(offset, 1)
+def test_a_camera_inside_starts_the_ray() raises:
+    var eye = Vector3(0, 0, 1)
+    _expect_ray(_ray(eye), 1)
+    _expect_ray(_ray(eye, 0.5), 0.5)
+    # An offset of a whole step puts the one sample at the ray's end.
+    _expect_ray(_ray(eye, 0.5, offset=1), 0)
 
 
 def test_a_depth_is_axial_not_euclidean_and_uses_camera_rotation() raises:
-    # A 3-4-5 ray has one-meter steps at axial depths 0, .8, 1.6, 2.4,
-    # 3.2. A 1.7-meter bound admits three, not the two of a radial test.
-    var program = _program()
-    var slant = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(3, 0, 4),
-        1,
-        5,
-        0,
-        Length(1.7, METER),
+    # A 3-4-5 ray has one-meter steps. A depth of two along the axis is
+    # half of it, two and a half meters and three steps.
+    _expect_ray(
+        _ray(Vector3(3, 0, 4), 2, steps=5, bounds=_bounds(Vector3(3, 0, 4))),
+        3,
     )
-    _expect_ray(slant, 3)
-    var turned = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(2, 0, 0),
+    _expect_ray(
+        _ray(
+            Vector3(2, 0, 0),
+            0.5,
+            bounds=_bounds(Vector3(2, 0, 0)),
+            back=Vector3(1, 0, 0),
+        ),
         0.5,
-        4,
-        0,
-        Length(0.5, METER),
-        Vector3(1, 0, 0),
     )
-    _expect_ray(turned, 1)
 
 
-def test_an_absent_depth_keeps_the_accepted_ungated_ray() raises:
-    var program = _program()
-    var ray = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 2),
-        0.5,
-        4,
-        0,
-    )
-    _expect_ray(ray, 2)
+def test_the_material_asks_for_the_depth() raises:
     assert_false(volume_node_material().volume_scene_depth)
     var material = volume_node_material(scene_depth=True)
     assert_true(material.volume_scene_depth)
@@ -404,12 +374,7 @@ def test_orthographic_depth_can_be_signed() raises:
         assert_almost_equal(captured.volume_depth_at(1, 0).value, 3, atol=1e-6)
 
 
-def test_orthographic_gate_corrects_the_upstream_mixed_depth_spaces() raises:
-    # r186 always projects the sample with viewZToPerspectiveDepth, but
-    # linearDepth leaves that value unchanged for an orthographic camera.
-    # With near=1, far=9, a sample at 2 has .5625 while an opaque surface
-    # at 3 has orthographic depth .25. The literal upstream gate rejects
-    # this visible sample. Signed axial ordering correctly admits it.
+def test_an_orthographic_depth_ends_a_ray() raises:
     var camera = OrthographicCamera(
         Length(-1, METER),
         Length(1, METER),
@@ -425,33 +390,14 @@ def test_orthographic_gate_corrects_the_upstream_mixed_depth_spaces() raises:
         target, camera.view_to_screen_matrix(1, 1), Length(9, METER)
     )
     assert_almost_equal(captured.volume_depth_at(0, 0).value, 3, atol=1e-6)
-    var upstream_scene = Float32(3 - 1) / Float32(9 - 1)
-    var upstream_sample = Float32((1 - 2) * 9) / Float32((9 - 1) * -2)
-    assert_equal(upstream_scene, Float32(0.25))
-    assert_equal(upstream_sample, Float32(0.5625))
-    assert_true(upstream_scene < upstream_sample)
-    # One four-meter step with offset .5 samples exactly two meters from
-    # the eye; its full original step size remains in Beer's law.
-    var program = _program()
-    var ray = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 4),
-        1,
-        1,
-        0.5,
-        captured.volume_depth_at(0, 0),
+    # One of the box's two meters, in steps of two thirds.
+    _expect_ray(
+        _ray(Vector3(0, 0, 4), captured.volume_depth_at(0, 0).value, steps=3),
+        Float32(4) / 3,
     )
-    _expect_ray(ray, 4)
 
 
-def test_reversed_gate_corrects_the_upstream_mixed_depth_spaces() raises:
-    # r186 projects a sample with the forward perspective formula and
-    # then applies reversed perspective inversion. With near=1, far=9,
-    # a sample at 3 has forward depth .75 and is incorrectly read as
-    # distance 9/7. A nearer opaque surface at 2 would admit it upstream.
+def test_a_reversed_depth_ends_a_ray() raises:
     var camera = PerspectiveCamera(
         Angle(60, DEGREE), 1, Length(1, METER), Length(9, METER)
     )
@@ -463,25 +409,14 @@ def test_reversed_gate_corrects_the_upstream_mixed_depth_spaces() raises:
         target, camera.view_to_screen_matrix(1, 1), Length(9, METER)
     )
     assert_almost_equal(captured.volume_depth_at(0, 0).value, 2, atol=1e-6)
-    var forward_sample = Float32((1 - 3) * 9) / Float32((9 - 1) * -3)
-    assert_equal(forward_sample, Float32(0.75))
-    var reversed_sample = Float32(9) / (1 + 8 * forward_sample)
-    assert_almost_equal(reversed_sample, Float32(9) / 7, atol=1e-6)
-    assert_true(Float32(2) >= reversed_sample)
-    # The native gate reads the real sample distance, three meters.
-    var program = _program()
-    var ray = volumetric_light(
-        _ConstantRay(),
-        ProgramSource(Pointer(to=program)),
-        False,
-        _surface(),
-        Vector3(0, 0, 4),
-        1,
-        1,
-        0.75,
-        captured.volume_depth_at(0, 0),
+    # The box starts two and a half meters from the camera, behind it.
+    assert_false(
+        _ray(
+            Vector3(0, 0, 4),
+            captured.volume_depth_at(0, 0).value,
+            bounds=_bounds(Vector3(0, 0, 1.5)),
+        ).visible
     )
-    _expect_ray(ray, 0)
 
 
 def test_a_requested_snapshot_must_exist_and_match_the_raster_size() raises:
@@ -549,11 +484,12 @@ def test_a_low_level_volume_without_its_snapshot_fails_before_drawing() raises:
     assert_equal(target.straight_at(MID * SIZE + MID).r, Float32(0))
 
 
-def test_opaque_planes_before_inside_and_behind_gate_the_original_samples() raises:
-    # Camera z=4, volume back face z=-1, five one-meter steps. Depths
-    # are 0, 1, 2, 3, 4. The planes admit 2, 4 and 5 samples, respectively.
+def test_opaque_planes_before_inside_and_behind_end_the_rays() raises:
+    # Camera z=4, a volume from z=1 to z=-1, steps of a fifth of its
+    # diagonal, 0.69 meters. The first plane hides the volume, the second
+    # ends the ray after half a meter, and the third is behind it.
     var planes: List[Float32] = [2.5, 0.5, -2]
-    var expected: List[Float32] = [0.2, 0.4, 0.5]
+    var expected: List[Int] = [0, 1, 3]
     for mode in [STANDARD_DEPTH, REVERSED_DEPTH, LOGARITHMIC_DEPTH]:
         for index in range(len(planes)):
             var assets = Assets()
@@ -572,8 +508,7 @@ def test_opaque_planes_before_inside_and_behind_gate_the_original_samples() rais
 
 
 def test_a_camera_inside_a_volume_keeps_only_nearer_samples() raises:
-    # From z=.5 to the far face at -1, the backwards ray has .3-meter
-    # steps and depths 1.5, 1.2, .9, .6, .3. A plane at z=0 admits one.
+    # From z=.5 to a plane at z=0, half a meter, is one step.
     var assets = Assets()
     var scene = _scene(
         assets, volume_node_material(steps=5, scene_depth=True), 0
@@ -581,7 +516,7 @@ def test_a_camera_inside_a_volume_keeps_only_nearer_samples() raises:
     var renderer = Renderer(SIZE, SIZE)
     renderer.set_background(BLACK)
     _expect_pixel(
-        renderer.render(scene, assets, _camera(0.5)).get_pixel(MID, MID), 0.03
+        renderer.render(scene, assets, _camera(0.5)).get_pixel(MID, MID), 1
     )
 
 
@@ -595,7 +530,7 @@ def test_clear_pixels_and_disabled_depth_preserve_ungated_scattering() raises:
     var captured = renderer.transmission_target(scene, assets, _camera())
     assert_equal(captured.volume_depth_at(MID, MID).value, Float32(100))
     _expect_pixel(
-        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 0.5
+        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 3
     )
     var disabled_assets = Assets()
     var disabled = _scene(disabled_assets, volume_node_material(steps=5), 2.5)
@@ -607,7 +542,7 @@ def test_clear_pixels_and_disabled_depth_preserve_ungated_scattering() raises:
         renderer.render(disabled, disabled_assets, _camera()).get_pixel(
             MID, MID
         ),
-        0.5,
+        3,
     )
 
 
@@ -623,7 +558,7 @@ def test_clipped_occluders_do_not_enter_the_snapshot() raises:
         var captured = renderer.transmission_target(scene, assets, _camera())
         assert_equal(captured.volume_depth_at(MID, MID).value, Float32(100))
         _expect_pixel(
-            renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 0.5
+            renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 3
         )
 
 
@@ -643,7 +578,7 @@ def test_discarded_opaque_fragments_leave_clear_depth() raises:
     var captured = renderer.transmission_target(scene, assets, _camera())
     assert_equal(captured.volume_depth_at(MID, MID).value, Float32(100))
     _expect_pixel(
-        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 0.5
+        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 3
     )
 
 
@@ -720,7 +655,7 @@ def test_opt_out_keeps_forced_opaque_volumes_in_transmission_colors() raises:
     var before = renderer.transmission_target(scene, assets, _camera())
     var color_at = (MID * SIZE + MID) * 4
     assert_almost_equal(
-        before.image.data[color_at], 1 - exp(Float32(-0.5)), atol=1e-6
+        before.image.data[color_at], 10 * _covered(3), atol=1e-5
     )
     assert_equal(len(before.volume_depth), 0)
     # An explicit depth request now excludes every volume from both the
@@ -797,7 +732,7 @@ def test_depth_capture_runs_in_lit_mode_and_is_unused_in_uv_mode() raises:
         captured.volume_depth_at(MID, MID).value, 3.5, atol=1e-4
     )
     _expect_pixel(
-        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 0.4
+        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 1
     )
     renderer.set_shading(SHADE_UV)
     var unused = renderer.transmission_target(scene, assets, _camera())
@@ -814,15 +749,20 @@ def test_a_filtered_volume_still_reads_unfiltered_opaque_depth() raises:
     renderer.set_background(BLACK)
     renderer.draw_filter = ONE_OIT_DRAW
     renderer.oit_draw = 0
-    _expect_pixel(
-        renderer.render(scene, assets, _camera()).get_pixel(MID, MID), 0.4
-    )
-    # Opting out retains the pre-existing ungated filtered path.
+    # That draw is over transparent black, so its target holds the ray's
+    # light and coverage alone.
+    var at = MID * SIZE + MID
+    var target = RenderTarget(SIZE, SIZE, BLACK)
+    renderer.render_into(target, scene, assets, _camera())
+    assert_almost_equal(target.colors[at].r, 10 * _covered(1), atol=1e-5)
+    assert_almost_equal(target.colors[at].a, _covered(1), atol=1e-6)
+    # Opting out retains the ungated filtered path.
     var plain_assets = Assets()
     var plain = _scene(plain_assets, volume_node_material(steps=5))
-    _expect_pixel(
-        renderer.render(plain, plain_assets, _camera()).get_pixel(MID, MID), 0.5
-    )
+    var open = RenderTarget(SIZE, SIZE, BLACK)
+    renderer.render_into(open, plain, plain_assets, _camera())
+    assert_almost_equal(open.colors[at].r, 10 * _covered(3), atol=1e-5)
+    assert_almost_equal(open.colors[at].a, _covered(3), atol=1e-6)
 
 
 def test_resize_viewport_and_supersampling_use_current_raster_dimensions() raises:
@@ -855,10 +795,10 @@ def test_resize_viewport_and_supersampling_use_current_raster_dimensions() raise
     )
     renderer.set_antialias(True)
     var antialiased = renderer.render(scene, assets, camera)
-    _expect_pixel(antialiased.get_pixel(MID, MID), 0.4)
+    _expect_pixel(antialiased.get_pixel(MID, MID), 1)
     var target = RenderTarget(SIZE, SIZE, BLACK, samples=4)
     renderer.render_into(target, scene, assets, camera)
-    _expect_pixel(target.resolve().get_pixel(MID, MID), 0.4)
+    _expect_pixel(target.resolve().get_pixel(MID, MID), 1)
 
 
 def test_depth_capture_checks_height_and_unrepresentable_reconstruction() raises:

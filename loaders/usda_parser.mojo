@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""USDA text layers, from three.js r186's
+"""USDA text layers, from three.js r188's
 `examples/jsm/loaders/usd/USDAParser.js`.
 
 `parse_usda_layer` reads USDA text into a `UsdLayer`, as three.js's
@@ -275,24 +275,58 @@ def _variant_match(key: String) -> Optional[String]:
 
 
 def _is_frame(key: String) -> Bool:
-    """Match `^[\\d.]+$`.
+    """Match `^-?[\\d.]+$`.
 
     Args:
         key: The text before a `:`.
 
     Returns:
-        Whether it is digits and points only, and not empty.
+        Whether it is digits and points only, and not empty, after a minus
+        sign or none.
     """
     var bytes = key.as_bytes()
-    for byte in bytes:
-        if not (ascii_digit(Int(byte)) or byte == 0x2E):
+    var start = Int(key.startswith("-"))
+    for i in range(start, len(bytes)):
+        if not (ascii_digit(Int(bytes[i])) or bytes[i] == 0x2E):
             return False
-    return len(bytes) > 0
+    return len(bytes) > start
+
+
+def _string_end(bytes: Span[UInt8, _], start: Int) -> Int:
+    """Return where a string stops, three.js's `_findStringEnd`.
+
+    Args:
+        bytes: The text.
+        start: Where its first quote is.
+
+    Returns:
+        The place after its last quote. A string of one line that is not
+        closed stops at the line's end, and a long one at the text's end.
+    """
+    var n = len(bytes)
+    var quote = bytes[start]
+    if start + 2 < n and _is_triple(bytes, start, quote):
+        var i = start + 3
+        while i + 2 < n:
+            if _is_triple(bytes, i, quote):
+                return i + 3
+            i += 1
+        return n
+    var i = start + 1
+    while i < n:
+        if bytes[i] == 0x5C:
+            i += 1
+        elif bytes[i] == quote:
+            return i + 1
+        elif bytes[i] == 0x0A:
+            return i
+        i += 1
+    return n
 
 
 def _strip_block_comments(text: String) -> String:
     """Drop each `/* */` comment, three.js's `_stripBlockComments`. An
-    unclosed one runs to the end.
+    unclosed one runs to the end. A string keeps what looks like one.
 
     Args:
         text: The text.
@@ -313,6 +347,11 @@ def _strip_block_comments(text: String) -> String:
                     break
                 j += 1
             i = j
+        elif bytes[i] == 0x22 or bytes[i] == 0x27:
+            var end = _string_end(bytes, i)
+            for k in range(i, end):  # pragma: no branch
+                out.append(bytes[k])
+            i = end
         else:
             out.append(bytes[i])
             i += 1
@@ -1079,21 +1118,23 @@ struct _Reader(Movable):
                 t[i + 3] = w
 
     def attribute_value(
-        mut self, value_type: String, raw: String
+        mut self, value_type: String, raw: Optional[String]
     ) raises -> Int:
         """Read a value by its type, three.js's `_parseAttributeValue`.
 
         Args:
             value_type: The type, such as `float3` or `token[]`.
-            raw: `String( value )`.
+            raw: The text, or nothing when the key holds a group.
 
         Returns:
-            Its place in the layer.
+            Its place in the layer. `None` and a group are undefined.
 
         Raises:
             Error: For a quaternion array three.js cannot reorder.
         """
-        var text = _trim(raw)
+        if not raw or raw.value() == "None":
+            return self.layer.add(UsdValue(USD_UNDEFINED))
+        var text = _trim(raw.value())
         if value_type.endswith("[]"):
             var id = self.array(text)
             if value_type.startswith("quat"):
@@ -1243,6 +1284,8 @@ struct _Reader(Movable):
             var value_type = found.value()[0]
             var name = found.value()[1]
             if name.endswith(".connect"):
+                if kid >= 0:
+                    continue
                 self.connection(
                     path + "." + String(name[byte = : name.byte_length() - 8]),
                     value_type,
@@ -1254,9 +1297,9 @@ struct _Reader(Movable):
                     path + "." + String(name[byte = : name.byte_length() - 12]),
                     value_type,
                 )
-            else:
+            elif kid < 0:
                 var value = self.attribute_value(
-                    value_type, self.raw(group, slot)
+                    value_type, self.tree.groups[group].texts[slot]
                 )
                 var type_id = self.layer.add(usd_string(value_type))
                 var attribute = path + "." + name
@@ -1339,9 +1382,9 @@ struct _Reader(Movable):
         spec.set("targetPaths", self.layer.add(usd_strings([target])))
         var meta = self.tree.meta(group, key)
         if meta >= 0:
-            var at = self.tree.slot(meta, "bindMaterialAs")
-            if at >= 0:
-                var text = parse_string(_trim(self.raw(meta, at)))
+            var named = self.tree.text(meta, "bindMaterialAs")
+            if named:
+                var text = parse_string(_trim(named.value()))
                 spec.set("bindMaterialAs", self.layer.add(usd_string(text)))
         _ = self.layer.put(path + "." + String(key[byte=4:]), spec^)
 
@@ -1393,7 +1436,10 @@ struct _Reader(Movable):
             var frame = js_parse_float(self.tree.groups[group].keys[slot])
             if frame != frame:
                 continue
-            var value = self.attribute_value(value_type, self.raw(group, slot))
+            var value = self.attribute_value(
+                value_type,
+                self.tree.text(group, self.tree.groups[group].keys[slot]),
+            )
             # A stable insertion, as JavaScript's sort is stable.
             var at = len(times)
             while at > 0 and times[at - 1] > frame:

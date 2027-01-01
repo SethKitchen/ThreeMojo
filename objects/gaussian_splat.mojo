@@ -53,8 +53,9 @@ from math.norm import squared_length3
 from math.utils import max3
 from math.vector3 import Vector3, append_vector3, vector3_from_float64
 from render.splat_harmonics import sh_weights
+from render.splatrule import KERNEL_2D_SIZE, MIP_FILTER_SIZE
 from render.tasks import TaskGroup
-from std.math import floor, inf, max, min, sqrt
+from std.math import floor, inf, isfinite, max, min, sqrt
 from std.memory import bitcast
 from units.si import Length, METER
 
@@ -282,6 +283,13 @@ struct GaussianSplat(Copyable, Movable):
     # Whether the renderer sorts the splats before it draws them, three.js's
     # `autoSort`. On by default.
     var auto_sort: Bool
+    # Whether the splats were trained with antialiasing, as Mip-Splatting
+    # trains them, and scale their opacity to match: three.js's
+    # `antialiased`.
+    var antialiased: Bool
+    # What the filter adds to a splat's variance on the screen, in pixels
+    # squared: three.js's `filterSize`.
+    var filter_size: Float32
     # The splats' bounds in the object's own space, each splat grown by its
     # extent, or none until computed.
     var bounding_box: Optional[Box3]
@@ -303,6 +311,8 @@ struct GaussianSplat(Copyable, Movable):
         node: NodeId,
         *,
         auto_sort: Bool = True,
+        antialiased: Optional[Bool] = None,
+        filter_size: Optional[Float32] = None,
     ) raises:
         """Place splats at a scene node.
 
@@ -310,13 +320,29 @@ struct GaussianSplat(Copyable, Movable):
             geometry: The splats.
             node: The scene node that gives them their world transform.
             auto_sort: Whether the renderer sorts them before a draw.
+            antialiased: Whether the splats were trained with
+                antialiasing. None, the default, takes what the file says,
+                `geometry.antialiased`, and true where it does not say.
+            filter_size: What the filter adds to a splat's variance on the
+                screen, in pixels squared. None, the default, is
+                `MIP_FILTER_SIZE` with antialiasing and `KERNEL_2D_SIZE`
+                without. Give the size a splat was trained with.
 
         Raises:
-            Error: If the node id is negative.
+            Error: If the node id is negative, or the filter size is not
+                finite or is negative.
         """
         require_non_negative(
             node.value, "A Gaussian splat must name a scene node"
         )
+        var smooth = antialiased.or_else(geometry.antialiased.or_else(True))
+        var size = filter_size.or_else(
+            MIP_FILTER_SIZE if smooth else KERNEL_2D_SIZE
+        )
+        if not isfinite(size) or size < 0:
+            raise Error("A Gaussian splat's filter size must not be negative")
+        self.antialiased = smooth
+        self.filter_size = size
         var count = geometry.count()
         self.splat_geometry = geometry^
         self.node = node

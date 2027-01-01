@@ -213,6 +213,11 @@ def require_nonnegative_index(vertex: Int) raises:
     require_non_negative(vertex, "An index entry cannot be negative")
 
 
+# The `count` of a group that runs to the end of the stream, three.js's
+# `Infinity`.
+comptime TO_STREAM_END = Int.max
+
+
 def _run_end(start: Int, count: Int, total: Int) -> Int:
     """Return a run's clamped end without adding unbounded integers.
 
@@ -375,12 +380,29 @@ struct GeometryGroup(ImplicitlyCopyable):
     group.
 
     `start` and `count` are counted in index entries for an indexed
-    geometry and in vertices for one without an index, as in three.js.
+    geometry and in vertices for one without an index, as in three.js. A
+    `count` of `TO_STREAM_END` is three.js's `Infinity`.
     """
 
     var start: Int
     var count: Int
     var material_index: MaterialIndex
+
+    def is_open(self) -> Bool:
+        """Return True if the group runs to the end of the stream, whatever
+        its length."""
+        return self.count == TO_STREAM_END
+
+    def end(self, total: Int) -> Int:
+        """Return the slot after the group's last, held to the stream.
+
+        Args:
+            total: How many slots the stream has.
+
+        Returns:
+            The end, never past `total`, and never an overflow.
+        """
+        return _run_end(self.start, self.count, total)
 
 
 @fieldwise_init
@@ -841,7 +863,8 @@ struct BufferGeometry(Movable):
         Args:
             start: The first index entry of the run, or the first vertex
                 for a geometry without an index.
-            count: How many entries or vertices the run holds.
+            count: How many entries or vertices the run holds, or
+                `TO_STREAM_END` for every one from `start` on.
             material_index: Which of the mesh's materials the run wears.
 
         Raises:
@@ -1878,9 +1901,10 @@ struct BufferGeometry(Movable):
         and one otherwise: the handedness a mirrored texture needs.
 
         A triangle whose texture coordinates have no area gives no
-        direction, and is skipped. A vertex no triangle uses gets a tangent
-        of four zeros. With groups, only the triangles in them are visited,
-        as in three.js.
+        direction, and is skipped. A vertex whose triangles give no
+        direction gets one perpendicular to its normal, as in three.js
+        r188. A vertex no triangle uses gets a tangent of four zeros. With groups,
+        only the triangles in them are visited, as in three.js.
 
         three.js refuses a geometry without an index. This reads one
         without an index three corners at a time, as the renderer does.
@@ -1968,6 +1992,8 @@ struct BufferGeometry(Movable):
                         BufferAttribute(_wide_tangents(self), 4),
                     )
                     return
+                # A tangent of no length went to `_wide_tangents`, which
+                # picks a perpendicular one.
                 tangent.normalize()
                 var turned = normal
                 turned.cross(u_way)
@@ -1979,6 +2005,23 @@ struct BufferGeometry(Movable):
                 tangents[vertex * 4 + 2] = tangent.z
                 tangents[vertex * 4 + 3] = handedness
         self.set_attribute(String(TANGENT), BufferAttribute(tangents^, 4))
+
+
+def _perpendicular_tangent(normal: Vector3) -> Vector3:
+    """Return a unit tangent for a vertex whose texture coordinates give no
+    direction, as three.js r188's `computeTangents` picks it.
+
+    Args:
+        normal: The vertex's normal.
+
+    Returns:
+        A direction perpendicular to the normal: the normal crossed with +x,
+        or with +y where the normal is near x. Zero for a zero normal.
+    """
+    var tangent = normal
+    tangent.cross(Vector3(1, 0, 0) if abs(normal.x) < 0.9 else Vector3(0, 1, 0))
+    tangent.normalize()
+    return tangent
 
 
 def _wide_tangents(geometry: BufferGeometry) raises -> List[Float32]:
@@ -2062,6 +2105,11 @@ def _wide_tangents(geometry: BufferGeometry) raises -> List[Float32]:
                     [u[axis], u[0], u[1], u[2]],
                 )
             var tangent = normalized3(projected[0], projected[1], projected[2])
+            if tangent[0] == 0 and tangent[1] == 0 and tangent[2] == 0:
+                var other = _perpendicular_tangent(normal)
+                tangent[0] = Float64(other.x)
+                tangent[1] = Float64(other.y)
+                tangent[2] = Float64(other.z)
             var v = along_v[vertex]
             var un = normalized3(u[0], u[1], u[2])
             var vn = normalized3(v[0], v[1], v[2])

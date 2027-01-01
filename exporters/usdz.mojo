@@ -16,13 +16,13 @@ those files, and `export_usdz` gives the archive.
 `Scene` under it, which holds the AR anchoring properties. Each node in
 the scene is written under it, in `Scene.children` order:
 
-- A node that carries one mesh of a `STANDARD` or `PHYSICAL` material
-  is an `Xform` that references its geometry file and binds its
-  material. A skinned mesh and an instanced mesh are meshes here, as
-  they are to three.js's `isMesh`: a skinned mesh at rest, and an
-  instanced mesh as its one geometry at its node. The meshes of a node
-  come first, then its skinned meshes, then its instanced meshes. A mesh of any other material is not written, and nor is
-  anything under its node, as in three.js.
+- A node that carries one mesh is an `Xform` that references its geometry
+  file and binds its material. A mesh with a list of materials holds its
+  geometry in place of the file, with a `GeomSubset` for each group. A
+  skinned mesh and an instanced mesh are meshes here, as they are to
+  three.js's `isMesh`: a skinned mesh at rest, and an instanced mesh as
+  its one geometry at its node. The meshes of a node come first, then its
+  skinned meshes, then its instanced meshes.
 - A node that carries one camera of `cameras` is a `Camera`.
 - Every other node is an `Xform`. Lights, lines and points are not
   written, as in three.js.
@@ -35,8 +35,8 @@ of a digit, is `Object` or `Camera` when it is empty, and gets `_` and
 the node's id after it when an earlier node has it. A hidden node and
 all under it are left out, unless `only_visible` is off.
 
-**The materials.** Each material is a `UsdPreviewSurface`, with the
-inputs that three.js writes: the color or the `map`, the emissive color
+**The materials.** Each material, of any kind, is a `UsdPreviewSurface`,
+with the inputs that three.js writes: the color or the `map`, the emissive color
 or the `emissive_map`, the `normal_map`, the `ao_map`, the roughness,
 the metalness and the opacity, or their maps. A `PHYSICAL` material also
 writes its clear coat and its index of refraction. Each map is a
@@ -69,19 +69,11 @@ asks. three.js pads each file by a count that is right only for the
 first file. A geometry that is not whole triangles is refused. three.js
 throws a `RangeError` for it.
 
-Three texture inputs are written as the `UsdPreviewSurface` specification
-asks, and as three.js 0.186 writes them. OpenUSD's validators report
-each one in a file of three.js 0.180:
-
-- A reader's `inputs:varname` is a `string`. three.js 0.180 writes a
-  `token`.
-- A transform's `inputs:in` is a `float2`. three.js 0.180 writes a
-  `token`.
-- A normal map's texture has `inputs:scale` and `inputs:bias`, which
-  turn a byte from 0 to 1 into a normal from -1 to 1: twice the
-  material's `normal_scale.x` and its negative for x and y, 2 and -1
-  for z. three.js 0.180 writes neither, so a renderer reads each
-  normal as it is in the file, from 0 to 1.
+Before 0.186, three.js wrote a reader's `inputs:varname` and a transform's
+`inputs:in` as a `token`, and a normal map without a scale and a bias.
+OpenUSD's validators report each one. This port writes what 0.188 writes:
+a `string`, a `float2`, and a scale and a bias that turn a byte from 0 to 1
+into a normal from -1 to 1.
 """
 
 from cameras.orthographic_camera import OrthographicCamera
@@ -113,6 +105,7 @@ from materials.material import (
     MaterialId,
 )
 from math.matrix4 import Matrix4
+from math.vector3 import Vector3
 from render.framebuffer import Color, Framebuffer
 from exporters.common import resized_image
 from render.png_compress import encode_compressed
@@ -120,14 +113,10 @@ from render.srgb import SRGB
 from render.texture import CLAMP, MIRROR, REPEAT, Texture, Wrap
 from render.texture_store import TextureId
 from std.math import cos, pi, sin, tan
-from units.si import DEGREE, METER
+from units.si import DEGREE, METER, MILLIMETER
 
 # The significant digits of a vertex value: three.js's `PRECISION`.
 comptime _PRECISION = 7
-# three.js's `PerspectiveCamera.filmGauge` and `focus`, in millimeters
-# and meters, which this port's camera does not hold.
-comptime FILM_GAUGE = 35.0
-comptime FOCUS = 10.0
 
 
 struct UsdzOptions(Copyable, Movable):
@@ -363,7 +352,7 @@ def _color(c: Color) raises -> String:
 
 def _color4(r: String, g: String, b: String) -> String:
     """Return three.js's `buildColor4`."""
-    return "(" + r + ", " + g + ", " + b + ", 1.0)"
+    return "(" + r + ", " + g + ", " + b + ", 1)"
 
 
 def _vector3s(attribute: BufferAttribute) raises -> String:
@@ -391,15 +380,33 @@ def _vector2s(attribute: BufferAttribute) raises -> String:
     return ", ".join(items)
 
 
-def usda_geometry(geometry: BufferGeometry) raises -> String:
+def usda_geometry(
+    geometry: BufferGeometry, flat_shading: Bool = False
+) raises -> String:
     """Return a geometry's `.usda` file, as three.js writes it: the header
     and its `buildMeshObject`.
 
     Args:
         geometry: The geometry. It needs `position`.
+        flat_shading: Write no normals, so a renderer shades each face
+            flat.
 
     Returns:
         The file's text.
+
+    Raises:
+        Error: If the geometry has no `position`, or its triangles are not
+            whole.
+    """
+    var node = _UsdNode("Geometry")
+    node.add_child(_mesh_node(geometry, flat_shading))
+    return usda_header() + "\n" + node.text()
+
+
+def _mesh_node(
+    geometry: BufferGeometry, flat_shading: Bool = False
+) raises -> _UsdNode:
+    """Return three.js's `buildMeshNode` of a geometry, without groups.
 
     Raises:
         Error: If the geometry has no `position`, or its triangles are not
@@ -426,16 +433,19 @@ def usda_geometry(geometry: BufferGeometry) raises -> String:
         indices.append(String(geometry.index[i] if indexed else i))
     mesh.add_property("int[] faceVertexCounts = [" + ", ".join(threes) + "]")
     mesh.add_property("int[] faceVertexIndices = [" + ", ".join(indices) + "]")
-    var normals: String
-    if geometry.has_attribute(String(NORMAL)):
-        normals = _vector3s(geometry.clone_attribute(String(NORMAL)))
-    else:
-        var zeros = List[String]()
-        for _ in range(count):
-            zeros.append("(0, 0, 0)")
-        normals = ", ".join(zeros)
     var vertex: List[String] = ['interpolation = "vertex"']
-    mesh.add_property("normal3f[] normals = [" + normals + "]", vertex.copy())
+    if not flat_shading:
+        var normals: String
+        if geometry.has_attribute(String(NORMAL)):
+            normals = _vector3s(geometry.clone_attribute(String(NORMAL)))
+        else:
+            var zeros = List[String]()
+            for _ in range(count):
+                zeros.append("(0, 0, 0)")
+            normals = ", ".join(zeros)
+        mesh.add_property(
+            "normal3f[] normals = [" + normals + "]", vertex.copy()
+        )
     mesh.add_property("point3f[] points = [" + _vector3s(position) + "]")
     # Four sets of coordinates. The loop always runs.
     for i in range(4):  # pragma: no branch
@@ -457,9 +467,45 @@ def usda_geometry(geometry: BufferGeometry) raises -> String:
             vertex.copy(),
         )
     mesh.add_property('uniform token subdivisionScheme = "none"')
-    var node = _UsdNode("Geometry")
-    node.add_child(mesh)
-    return usda_header() + "\n" + node.text()
+    return mesh^
+
+
+def _add_subsets(
+    mut mesh: _UsdNode, geometry: BufferGeometry, materials: List[MaterialId]
+) raises:
+    """Add a `GeomSubset` to a mesh for each group of its geometry: the
+    group's faces and the material they wear. A group whose material is
+    past the end of the list is left out, as three.js leaves it."""
+    var slots = len(geometry.index)
+    if slots == 0:
+        slots = geometry.vertex_count()
+    for i in range(len(geometry.groups)):
+        var group = geometry.groups[i]
+        if group.material_index.value >= len(materials):
+            continue
+        var first = group.start // 3
+        var last = slots // 3
+        if not group.is_open():
+            last = min(first + group.count // 3, last)
+        var faces = List[String]()
+        for face in range(first, last):
+            faces.append(String(face))
+        var subset = _UsdNode("subset_" + String(i), "GeomSubset")
+        subset.add_metadata("prepend apiSchemas", '["MaterialBindingAPI"]')
+        subset.add_property('uniform token elementType = "face"')
+        subset.add_property('uniform token familyName = "materialBind"')
+        subset.add_property("int[] indices = [" + ", ".join(faces) + "]")
+        subset.add_property(_binding(materials[group.material_index.value]))
+        mesh.add_child(subset)
+
+
+def _binding(material: MaterialId) -> String:
+    """Return the property that binds a material."""
+    return (
+        "rel material:binding = </Materials/Material_"
+        + String(material.value)
+        + ">"
+    )
 
 
 def _wrap_name(wrap: Wrap) raises -> String:
@@ -478,7 +524,9 @@ struct _Exporter(Movable):
     geometry files, the materials and the textures."""
 
     var names: List[String]
-    var geometry_ids: List[Int]
+    # The name of each geometry's file, `Geometry_3` or `Geometry_3_flat`,
+    # and its text.
+    var geometry_names: List[String]
     var geometry_files: List[String]
     var materials: List[Int]
     var textures: List[Int]
@@ -487,7 +535,7 @@ struct _Exporter(Movable):
     def __init__(out self, var options: UsdzOptions):
         """Start with nothing written."""
         self.names = List[String]()
-        self.geometry_ids = List[Int]()
+        self.geometry_names = List[String]()
         self.geometry_files = List[String]()
         self.materials = List[Int]()
         self.textures = List[Int]()
@@ -513,61 +561,64 @@ struct _Exporter(Movable):
         return out
 
     def xform(
-        mut self, node: NodeId, name: String, matrix: Matrix4
+        mut self, node: NodeId, name: String, placed: Object3D
     ) raises -> _UsdNode:
         """Return three.js's `buildXform`."""
         var out = _UsdNode(self.name(node, name, "Object"), "Xform")
-        out.add_property("matrix4d xformOp:transform = " + _matrix(matrix))
-        out.add_property('uniform token[] xformOpOrder = ["xformOp:transform"]')
+        _place(out, placed)
         return out^
 
     def mesh(
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         mesh: _Drawn,
         assets: Assets,
-    ) raises -> Optional[_UsdNode]:
-        """Return three.js's `buildMesh` for a mesh, or nothing for a mesh
-        whose material is neither `STANDARD` nor `PHYSICAL`."""
-        ref material = assets.materials.get(mesh.material)
-        if material.kind != STANDARD and material.kind != PHYSICAL:
-            return None
-        var id = mesh.geometry.value
-        if first_match(self.geometry_ids, id) < 0:
-            self.geometry_ids.append(id)
-            self.geometry_files.append(
-                usda_geometry(assets.geometries.get(mesh.geometry))
-            )
-        if first_match(self.materials, mesh.material.value) < 0:
-            self.materials.append(mesh.material.value)
-        var out = self.xform(node, name, matrix)
+    ) raises -> _UsdNode:
+        """Return three.js's `buildMesh`: a reference to the geometry's file
+        for one material, and the geometry itself, with a `GeomSubset` for
+        each group, for more than one."""
+        var flat = True
+        # One material, or a list that is not empty: the loop always runs.
+        for id in mesh.materials:  # pragma: no branch
+            flat = flat and assets.materials.get(id).flat_shading
+            if first_match(self.materials, id.value) < 0:
+                self.materials.append(id.value)
+        var out = self.xform(node, name, placed)
+        ref geometry = assets.geometries.get(mesh.geometry)
+        if len(mesh.materials) > 1:
+            var shape = _mesh_node(geometry, flat)
+            _add_subsets(shape, geometry, mesh.materials)
+            out.add_child(shape)
+            return out^
+        # A flat material's file has no normals, so it has a name of its own.
+        var file = "Geometry_" + String(mesh.geometry.value)
+        if flat:
+            file += "_flat"
+        if first_match(self.geometry_names, file) < 0:
+            self.geometry_names.append(file)
+            self.geometry_files.append(usda_geometry(geometry, flat))
         out.add_metadata(
             "prepend references",
-            "@./geometries/Geometry_" + String(id) + ".usda@</Geometry>",
+            "@./geometries/" + file + ".usda@</Geometry>",
         )
         out.add_metadata("prepend apiSchemas", '["MaterialBindingAPI"]')
-        out.add_property(
-            "rel material:binding = </Materials/Material_"
-            + String(mesh.material.value)
-            + ">"
-        )
+        out.add_property(_binding(mesh.materials[0]))
         return out^
 
     def _camera(
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         projection: String,
         near: Float32,
         far: Float32,
     ) raises -> _UsdNode:
         """Return the transform, projection and clipping of a camera."""
         var out = _UsdNode(self.name(node, name, "Camera"), "Camera")
-        out.add_property("matrix4d xformOp:transform = " + _matrix(matrix))
-        out.add_property('uniform token[] xformOpOrder = ["xformOp:transform"]')
+        _place(out, placed)
         out.add_property('token projection = "' + projection + '"')
         out.add_property(
             "float2 clippingRange = ("
@@ -582,34 +633,38 @@ struct _Exporter(Movable):
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         camera: PerspectiveCamera,
     ) raises -> _UsdNode:
-        """Return three.js's `buildCamera` for a perspective camera."""
+        """Return three.js's `buildCamera` for a perspective camera. USD has
+        no zoom, so the focal length carries it."""
         var out = self._camera(
             node,
             name,
-            matrix,
+            placed,
             "perspective",
             Float32(camera.near.to(METER)),
             Float32(camera.far.to(METER)),
         )
         var aspect = _js(camera.aspect)
-        var height = FILM_GAUGE / max(aspect, 1.0)
+        var gauge = _js(Float32(camera.film_gauge.to(MILLIMETER)))
+        var height = gauge / max(aspect, 1.0)
         out.add_property(
             "float horizontalAperture = "
-            + js_to_precision(FILM_GAUGE * min(aspect, 1.0), _PRECISION)
+            + js_to_precision(gauge * min(aspect, 1.0), _PRECISION)
         )
         out.add_property(
             "float verticalAperture = " + js_to_precision(height, _PRECISION)
         )
         var fov = _js(Float32(camera.fov.to(DEGREE)))
         var focal = 0.5 * height / tan(pi / 180 * 0.5 * fov)
+        focal *= _js(camera.zoom)
         out.add_property(
             "float focalLength = " + js_to_precision(focal, _PRECISION)
         )
         out.add_property(
-            "float focusDistance = " + js_to_precision(FOCUS, _PRECISION)
+            "float focusDistance = "
+            + js_to_precision(_js(Float32(camera.focus.to(METER))), _PRECISION)
         )
         return out^
 
@@ -617,32 +672,43 @@ struct _Exporter(Movable):
         mut self,
         node: NodeId,
         name: String,
-        matrix: Matrix4,
+        placed: Object3D,
         camera: OrthographicCamera,
     ) raises -> _UsdNode:
-        """Return three.js's `buildCamera` for an orthographic camera."""
+        """Return three.js's `buildCamera` for an orthographic camera: the
+        size the zoom leaves, and where the middle of the box is when it is
+        not on the axis. USD counts both in tenths of a unit."""
         var out = self._camera(
             node,
             name,
-            matrix,
+            placed,
             "orthographic",
             Float32(camera.near.to(METER)),
             Float32(camera.far.to(METER)),
         )
-        var wide = (
-            abs(_js(Float32(camera.left.to(METER))))
-            + abs(_js(Float32(camera.right.to(METER))))
-        ) * 10
-        var tall = (
-            abs(_js(Float32(camera.top.to(METER))))
-            + abs(_js(Float32(camera.bottom.to(METER))))
-        ) * 10
+        var left = _js(Float32(camera.left.to(METER)))
+        var right = _js(Float32(camera.right.to(METER)))
+        var top = _js(Float32(camera.top.to(METER)))
+        var bottom = _js(Float32(camera.bottom.to(METER)))
+        var zoom = _js(camera.zoom)
+        var wide = (right - left) / zoom * 10
+        var tall = (top - bottom) / zoom * 10
         out.add_property(
             "float horizontalAperture = " + js_to_precision(wide, _PRECISION)
         )
         out.add_property(
             "float verticalAperture = " + js_to_precision(tall, _PRECISION)
         )
+        if left + right != 0:
+            out.add_property(
+                "float horizontalApertureOffset = "
+                + js_to_precision((right + left) / 2 * 10, _PRECISION)
+            )
+        if top + bottom != 0:
+            out.add_property(
+                "float verticalApertureOffset = "
+                + js_to_precision((top + bottom) / 2 * 10, _PRECISION)
+            )
         return out^
 
     def texture_nodes(
@@ -838,6 +904,13 @@ struct _Exporter(Movable):
             surface.add_property(
                 "color3f inputs:diffuseColor = " + _color(material.color)
             )
+        var k = _js(material.emissive_intensity)
+        var e = material.emissive
+        var glow: List[String] = [
+            js_number_text(srgb_to_linear(e.r) * k),
+            js_number_text(srgb_to_linear(e.g) * k),
+            js_number_text(srgb_to_linear(e.b) * k),
+        ]
         if material.emissive_map != NO_TEXTURE:
             surface.add_property(
                 "color3f inputs:emissiveColor.connect = "
@@ -845,24 +918,18 @@ struct _Exporter(Movable):
                 + String(material.emissive_map.value)
                 + "_emissive.outputs:rgb>"
             )
-            var k = _js(material.emissive_intensity)
-            var e = material.emissive
             self.texture_nodes(
                 out,
                 material,
                 id,
                 material.emissive_map,
                 "emissive",
-                _color4(
-                    js_number_text(srgb_to_linear(e.r) * k),
-                    js_number_text(srgb_to_linear(e.g) * k),
-                    js_number_text(srgb_to_linear(e.b) * k),
-                ),
+                _color4(glow[0], glow[1], glow[2]),
                 assets,
             )
         elif material.emissive.hex() > 0:
             surface.add_property(
-                "color3f inputs:emissiveColor = " + _color(material.emissive)
+                "color3f inputs:emissiveColor = (" + ", ".join(glow) + ")"
             )
         if material.normal_map != NO_TEXTURE:
             surface.add_property(
@@ -964,12 +1031,13 @@ struct _Exporter(Movable):
 
 
 @fieldwise_init
-struct _Drawn(ImplicitlyCopyable):
+struct _Drawn(Copyable, Movable):
     """A mesh, a skinned mesh or an instanced mesh: the geometry and the
-    material it draws with, which is all `buildMesh` reads."""
+    materials it draws with, which is all `buildMesh` reads."""
 
     var geometry: GeometryId
-    var material: MaterialId
+    # One, or the list the geometry's groups pick from.
+    var materials: List[MaterialId]
 
 
 def _matrix_of(node: Object3D) raises -> Matrix4:
@@ -977,6 +1045,57 @@ def _matrix_of(node: Object3D) raises -> Matrix4:
     if node.matrix_auto_update:
         return node.local_matrix()
     return node.matrix
+
+
+def _float3(v: Vector3) raises -> String:
+    """Return three numbers as a USD tuple, each three.js's
+    `toPrecision(PRECISION)`."""
+    return (
+        "("
+        + js_to_precision(_js(v.x), _PRECISION)
+        + ", "
+        + js_to_precision(_js(v.y), _PRECISION)
+        + ", "
+        + js_to_precision(_js(v.z), _PRECISION)
+        + ")"
+    )
+
+
+def _place(mut out: _UsdNode, node: Object3D) raises:
+    """Write a node's transform, three.js's `addTransformProperties`: one
+    matrix, or the separate operations about a `pivot`."""
+    if not node.pivot:
+        out.add_property(
+            "matrix4d xformOp:transform = " + _matrix(_matrix_of(node))
+        )
+        out.add_property('uniform token[] xformOpOrder = ["xformOp:transform"]')
+        return
+    var parts = node.copy()
+    if not node.matrix_auto_update:
+        # The matrix is what the caller set, so the parts come from it.
+        parts.set_from_matrix(node.matrix)
+    out.add_property("float3 xformOp:translate = " + _float3(parts.position))
+    out.add_property(
+        "float3 xformOp:translate:pivot = " + _float3(node.pivot.value())
+    )
+    var q = parts.quaternion
+    out.add_property(
+        "quatf xformOp:orient = ("
+        + js_to_precision(_js(q.w), _PRECISION)
+        + ", "
+        + js_to_precision(_js(q.x), _PRECISION)
+        + ", "
+        + js_to_precision(_js(q.y), _PRECISION)
+        + ", "
+        + js_to_precision(_js(q.z), _PRECISION)
+        + ")"
+    )
+    out.add_property("float3 xformOp:scale = " + _float3(parts.scale))
+    out.add_property(
+        'uniform token[] xformOpOrder = ["xformOp:translate",'
+        ' "xformOp:translate:pivot", "xformOp:orient", "xformOp:scale",'
+        ' "!invert!xformOp:translate:pivot"]'
+    )
 
 
 struct UsdzFiles(Movable):
@@ -1034,7 +1153,6 @@ def _build(
         var node = scene.get(child)
         if not node.visible and exporter.options.only_visible:
             continue
-        var matrix = _matrix_of(node)
         ref carried = meshes[child.value]
         var perspective = List[Int]()
         for i in range(len(cameras.perspective)):
@@ -1045,27 +1163,25 @@ def _build(
             if cameras.orthographic[i].node == child:
                 orthographic.append(i)
         var things = len(carried) + len(perspective) + len(orthographic)
-        var out: Optional[_UsdNode]
+        var out: _UsdNode
         if things == 1 and len(carried) == 1:
-            out = exporter.mesh(child, node.name, matrix, carried[0], assets)
+            out = exporter.mesh(child, node.name, node, carried[0], assets)
         elif things == 1 and len(perspective) == 1:
             out = exporter.perspective(
-                child, node.name, matrix, cameras.perspective[perspective[0]]
+                child, node.name, node, cameras.perspective[perspective[0]]
             )
         elif things == 1:
             out = exporter.orthographic(
                 child,
                 node.name,
-                matrix,
+                node,
                 cameras.orthographic[orthographic[0]],
             )
         else:
-            var group = exporter.xform(child, node.name, matrix)
-            var still = Matrix4()
+            var group = exporter.xform(child, node.name, node)
+            var still = Object3D()
             for m in carried:
-                var item = exporter.mesh(child, "", still, m, assets)
-                if Bool(item):
-                    group.add_child(item.value())
+                group.add_child(exporter.mesh(child, "", still, m, assets))
             for i in perspective:
                 group.add_child(
                     exporter.perspective(
@@ -1079,13 +1195,13 @@ def _build(
                     )
                 )
             out = group^
-        if Bool(out):
-            var built = out.take()
-            _build(exporter, built, child, scene, assets, cameras, meshes)
-            parent.add_child(built)
+        _build(exporter, out, child, scene, assets, cameras, meshes)
+        parent.add_child(out)
 
 
-def _file(mut meshes: List[List[_Drawn]], node: NodeId, drawn: _Drawn) raises:
+def _file(
+    mut meshes: List[List[_Drawn]], node: NodeId, var drawn: _Drawn
+) raises:
     """File a mesh under its node, refusing a node the scene has not
     got."""
     require_index_in_count(
@@ -1093,7 +1209,7 @@ def _file(mut meshes: List[List[_Drawn]], node: NodeId, drawn: _Drawn) raises:
         len(meshes),
         "USDZ: a mesh names a node that is not in the scene",
     )
-    meshes[node.value].append(drawn)
+    meshes[node.value].append(drawn^)
 
 
 def usdz_files(
@@ -1127,11 +1243,14 @@ def usdz_files(
     var count = scene.count()
     var meshes = List[List[_Drawn]](length=count, fill=List[_Drawn]())
     for mesh in scene.meshes:
-        _file(meshes, mesh.node, _Drawn(mesh.geometry, mesh.material))
+        var worn = mesh.materials.copy()
+        if not mesh.is_multi_material():
+            worn = [mesh.material]
+        _file(meshes, mesh.node, _Drawn(mesh.geometry, worn^))
     for mesh in scene.skinned_meshes:
-        _file(meshes, mesh.node, _Drawn(mesh.geometry, mesh.material))
+        _file(meshes, mesh.node, _Drawn(mesh.geometry, [mesh.material]))
     for mesh in scene.instanced_meshes:
-        _file(meshes, mesh.node, _Drawn(mesh.geometry, mesh.material))
+        _file(meshes, mesh.node, _Drawn(mesh.geometry, [mesh.material]))
     var exporter = _Exporter(options.copy())
     var top = _UsdNode("Scene", "Xform")
     top.add_metadata_lines(
@@ -1165,9 +1284,9 @@ def usdz_files(
     var files = UsdzFiles()
     var model = usda_header() + "\n" + root.text() + "\n\n" + materials.text()
     files.add("model.usda", List[UInt8](model.as_bytes()))
-    for i in range(len(exporter.geometry_ids)):
+    for i in range(len(exporter.geometry_names)):
         files.add(
-            "geometries/Geometry_" + String(exporter.geometry_ids[i]) + ".usda",
+            "geometries/" + exporter.geometry_names[i] + ".usda",
             List[UInt8](exporter.geometry_files[i].as_bytes()),
         )
     for id in exporter.textures:

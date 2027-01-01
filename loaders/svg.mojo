@@ -11,18 +11,25 @@ each element that draws, as three.js's `SVGLoader.parse` does.
 turn them into fills and strokes.
 
 **What is read.** The elements three.js reads: `path`, `rect`, `polygon`,
-`polyline`, `circle`, `ellipse` and `line` draw; `svg` and `g` carry a
-style to their children; `style` holds CSS rules; `defs` hides what it
-holds, except its `style` and `defs` children; and `use` draws the
-element its `xlink:href` names. Any other element draws nothing, and
-its children are read with its parent's style.
+`polyline`, `circle`, `ellipse` and `line` draw. `style` holds CSS rules,
+which apply to the whole file wherever the element is. `defs`,
+`clipPath`, `mask`, `pattern` and `marker` hide what they hold, and so
+does a `symbol` that no `use` draws. `use` draws the element its
+`xlink:href` or its `href` names. Any other element draws nothing, and
+gives its style to its children. A `rect` with no width or no height, and
+a `circle` or an `ellipse` with no radius, draws nothing.
 
-**Style.** Each drawing element takes its parent's style, then each
+The transform moves the path's points, and its `stroke_width` grows by
+the square root of the transform's determinant.
+
+**Style.** Each element takes its parent's style, then each
 property from an attribute, from a CSS rule that names its class or id,
 and from its `style` attribute, in that order. The properties are
-three.js's: `fill`, `fill-opacity`, `fill-rule`, `opacity`, `stroke`,
+three.js's: `color`, `display`, `fill`, `fill-opacity`, `fill-rule`, `opacity`, `stroke`,
 `stroke-opacity`, `stroke-width`, `stroke-linejoin`, `stroke-linecap`,
-`stroke-miterlimit` and `visibility`. The fill sets the path's `color`.
+`stroke-miterlimit` and `visibility`. The fill sets the path's `color`. A
+fill or a stroke of `currentColor` is the element's `color`. An element
+whose `display` is `none` is not read, nor are its children.
 
 **Transforms.** `transform` attributes are read, `translate`, `rotate`,
 `scale`, `skewX`, `skewY` and `matrix`, and a `use` element's `x` and
@@ -47,8 +54,8 @@ not known, or whose numbers do not fill its last step; a number that is
 not one; a `rect` with no `width` or `height`; a `polygon` or
 `polyline` with no points; a `use` that names no element, or itself
 through another; and a transform with no parenthesis. A fill three.js
-cannot read, such as `url(#gradient)`, leaves the path white, as it does
-in three.js.
+cannot read leaves the path white, as it does in three.js. Gradients are
+not read, so `url(#gradient)` leaves it white too.
 
 ## Numerical range correction
 
@@ -386,13 +393,20 @@ def _number_end(bytes: Span[UInt8, _], start: Int) -> Int:
     return i
 
 
+def _skip_space(bytes: Span[UInt8, _], start: Int) -> Int:
+    """Return the first place from `start` that is not white space."""
+    var i = start
+    while i < len(bytes) and ascii_space(bytes[i]):
+        i += 1
+    return i
+
+
 def svg_point_pairs(text: String) -> List[String]:
     """Return the coordinate pairs of a `points` attribute, as three.js's
     regular expression finds them.
 
-    A pair is a number, one comma or white space, and a number:
-    `([+-]?\\d*\\.?\\d+(?:e[+-]?\\d+)?)(?:,|\\s)(` the same `)`, found
-    left to right. So `1, 2` is not a pair, as it is not in three.js.
+    A pair is a number, a comma with or without white space around it or
+    white space alone, and a number, found left to right.
 
     Args:
         text: The attribute.
@@ -419,12 +433,16 @@ def svg_point_pairs(text: String) -> List[String]:
         if _number_end(bytes, s) != run:
             s += 1
             continue
-        var second = _number_end(bytes, run + 1)
+        var next = _skip_space(bytes, run)
+        var comma = next < n and bytes[next] == 44
+        if comma:
+            next = _skip_space(bytes, next + 1)
+        var second = _number_end(bytes, next)
         if second < 0:
             s += 1
             continue
         out.append(String(text[byte=s:run]))
-        out.append(String(text[byte = run + 1 : second]))
+        out.append(String(text[byte=next:second]))
         s = second
     return out^
 
@@ -719,8 +737,7 @@ def parse_path_data(d: String) raises -> SvgShapePath:
     var point = SvgVector(0, 0)
     var control = SvgVector(0, 0)
     var first_point = SvgVector(0, 0)
-    var is_first_point = True
-    var do_set_first_point = False
+    var is_path_closed = False
 
     var bytes = d.as_bytes()
     var starts = List[Int]()
@@ -737,11 +754,14 @@ def parse_path_data(d: String) raises -> SvgShapePath:
         var data = String(
             String(d[byte = starts[c] + 1 : starts[c + 1]]).strip()
         )
-        if is_first_point:
-            do_set_first_point = True
-            is_first_point = False
         var relative = command == command.lower()
         var kind = command.upper()
+        if is_path_closed:
+            # A command after a close starts a new outline where the closed
+            # one started, unless it moves or closes again.
+            if kind not in "MZ":
+                path.move_to(first_point[0], first_point[1])
+            is_path_closed = False
         var numbers: List[Float64]
         if kind == "A":
             numbers = parse_floats(data, [3, 4], 7)
@@ -770,9 +790,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                     point[axis] = numbers[j]
                 control = point
                 path.line_to(point[0], point[1])
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "L":
             _check_stride(numbers, 2, command)
             for j in range(0, len(numbers), 2):
@@ -782,9 +799,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                     point = SvgVector(numbers[j], numbers[j + 1])
                 control = point
                 path.line_to(point[0], point[1])
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "C":
             _check_stride(numbers, 6, command)
             for j in range(0, len(numbers), 6):
@@ -795,9 +809,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                 path.bezier_curve_to(c1[0], c1[1], c2[0], c2[1], to[0], to[1])
                 control = c2
                 point = to
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "S":
             _check_stride(numbers, 4, command)
             for j in range(0, len(numbers), 4):
@@ -814,9 +825,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                 )
                 control = c2
                 point = to
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "Q":
             _check_stride(numbers, 4, command)
             for j in range(0, len(numbers), 4):
@@ -826,9 +834,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                 path.quadratic_curve_to(c1[0], c1[1], to[0], to[1])
                 control = c1
                 point = to
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "T":
             _check_stride(numbers, 2, command)
             for j in range(0, len(numbers), 2):
@@ -839,9 +844,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                 path.quadratic_curve_to(rx, ry, to[0], to[1])
                 control = SvgVector(rx, ry)
                 point = to
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "A":
             _check_stride(numbers, 7, command)
             for j in range(0, len(numbers), 7):
@@ -866,9 +868,6 @@ def parse_path_data(d: String) raises -> SvgShapePath:
                     start,
                     point,
                 )
-                var first = j == 0 and do_set_first_point
-                if first:
-                    first_point = point
         elif kind == "Z":
             path._check()
             ref sub = path.sub_paths[path.current]
@@ -876,13 +875,18 @@ def parse_path_data(d: String) raises -> SvgShapePath:
             if len(sub.curves) > 0:
                 point = first_point
                 sub.current_point = point
-                is_first_point = True
+                is_path_closed = True
         else:
             raise Error(
                 "SVG: a path command that is not known: `" + command + "`"
             )
-        do_set_first_point = False
     return path^
+
+
+def _is_current_color(value: String) -> Bool:
+    """Return True for `currentColor`, in any case, with or without white
+    space around it."""
+    return String(value.strip()).lower() == "currentcolor"
 
 
 struct _Parser(Movable):
@@ -976,6 +980,7 @@ struct _Parser(Movable):
             self._merge(sheet, "#" + self.doc.attribute(node, "id"))
         var inline = parse_css_declarations(self.doc.attribute(node, "style"))
         var names: List[String] = [
+            "color",
             "fill",
             "fill-opacity",
             "fill-rule",
@@ -987,6 +992,7 @@ struct _Parser(Movable):
             "stroke-linecap",
             "stroke-miterlimit",
             "visibility",
+            "display",
         ]
         for name in names:  # pragma: no branch
             var values = List[String]()
@@ -1004,7 +1010,9 @@ struct _Parser(Movable):
 
     def _apply(self, mut style: SvgStyle, name: String, value: String) raises:
         """Set one style property from its text."""
-        if name == "fill":
+        if name == "color":
+            style.color = value
+        elif name == "fill":
             style.fill = value
         elif name == "fill-opacity":
             style.fill_opacity = self._clamp(value)
@@ -1025,8 +1033,10 @@ struct _Parser(Movable):
             style.stroke_line_cap = value
         elif name == "stroke-miterlimit":
             style.stroke_miter_limit = max(Float64(0), self.length(value))
-        else:
+        elif name == "visibility":
             style.visibility = value
+        else:
+            style.display = value
 
     def _clamp(self, value: String) raises -> Float64:
         """Return a number clamped to zero through one."""
@@ -1041,14 +1051,17 @@ struct _Parser(Movable):
                     for index in range(len(rule.names)):
                         _set(into, rule.names[index], rule.values[index])
 
-    def parse_stylesheet(mut self, node: Int) raises:
-        """Keep the rules of a `style` element, three.js's
-        `parseCSSStylesheet`.
+    def parse_stylesheets(mut self, node: Int) raises:
+        """Keep the rules of every `style` element, three.js's
+        `parseCSSStylesheet`, in document order.
 
         Raises:
             Error: If the index names no element.
         """
-        self.rules.extend(parse_css_rules(self.doc.text_content(node)))
+        if self.doc.name(node) == "style":
+            self.rules.extend(parse_css_rules(self.doc.text_content(node)))
+        for child in self.doc.children(node):
+            self.parse_stylesheets(child)
 
     def node_transform(mut self, node: Int) raises -> Bool:
         """Push an element's transform, three.js's `getNodeTransform`.
@@ -1104,7 +1117,10 @@ struct _Parser(Movable):
                 raise Error(
                     "SVG: a transform with no parenthesis: `" + text + "`"
                 )
-            var type = String(text[byte=:open])
+            # A comma can come between two transforms, and white space
+            # before the parenthesis.
+            var after = t > 0 and text.startswith(",")
+            var type = String(String(text[byte = Int(after) : open]).strip())
             var array = parse_floats(String(text[byte = open + 1 :]))
             var current = SvgMatrix()
             var count = len(array)
@@ -1154,7 +1170,8 @@ struct _Parser(Movable):
         return transform^
 
     def parse_rect(self, node: Int) raises -> SvgShapePath:
-        """Return a `rect`'s outline, three.js's `parseRectNode`.
+        """Return a `rect`'s outline, three.js's `parseRectNode`, or no
+        outline for a `rect` with no width or no height.
 
         Raises:
             Error: If `width` or `height` is missing, or a number is not
@@ -1177,6 +1194,11 @@ struct _Parser(Movable):
             raise Error("SVG: a `rect` needs a `width` and a `height`")
         var w = self.length(self.doc.attribute(node, "width"))
         var h = self.length(self.doc.attribute(node, "height"))
+        if w <= 0 or h <= 0:
+            return SvgShapePath()
+        # A corner's radius is at most half the side.
+        rx = min(rx, w / 2)
+        ry = min(ry, h / 2)
         var bci = 1 - 0.551915024494
         var round = rx != 0 or ry != 0
         var path = SvgShapePath()
@@ -1229,7 +1251,8 @@ struct _Parser(Movable):
 
     def parse_ellipse(self, node: Int, circle: Bool) raises -> SvgShapePath:
         """Return a `circle`'s or an `ellipse`'s outline, three.js's
-        `parseCircleNode` and `parseEllipseNode`.
+        `parseCircleNode` and `parseEllipseNode`, or no outline for a
+        radius of zero.
 
         Raises:
             Error: If a number is not one.
@@ -1239,10 +1262,14 @@ struct _Parser(Movable):
         var sub = SvgSubPath()
         if circle:
             var r = self.attribute_length(node, "r")
+            if r == 0:
+                return SvgShapePath()
             sub.abs_arc(x, y, r, 0, pi * 2)
         else:
             var rx = self.attribute_length(node, "rx")
             var ry = self.attribute_length(node, "ry")
+            if rx == 0 or ry == 0:
+                return SvgShapePath()
             sub.abs_ellipse(x, y, rx, ry, 0, pi * 2)
         var path = SvgShapePath()
         path.sub_paths.append(sub^)
@@ -1285,7 +1312,8 @@ struct _Parser(Movable):
 
     def xlink_href(self, node: Int) raises -> String:
         """Return a `use` element's `href` in the XLink namespace, the
-        prefix found by the `xmlns:` declarations above it, or empty."""
+        prefix found by the `xmlns:` declarations above it, or its plain
+        `href`, or empty."""
         var at = node
         while at >= 0:
             ref element = self.doc.elements[at]
@@ -1296,10 +1324,10 @@ struct _Parser(Movable):
                 )
                 if declares:
                     var prefix = String(name[byte=6:])
-                    if self.doc.has_attribute(node, prefix + ":href"):
+                    if self.doc.attribute(node, prefix + ":href") != "":
                         return self.doc.attribute(node, prefix + ":href")
             at = element.parent
-        return String()
+        return self.doc.attribute(node, "href")
 
     def parse_node(mut self, node: Int, parent_style: SvgStyle) raises:
         """Read an element and its children, three.js's `parseNode`.
@@ -1307,52 +1335,44 @@ struct _Parser(Movable):
         Raises:
             Error: For anything the module docstring lists.
         """
+        var style = self.parse_style(node, parent_style)
+        if style.display == "none":
+            return
         var pushed = self.node_transform(node)
         var name = self.doc.name(node)
-        var style = parent_style.copy()
-        var is_defs = False
+        var hides = name in [
+            "defs",
+            "clipPath",
+            "mask",
+            "pattern",
+            "marker",
+        ]
         var draws = False
         var path = SvgShapePath()
-        if name == "svg":
-            style = self.parse_style(node, style)
-        elif name == "g":
-            style = self.parse_style(node, style)
-        elif name == "style":
-            self.parse_stylesheet(node)
-        elif name == "path":
-            style = self.parse_style(node, style)
+        if name == "path":
             if self.doc.has_attribute(node, "d"):
                 var d = self.doc.attribute(node, "d")
                 draws = d != "" and d != "none"
                 path = parse_path_data(d)
         elif name == "rect":
-            style = self.parse_style(node, style)
             path = self.parse_rect(node)
-            draws = True
+            draws = len(path.sub_paths) > 0
         elif name == "polygon":
-            style = self.parse_style(node, style)
             path = self.parse_poly(node, True)
             draws = True
         elif name == "polyline":
-            style = self.parse_style(node, style)
             path = self.parse_poly(node, False)
             draws = True
         elif name == "circle":
-            style = self.parse_style(node, style)
             path = self.parse_ellipse(node, True)
-            draws = True
+            draws = len(path.sub_paths) > 0
         elif name == "ellipse":
-            style = self.parse_style(node, style)
             path = self.parse_ellipse(node, False)
-            draws = True
+            draws = len(path.sub_paths) > 0
         elif name == "line":
-            style = self.parse_style(node, style)
             path = self.parse_line(node)
             draws = True
-        elif name == "defs":
-            is_defs = True
         elif name == "use":
-            style = self.parse_style(node, style)
             var href = self.xlink_href(node)
             var id = byte_slice(href, 1, href.byte_length())
             var svg = self.viewport(node)
@@ -1368,6 +1388,10 @@ struct _Parser(Movable):
             self.parse_node(used, style)
             _ = self.uses.pop()
         if draws:
+            if _is_current_color(style.fill):
+                style.fill = style.color
+            if _is_current_color(style.stroke):
+                style.stroke = style.color
             var filled = style.fill != "" and style.fill != "none"
             if filled:
                 try:
@@ -1376,14 +1400,13 @@ struct _Parser(Movable):
                     pass
             transform_path(path, self.current)
             path.style = style.copy()
+            ref e = self.current.e
+            path.style.stroke_width *= sqrt(abs(e[0] * e[4] - e[1] * e[3]))
             path.node = node
             self.paths.append(path^)
         for child in self.doc.children(node):
-            var child_name = self.doc.name(child)
-            var hidden = (
-                is_defs and child_name != "style" and child_name != "defs"
-            )
-            if hidden:
+            # A `symbol` draws only where a `use` names it.
+            if hides or self.doc.name(child) == "symbol":
                 continue
             self.parse_node(child, style)
         if pushed:
@@ -1417,6 +1440,7 @@ def parse_svg(
         default_unit.is_valid(), "SVG: a default unit that is not valid"
     )
     var parser = _Parser(parse_xml(text), default_unit, default_dpi)
+    parser.parse_stylesheets(parser.doc.root())
     parser.parse_node(parser.doc.root(), SvgStyle())
     return parser^.result()
 

@@ -47,7 +47,7 @@ from math.cross import cross_vectors
 from math.norm import length2, _ordinary_squared
 from math.vector2 import Vector2, weighted_sum2
 from math.utils import clamp, max3, min3, mix_delta
-from math.vector3 import Vector3, weighted_sum3
+from math.vector3 import Vector3, mix_delta3, weighted_sum3
 from render.framebuffer import Color, FloatColor, Framebuffer
 from units.si import Length, METER
 from materials.material import (
@@ -89,7 +89,6 @@ from render.cube_texture import (
     Basis3,
     reflected,
     refracted,
-    rough_reflection,
 )
 from render.cube_texture_store import (
     NO_CUBE_TEXTURE,
@@ -152,6 +151,8 @@ from render.screen_coord import (
 from render.texture_store import NO_TEXTURE, TextureId, TextureStore
 from materials.nodes import (
     AO_NODE,
+    CONTEXT_AO_NODE,
+    CONTEXT_SHADOW_NODE,
     BACKDROP_ALPHA_NODE,
     BACKDROP_NODE,
     COLOR_NODE,
@@ -160,6 +161,8 @@ from materials.nodes import (
     DEPTH_NODE,
     EMISSIVE_NODE,
     FRAGMENT_NODE,
+    INDIRECT_DIFFUSE_NODE,
+    INDIRECT_SPECULAR_NODE,
     METALNESS_NODE,
     ROUGHNESS_NODE,
     MASK_NODE,
@@ -169,7 +172,7 @@ from materials.nodes import (
     OUTPUT_NODE,
     RECEIVED_SHADOW_NODE,
     OFFSET_NODE,
-    SCATTERING_NODE,
+    SCATTERING_ANISOTROPY_NODE,
     CAST_SHADOW_NODE,
     ProgramShape,
     NodeContext,
@@ -190,7 +193,9 @@ from render.transmission import (
     host_refraction,
     transmission_alpha,
 )
+from lights.dfg import dfg_lookup
 from lights.lighting import (
+    Glance,
     PERSPECTIVE_VIEW,
     RECIPROCAL_PI,
     Lighting,
@@ -198,6 +203,8 @@ from lights.lighting import (
     floored_roughness,
     geometry_roughness,
     gouraud_light,
+    NO_GIVEN_LIGHT,
+    given_light,
     occluded_light,
     physical_outgoing,
     physical_surface,
@@ -209,10 +216,14 @@ from materials.mesh_sss_node_material import (
     subsurface_diffuse,
     thickness_of,
 )
-from materials.volume_node_material import LitRay, volumetric_light
+from materials.volume_node_material import (
+    LitRay,
+    anisotropy_of,
+    volumetric_light,
+)
 from lights.physical_layers import (
     NO_ANISOTROPY_TEXEL,
-    bent_normal,
+    PhysicalLayers,
     clearcoat_of,
     iridescence_thickness,
     layers_of,
@@ -840,6 +851,26 @@ def fragment_velocity(
     )
 
 
+def fragment_depth_motion(
+    a: Float32, b: Float32, c: Float32, shares: SIMD[DType.float32, 4]
+) -> Float32:
+    """Return how far a fragment's view-space z changed since the frame
+    before: three.js's `velocityViewZ`, a varying. Both rasterizers call
+    this.
+
+    Args:
+        a: The first corner's `depth_motion`.
+        b: The second corner's.
+        c: The third corner's.
+        shares: The fragment's weights, one a corner, corrected for
+            perspective.
+
+    Returns:
+        The change. It is positive for a surface that came nearer.
+    """
+    return a * shares[0] + b * shares[1] + c * shares[2]
+
+
 def interpolate_alpha(
     first: Float32,
     second: Float32,
@@ -1150,8 +1181,8 @@ def check_triangle_state(
         raise Error("A triangle's corners disagree about volume scene depth")
     if a.kind == VOLUME:
         check_steps(a.steps)
-        if not (a.model_radius >= 0):
-            raise Error("A volume's bounding radius cannot be negative")
+        if not a.volume_bounds.is_valid():
+            raise Error("A volume's diagonal must be zero or more")
     if b.receives_shadow != a.receives_shadow or (
         c.receives_shadow != a.receives_shadow
     ):
@@ -2038,6 +2069,11 @@ def check_triangle_maps(
                 textures.get(layers.clearcoat_normal_map),
                 "A clearcoat normal map",
             )
+        if layers.diffuse_roughness_map != NO_TEXTURE:
+            check_data_map(
+                textures.get(layers.diffuse_roughness_map),
+                "A diffuse roughness map",
+            )
         # Every map reads one of the two sets of coordinates, and no
         # other: its placement picks the pair by the channel.
         var named = surface_maps(a)
@@ -2183,7 +2219,8 @@ comptime SPECULAR_INTENSITY_MAP_SLOT = 18
 comptime CLEARCOAT_MAP_SLOT = 19
 comptime CLEARCOAT_ROUGHNESS_MAP_SLOT = 20
 comptime CLEARCOAT_NORMAL_MAP_SLOT = 21
-comptime MAP_SLOTS = CLEARCOAT_NORMAL_MAP_SLOT + 1
+comptime DIFFUSE_ROUGHNESS_MAP_SLOT = 22
+comptime MAP_SLOTS = DIFFUSE_ROUGHNESS_MAP_SLOT + 1
 
 
 def surface_maps(a: RasterVertex) -> List[TextureId]:
@@ -2220,6 +2257,7 @@ def surface_maps(a: RasterVertex) -> List[TextureId]:
         layers.clearcoat_map,
         layers.clearcoat_roughness_map,
         layers.clearcoat_normal_map,
+        layers.diffuse_roughness_map,
     ]
 
 
@@ -2354,6 +2392,48 @@ def check_light_map(image: Texture) raises:
         Error: If the texture reads its alpha as coverage.
     """
     require_ignored_alpha(image.alpha == IGNORED, "A light map")
+
+
+def _radiance_along(
+    lighting: Lighting,
+    cubes: CubeTextureStore,
+    a: RasterVertex,
+    reflects: Bool,
+    glance: Glance,
+    layers: PhysicalLayers,
+    roughness: Float32,
+    back: Bool,
+) raises -> Vector3:
+    """Return what a physical surface sees along one rough reflection:
+    three.js's `getIndirectLightRadiance` plus `getIBLRadiance`.
+
+    Args:
+        lighting: The lights, for the ambient and the hemisphere ones.
+        cubes: Where the environment is.
+        a: The triangle's first corner, for its environment, that
+            environment's rotation and its intensity.
+        reflects: Whether the environment is read.
+        glance: The normal and the way to the eye, here and beside.
+        layers: The fragment's layers, whose stretch bends the normal.
+        roughness: The floored roughness.
+        back: Whether to look back toward the eye; see `Glance.look`.
+
+    Returns:
+        The radiance, linear.
+
+    Raises:
+        Error: If the environment is not in the store.
+    """
+    var looked = glance.look(roughness, layers, back)
+    var seen = lighting.radiance_at(looked[0], looked[1], looked[2], roughness)
+    if reflects:
+        # Every direction is turned by the env map's rotation before it is
+        # read, three.js's `envMapRotation`.
+        var glow = cubes.get(a.env_map).sample_rough(
+            a.frames.env_rotation.turn(looked[0]), roughness
+        )
+        seen = seen + Vector3(glow.r, glow.g, glow.b) * a.env_map_intensity
+    return seen
 
 
 def rasterize_shaded(
@@ -2539,7 +2619,8 @@ def rasterize_shaded(
     # nothing out. See `render.fragment_flags`.
     var hashed = a.state.alpha_hash and mode != SHADE_UV
     var covered = a.state.alpha_to_coverage and mode != SHADE_UV
-    var may_discard = tested or hashed or covered
+    # The opaque scene can hide a volume's fragment.
+    var may_discard = tested or hashed or covered or a.volume_scene_depth
     # Whether the finished color is dithered, three.js's `dithering`.
     # Never data, which is bytes and not light.
     var dithered = a.state.dithering and not data
@@ -2698,6 +2779,7 @@ def rasterize_shaded(
             var share_b = shares[1]
             var share_c = shares[2]
             var moved = Vector2(0, 0)
+            var neared = Float32(0)
             if keeps_velocities:
                 moved = fragment_velocity(
                     a.current,
@@ -2706,6 +2788,12 @@ def rasterize_shaded(
                     a.previous,
                     b.previous,
                     c.previous,
+                    SIMD[DType.float32, 4](share_a, share_b, share_c, 0),
+                )
+                neared = fragment_depth_motion(
+                    a.depth_motion,
+                    b.depth_motion,
+                    c.depth_motion,
                     SIMD[DType.float32, 4](share_a, share_b, share_c, 0),
                 )
             # The metalness and roughness a physical surface settles on,
@@ -2814,7 +2902,7 @@ def rasterize_shaded(
             var coat_facing = facing
             # The shadow pass's color, three.js's transmitted shadow: what
             # the light sees through the surface, its alpha thinned by the
-            # map and the alpha map, then tested against the alpha test, the
+            # map, when the material uses alpha, and by the alpha map, then tested against the alpha test, the
             # two things three.js's shadow material copies from the
             # caster's. Written as it is, alpha and all, as `NoBlending`
             # writes it, with the depth, as that material writes it.
@@ -2829,7 +2917,7 @@ def rasterize_shaded(
                     textured,
                 )
                 var cast = cast_shadow_color(nodes, noded, given)
-                if a.texture != NO_TEXTURE:
+                if a.texture != NO_TEXTURE and _casts_by_alpha(a):
                     cast.a *= _sample_placed(
                         textures.get(a.texture),
                         placed[MAP_SLOT],
@@ -2986,6 +3074,16 @@ def rasterize_shaded(
                 ),
                 received,
             )
+            # The shadow another pass gives one light, three.js's
+            # `builtinShadowContext`, which only a light that casts reads.
+            if (
+                noded
+                and a.kind.is_lit()
+                and has_output(nodes, CONTEXT_SHADOW_NODE)
+            ):
+                shape.take_context(
+                    run_nodes(nodes, CONTEXT_SHADOW_NODE, shape.inputs)
+                )
             if (a.kind.is_lit() or a.kind == MATCAP) and mode != SHADE_UV:
                 if a.kind == MATCAP:
                     # Looked up by which way the surface is turned in the
@@ -3204,7 +3302,77 @@ def rasterize_shaded(
                         textured,
                     ),
                 )[0]
-            if (bakes or occludes) and not physical:
+            # An occlusion from another pass multiplies it, three.js's
+            # `builtinAOContext`. A surface that blends does not read it.
+            if (
+                noded
+                and a.kind.dims_indirect()
+                and not a.blend.mixes()
+                and has_output(nodes, CONTEXT_AO_NODE)
+            ):
+                occlusion *= run_nodes(
+                    nodes,
+                    CONTEXT_AO_NODE,
+                    NodeInputs(
+                        u,
+                        v,
+                        spot,
+                        facing,
+                        Vector3(base.r, base.g, base.b),
+                        Vector3(0, 0, 0),
+                        textured,
+                    ),
+                )[0]
+                occludes = True
+            # Light from another pass in the place of the surface's own
+            # indirect light, three.js r188's two contexts, which a surface
+            # that blends does not read. The irradiance is scaled as every
+            # lit sum is; the radiance is read below as it is.
+            var given_irradiance = NO_GIVEN_LIGHT
+            var given_radiance = NO_GIVEN_LIGHT
+            var takes_light = noded and a.kind.is_lit() and not a.blend.mixes()
+            var covers = takes_light and has_output(
+                nodes, INDIRECT_DIFFUSE_NODE
+            )
+            if covers:
+                given_irradiance = given_light(
+                    run_nodes(
+                        nodes,
+                        INDIRECT_DIFFUSE_NODE,
+                        NodeInputs(
+                            u,
+                            v,
+                            spot,
+                            facing,
+                            Vector3(base.r, base.g, base.b),
+                            Vector3(0, 0, 0),
+                            textured,
+                        ),
+                    ),
+                    lighting.scale,
+                )
+            if (
+                takes_light
+                and physical
+                and has_output(nodes, INDIRECT_SPECULAR_NODE)
+            ):
+                given_radiance = given_light(
+                    run_nodes(
+                        nodes,
+                        INDIRECT_SPECULAR_NODE,
+                        NodeInputs(
+                            u,
+                            v,
+                            spot,
+                            facing,
+                            Vector3(base.r, base.g, base.b),
+                            Vector3(0, 0, 0),
+                            textured,
+                        ),
+                    ),
+                    1,
+                )
+            if (bakes or occludes or covers) and not physical:
                 var indirect = Vector3(arriving.r, arriving.g, arriving.b)
                 if a.kind == GOURAUD:
                     indirect = weighted_sum3(
@@ -3223,6 +3391,7 @@ def rasterize_shaded(
                     indirect,
                     baked,
                     occlusion,
+                    given_irradiance,
                 )
                 arriving = FloatColor(occluded.x, occluded.y, occluded.z, 1.0)
             var shaded = FloatColor(
@@ -3281,6 +3450,8 @@ def rasterize_shaded(
             var coat_rough_factor = Float32(1)
             var coat_texel = FloatColor(0.5, 0.5, 1.0, 1.0)
             var coat_mapped = False
+            # What its diffuse roughness is multiplied by.
+            var diffuse_rough_factor = Float32(1)
             # Each mode by name, as the kernel does, so there is no "else"
             # for an unrecognized one to fall into differently on each side.
             if mode == SHADE_UV or mode == SHADE_TEXTURE:
@@ -3303,6 +3474,7 @@ def rasterize_shaded(
                             ),
                             moved,
                             metal_rough,
+                            neared,
                         )
                     continue
                 else:
@@ -3575,6 +3747,20 @@ def rasterize_shaded(
                             y,
                         )
                         coat_mapped = True
+                    # The diffuse roughness map's red, as glTF packs it.
+                    if layered.diffuse_roughness_map != NO_TEXTURE:
+                        diffuse_rough_factor = _sample_placed(
+                            textures.get(layered.diffuse_roughness_map),
+                            placed[DIFFUSE_ROUGHNESS_MAP_SLOT],
+                            uv,
+                            uv1,
+                            a,
+                            b,
+                            c,
+                            coverage,
+                            x,
+                            y,
+                        ).r
                     # The transmission map's red and the thickness map's
                     # green, three.js's `transmission_fragment`.
                     if a.transmission_map != NO_TEXTURE:
@@ -3765,6 +3951,8 @@ def rasterize_shaded(
                     head_on,
                     metalness if metallized else metalness * metal_factor,
                     intensity,
+                    a.layers.diffuse_roughness * diffuse_rough_factor,
+                    a.layers.retroreflectivity,
                 )
                 # How fast the normal before any map turns across the
                 # pixel, in view space: three.js's `geometryRoughness`,
@@ -3772,19 +3960,13 @@ def rasterize_shaded(
                 # one pixel right and one pixel up is worked out from the
                 # triangle's own functions, as a footprint is.
                 var bare = _normal_at(a, b, c, fragment)
+                var beside = _weights(coverage, x + 1, y)
+                var above = _weights(coverage, x, y - 1)
+                var turn_x = _normal_at(a, b, c, beside) - bare
+                var turn_y = _normal_at(a, b, c, above) - bare
                 var curve = geometry_roughness(
-                    view_direction(
-                        _normal_at(a, b, c, _weights(coverage, x + 1, y))
-                        - bare,
-                        lighting.up,
-                        lighting.back,
-                    ),
-                    view_direction(
-                        _normal_at(a, b, c, _weights(coverage, x, y - 1))
-                        - bare,
-                        lighting.up,
-                        lighting.back,
-                    ),
+                    view_direction(turn_x, lighting.up, lighting.back),
+                    view_direction(turn_y, lighting.up, lighting.back),
                 )
                 var rough = floored_roughness(
                     roughness if roughened else roughness * rough_factor, curve
@@ -3896,9 +4078,14 @@ def rasterize_shaded(
                     frame.bitangent,
                     facing,
                     toward_eye,
-                    surface.specular,
+                    surface.dielectric,
+                    surface.color,
+                    surface.metalness,
                     rough,
                 )
+                var dot_nv = clamp(facing.dot(toward_eye), 0, 1)
+                var dot_nv_coat = clamp(coat_normal.dot(toward_eye), 0, 1)
+                surface = surface.seen(dfg_lookup(dot_nv, rough))
                 var direct = lighting.physical_at(
                     facing,
                     coat_normal,
@@ -3947,58 +4134,72 @@ def rasterize_shaded(
                 var indirect = Vector3(
                     around.r + baked.x, around.g + baked.y, around.b + baked.z
                 )
-                var dot_nv = clamp(facing.dot(toward_eye), 0, 1)
-                var dot_nv_coat = clamp(coat_normal.dot(toward_eye), 0, 1)
-                # The environment along the rough reflection and around
-                # the normal, three.js's `getIBLRadiance` and
-                # `getIBLIrradiance`, each read at a roughness: the
-                # irradiance at one, as three.js reads it. A prefiltered
-                # cube reads its PMREM; any other reads down its chain.
-                # See `CubeTexture.sample_rough`.
-                var radiance = Vector3(0, 0, 0)
-                var irradiance = Vector3(0, 0, 0)
-                var coat_radiance = Vector3(0, 0, 0)
-                if reflects:
-                    ref cube = cubes.get(a.env_map)
-                    # Every direction is turned by the env map's rotation
-                    # before it is read, three.js's `envMapRotation`.
-                    ref spin = a.frames.env_rotation
-                    # An anisotropic surface reads along its bent normal,
-                    # three.js's `getIBLAnisotropyRadiance`.
-                    var seen = cube.sample_rough(
-                        spin.turn(
-                            rough_reflection(
-                                toward_eye,
-                                bent_normal(facing, toward_eye, layers, rough),
-                                rough,
-                            )
+                # How the reflection moves between pixels, which only the
+                # horizon of a hemisphere light is blurred by.
+                var glance = Glance(facing, toward_eye)
+                var coat_glance = Glance(coat_normal, toward_eye)
+                if lighting.hemisphere_count() > 0:
+                    var eye_x = toward_eye_at(
+                        lighting.eye,
+                        lighting.toward_eye,
+                        _world_at(a, b, c, beside),
+                    )
+                    var eye_y = toward_eye_at(
+                        lighting.eye,
+                        lighting.toward_eye,
+                        _world_at(a, b, c, above),
+                    )
+                    glance = Glance(
+                        facing, toward_eye, turn_x, eye_x, turn_y, eye_y
+                    )
+                    coat_glance = Glance(
+                        coat_normal, toward_eye, turn_x, eye_x, turn_y, eye_y
+                    )
+                # What the surface and the coat see along their reflections:
+                # the ambient and hemisphere lights, and the environment.
+                var retro = surface.retroreflectivity
+                var radiance = _radiance_along(
+                    lighting, cubes, a, reflects, glance, layers, rough, False
+                )
+                if retro > 0:
+                    radiance = mix_delta3(
+                        radiance,
+                        _radiance_along(
+                            lighting,
+                            cubes,
+                            a,
+                            reflects,
+                            glance,
+                            layers,
+                            rough,
+                            True,
                         ),
-                        rough,
+                        retro,
                     )
-                    var around = cube.sample_rough(spin.turn(facing), 1)
-                    var strength = a.env_map_intensity
-                    radiance = Vector3(
-                        seen.r * strength, seen.g * strength, seen.b * strength
+                var coat_radiance = Vector3(0, 0, 0)
+                if coat > 0:
+                    coat_radiance = _radiance_along(
+                        lighting,
+                        cubes,
+                        a,
+                        reflects,
+                        coat_glance,
+                        PhysicalLayers(),
+                        coat_rough,
+                        False,
                     )
-                    irradiance = Vector3(
-                        around.r * strength,
-                        around.g * strength,
-                        around.b * strength,
+                # The environment around the normal, three.js's
+                # `getIBLIrradiance`, read at a roughness of one. A
+                # prefiltered cube reads its PMREM; any other reads down its
+                # chain. See `CubeTexture.sample_rough`.
+                if reflects:
+                    var lit = cubes.get(a.env_map).sample_rough(
+                        a.frames.env_rotation.turn(facing), 1
                     )
-                    if coated:
-                        var gloss = cube.sample_rough(
-                            spin.turn(
-                                rough_reflection(
-                                    toward_eye, coat_normal, coat_rough
-                                )
-                            ),
-                            coat_rough,
-                        )
-                        coat_radiance = Vector3(
-                            gloss.r * strength,
-                            gloss.g * strength,
-                            gloss.b * strength,
-                        )
+                    indirect = (
+                        indirect
+                        + Vector3(lit.r, lit.g, lit.b) * a.env_map_intensity
+                    )
                 # The opaque scene through the surface, three.js's
                 # `transmission_fragment`, seen from where the camera
                 # stands under either projection, as three.js measures its
@@ -4015,7 +4216,7 @@ def rasterize_shaded(
                         rough,
                         surface.diffuse,
                         surface.specular,
-                        surface.clearcoat.x,
+                        surface.f90,
                         spot,
                         a.thickness * thickness_factor,
                         a.dispersion,
@@ -4035,18 +4236,19 @@ def rasterize_shaded(
                     surface,
                     rough,
                     dot_nv,
-                    reflects,
                     radiance,
-                    irradiance,
                     Vector3(glow.r, glow.g, glow.b),
                     coat,
                     coat_rough,
-                    Vector3(dot_nv_coat, 0, 0),
+                    dot_nv_coat,
+                    dfg_lookup(dot_nv_coat, coat_rough),
                     coat_radiance,
                     occlusion,
                     through,
                     transmitted,
                     layers=layers,
+                    given_irradiance=given_irradiance,
+                    given_radiance=given_radiance,
                 )
                 shaded = FloatColor(
                     outgoing.x, outgoing.y, outgoing.z, shaded.a * thinned
@@ -4116,17 +4318,24 @@ def rasterize_shaded(
                 var offset = Float32(0)
                 if noded and has_output(nodes, OFFSET_NODE):
                     offset = run_nodes(nodes, OFFSET_NODE, given)[0]
+                var anisotropy = Float32(0)
+                if noded and has_output(nodes, SCATTERING_ANISOTROPY_NODE):
+                    anisotropy = anisotropy_of(
+                        run_nodes(nodes, SCATTERING_ANISOTROPY_NODE, given)[0]
+                    )
                 var ray = volumetric_light(
                     LitRay(
                         Pointer(to=lighting),
                         facing,
                         a.receives_shadow,
+                        -toward_eye_at(lighting.eye, lighting.toward_eye, spot),
+                        anisotropy,
                     ),
                     nodes,
-                    noded and has_output(nodes, SCATTERING_NODE),
+                    noded,
                     given,
                     lighting.eye,
-                    a.model_radius,
+                    a.volume_bounds,
                     a.steps,
                     offset,
                     transmission.volume_depth_at(
@@ -4136,8 +4345,14 @@ def rasterize_shaded(
                     ),
                     lighting.back,
                 )
+                if not ray.visible:
+                    continue
+                # The light is multiplied by the coverage already.
                 shaded = FloatColor(
-                    ray.x + glow.r, ray.y + glow.g, ray.z + glow.b, shaded.a
+                    ray.light.x * shaded.a + glow.r,
+                    ray.light.y * shaded.a + glow.g,
+                    ray.light.z * shaded.a + glow.b,
+                    shaded.a * ray.coverage,
                 )
             if fragmented:
                 var own = run_nodes(
@@ -4204,6 +4419,7 @@ def rasterize_shaded(
                     a.blend.value,
                     a.state.premultiplied_alpha,
                     a.state.blend_constant(),
+                    weighed=a.kind == VOLUME,
                 )
             else:
                 # An opaque fragment is written with an alpha of one, as
@@ -4224,6 +4440,7 @@ def rasterize_shaded(
                     _kept_normal(facing, a.kind, lighting, keeps_normals),
                     moved,
                     metal_rough,
+                    neared,
                 )
         row = row + down
 
@@ -5133,6 +5350,18 @@ def rasterize_line(
                 target.write(x, y, drawn, not a.state.tone_mapped)
 
 
+def _casts_by_alpha(corner: RasterVertex) -> Bool:
+    """Return True if the alpha of a material's map shapes its shadow: only
+    when the material is transparent, or tests or hashes its alpha, as in three.js's
+    `_getShadowNodes`. An opaque surface ignores that alpha, and so does
+    its shadow."""
+    return (
+        corner.blend != OPAQUE
+        or corner.alpha_test > 0
+        or corner.state.alpha_hash
+    )
+
+
 def cast_shadow_color[
     S: NodeSource
 ](source: S, noded: Bool, given: NodeInputs) -> FloatColor:
@@ -5435,7 +5664,7 @@ def rasterize_point(
                 nodes.depth = point.z
                 var place = point_coord(center, size, x, y)
                 var cast = cast_shadow_color(nodes, noded, given)
-                if point.texture != NO_TEXTURE:
+                if point.texture != NO_TEXTURE and _casts_by_alpha(point):
                     cast.a *= _sample_point_map(
                         textures.get(point.texture), place, level
                     ).a

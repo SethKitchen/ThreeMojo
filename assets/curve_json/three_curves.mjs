@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes curves.json: three.js 0.180's `toJSON` of plane curves, curves in
+// Writes curves.json: three.js 0.188's `toJSON` of plane curves, curves in
 // space, a path of them and a shape, and the points each gives, for
-// `tests/test_curve_json.mojo`. Run it with three 0.180 installed beside
+// `tests/test_curve_json.mojo`. Run it with three 0.188 installed beside
 // it: `node three_curves.mjs > curves.json`.
 //
 // Each entry holds `json`, the curve's `toJSON()`, and `points`, its

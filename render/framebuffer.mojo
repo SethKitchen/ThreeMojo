@@ -432,8 +432,9 @@ struct FloatColor(Equatable, ImplicitlyCopyable):
 
         The hue goes the way the numbers say and not the short way round
         the wheel, as in three.js: halfway from red at 0 to blue at 2/3 is
-        green at 1/3. In the linear working space, as three.js's is. This
-        color's own alpha is kept.
+        green at 1/3. A gray has no hue, so it takes the other color's, as
+        in three.js r188. In the linear working space, as three.js's is.
+        This color's own alpha is kept.
 
         Args:
             other: The color to move toward.
@@ -441,6 +442,10 @@ struct FloatColor(Equatable, ImplicitlyCopyable):
         """
         var here = self._to_hsl()
         var there = other._to_hsl()
+        if here.saturation == 0:
+            here.hue = there.hue
+        if there.saturation == 0:
+            there.hue = here.hue
         var mixed = FloatColor._from_hsl(
             mix_delta(here.hue, there.hue, alpha),
             mix_delta(here.saturation, there.saturation, alpha),

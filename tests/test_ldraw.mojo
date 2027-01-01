@@ -20,8 +20,8 @@ from loaders.ldraw import (
     _face_normal,
     _stored_face_normal,
     _from_code,
+    _unit,
     LDrawModel,
-    TO_THE_END,
     load_ldraw,
     parse_ldraw,
     read_ldraw,
@@ -119,11 +119,7 @@ def _same_material(
     )
     assert_equal(m.transparent, doc.boolean(doc.get(want, "transparent")), name)
     assert_equal(m.depth_write, doc.boolean(doc.get(want, "depthWrite")), name)
-    assert_equal(
-        m.premultiplied_alpha,
-        doc.boolean(doc.get(want, "premultipliedAlpha")),
-        name,
-    )
+    assert_false(doc.boolean(doc.get(want, "premultipliedAlpha")), name)
     assert_equal(
         m.polygon_offset, doc.boolean(doc.get(want, "polygonOffset")), name
     )
@@ -270,11 +266,7 @@ def _node(
         for k in range(len(n.groups)):
             var g = doc.at(groups, k)
             assert_equal(n.groups[k].start, doc.integer(doc.at(g, 0)), what)
-            var count = doc.at(g, 1)
-            if doc.kind(count) == STRING:
-                assert_equal(n.groups[k].count, TO_THE_END, what)
-            else:
-                assert_equal(n.groups[k].count, doc.integer(count), what)
+            assert_equal(n.groups[k].count, doc.integer(doc.at(g, 1)), what)
             assert_equal(
                 n.groups[k].material_index, doc.integer(doc.at(g, 2)), what
             )
@@ -438,14 +430,20 @@ def test_parse_int_and_color_styles_are_javascript_s() raises:
     assert_almost_equal(_style("#ff8000").value()[0], 1)
 
 
-def test_a_missing_conditional_material_is_not_drawn() raises:
-    # Parsed with no default colors, color 16 is missing, and three.js
-    # leaves its conditional edges with no material.
+def test_a_missing_color_draws_its_conditional_edges() raises:
+    # Parsed with no default colors, color 16 is missing, and its
+    # conditional edges have three.js's magenta material.
     var text = Path("assets/ldraw/scene.mpd").read_text()
     var model = parse_ldraw(text, LDrawLoader(LIBRARY))
     var scene = Scene()
     var assets = Assets()
     load_ldraw(model, scene, assets)
+    var magenta = 0
+    for line in scene.lines:
+        ref worn = assets.materials.get(line.material)
+        if line.conditional and worn.color.r == 255 and worn.color.g == 0:
+            magenta += 1
+    assert_true(magenta > 0)
     var kitchen = read_ldraw("assets/ldraw/kitchen.mpd", LDrawLoader(LIBRARY))
     load_ldraw(kitchen, scene, assets)
     assert_true(len(scene.lines) > 0)
@@ -502,6 +500,18 @@ def test_nonfinite_stored_corners_keep_legacy_normal_components() raises:
     )
     assert_almost_equal(finite[1], -1 / sqrt(Float64(2)), atol=1e-12)
     assert_almost_equal(finite[2], -1 / sqrt(Float64(2)), atol=1e-12)
+
+
+def test_a_direction_too_short_to_square_keeps_its_way() raises:
+    comptime Vec = SIMD[DType.float64, 4]
+    var tiny = _unit(Vec(3e-200, 0, 4e-200, 0))
+    assert_almost_equal(tiny[0], 0.6, atol=1e-12)
+    assert_equal(tiny[1], Float64(0))
+    assert_almost_equal(tiny[2], 0.8, atol=1e-12)
+    # An edge from a point to itself has no direction.
+    var none = _unit(Vec(0, 0, 0, 0))
+    for lane in range(3):
+        assert_equal(none[lane], Float64(0))
 
 
 def main() raises:

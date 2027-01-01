@@ -1816,6 +1816,41 @@ def test_a_material_refuses_a_volume_it_cannot_hold() raises:
         _ = Material(white, kind=PHYSICAL, thickness_map=TextureId(-5))
 
 
+def test_a_diffuse_roughness_and_a_retroreflectivity_are_checked() raises:
+    var white = Color(255, 255, 255)
+    var plain = physical_material(white)
+    assert_equal(plain.diffuse_roughness, Float32(0))
+    assert_equal(plain.diffuse_roughness_map, NO_TEXTURE)
+    assert_equal(plain.retroreflectivity, Float32(0))
+    var chalk = physical_material(
+        white,
+        diffuse_roughness=0.75,
+        diffuse_roughness_map=TextureId(2),
+        retroreflectivity=0.5,
+    )
+    assert_equal(chalk.diffuse_roughness, Float32(0.75))
+    assert_equal(chalk.diffuse_roughness_map, TextureId(2))
+    assert_equal(chalk.retroreflectivity, Float32(0.5))
+    for wrong in [nan[DType.float32](), Float32(-0.1), Float32(1.1)]:
+        with assert_raises(contains="diffuse roughness must be between"):
+            _ = Material(white, kind=PHYSICAL, diffuse_roughness=wrong)
+        with assert_raises(contains="retroreflectivity must be between"):
+            _ = Material(white, kind=PHYSICAL, retroreflectivity=wrong)
+    with assert_raises(contains="diffuse roughness map id cannot be negative"):
+        _ = Material(
+            white,
+            kind=PHYSICAL,
+            diffuse_roughness=1,
+            diffuse_roughness_map=TextureId(-5),
+        )
+    with assert_raises(contains="needs a diffuse roughness to multiply"):
+        _ = Material(white, kind=PHYSICAL, diffuse_roughness_map=TextureId(2))
+    with assert_raises(contains="Only a physical material has a diffuse"):
+        _ = Material(white, kind=STANDARD, diffuse_roughness=0.5)
+    with assert_raises(contains="Only a physical material has a diffuse"):
+        _ = Material(white, kind=STANDARD, retroreflectivity=0.5)
+
+
 def test_only_a_physical_material_transmits() raises:
     var white = Color(255, 255, 255)
     var materials = List[Material]()

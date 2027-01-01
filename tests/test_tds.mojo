@@ -5,7 +5,7 @@
 
 """Tests for `loaders.tds`.
 
-`assets/3ds/fixture.json` is what three.js 0.180's `TDSLoader` gives for
+`assets/3ds/fixture.json` is what three.js 0.188's `TDSLoader` gives for
 `assets/3ds/fixture.3ds` in node: the scale, each mesh's name,
 transform, attributes, index, groups and materials. The first test
 compares all of it. Files built inline reach every refusal.
@@ -20,6 +20,7 @@ from loaders.json import JsonDocument, parse_json
 from loaders.tds import TdsMaterial, TdsModel, parse_3ds, read_3ds
 from materials.material import ADDITIVE, DOUBLE_SIDE, FRONT_SIDE, MaterialId
 from render.framebuffer import Color
+from render.srgb import LINEAR, SRGB
 from render.texture_store import NO_TEXTURE
 from std.memory import bitcast
 from std.pathlib import Path
@@ -92,10 +93,18 @@ def check_material(
         near(Float64(texture.offset.y), doc.number(doc.at(offset, 1)))
         near(Float64(texture.repeat.x), doc.number(doc.at(repeat, 0)))
         near(Float64(texture.repeat.y), doc.number(doc.at(repeat, 1)))
+        assert_equal(
+            texture.color_space == SRGB,
+            doc.string(doc.get(map, "colorSpace")) == "srgb",
+        )
     assert_equal(
         material.bump_map != NO_TEXTURE,
         not doc.is_null(doc.get(want, "bumpMap")),
     )
+    if material.bump_map != NO_TEXTURE:
+        assert_true(
+            assets.textures.get(material.bump_map).color_space == LINEAR
+        )
     assert_equal(
         material.alpha_map != NO_TEXTURE,
         not doc.is_null(doc.get(want, "alphaMap")),

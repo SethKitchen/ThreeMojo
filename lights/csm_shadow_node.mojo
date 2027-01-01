@@ -269,7 +269,7 @@ struct CSMShadowNode(Movable):
             camera.projection_matrix(), self.max_far.to(METER)
         )
         self.frustums = self.main_frustum.split(self.breaks)
-        var far = max(camera.far_distance(), self.max_far.to(METER))
+        var far = min(camera.far_distance(), self.max_far.to(METER))
         var span = reach - near
         # At least one cascade, and one frustum per break.
         for index in range(self.cascades):  # pragma: no branch

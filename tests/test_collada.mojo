@@ -9,9 +9,9 @@ small documents written inline for every branch and every refusal.
 
 The expected numbers of `test_scene` were printed by running the same
 document through `ColladaLoader.parse` in Node, with `@xmldom/xmldom` as
-the `DOMParser`. Two numbers differ, on purpose: three.js keeps a
-three-wide texture coordinate where this keeps two, and it decodes the
-wrong slots of a vertex color; see the wiki.
+the `DOMParser`. Two numbers differ from r180, on purpose: three.js keeps a
+three-wide texture coordinate where this keeps two, and r180 decodes the
+wrong slots of a vertex color. r187 decodes the slots that this decodes.
 """
 
 from core.assets import Assets
@@ -21,6 +21,7 @@ from core.object3d import NO_PARENT, Object3D
 from core.scene import Scene
 from lights.light import AMBIENT, DIRECTIONAL, POINT, SPOT
 from loaders.collada import (
+    _polygon_faces,
     UpAxis,
     X_UP,
     Y_UP,
@@ -49,6 +50,7 @@ from math.vector3 import Vector3
 from objects.line import SEGMENTS
 from render.srgb import LINEAR, SRGB
 from render.texture import CLAMP, COVERAGE, IGNORED, REPEAT
+from std.collections.string import atof
 from std.pathlib import Path
 from std.testing import (
     TestSuite,
@@ -412,6 +414,12 @@ def test_scene() raises:
             2,
             0,
             2,
+            2,
+            0,
+            2,
+            0,
+            0,
+            3,
             0,
             0,
             3,
@@ -421,22 +429,16 @@ def test_scene() raises:
             1,
             0,
             2,
-            0,
-            0,
             3,
-            1,
-            0,
-            2,
-            3,
-            0,
-            2,
-            0,
             0,
             2,
             3,
             0,
             2,
             2,
+            0,
+            3,
+            0,
             0,
         ],
     )
@@ -945,6 +947,99 @@ def test_geometry() raises:
     assert_equal(model.light_count, 0)
 
 
+def cut(points: String, corners: String) raises -> List[Int]:
+    """Return the points that the triangles of one polygon name."""
+    var scene = Scene()
+    var assets = Assets()
+    var size = len(corners.split(" "))
+    _ = load_collada(
+        dae(
+            '<library_geometries><geometry id="g"><mesh>'
+            + '<source id="p"><float_array>'
+            + points
+            + '</float_array><technique_common><accessor stride="3"/>'
+            + "</technique_common></source>"
+            + '<vertices id="v"><input semantic="POSITION" source="#p"/>'
+            + '</vertices><polylist><input semantic="VERTEX" source="#v"'
+            + ' offset="0"/><vcount>'
+            + String(size)
+            + "</vcount><p>"
+            + corners
+            + "</p></polylist></mesh></geometry></library_geometries>",
+            '<node><instance_geometry url="#g"/></node>',
+        ),
+        "",
+        scene,
+        assets,
+    )
+    if len(scene.meshes) == 0:
+        return List[Int]()
+    var got = values(assets, scene.meshes[0].geometry, POSITION)
+    var want = List[Float32]()
+    for number in points.split(" "):
+        want.append(Float32(atof(number)))
+    var out = List[Int]()
+    for at in range(0, len(got), 3):
+        for k in range(0, len(want), 3):
+            if (
+                got[at] == want[k]
+                and got[at + 1] == want[k + 1]
+                and got[at + 2] == want[k + 2]
+            ):
+                out.append(k // 3)
+    return out^
+
+
+def test_a_polygon_is_cut_as_three_js_cuts_it() raises:
+    # A pentagon with a notch, on each axis plane and in both directions.
+    # `ColladaLoader` of r188 gave the triangles.
+    var xy = "0 0 0 4 0 0 4 4 0 2 1 0 0 4 0"
+    var yz = "1 0 0 1 4 0 1 4 4 1 1 2 1 0 4"
+    var xz = "0 7 0 4 7 0 4 7 4 2 7 1 0 7 4"
+    assert_equal(cut(xy, "0 1 2 3 4"), [3, 4, 0, 1, 2, 3, 3, 0, 1])
+    assert_equal(cut(xy, "4 3 2 1 0"), [3, 0, 4, 1, 3, 2, 3, 1, 0])
+    assert_equal(cut(xy, "0 1 2 3 4 0"), [3, 4, 0, 1, 2, 3, 3, 0, 1])
+    assert_equal(cut(yz, "0 1 2 3 4"), [3, 4, 0, 0, 1, 2, 2, 3, 0])
+    assert_equal(cut(yz, "4 3 2 1 0"), [3, 0, 4, 0, 2, 1, 2, 0, 3])
+    assert_equal(cut(xz, "0 1 2 3 4"), [3, 4, 0, 1, 2, 3, 3, 0, 1])
+    # A polygon on a line has no triangles.
+    assert_equal(len(cut("0 0 0 1 0 0 2 0 0 3 0 0 4 0 0", "0 1 2 3 4")), 0)
+    # A normal between x and z, and longest along z, is cut across x and y.
+    var tilted = "0 0 0 4 0 -2 4 4 -2 2 1 -1 0 4 0"
+    assert_equal(cut(tilted, "0 1 2 3 4"), cut(xy, "0 1 2 3 4"))
+    # Rounding gives this line an area below zero. It has no triangles.
+    var line = List[Float64]()
+    for step in [19, 58, 63, 4, 28]:
+        line.extend([Float64(2**30 + step), Float64(2**30 + step + 1), 0])
+    assert_equal(len(_polygon_faces(line, 0, 5)), 0)
+    # What an outline refuses: no source, a narrow one, an index outside it,
+    # and no positions.
+    var head = (
+        '<library_geometries><geometry id="g"><mesh><source id="p">'
+        + "<float_array>0 0 0 4 0 0</float_array><technique_common>"
+        + '<accessor stride="3"/></technique_common></source>'
+        + '<source id="n"><float_array>0 0 0 4 0 0</float_array>'
+        + '<technique_common><accessor stride="2"/></technique_common>'
+        + '</source><vertices id="v">'
+    )
+    var tail = (
+        '</vertices><polylist><input semantic="NORMAL" source="#p"'
+        + ' offset="0"/><input semantic="VERTEX" source="#v" offset="0"/>'
+        + "<vcount>5</vcount><p>0 1 0 1 "
+    )
+    var end = "</p></polylist></mesh></geometry></library_geometries>"
+    var scene = '<node><instance_geometry url="#g"/></node>'
+    for body in [
+        '<input semantic="POSITION" source="#x"/>' + tail + "0",
+        '<input semantic="POSITION" source="#n"/>' + tail + "0",
+        '<input semantic="POSITION" source="#p"/>' + tail + "2",
+        '<input semantic="POSITION" source="#p"/>' + tail + "-1",
+        '<input semantic="NORMAL" source="#p"/>' + tail + "0",
+        tail + "0",
+    ]:
+        refused(dae(head + body + end, scene))
+
+
 def test_primitives_of_one_kind_are_one_mesh_with_groups() raises:
     """A group per primitive, as three.js's `buildGeometryType` adds, and group
     `i` wears material `i` of the symbols the primitives name."""
@@ -1088,6 +1183,38 @@ def test_cameras_and_lights() raises:
         assert_almost_equal(camera.aspect, 1)
         assert_almost_equal(camera.near.value, 0.1)
         assert_almost_equal(camera.far.value, 2000)
+    # `xfov` and `aspect_ratio` give the vertical angle, as in r188.
+    var across = load_collada(
+        dae(
+            '<library_cameras><camera id="x"><optics><technique_common>'
+            + "<perspective><xfov>90</xfov><aspect_ratio>2</aspect_ratio>"
+            + "</perspective></technique_common></optics></camera>"
+            + "</library_cameras>",
+            '<node><instance_camera url="#x"/></node>',
+        ),
+        "",
+        scene,
+        assets,
+    )
+    assert_almost_equal(
+        across.perspective_cameras[0].fov.to(DEGREE), 53.1301, atol=1e-4
+    )
+    # Neither angle is three.js's default of 50 degrees, at the file's shape.
+    var shaped = load_collada(
+        dae(
+            '<library_cameras><camera id="x"><optics><technique_common>'
+            + "<perspective><aspect_ratio>2</aspect_ratio></perspective>"
+            + "</technique_common></optics></camera></library_cameras>",
+            '<node><instance_camera url="#x"/></node>',
+        ),
+        "",
+        scene,
+        assets,
+    )
+    assert_almost_equal(
+        shaped.perspective_cameras[0].fov.to(DEGREE), 50, atol=1e-4
+    )
+    assert_almost_equal(shaped.perspective_cameras[0].aspect, 2)
     assert_equal(len(model.orthographic_cameras), 2)
     assert_almost_equal(model.orthographic_cameras[0].right.value, 2)
     assert_almost_equal(model.orthographic_cameras[0].top.value, 1)

@@ -203,6 +203,50 @@ def test_euler_bounds_clamp_the_link() raises:
     assert_almost_equal(elbow_turn(other), Float32(10), atol=0.01)
 
 
+def test_euler_bounds_a_whole_turn_away_clamp_the_same() raises:
+    # The same bounds written one turn up. three.js r187 wraps the angle to
+    # the bounds before it clamps it.
+    for side in [Float32(-3), Float32(3)]:
+        var scene = Scene()
+        arm(scene, side, 1)
+        var link = IkLink(1)
+        link.rotation_min = Euler(
+            Angle(0, RADIAN), Angle(0, RADIAN), Angle(350, DEGREE), XYZ
+        )
+        link.rotation_max = Euler(
+            Angle(0, RADIAN), Angle(0, RADIAN), Angle(370, DEGREE), XYZ
+        )
+        var chains = List[IkChain]()
+        chains.append(reach([link^]))
+        var solver = CCDIKSolver(scene, 0, chains^)
+        solver.update(scene)
+        var want = Float32(10) if side < 0 else Float32(-10)
+        assert_almost_equal(elbow_turn(scene), want, atol=0.01)
+
+
+def test_one_euler_bound_clamps_alone() raises:
+    for side in [Float32(-3), Float32(3)]:
+        var scene = Scene()
+        arm(scene, side, 1)
+        var link = IkLink(1)
+        var bound = Euler(
+            Angle(0, RADIAN),
+            Angle(0, RADIAN),
+            Angle(Float32(10) if side < 0 else Float32(-10), DEGREE),
+            XYZ,
+        )
+        if side < 0:
+            link.rotation_max = bound
+        else:
+            link.rotation_min = bound
+        var chains = List[IkChain]()
+        chains.append(reach([link^]))
+        var solver = CCDIKSolver(scene, 0, chains^)
+        solver.update(scene)
+        var want = Float32(10) if side < 0 else Float32(-10)
+        assert_almost_equal(elbow_turn(scene), want, atol=0.01)
+
+
 def test_a_blend_moves_part_way() raises:
     var solved = Scene()
     arm(solved, 3, 1)

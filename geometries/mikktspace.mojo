@@ -8,9 +8,10 @@ three.js's `computeMikkTSpaceTangents` in
 `examples/jsm/utils/BufferGeometryUtils.js`.
 
 MikkTSpace is the tangent frame that normal map bakers use, so a normal
-map baked by one tool shades the same in another. three.js runs it as a
-WebAssembly build of a Rust port of the C. This is a port of the C
-itself, function for function, in floats as the C has it.
+map baked by one tool shades the same in another. three.js runs a
+JavaScript port of the C since r187. This is a port of the C itself,
+function for function, in floats as the C has it, with the one correction
+three.js makes: every edge is sorted before the triangles are paired.
 
 ## How it works
 
@@ -65,8 +66,13 @@ from math.vector3 import Vector3
 from math.matrix_determinant import _sum_products as _exact_products
 
 from math.norm import length3, normalized3, _ordinary_squared
-from math.utils import clamp_unit
-from core.buffer_attribute import BufferAttribute
+from math.utils import (
+    INT16_COMPONENT,
+    INT8_COMPONENT,
+    clamp_unit,
+    normalize,
+)
+from core.buffer_attribute import BufferAttribute, typed_value
 from core.buffer_geometry import (
     BufferGeometry,
     NORMAL,
@@ -669,11 +675,15 @@ def _build_neighbors(
         if edges[start].i0 != edges[i].i0:
             _quick_sort_edges(edges, start, i - 1, 1, SORT_SEED)
             start = i
+    # The C leaves the last run of each pass unsorted, and can miss a pair in
+    # it. three.js sorts every run since r187, and so does this.
+    _quick_sort_edges(edges, start, entries - 1, 1, SORT_SEED)
     start = 0
     for i in range(1, entries):
         if edges[start].i0 != edges[i].i0 or edges[start].i1 != edges[i].i1:
             _quick_sort_edges(edges, start, i - 1, 2, SORT_SEED)
             start = i
+    _quick_sort_edges(edges, start, entries - 1, 2, SORT_SEED)
     for i in range(entries):
         var i0 = edges[i].i0
         var i1 = edges[i].i1
@@ -1177,6 +1187,9 @@ def compute_mikktspace_tangents(
             round, as glTF's convention needs. True by default, as in
             three.js.
 
+    The tangents are stored as the normals are: as normalized `Int8` or
+    `Int16` when the normals are, and in `Float32` otherwise.
+
     Raises:
         Error: If the geometry lacks one of the three attributes, they
             hold the wrong number of numbers a vertex, or its vertices are
@@ -1203,4 +1216,18 @@ def compute_mikktspace_tangents(
     if negate_sign:
         for corner in range(len(tangents) // 4):
             tangents[corner * 4 + 3] *= -1
+    var component = normals.component_type()
+    var small = component == INT8_COMPONENT or component == INT16_COMPONENT
+    if normals.is_normalized() and small:
+        # Quantized normals get tangents of the same precision, as in
+        # three.js since r187.
+        var kept = List[Int](capacity=len(tangents))
+        for value in tangents:
+            kept.append(
+                typed_value(normalize(Float64(value), component), component)
+            )
+        geometry.set_attribute(
+            String(TANGENT), BufferAttribute(kept, 4, component, True)
+        )
+        return
     geometry.set_attribute(String(TANGENT), BufferAttribute(tangents^, 4))

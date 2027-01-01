@@ -60,6 +60,7 @@ from core.buffer_geometry import (
 from geometries.surface import (
     indexed_surface,
     record_kind,
+    record_sweep,
     record_tube,
     require_grid_cells,
     require_three_segments,
@@ -69,7 +70,7 @@ from geometries.grid import grid_index
 from math.finite import require_finite
 from math.norm import rounded_dot3, rounded_product
 from std.math import cos, pi, sin, sqrt
-from units.si import Angle, Length
+from units.si import Angle, Length, RADIAN
 
 # How far along the knot's parameter the second point is taken, to give the
 # frame a tangent. three.js's step, so the frames and therefore the vertices
@@ -148,6 +149,8 @@ def torus(
     radial_segments: Int = 12,
     tubular_segments: Int = 48,
     arc: Angle = FULL_TURN,
+    theta_start: Angle = Angle(0.0, RADIAN),
+    theta_length: Angle = FULL_TURN,
 ) raises -> BufferGeometry:
     """Return a torus around the z axis, centered on the origin.
 
@@ -158,6 +161,10 @@ def torus(
         tubular_segments: How many cells along it; at least three.
         arc: How far around the circle the tube runs, from +x toward +y.
             A full turn, the default, closes the ring.
+        theta_start: Where the tube's cross-section starts, from the
+            outside of the ring toward +z.
+        theta_length: How far around the cross-section the tube goes. A
+            full turn, the default, closes the tube.
 
     Returns:
         A geometry with `position`, `normal` and `uv` attributes and an
@@ -167,8 +174,9 @@ def torus(
 
     Raises:
         Error: If either radius is not positive, either segment count is
-            less than three, the grid has more than 16777216 cells, or the
-            arc is not positive or is more than a turn.
+            less than three, the grid has more than 16777216 cells, the
+            arc or the cross-section's sweep is not positive or is more
+            than a turn, or the cross-section's start is not finite.
     """
     _require_tube_radii(radius.value, tube.value, "torus")
     require_three_segments(
@@ -183,6 +191,13 @@ def torus(
         "A torus's segment count is larger than this port builds",
     )
     check_sweep(arc)
+    check_sweep(theta_length)
+    var first = Float64(theta_start.to(RADIAN))
+    require_finite(first, "A torus needs a finite start angle")
+    # A whole turn is three.js's own, in doubles, so the tube closes.
+    var turn = Float64(theta_length.to(RADIAN))
+    if theta_length.value == FULL_TURN.value:
+        turn = pi * 2
 
     var big = Float64(radius.value)
     var small = Float64(tube.value)
@@ -192,7 +207,9 @@ def torus(
     var uvs = List[Float32]()
     # The segment counts were checked above, so every loop runs.
     for row in range(radial_segments + 1):  # pragma: no branch
-        var around = Float64(row) / Float64(radial_segments) * pi * 2
+        var around = first + rounded_product(
+            Float64(row) / Float64(radial_segments), turn
+        )
         var reach = big + rounded_product(small, cos(around))
         for column in range(tubular_segments + 1):  # pragma: no branch
             var along = Float64(column) / Float64(tubular_segments) * sweep
@@ -224,6 +241,7 @@ def torus(
     geometry.parameters.set_number("radialSegments", Float64(radial_segments))
     geometry.parameters.set_number("tubularSegments", Float64(tubular_segments))
     geometry.parameters.set_radians("arc", arc)
+    record_sweep(geometry, theta_start, theta_length)
     return geometry^
 
 

@@ -53,6 +53,18 @@ from render.framebuffer import Color, Framebuffer
 from render.srgb import SRGB
 from render.texture import CLAMP, NEAREST, Texture
 from render.tonemap import ACES_FILMIC_TONE_MAPPING
+from renderers.game_gpu import (
+    FLOAT_EXPOSURE,
+    INT_HEIGHT,
+    INT_MOVING_ON,
+    INT_SKY_COLUMNS,
+    INT_SKY_ROWS,
+    INT_STILL_ON,
+    INT_TRIANGLES,
+    INT_WIDTH,
+    POINTER_CORNERS,
+    POINTER_VERTICES,
+)
 from renderers.game_renderer import (
     CACHED_SHADOWS,
     FULL_SHADOWS,
@@ -1500,6 +1512,32 @@ def test_a_frame_with_no_mesh_is_prepared_for_a_gpu() raises:
     fast.prepare_gpu(bare, assets, _above(), NOW)
     assert_equal(fast.draw_count, 0)
     assert_equal(fast.triangles, 0)
+
+
+def test_a_prepared_frame_is_described_for_a_gpu() raises:
+    var assets = Assets()
+    var scene = _floor_scene(assets, Material(Color(180, 160, 140)))
+    var fast = GameRenderer(WIDTH, HEIGHT)
+    fast.sky_step = 4
+    fast.exposure = 1.25
+    fast.prepare_gpu(scene, assets, _above(), NOW)
+    var frame = fast.gpu_frame()
+    assert_equal(Int(frame.ints[INT_WIDTH]), WIDTH)
+    assert_equal(Int(frame.ints[INT_HEIGHT]), HEIGHT)
+    assert_true(fast.triangles > 0)
+    assert_equal(Int(frame.ints[INT_TRIANGLES]), fast.triangles)
+    # One sky sample each four pixels, and one past the last.
+    assert_equal(Int(frame.ints[INT_SKY_COLUMNS]), (WIDTH + 3) // 4 + 1)
+    assert_equal(Int(frame.ints[INT_SKY_ROWS]), (HEIGHT + 3) // 4 + 1)
+    assert_equal(frame.floats[FLOAT_EXPOSURE], Float32(1.25))
+    assert_true(frame.pointers[POINTER_VERTICES] != 0)
+    assert_true(frame.pointers[POINTER_CORNERS] != 0)
+    # With the shadows off, neither map is read.
+    fast.shadows = NO_SHADOWS
+    fast.prepare_gpu(scene, assets, _above(), NOW)
+    var unshadowed = fast.gpu_frame()
+    assert_equal(Int(unshadowed.ints[INT_STILL_ON]), 0)
+    assert_equal(Int(unshadowed.ints[INT_MOVING_ON]), 0)
 
 
 def main() raises:

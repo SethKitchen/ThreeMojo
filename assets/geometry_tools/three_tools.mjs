@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes three.json and coaster.json: what three.js 0.180's geometry tools
-// make, for `tests/test_geometry_tools.mojo`. Run it with three 0.180
+// Writes three.json and coaster.json: what three.js 0.188's geometry tools
+// make, for `tests/test_geometry_tools.mojo`. Run it with three 0.188
 // installed beside it: `node three_tools.mjs > three.json` and
 // `node three_tools.mjs coaster > coaster.json`. The roller coaster is in a
 // file of its own, as it is most of the numbers.
@@ -19,10 +19,12 @@
 //   recorded from a stand-in canvas.
 // - `tube_painter`: the positions, normals and colors a TubePainter draws
 //   for three strokes, the second thicker, and a stroke to where it is.
+// - `tube_painter_up`: the same of two strokes straight up and a third one.
 // - `roller_coaster`, in coaster.json: the attributes of the track, lifters and shadow of
 //   webxr_vr_rollercoaster's curve at eight divisions, and of the sky and
 //   the trees on a plane, with `Math.random` drawn from
-//   `MathUtils.seededRandom` from 5 and from 9.
+//   `MathUtils.seededRandom` from 5 and from 9. `track_back` is the track
+//   of the curve run backward, at three divisions.
 
 import * as THREE from 'three';
 import * as GeometryUtils from 'three/examples/jsm/utils/GeometryUtils.js';
@@ -93,6 +95,14 @@ const coaster = {};
 	Math.random = plain;
 	out.breaker.debris = debris.map( piece );
 }
+const painted = ( painter ) => {
+
+	const geometry = painter.mesh.geometry;
+	const count = geometry.drawRange.count;
+	const take = ( name ) => Array.from( geometry.attributes[ name ].array.slice( 0, count * 3 ) ).map( r );
+	return { count, position: take( 'position' ), normal: take( 'normal' ), color: take( 'color' ) };
+
+};
 {
 	const painter = TubePainter();
 	painter.moveTo( new THREE.Vector3( 0, 1, 0 ) );
@@ -101,10 +111,15 @@ const coaster = {};
 	painter.lineTo( new THREE.Vector3( 0.5, 1.4, - 0.1 ) );
 	painter.lineTo( new THREE.Vector3( 0.5, 1.4, - 0.1 ) );
 	painter.lineTo( new THREE.Vector3( 0.2, 1.6, 0.4 ) );
-	const geometry = painter.mesh.geometry;
-	const count = geometry.drawRange.count;
-	const take = ( name ) => Array.from( geometry.attributes[ name ].array.slice( 0, count * 3 ) ).map( r );
-	out.tube_painter = { count, position: take( 'position' ), normal: take( 'normal' ), color: take( 'color' ) };
+	out.tube_painter = painted( painter );
+}
+{
+	const painter = TubePainter();
+	painter.moveTo( new THREE.Vector3( 0, 0, 0 ) );
+	painter.lineTo( new THREE.Vector3( 0, 1, 0 ) );
+	painter.lineTo( new THREE.Vector3( 0, 2, 0 ) );
+	painter.lineTo( new THREE.Vector3( 0.5, 2.5, 0 ) );
+	out.tube_painter_up = painted( painter );
 }
 
 out.hilbert2d = {
@@ -158,6 +173,18 @@ class Track extends THREE.Curve {
 
 }
 
+// The same curve run backward, whose heading turns past half a turn the
+// other way.
+class TrackBack extends Track {
+
+	getPoint( t, target ) {
+
+		return super.getPoint( 1 - t, target );
+
+	}
+
+}
+
 const seed = ( s ) => {
 
 	let first = true;
@@ -196,6 +223,7 @@ const attributes = ( geometry ) => {
 		shadow: attributes( new Coaster.RollerCoasterShadowGeometry( track, 8 ) ),
 		sky,
 		trees,
+		track_back: attributes( new Coaster.RollerCoasterGeometry( new TrackBack(), 3 ) ),
 	};
 }
 

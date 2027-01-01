@@ -9,7 +9,8 @@
 and their place in `Lighting` and the renderer.
 
 The expected numbers are three.js's formulas worked by hand. An IES
-profile is read at `acos(angleCos) / pi` across its first row, linearly.
+profile is read at the angle off the axis across and the angle around it
+down, linearly, from texel middle to texel middle.
 A projector's beam is `saturate(-2 * sdBox(uv - 0.5, 0.5) / acos(pc))`.
 """
 
@@ -44,7 +45,7 @@ from materials.material import Material
 from math.vector3 import Vector3
 from objects.mesh import Mesh
 from render.framebuffer import Color
-from render.texture import Texture, checkerboard, float_texture
+from render.texture import REPEAT, Texture, checkerboard, float_texture
 from render.texture_store import NO_TEXTURE, TextureId, TextureStore
 from renderers.renderer import Renderer
 from std.math import acos, cos, inf, nan, pi, sqrt
@@ -62,19 +63,22 @@ comptime WHITE = Color(255, 255, 255)
 comptime UP = Vector3(0, 1, 0)
 
 
-def a_ramp_profile() raises -> Texture:
-    """Return a profile 180 texels wide and two high: the first row's
-    texel `i` is `i / 180`, and the second row is nine everywhere, so a
-    read of the second row shows."""
+def a_ramp_profile(rows: Int = 2) raises -> Texture:
+    """Return a profile 180 texels wide and two high that repeats down: the
+    first row's texel `i` is `i / 180`, and the second row is nine
+    everywhere, so a read of the second row shows. With one row, it is the
+    same all around."""
     var data = List[Float32]()
-    for row in range(2):
+    for row in range(rows):
         for column in range(180):
             var red = Float32(column) / 180 if row == 0 else Float32(9)
             data.append(red)
             data.append(0)
             data.append(0)
             data.append(1)
-    return float_texture(180, 2, data^)
+    var profile = float_texture(180, rows, data^)
+    profile.wrap_t = REPEAT
+    return profile^
 
 
 def a_frame(angle: Angle, aspect: Float32) raises -> SIMD[DType.float32, 16]:
@@ -180,40 +184,70 @@ def test_an_ies_spot_light_keeps_the_spot_lights_numbers() raises:
         _ = ies_spot_light(WHITE, NodeId(0), TextureId(0), intensity=-1)
 
 
-def test_the_ies_coordinate_is_the_angle_over_pi_on_the_first_row() raises:
-    # three.js: `vec2( angleCosine.acos().mul( 1.0 / Math.PI ), 0 )`.
-    var on_axis = ies_coordinate(1, True)
-    assert_almost_equal(on_axis.u, 0, atol=1e-6)
-    # Under `flip_y`, v counts up from the bottom, so the first row is one.
-    assert_equal(on_axis.v, 1)
-    assert_equal(ies_coordinate(1, False).v, 0)
-    assert_almost_equal(ies_coordinate(0, False).u, 0.5, atol=1e-6)
-    assert_almost_equal(ies_coordinate(-1, False).u, 1, atol=1e-6)
+def test_the_ies_coordinate_is_the_tilt_and_the_twist() raises:
+    # A camera at the origin that looks down -z, and a profile of 180 by
+    # 360 texels.
+    var frame = a_frame(Angle(60.0, DEGREE), 1)
+
+    def across(angle_cos: Float32) {imm} -> Float32:
+        return ies_coordinate(
+            angle_cos, frame, Vector3(-1, 0, -5), 180, 360, False
+        ).u
+
+    # The tilt goes from the middle of the first texel to the last one's.
+    assert_almost_equal(across(1), Float32(0.5 / 180), atol=1e-6)
+    assert_almost_equal(across(0), 0.5, atol=1e-6)
+    assert_almost_equal(across(-1), Float32(179.5 / 180), atol=1e-6)
     assert_almost_equal(
-        ies_coordinate(Float32(cos(pi / 3)), False).u,
-        Float32(1.0 / 3.0),
+        across(Float32(cos(pi / 3))),
+        Float32((0.5 + 179.0 / 3.0) / 180),
         atol=1e-6,
     )
     # Past one or below minus one, the cosine is clamped.
-    assert_almost_equal(ies_coordinate(1.5, False).u, 0, atol=1e-6)
-    assert_almost_equal(ies_coordinate(-1.5, False).u, 1, atol=1e-6)
+    assert_equal(across(1.5), across(1))
+    assert_equal(across(-1.5), across(-1))
+
+    def down(position: Vector3, flip_y: Bool) {imm} -> Float32:
+        return ies_coordinate(0.5, frame, position, 180, 360, flip_y).v
+
+    # The twist: a quarter down, half right, three quarters up, and one
+    # left, each from the middle of the first row.
+    var inset = Float32(0.5 / 360)
+    assert_almost_equal(
+        down(Vector3(0, -1, -5), False), 0.25 + inset, atol=1e-6
+    )
+    assert_almost_equal(down(Vector3(1, 0, -5), False), 0.5 + inset, atol=1e-6)
+    assert_almost_equal(down(Vector3(0, 1, -5), False), 0.75 + inset, atol=1e-6)
+    assert_almost_equal(down(Vector3(-1, 0, -5), False), 1 + inset, atol=1e-6)
+    # Under `flip_y`, v counts up from the bottom.
+    assert_almost_equal(down(Vector3(0, 1, -5), True), 0.25 - inset, atol=1e-6)
+    # Behind the light, w is negative and turns the direction around.
+    assert_almost_equal(down(Vector3(1, 1, 5), False), 0.125 + inset, atol=1e-6)
 
 
-def test_an_ies_profile_reads_its_first_row_linearly() raises:
+def test_an_ies_profile_reads_a_row_linearly() raises:
     var profile = SpotProfile(
-        0, IES_SPOT, TextureId(0), a_ramp_profile(), SIMD[DType.float32, 16](0)
+        0,
+        IES_SPOT,
+        TextureId(0),
+        a_ramp_profile(),
+        a_frame(Angle(60.0, DEGREE), 1),
     )
-    # At sixty degrees, u is a third: texel 59.5, halfway between 59 and
-    # 60 of 180. The second row's nines are never read.
-    var sixty = profile.attenuation(Float32(cos(pi / 3)), Vector3(0, 0, 0), 0.5)
-    assert_almost_equal(sixty, Float32(59.5 / 180), atol=1e-4)
-    # On the axis the read is clamped to the first texel.
+    # To the left of the axis, the turn is the middle of the first row. To
+    # the right, it is the middle of the second row.
+    var left = Vector3(-1, 0, -5)
     assert_almost_equal(
-        profile.attenuation(1, Vector3(0, 0, 0), 0.5), 0, atol=1e-6
+        profile.attenuation(0.5, Vector3(1, 0, -5), 0.5), 9, atol=1e-5
     )
-    # Straight back, to the last.
+    # At sixty degrees, the tilt is a third of the way from texel zero to
+    # texel 179.
+    var sixty = profile.attenuation(Float32(cos(pi / 3)), left, 0.5)
+    assert_almost_equal(sixty, Float32(179.0 / 3 / 180), atol=1e-4)
+    # On the axis it is the first texel.
+    assert_almost_equal(profile.attenuation(1, left, 0.5), 0, atol=1e-6)
+    # Straight back, the last.
     assert_almost_equal(
-        profile.attenuation(-1, Vector3(0, 0, 0), 0.5),
+        profile.attenuation(-1, left, 0.5),
         Float32(179.0 / 180),
         atol=1e-5,
     )
@@ -319,7 +353,7 @@ def a_shaped_scene(mut assets: Assets) raises -> Scene:
     """Return a scene with a cone, an IES light with a ramp profile, and a
     projector, each two meters up over the origin, pointing down."""
     var scene = Scene()
-    var profile = assets.textures.add(a_ramp_profile())
+    var profile = assets.textures.add(a_ramp_profile(1))
     scene.add_light(
         spot_light(
             WHITE, a_lamp(scene, 0, 2, 0), 3.0, angle=Angle(60.0, DEGREE)
@@ -380,7 +414,7 @@ def test_a_light_off_the_cameras_layers_or_hidden_has_no_profile() raises:
 
 def test_an_ies_profile_shapes_the_light_in_the_lighting() raises:
     # A surface at (2, 0, 0) facing up sees the bulb forty-five degrees
-    # off its axis: the ramp gives 44.5 / 180, where the cone gives one.
+    # off its axis: the ramp gives 44.75 / 180, where the cone gives one.
     var assets = Assets()
     var scene = a_shaped_scene(assets)
     var renderer = Renderer(8, 8)
@@ -391,7 +425,7 @@ def test_an_ies_profile_shapes_the_light_in_the_lighting() raises:
     var angle_cos = Float32(sqrt(0.5))
     assert_equal(lighting.spot_attenuation(0, angle_cos, at), 1)
     var shaped = lighting.spot_attenuation(1, angle_cos, at)
-    assert_almost_equal(shaped, Float32(44.5 / 180), atol=1e-4)
+    assert_almost_equal(shaped, Float32(44.75 / 180), atol=1e-4)
     # And the whole sum: the cone, the profile and the projector, each
     # times its Lambert cosine and its falloff, over pi.
     var distance = Float32(sqrt(8.0))
@@ -535,7 +569,7 @@ def test_an_ies_light_draws_in_every_shading_mode() raises:
     # starts at zero, and brighter away from it.
     var assets = Assets()
     var scene = Scene()
-    var profile = assets.textures.add(a_ramp_profile())
+    var profile = assets.textures.add(a_ramp_profile(1))
     scene.add_light(
         ies_spot_light(
             WHITE,

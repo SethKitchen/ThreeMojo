@@ -37,24 +37,28 @@ from lights.light import (
 from math.smoothstep import smoothstep
 from math.spherical_harmonics3 import SphericalHarmonics3
 from std.math import exp2, inf, nan, pi, sqrt
+from lights.dfg import dfg_lookup, environment_brdf
 from lights.lighting import (
     CLEARCOAT_F0,
     DIELECTRIC_F0,
     ROUGHNESS_FLOOR,
     TOON_EDGE,
     TOON_SHADE,
+    Glance,
     Lighting,
+    PhysicalSurface,
     Reflected,
     ambient_occlusion,
     blinn_phong,
     falloff,
-    dfg_approx,
-    environment_brdf,
     f_schlick,
     floored_roughness,
     geometry_roughness,
     ggx,
+    hemisphere_radiance_weight,
+    multi_bounce_occlusion,
     occluded_light,
+    physical_light,
     physical_outgoing,
     physical_surface,
     specular_occlusion,
@@ -63,7 +67,13 @@ from lights.lighting import (
     toon_step,
     toon_tone,
 )
-from lights.physical_layers import PhysicalLayers, charlie_sheen, ibl_sheen
+from lights.physical_layers import (
+    PhysicalLayers,
+    charlie_sheen,
+    ibl_sheen,
+    sheen_scaling,
+)
+from math.vector2 import Vector2
 from math.vector3 import Vector3
 from units.si import Angle, DEGREE, Length, METER
 from render.framebuffer import Color, FloatColor
@@ -1517,15 +1527,57 @@ def test_the_cameras_up_axis_is_carried_and_made_unit_length() raises:
 # --- The physical lobe ------------------------------------------------------
 
 
-def a_chalk() -> Reflected:
-    """Return a white dielectric's three colors: what a default standard
-    material is made of."""
+def a_chalk() -> PhysicalSurface:
+    """Return a white dielectric: what a default standard material is made
+    of."""
     return physical_surface(Vector3(1, 1, 1), DIELECTRIC_F0, 0, 1)
 
 
-def a_metal() -> Reflected:
-    """Return a red metal's three colors."""
+def a_metal() -> PhysicalSurface:
+    """Return a red metal."""
     return physical_surface(Vector3(1, 0, 0), DIELECTRIC_F0, 1, 1)
+
+
+comptime NONE = Reflected(Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0))
+comptime DARK = Vector3(0, 0, 0)
+
+
+def sent(
+    direct: Reflected,
+    surface: PhysicalSurface,
+    roughness: Float32,
+    dot_nv: Float32,
+    irradiance: Vector3 = DARK,
+    radiance: Vector3 = DARK,
+    glow: Vector3 = DARK,
+    coat: Float32 = 0,
+    coat_radiance: Vector3 = DARK,
+    occlusion: Float32 = 1,
+    transmission: Float32 = 0,
+    transmitted: Vector3 = DARK,
+    layers: PhysicalLayers = PhysicalLayers(),
+    coat_roughness: Float32 = ROUGHNESS_FLOOR,
+) -> Vector3:
+    """Return `physical_outgoing` of a surface seen at `dot_nv`, its coat
+    too, with the split-sum table read as the rasterizer reads it."""
+    return physical_outgoing(
+        direct,
+        irradiance,
+        surface.seen(dfg_lookup(dot_nv, roughness)),
+        roughness,
+        dot_nv,
+        radiance,
+        glow,
+        coat,
+        coat_roughness,
+        dot_nv,
+        dfg_lookup(dot_nv, coat_roughness),
+        coat_radiance,
+        occlusion,
+        transmission,
+        transmitted,
+        layers,
+    )
 
 
 def test_schlick_rises_from_f0_head_on_to_f90_at_a_grazing_angle() raises:
@@ -1612,22 +1664,41 @@ def test_ggx_runs_to_the_silhouette_as_three_js_does() raises:
     assert_almost_equal(grazing.x, 7.7357, atol=1e-3)
 
 
-def test_the_split_sum_fit_sums_to_at_most_one() raises:
-    # Karis's fit: a smooth surface seen head on reflects almost all of
-    # the environment's radiance through the lobe, and a rough one about
-    # half, with a small negative bias at the grazing term.
-    var smooth = dfg_approx(1, 0)
+def test_the_split_sum_table_is_three_js_own() raises:
+    # At a texel's center the lookup is the texel: the first is 0x30b5 and
+    # 0x3ad1 as half floats in three.js's `DFGLUTData.js`.
+    var first = dfg_lookup(0.5 / 16.0, 0.5 / 16.0)
+    assert_equal(first.x, Float32(0.1470947265625))
+    assert_equal(first.y, Float32(0.85205078125))
+    # Past an edge it is clamped onto it, on both axes.
+    var corner = dfg_lookup(0, 0)
+    assert_equal(corner.x, first.x)
+    assert_equal(corner.y, first.y)
+    var far = dfg_lookup(1, 1)
+    var last = dfg_lookup(15.5 / 16.0, 15.5 / 16.0)
+    assert_almost_equal(far.x, last.x, atol=1e-7)
+    assert_almost_equal(far.y, last.y, atol=1e-7)
+    # Half way between two texels it is half of each: the first and the
+    # second along the roughness, then the first and the one a row down.
+    var second = dfg_lookup(0.5 / 16.0, 1.5 / 16.0)
+    var between = dfg_lookup(0.5 / 16.0, 1.0 / 16.0)
+    assert_almost_equal(between.x, (first.x + second.x) / 2, atol=1e-6)
+    assert_almost_equal(between.y, (first.y + second.y) / 2, atol=1e-6)
+    assert_equal(second.x, Float32(0.16552734375))
+    var down = dfg_lookup(1.5 / 16.0, 0.5 / 16.0)
+    var half_down = dfg_lookup(1.0 / 16.0, 0.5 / 16.0)
+    assert_almost_equal(half_down.x, (first.x + down.x) / 2, atol=1e-6)
+    # A smooth surface seen head on keeps almost all of the radiance, and a
+    # rough one less.
+    var smooth = dfg_lookup(1, 0)
     assert_almost_equal(smooth.x + smooth.y, Float32(1.0), atol=1e-2)
-    assert_true(smooth.x > 0.99, "a smooth surface kept too little")
-    var rough = dfg_approx(1, 1)
-    assert_almost_equal(rough.x, Float32(0.4524), atol=1e-3)
-    assert_true(rough.x + rough.y < smooth.x + smooth.y, "rougher kept more")
+    assert_true(far.x + far.y < smooth.x + smooth.y, "rougher kept more")
     # And the environment BRDF is f0 times the one and f90 times the other.
-    var fab = dfg_approx(0.5, 0.5)
-    var sent = environment_brdf(0.5, Vector3(0.04, 0.5, 1), 0.75, 0.5)
-    assert_almost_equal(sent.x, 0.04 * fab.x + 0.75 * fab.y, atol=TOLERANCE)
-    assert_almost_equal(sent.y, 0.5 * fab.x + 0.75 * fab.y, atol=TOLERANCE)
-    assert_almost_equal(sent.z, 1.0 * fab.x + 0.75 * fab.y, atol=TOLERANCE)
+    var fab = dfg_lookup(0.5, 0.5)
+    var part = environment_brdf(fab, Vector3(0.04, 0.5, 1), 0.75)
+    assert_almost_equal(part.x, 0.04 * fab.x + 0.75 * fab.y, atol=TOLERANCE)
+    assert_almost_equal(part.y, 0.5 * fab.x + 0.75 * fab.y, atol=TOLERANCE)
+    assert_almost_equal(part.z, 1.0 * fab.x + 0.75 * fab.y, atol=TOLERANCE)
 
 
 def test_a_metal_reflects_its_color_and_scatters_none() raises:
@@ -1636,7 +1707,7 @@ def test_a_metal_reflects_its_color_and_scatters_none() raises:
     var chalk = a_chalk()
     assert_equal(chalk.diffuse.x, Float32(1))
     assert_almost_equal(chalk.specular.x, Float32(0.04), atol=TOLERANCE)
-    assert_equal(chalk.clearcoat.x, Float32(1))
+    assert_equal(chalk.f90, Float32(1))
     var metal = a_metal()
     assert_equal(metal.diffuse.x, Float32(0))
     assert_equal(metal.specular.x, Float32(1))
@@ -1644,12 +1715,25 @@ def test_a_metal_reflects_its_color_and_scatters_none() raises:
     var half = physical_surface(Vector3(1, 0, 0), DIELECTRIC_F0, 0.5, 0.5)
     assert_equal(half.diffuse.x, Float32(0.5))
     assert_almost_equal(half.specular.x, Float32(0.52), atol=TOLERANCE)
-    # The grazing reflectance rides in the third slot: the specular
-    # intensity for a dielectric, one for a metal, mixed between.
-    assert_equal(half.clearcoat.x, Float32(0.75))
+    # The colors before the mix are kept: the base, and the dielectric's.
+    assert_equal(half.color.x, Float32(1))
+    assert_equal(half.dielectric.x, DIELECTRIC_F0.x)
+    # The grazing reflectance is the specular intensity for a dielectric,
+    # one for a metal, mixed between.
+    assert_equal(half.f90, Float32(0.75))
     assert_equal(
-        physical_surface(Vector3(1, 1, 1), DIELECTRIC_F0, 0, 0.25).clearcoat.x,
+        physical_surface(Vector3(1, 1, 1), DIELECTRIC_F0, 0, 0.25).f90,
         Float32(0.25),
+    )
+    # The rough diffuse lobe and the lobe back are held from zero to one.
+    var rough = physical_surface(Vector3(1, 1, 1), DIELECTRIC_F0, 0, 1, 2, 3)
+    assert_equal(rough.diffuse_roughness, Float32(1))
+    assert_equal(rough.retroreflectivity, Float32(1))
+    # Seen from an angle, a lobe is raised by what one bounce loses.
+    var seen = half.seen(Vector2(0.5, 0.3))
+    assert_equal(seen.fab.y, Float32(0.3))
+    assert_almost_equal(
+        seen.compensation.x, 1 + half.specular.x * 0.25, atol=1e-6
     )
 
 
@@ -1661,7 +1745,7 @@ def test_a_roughness_is_floored_and_capped() raises:
 
 
 def test_a_geometric_roughness_is_added_after_the_floor() raises:
-    # three.js: max(roughness, 0.0525), plus the geometric roughness, then
+    # three.js: max(roughness, 0.045), plus the geometric roughness, then
     # at most one.
     assert_equal(floored_roughness(0, 0.25), ROUGHNESS_FLOOR + 0.25)
     assert_equal(floored_roughness(0.5, 0.25), Float32(0.75))
@@ -1687,31 +1771,27 @@ def test_the_geometric_roughness_is_the_largest_change_of_the_normal() raises:
     )
 
 
-def test_the_outgoing_light_sums_the_three_parts_and_the_glow() raises:
-    # With no environment and no coat, it is the direct diffuse plus the
-    # indirect light through the diffuse color, plus the lobe, plus the
-    # glow.
+def test_the_outgoing_light_sums_the_parts_and_the_glow() raises:
+    # With nothing around it, a surface sends its direct diffuse light, its
+    # direct highlight and its glow, and no more.
     var direct = Reflected(
-        Vector3(0.1, 0.2, 0.3), Vector3(0.01, 0.02, 0.03), Vector3(0, 0, 0)
+        Vector3(0.1, 0.2, 0.3), Vector3(0.01, 0.02, 0.03), Vector3(9, 9, 9)
     )
-    var out = physical_outgoing(
-        direct,
-        Vector3(0.5, 0.5, 0.5),
-        physical_surface(Vector3(1, 0.5, 0), DIELECTRIC_F0, 0, 1),
-        1,
-        1,
-        False,
-        Vector3(9, 9, 9),
-        Vector3(9, 9, 9),
-        Vector3(0.001, 0.002, 0.003),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(9, 9, 9),
-    )
-    assert_almost_equal(out.x, 0.1 + 0.5 + 0.01 + 0.001, atol=TOLERANCE)
-    assert_almost_equal(out.y, 0.2 + 0.25 + 0.02 + 0.002, atol=TOLERANCE)
-    assert_almost_equal(out.z, 0.3 + 0.0 + 0.03 + 0.003, atol=TOLERANCE)
+    var surface = physical_surface(Vector3(1, 0.5, 0), DIELECTRIC_F0, 0, 1)
+    var glow = Vector3(0.001, 0.002, 0.003)
+    var out = sent(direct, surface, 1, 1, glow=glow)
+    assert_almost_equal(out.x, 0.1 + 0.01 + 0.001, atol=TOLERANCE)
+    assert_almost_equal(out.y, 0.2 + 0.02 + 0.002, atol=TOLERANCE)
+    assert_almost_equal(out.z, 0.3 + 0.03 + 0.003, atol=TOLERANCE)
+    # What arrives from every side scatters through the color, less what the
+    # dielectric reflects, whatever the color is.
+    var around = Vector3(0.5, 0.5, 0.5)
+    var lit = sent(direct, surface, 1, 1, irradiance=around, glow=glow)
+    var red = lit.x - out.x
+    assert_true(red < 0.5, "the interface reflected nothing")
+    assert_true(red > 0.45, "the interface reflected too much")
+    assert_almost_equal(lit.y - out.y, red / 2, atol=1e-6)
+    assert_almost_equal(lit.z, out.z, atol=TOLERANCE)
 
 
 def test_an_ao_texel_dims_by_its_intensity() raises:
@@ -1755,75 +1835,67 @@ def test_occluded_light_dims_the_indirect_part_and_adds_the_baked() raises:
     assert_almost_equal(out.z, 2.5 + 0.4, atol=TOLERANCE)
 
 
+def test_a_pale_crevice_bounces_light_and_a_dark_one_does_not() raises:
+    # three.js's `computeMultiBounceOcclusion`: a cubic in the visibility,
+    # its coefficients linear in the albedo.
+    var out = multi_bounce_occlusion(0.5, Vector3(1, 0.5, 0))
+    assert_almost_equal(
+        out.x, ((1.708 * 0.5 - 4.1534) * 0.5 + 3.4455) * 0.5, atol=1e-6
+    )
+    assert_almost_equal(
+        out.y, ((0.6878 * 0.5 - 1.75585) * 0.5 + 2.0679) * 0.5, atol=1e-6
+    )
+    # Never darker than the visibility: black walls pass nothing on.
+    assert_equal(out.z, Float32(0.5))
+    assert_equal(multi_bounce_occlusion(0, Vector3(1, 1, 1)).x, Float32(0))
+
+
 def test_an_occlusion_dims_a_physical_surfaces_indirect_light() raises:
-    # The diffuse indirect term is halved; the direct terms are not.
+    # The direct terms are not dimmed. The diffuse indirect term is, by the
+    # occlusion of its own color.
     var direct = Reflected(
         Vector3(0.1, 0.2, 0.3), Vector3(0.01, 0.02, 0.03), Vector3(0, 0, 0)
     )
-    var out = physical_outgoing(
-        direct,
-        Vector3(0.5, 0.5, 0.5),
-        physical_surface(Vector3(1, 0.5, 0), DIELECTRIC_F0, 0, 1),
-        1,
-        1,
-        False,
-        Vector3(9, 9, 9),
-        Vector3(9, 9, 9),
-        Vector3(0.001, 0.002, 0.003),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(9, 9, 9),
-        0.5,
-    )
-    assert_almost_equal(out.x, 0.1 + 0.25 + 0.01 + 0.001, atol=TOLERANCE)
-    assert_almost_equal(out.y, 0.2 + 0.125 + 0.02 + 0.002, atol=TOLERANCE)
-    # A metal's reflection is dimmed by the specular occlusion.
-    var none = Reflected(Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0))
+    var surface = physical_surface(Vector3(1, 0.5, 0), DIELECTRIC_F0, 0, 1)
+    var around = Vector3(0.5, 0.5, 0.5)
+    var open = sent(NONE, surface, 1, 1, irradiance=around)
+    var shut = sent(direct, surface, 1, 1, irradiance=around, occlusion=0.5)
+    var kept = multi_bounce_occlusion(0.5, surface.diffuse)
+    assert_almost_equal(shut.x, 0.11 + open.x * kept.x, atol=1e-6)
+    assert_almost_equal(shut.y, 0.22 + open.y * kept.y, atol=1e-6)
+    # A metal's reflection is dimmed by the specular occlusion, bounced in
+    # the metal's color.
+    var white = Vector3(1, 1, 1)
     var metal = a_metal()
-    var dimmed = physical_outgoing(
-        none,
-        Vector3(0, 0, 0),
-        metal,
-        0.5,
-        0.8,
-        True,
-        Vector3(1, 1, 1),
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(0.8, 0, 0),
-        Vector3(0, 0, 0),
-        0.25,
-    )
-    var single = environment_brdf(0.8, metal.specular, 1, 0.5)
+    var bright = sent(NONE, metal, 0.5, 0.8, radiance=white)
+    var dimmed = sent(NONE, metal, 0.5, 0.8, radiance=white, occlusion=0.25)
     var shade = specular_occlusion(0.8, 0.25, 0.5)
     assert_true(shade < 1)
-    assert_almost_equal(dimmed.x, single.x * shade, atol=TOLERANCE)
-    # And a coat's reflection is dimmed by the occlusion itself.
-    var coated = List[Vector3]()
-    for occlusion in [Float32(1), Float32(0.5)]:
-        coated.append(
-            physical_outgoing(
-                none,
-                Vector3(0, 0, 0),
-                a_chalk(),
-                1,
-                1,
-                True,
-                Vector3(0, 0, 0),
-                Vector3(0, 0, 0),
-                Vector3(0, 0, 0),
-                1,
-                ROUGHNESS_FLOOR,
-                Vector3(1, 0, 0),
-                Vector3(1, 1, 1),
-                occlusion,
-            )
-        )
-    assert_true(coated[0].x > 0)
-    assert_almost_equal(coated[1].x, coated[0].x * 0.5, atol=TOLERANCE)
+    assert_almost_equal(
+        dimmed.x,
+        bright.x * multi_bounce_occlusion(shade, metal.specular).x,
+        atol=1e-6,
+    )
+    # A coat's reflection is dimmed by the coat's own specular occlusion,
+    # and a sheen's by the occlusion itself.
+    var gloss = sent(NONE, a_chalk(), 1, 0.4, coat=1, coat_radiance=white)
+    var dull = sent(
+        NONE, a_chalk(), 1, 0.4, coat=1, coat_radiance=white, occlusion=0.5
+    )
+    assert_true(gloss.x > 0)
+    assert_almost_equal(
+        dull.x,
+        gloss.x * specular_occlusion(0.4, 0.5, ROUGHNESS_FLOOR),
+        atol=1e-6,
+    )
+    var black = physical_surface(DARK, DIELECTRIC_F0, 0, 1)
+    var cloth = _cloth(Vector3(1, 0, 0))
+    var fuzz = sent(NONE, black, 1, 0.4, irradiance=white, layers=cloth)
+    var flat = sent(
+        NONE, black, 1, 0.4, irradiance=white, layers=cloth, occlusion=0.5
+    )
+    assert_true(fuzz.x > 0)
+    assert_almost_equal(flat.x, fuzz.x * 0.5, atol=1e-6)
 
 
 def test_a_clear_coat_dims_what_is_under_it_and_adds_its_own_gloss() raises:
@@ -1832,108 +1904,135 @@ def test_a_clear_coat_dims_what_is_under_it_and_adds_its_own_gloss() raises:
     var direct = Reflected(
         Vector3(1, 1, 1), Vector3(0, 0, 0), Vector3(0.5, 0.5, 0.5)
     )
-    var out = physical_outgoing(
-        direct,
-        Vector3(0, 0, 0),
-        a_chalk(),
-        1,
-        1,
-        False,
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        1,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-    )
+    var out = sent(direct, a_chalk(), 1, 1, coat=1)
     assert_almost_equal(out.x, 1 * (1 - 0.04) + 0.5, atol=1e-3)
     # Half a coat dims by half as much and adds half the gloss.
-    var half = physical_outgoing(
-        direct,
-        Vector3(0, 0, 0),
-        a_chalk(),
-        1,
-        1,
-        False,
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        0.5,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-    )
+    var half = sent(direct, a_chalk(), 1, 1, coat=0.5)
     assert_almost_equal(half.x, 1 * (1 - 0.02) + 0.25, atol=1e-3)
 
 
 def test_an_environment_reflects_through_the_split_sum() raises:
-    # A metal with no direct light and no ambient shows the environment's
-    # radiance through the environment BRDF alone -- the single scattering
-    # -- plus the multiple scattering of the cosine-weighted irradiance,
-    # which is zero here, so the two agree exactly.
-    var none = Reflected(Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0))
+    # A metal reflects the radiance once through the environment BRDF, and
+    # the light that bounces twice on top of it: more than one bounce, and
+    # never more than arrived.
+    var white = Vector3(1, 1, 1)
     var metal = a_metal()
-    var out = physical_outgoing(
-        none,
-        Vector3(0, 0, 0),
-        metal,
-        0.5,
-        0.8,
-        True,
-        Vector3(1, 1, 1),
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(0.8, 0, 0),
-        Vector3(0, 0, 0),
-    )
-    var single = environment_brdf(0.8, metal.specular, 1, 0.5)
-    assert_almost_equal(out.x, single.x, atol=TOLERANCE)
-    assert_almost_equal(out.y, single.y, atol=TOLERANCE)
-    # A dielectric under a white irradiance scatters most of it and keeps
-    # the rest for the lobe: less than one, more than nine tenths.
-    var lit = physical_outgoing(
-        none,
-        Vector3(0, 0, 0),
-        a_chalk(),
-        1,
-        1,
-        True,
-        Vector3(0, 0, 0),
-        Vector3(1, 1, 1),
-        Vector3(0, 0, 0),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-    )
-    assert_true(lit.x < 1.0, "a surface reflected more than it received")
-    assert_true(lit.x > 0.9, "a white surface under a white sky went dark")
+    var out = sent(NONE, metal, 0.5, 0.8, radiance=white)
+    var single = environment_brdf(dfg_lookup(0.8, 0.5), metal.specular, 1)
+    assert_true(out.x > single.x, "the second bounce was lost")
+    assert_true(out.x <= 1, "a metal reflected more than it received")
+    # A white dielectric in a white room sends back all of it, scattered or
+    # reflected.
+    var lit = sent(NONE, a_chalk(), 1, 1, irradiance=white, radiance=white)
+    assert_almost_equal(lit.x, Float32(1), atol=1e-6)
     # A coated surface adds the coat's reflection of its own radiance.
-    var coated = physical_outgoing(
-        none,
-        Vector3(0, 0, 0),
-        a_chalk(),
-        1,
-        1,
-        True,
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        1,
-        0.5,
-        Vector3(1, 0, 0),
-        Vector3(1, 1, 1),
+    var coated = sent(
+        NONE, a_chalk(), 1, 1, coat=1, coat_radiance=white, coat_roughness=0.5
     )
-    var gloss = environment_brdf(1, CLEARCOAT_F0, 1, 0.5)
-    assert_almost_equal(coated.x, gloss.x, atol=1e-3)
+    var gloss = environment_brdf(dfg_lookup(1, 0.5), CLEARCOAT_F0, 1)
+    assert_almost_equal(coated.x, gloss.x, atol=1e-6)
+
+
+def test_an_ambient_and_a_hemisphere_light_are_reflected() raises:
+    # A physical surface reflects them as a distant room: the ambient light
+    # from every side, the hemisphere light as a sky over a ground.
+    var scene = Scene()
+    var sky = Object3D()
+    sky.set_position(0, 1, 0)
+    var sky_node = scene.add(sky^)
+    scene.add_light(hemisphere_light(WHITE, Color(0, 0, 0), sky_node, FULL))
+    scene.update()
+    var lighting = Lighting(scene, Layers.all(), Vector3(0, 0, 4))
+    var up = Vector3(0, 1, 0)
+    assert_almost_equal(
+        lighting.radiance_at(up, up, up, 0.045).x, Float32(1), atol=1e-4
+    )
+    assert_almost_equal(
+        lighting.radiance_at(-up, -up, -up, 0.045).x, Float32(0), atol=1e-4
+    )
+    # Along the horizon it is half of each, whatever the roughness.
+    assert_equal(lighting.radiance_at(UP_Z, UP_Z, UP_Z, 0.5).x, Float32(0.5))
+    scene.add_light(ambient_light(WHITE, FULL))
+    scene.update()
+    var both = Lighting(scene, Layers.all(), Vector3(0, 0, 4))
+    assert_almost_equal(
+        both.radiance_at(UP_Z, UP_Z, UP_Z, 0.5).x, Float32(1.5), atol=1e-6
+    )
+
+
+def test_a_rough_reflection_blurs_the_horizon() raises:
+    # At a roughness of one the weight is the irradiance's cosine weight.
+    assert_almost_equal(
+        hemisphere_radiance_weight(0.6, 0, 0, 1), Float32(0.8), atol=1e-6
+    )
+    # A mirror sees the horizon as an edge, and a pixel wider than the
+    # distance to it sees part of each side: 0.1 / (0.3 + 0.1) + 0.5.
+    assert_almost_equal(
+        hemisphere_radiance_weight(0.1, 0, 0, 0), Float32(1), atol=1e-6
+    )
+    assert_almost_equal(
+        hemisphere_radiance_weight(0.1, 0.24, 0.32, 0), Float32(0.75), atol=1e-6
+    )
+    # On the horizon a mirror's lobe has no width: the floor keeps it half.
+    assert_equal(hemisphere_radiance_weight(0, 0, 0, 0), Float32(0.5))
+
+
+def test_a_glance_looks_along_the_mirrored_view_or_back() raises:
+    var eye = Vector3(0.6, 0, 0.8)
+    var still = Glance(UP_Z, eye)
+    var ahead = still.look(0, PhysicalLayers(), False)
+    assert_almost_equal(ahead[0].x, Float32(-0.6), atol=1e-6)
+    assert_equal(ahead[1].x, ahead[0].x)
+    assert_equal(ahead[2].x, ahead[0].x)
+    var back = still.look(0, PhysicalLayers(), True)
+    assert_almost_equal(back[0].x, Float32(0.6), atol=1e-6)
+    # A normal that turns between pixels turns each look.
+    var turning = Glance(
+        UP_Z, eye, Vector3(1, 0, 0), eye, Vector3(0, 1, 0), eye
+    )
+    var looked = turning.look(0, PhysicalLayers(), False)
+    assert_equal(looked[0].x, ahead[0].x)
+    # One pixel right the normal is halfway to x: the view mirrors to z, x.
+    assert_almost_equal(looked[1].x, Float32(0.8), atol=1e-6)
+    assert_almost_equal(looked[1].z, Float32(0.6), atol=1e-6)
+    assert_almost_equal(looked[2].y, Float32(0.8), atol=1e-6)
+
+
+def test_a_rough_diffuse_lobe_and_a_lobe_back_change_a_lamps_light() raises:
+    # Lit and seen from one side at sixty degrees: the rough diffuse lobe
+    # sends more light back, and so does the retroreflective highlight.
+    var side = Vector3(Float32(sqrt(3.0) / 2), 0, 0.5)
+    var white = Vector3(1, 1, 1)
+    var smooth = physical_surface(Vector3(0.5, 0.5, 0.5), DIELECTRIC_F0, 0, 1)
+    var stone = physical_surface(Vector3(0.5, 0.5, 0.5), DIELECTRIC_F0, 0, 1, 1)
+    var sign = physical_surface(
+        Vector3(0.5, 0.5, 0.5), DIELECTRIC_F0, 0, 1, 0, 1
+    )
+    var lit = List[Reflected]()
+    for surface in [smooth, stone, sign]:
+        lit.append(
+            physical_light(
+                NONE,
+                white,
+                0.5,
+                0,
+                side,
+                side,
+                UP_Z,
+                UP_Z,
+                surface,
+                0.3,
+                ROUGHNESS_FLOOR,
+            )
+        )
+    assert_true(lit[1].diffuse.x > lit[0].diffuse.x * 1.1)
+    assert_equal(lit[1].specular.x, lit[0].specular.x)
+    assert_true(lit[2].specular.x > lit[0].specular.x * 10)
 
 
 def test_a_physical_surface_under_a_lamp_scatters_and_reflects() raises:
     # One white light straight on at full strength, the camera up the z
-    # axis: a white dielectric scatters one, and its lobe is a quarter of
+    # axis: a white dielectric scatters 0.96, and its lobe is a quarter of
     # four percent; a red metal scatters nothing and its lobe is a quarter
     # of red. Nothing on the coat when there is none.
     var scene = lit_from(0, 0, 1)
@@ -1941,7 +2040,8 @@ def test_a_physical_surface_under_a_lamp_scatters_and_reflects() raises:
     var chalk = lighting.physical_at(
         UP_Z, UP_Z, ORIGIN, a_chalk(), 1, 0, ROUGHNESS_FLOOR
     )
-    assert_almost_equal(chalk.diffuse.x, Float32(1), atol=1e-6)
+    # The diffuse layer gets what the interface did not reflect.
+    assert_almost_equal(chalk.diffuse.x, Float32(0.96), atol=1e-3)
     assert_almost_equal(chalk.specular.x, Float32(0.01), atol=1e-3)
     assert_equal(chalk.clearcoat.x, Float32(0))
     var metal = lighting.physical_at(
@@ -2096,137 +2196,47 @@ def test_the_indirect_light_is_the_ambient_and_the_hemispheres() raises:
 # --- the reference equations ------------------------------------------------
 
 
-def reference_fab(
-    dot_nv: Float64, roughness: Float64
-) -> Tuple[Float64, Float64]:
-    """The three.js fit `DFGApprox`, written out again in double
-    precision."""
-    var r_x = roughness * -1 + 1
-    var r_y = roughness * -0.0275 + 0.0425
-    var r_z = roughness * -0.572 + 1.04
-    var r_w = roughness * 0.022 + -0.04
-    var fast = exp2(-9.28 * dot_nv)
-    var least = r_x * r_x
-    if fast < least:
-        least = fast
-    var a004 = least * r_x + r_y
-    return (-1.04 * a004 + r_z, 1.04 * a004 + r_w)
-
-
-def reference_outgoing(
-    f0: List[Float64],
-    diffuse: List[Float64],
-    f90: Float64,
-    roughness: Float64,
-    dot_nv: Float64,
-    radiance: Float64,
-    irradiance: Float64,
-) -> List[Float64]:
-    """The three.js equations `computeMultiscattering` and
-    `RE_IndirectSpecular_Physical`, for one white radiance and irradiance,
-    in double precision: the equations, not the implementation under
-    test."""
-    var fab = reference_fab(dot_nv, roughness)
-    var single = List[Float64]()
-    var multi = List[Float64]()
-    var ess = fab[0] + fab[1]
-    var ems = 1 - ess
-    for channel in range(3):
-        var fss_ess = f0[channel] * fab[0] + f90 * fab[1]
-        var favg = f0[channel] + (1 - f0[channel]) * 0.047619
-        var fms = fss_ess * favg / (1 - ems * favg)
-        single.append(fss_ess)
-        multi.append(fms * ems)
-    var largest = 0.0
-    for channel in range(3):
-        if single[channel] + multi[channel] > largest:
-            largest = single[channel] + multi[channel]
-    var out = List[Float64]()
-    for channel in range(3):
-        out.append(
-            radiance * single[channel]
-            + multi[channel] * irradiance
-            + diffuse[channel] * (1 - largest) * irradiance
-        )
-    return out^
+def reference_scatter(f0: Float64, fab: Vector2) -> Float64:
+    """The three.js equation `computeMultiscattering`, single and multiple
+    scattering together, for one channel in double precision with a grazing
+    reflectance of one: the equation, not the implementation under test."""
+    var single = f0 * Float64(fab.x) + Float64(fab.y)
+    var ems = 1 - Float64(fab.x) - Float64(fab.y)
+    var favg = f0 + (1 - f0) * 0.047619
+    return single + single * favg / (1 - ems * favg) * ems
 
 
 def test_the_multiple_scattering_matches_the_reference_equations() raises:
-    # Three reflectances -- a dielectric, a red metal and a blue one --
-    # at several angles and roughnesses, against three.js's equations
-    # written out in double precision. Parity between the two backends
-    # cannot catch a shared mistake here; this can.
-    var none = Reflected(Vector3(0, 0, 0), Vector3(0, 0, 0), Vector3(0, 0, 0))
-    for f0 in [
-        Vector3(0.04, 0.04, 0.04),
-        Vector3(0.9, 0.04, 0.04),
-        Vector3(0.04, 0.04, 0.9),
-    ]:
+    # A dielectric, a metal and half of each, at several angles and
+    # roughnesses, against three.js's equations written out in double
+    # precision: the metal reflects its color, the diffuse light loses what
+    # the dielectric alone reflects.
+    var base = Vector3(0.9, 0.3, 0.1)
+    for metalness in [Float32(0), Float32(0.5), Float32(1)]:
+        var surface = physical_surface(base, DIELECTRIC_F0, metalness, 1)
         for dot_nv in [Float32(1.0), Float32(0.6), Float32(0.15)]:
-            for roughness in [Float32(0.0525), Float32(0.4), Float32(1.0)]:
-                var surface = Reflected(
-                    Vector3(0.5, 0.3, 0.1), f0, Vector3(1, 0, 0)
-                )
-                var out = physical_outgoing(
-                    none,
-                    Vector3(0, 0, 0),
+            for roughness in [Float32(0.045), Float32(0.4), Float32(1.0)]:
+                var out = sent(
+                    NONE,
                     surface,
                     roughness,
                     dot_nv,
-                    True,
-                    Vector3(0.8, 0.8, 0.8),
-                    Vector3(0.3, 0.3, 0.3),
-                    Vector3(0, 0, 0),
-                    0,
-                    ROUGHNESS_FLOOR,
-                    Vector3(dot_nv, 0, 0),
-                    Vector3(0, 0, 0),
+                    irradiance=Vector3(0.3, 0.3, 0.3),
+                    radiance=Vector3(0.8, 0.8, 0.8),
                 )
-                var expected = reference_outgoing(
-                    [Float64(f0.x), Float64(f0.y), Float64(f0.z)],
-                    [0.5, 0.3, 0.1],
-                    1.0,
-                    Float64(roughness),
-                    Float64(dot_nv),
-                    0.8,
-                    0.3,
-                )
-                assert_almost_equal(Float64(out.x), expected[0], atol=1e-4)
-                assert_almost_equal(Float64(out.y), expected[1], atol=1e-4)
-                assert_almost_equal(Float64(out.z), expected[2], atol=1e-4)
-    # And the diffuse survives by the largest channel, as three.js takes
-    # it: a red and a blue reflectance of one shape keep the same diffuse.
-    var red = physical_outgoing(
-        none,
-        Vector3(0, 0, 0),
-        Reflected(Vector3(1, 1, 1), Vector3(0.9, 0.04, 0.04), Vector3(1, 0, 0)),
-        0.5,
-        1,
-        True,
-        Vector3(0, 0, 0),
-        Vector3(1, 1, 1),
-        Vector3(0, 0, 0),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-    )
-    var blue = physical_outgoing(
-        none,
-        Vector3(0, 0, 0),
-        Reflected(Vector3(1, 1, 1), Vector3(0.04, 0.04, 0.9), Vector3(1, 0, 0)),
-        0.5,
-        1,
-        True,
-        Vector3(0, 0, 0),
-        Vector3(1, 1, 1),
-        Vector3(0, 0, 0),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-    )
-    assert_almost_equal(red.y, blue.y, atol=1e-6)
+                var fab = dfg_lookup(dot_nv, roughness)
+                var share = Float64(metalness)
+                var matte = reference_scatter(0.04, fab)
+                for channel in range(3):
+                    var color = Float64([base.x, base.y, base.z][channel])
+                    var mirrored = (1 - share) * matte
+                    mirrored += share * reference_scatter(color, fab)
+                    var scattered = color * (1 - share) * (1 - matte)
+                    assert_almost_equal(
+                        Float64([out.x, out.y, out.z][channel]),
+                        0.8 * mirrored + 0.3 * scattered,
+                        atol=1e-5,
+                    )
 
 
 def test_the_roughness_floor_is_three_js_own_and_ggx_reads_none() raises:
@@ -2253,7 +2263,7 @@ def test_the_roughness_floor_is_three_js_own_and_ggx_reads_none() raises:
         normal, normal, ORIGIN, a_chalk(), floored_roughness(0.01), 0, 0
     )
     var at_floor = lighting.physical_at(
-        normal, normal, ORIGIN, a_chalk(), floored_roughness(0.0525), 0, 0
+        normal, normal, ORIGIN, a_chalk(), floored_roughness(0.045), 0, 0
     )
     var above = lighting.physical_at(
         normal, normal, ORIGIN, a_chalk(), floored_roughness(0.06), 0, 0
@@ -2270,12 +2280,12 @@ def test_an_index_of_refraction_and_a_specular_intensity_set_f0() raises:
     var scene = lit_from(0, 0, 1)
     var lighting = Lighting(scene, Layers.all(), Vector3(0, 0, 4))
     var dull = physical_surface(Vector3(1, 1, 1), Vector3(0, 0, 0), 0, 0)
-    assert_equal(dull.clearcoat.x, Float32(0))
+    assert_equal(dull.f90, Float32(0))
     var lit = lighting.physical_at(UP_Z, UP_Z, ORIGIN, dull, 1, 0, 0)
     assert_equal(lit.specular.x, Float32(0))
     assert_almost_equal(lit.diffuse.x, Float32(1), atol=1e-6)
     var metal = physical_surface(Vector3(1, 0.5, 0), Vector3(0, 0, 0), 1, 0)
-    assert_equal(metal.clearcoat.x, Float32(1))
+    assert_equal(metal.f90, Float32(1))
     assert_equal(metal.specular.y, Float32(0.5))
 
 
@@ -2289,24 +2299,14 @@ def test_a_transmission_mixes_the_diffuse_light_toward_what_is_behind() raises:
     var direct = Reflected(
         Vector3(0.4, 0.2, 0.0), Vector3(0.01, 0.02, 0.03), Vector3(0, 0, 0)
     )
-    var surface = physical_surface(Vector3(1, 1, 1), DIELECTRIC_F0, 0, 1)
-    var mixed = physical_outgoing(
+    var mixed = sent(
         direct,
-        Vector3(0, 0, 0),
-        surface,
+        a_chalk(),
         1,
         1,
-        False,
-        Vector3(0, 0, 0),
-        Vector3(0, 0, 0),
-        Vector3(0.001, 0.002, 0.003),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-        1,
-        0.25,
-        Vector3(0.8, 0.6, 1.0),
+        glow=Vector3(0.001, 0.002, 0.003),
+        transmission=0.25,
+        transmitted=Vector3(0.8, 0.6, 1.0),
     )
     assert_almost_equal(
         mixed.x, 0.4 * 0.75 + 0.8 * 0.25 + 0.011, atol=TOLERANCE
@@ -2391,8 +2391,9 @@ def test_a_stretch_replaces_the_lobe_with_its_anisotropic_form() raises:
 
 def test_a_sheen_adds_its_own_lobe_under_a_lamp() raises:
     # One white light sixty degrees off: the Charlie lobe, lit by the
-    # irradiance the diffuse sum shows and scaled once, rides beside the
-    # diffuse and specular sums and changes neither.
+    # light that arrives and scaled once, rides beside the diffuse and
+    # specular sums, which get what the sheen leaves: one minus the larger
+    # of what it takes toward the eye and toward the lamp.
     var lamp = Vector3(Float32(sqrt(3.0) / 2), 0, 0.5)
     var scene = lit_from(lamp.x, lamp.y, lamp.z)
     var lighting = Lighting(scene, Layers.all(), Vector3(0, 0, 4))
@@ -2411,71 +2412,58 @@ def test_a_sheen_adds_its_own_lobe_under_a_lamp() raises:
         _cloth(Vector3(1, 0.5, 0)),
     )
     assert_equal(plain.sheen.x, Float32(0))
-    assert_equal(cloth.diffuse.x, plain.diffuse.x)
-    assert_equal(cloth.specular.x, plain.specular.x)
+    var kept = sheen_scaling(
+        Vector3(1, 0.5, 0), max(ibl_sheen(1, 0.5), ibl_sheen(0.5, 0.5))
+    )
+    assert_true(kept < 1)
+    assert_almost_equal(cloth.diffuse.x, plain.diffuse.x * kept, atol=1e-6)
+    assert_almost_equal(cloth.specular.x, plain.specular.x * kept, atol=1e-6)
     var lobe = charlie_sheen(lamp, UP_Z, UP_Z, Vector3(1, 0.5, 0), 0.5)
-    assert_almost_equal(cloth.sheen.x, lobe.x * plain.diffuse.x, atol=1e-5)
-    assert_almost_equal(cloth.sheen.y, lobe.y * plain.diffuse.x, atol=1e-5)
+    assert_almost_equal(cloth.sheen.x, lobe.x * 0.5, atol=1e-5)
+    assert_almost_equal(cloth.sheen.y, lobe.y * 0.5, atol=1e-5)
     assert_equal(cloth.sheen.z, Float32(0))
 
 
-def _outgoing(
-    reflects: Bool,
-    layers: PhysicalLayers,
-    direct_sheen: Vector3,
-    surface: Reflected = a_chalk(),
-) -> Vector3:
-    """Return `physical_outgoing` for a surface seen head on, a white
-    dielectric by default, with or without an environment of one
-    everywhere."""
+def test_a_sheen_dims_the_light_under_it_and_adds_its_own() raises:
+    # Its direct light goes on top as it is: the lamp's share was dimmed
+    # light by light.
     var direct = Reflected(
         Vector3(0.1, 0.1, 0.1),
         Vector3(0.01, 0.01, 0.01),
         Vector3(0, 0, 0),
-        direct_sheen,
+        Vector3(0.2, 0, 0),
     )
-    return physical_outgoing(
-        direct,
-        Vector3(0, 0, 0),
-        surface,
-        0.5,
-        1,
-        reflects,
-        Vector3(1, 1, 1),
-        Vector3(1, 1, 1),
-        Vector3(0, 0, 0),
-        0,
-        ROUGHNESS_FLOOR,
-        Vector3(1, 0, 0),
-        Vector3(0, 0, 0),
-        1,
-        layers=layers,
+    var cloth = _cloth(Vector3(1, 0, 0))
+    var lamp = sent(direct, a_chalk(), 0.5, 1, layers=cloth)
+    assert_almost_equal(lamp.x, Float32(0.31), atol=1e-6)
+    assert_almost_equal(lamp.y, Float32(0.11), atol=1e-6)
+    # From every side, the irradiance reflects through the fitted integral
+    # in the sheen's color, and everything under it is dimmed by the same.
+    var white = Vector3(1, 1, 1)
+    var bare = sent(NONE, a_chalk(), 0.5, 1, irradiance=white, radiance=white)
+    var fuzz = sent(
+        NONE, a_chalk(), 0.5, 1, irradiance=white, radiance=white, layers=cloth
     )
-
-
-def test_a_sheen_dims_the_light_under_it_and_adds_its_own() raises:
-    # With no environment: the rest scaled by one minus 0.157 times the
-    # brightest channel, plus the direct sheen.
-    var plain = _outgoing(False, PhysicalLayers(), Vector3(0, 0, 0))
-    var cloth = _outgoing(False, _cloth(Vector3(1, 0, 0)), Vector3(0.2, 0, 0))
-    assert_almost_equal(cloth.x, plain.x * 0.843 + 0.2, atol=1e-6)
-    assert_almost_equal(cloth.y, plain.y * 0.843, atol=1e-6)
-    # Under an environment, its irradiance reflects through the fitted
-    # integral, times pi, in the sheen's color.
-    var lit = _outgoing(True, PhysicalLayers(), Vector3(0, 0, 0))
-    var glossed = _outgoing(True, _cloth(Vector3(1, 0, 0)), Vector3(0, 0, 0))
-    var added = ibl_sheen(1, 0.5) * Float32(pi)
-    assert_almost_equal(glossed.x, lit.x * 0.843 + added, atol=1e-5)
-    assert_almost_equal(glossed.y, lit.y * 0.843, atol=1e-5)
+    var taken = ibl_sheen(1, 0.5)
+    assert_true(taken > 0)
+    assert_almost_equal(fuzz.x, bare.x * (1 - taken) + taken, atol=1e-6)
+    assert_almost_equal(fuzz.y, bare.y * (1 - taken), atol=1e-6)
 
 
 def test_a_film_mixes_its_fresnel_into_the_split_sum() raises:
     # On a gray metal, a whole film of no reflectance reflects less of the
-    # environment than the bare metal; one of full reflectance, more.
+    # environment than the bare metal; one of full reflectance, more. The
+    # film over the dielectric does not show on a metal.
     var metal = physical_surface(Vector3(0.5, 0.5, 0.5), DIELECTRIC_F0, 1, 1)
-    var none = Vector3(0, 0, 0)
-    var bare = _outgoing(True, PhysicalLayers(), none, metal)
-    var dark = _outgoing(True, _film(1, none), none, metal)
-    var bright = _outgoing(True, _film(1, Vector3(1, 1, 1)), none, metal)
+    var white = Vector3(1, 1, 1)
+    var film = _film(1, DARK)
+    var bare = sent(NONE, metal, 0.5, 1, radiance=white)
+    film.film_dielectric = white
+    var dark = sent(NONE, metal, 0.5, 1, radiance=white, layers=film)
+    film.film_metal = white
+    var bright = sent(NONE, metal, 0.5, 1, radiance=white, layers=film)
     assert_true(dark.x < bare.x, "a dark film reflected no less")
     assert_true(bright.x > bare.x, "a bright film reflected no more")
+    # On a dielectric it takes from the diffuse light what it reflects.
+    var chalk = sent(NONE, a_chalk(), 0.5, 1, irradiance=white, layers=film)
+    assert_almost_equal(chalk.x, Float32(0), atol=1e-6)

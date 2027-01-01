@@ -219,6 +219,7 @@ from units.si import (
     RADIAN,
     SECOND,
 )
+from materials.volume_node_material import volume_bounds
 from materials.nodes import (
     NO_NODES,
     POSITION_NODE,
@@ -597,6 +598,7 @@ def _named_maps(material: Material) -> List[TextureId]:
         material.clearcoat_map,
         material.clearcoat_roughness_map,
         material.clearcoat_normal_map,
+        material.diffuse_roughness_map,
         material.ao_map,
         material.light_map,
     ]
@@ -684,8 +686,7 @@ def _march_volume(
     scene_depth: Bool = False,
 ) raises:
     """Give a `VOLUME` draw's corners their ray: the material's steps, and
-    the mesh's bounding radius carried to world space, three.js's
-    `modelRadius`.
+    the box around its geometry.
 
     Args:
         corners: The frame's raster vertices.
@@ -699,8 +700,7 @@ def _march_volume(
         Error: If `steps` is below one, or the geometry has no positions.
     """
     check_steps(steps)
-    var bound = geometry.bounding_sphere()
-    bound.apply_matrix4(world)
+    var bounds = volume_bounds(geometry.bounding_box(), world)
     # On the surfaces of the corners the draw added: the draw's own.
     if begin < len(corners):
         for surface in range(  # pragma: no branch
@@ -708,7 +708,7 @@ def _march_volume(
         ):
             corners.surfaces[surface].steps = steps
             corners.surfaces[surface].volume_scene_depth = scene_depth
-            corners.surfaces[surface].model_radius = bound.radius
+            corners.surfaces[surface].volume_bounds = bounds
 
 
 def _customs(
@@ -719,8 +719,8 @@ def _customs(
 ) raises -> List[SIMD[DType.float32, 8]]:
     """Return every vertex's custom attributes, as the material's node
     program lays them out: each attribute the geometry has, its missing
-    components from zeros and one, and one the geometry lacks all zeros and
-    one, as WebGL fills an attribute.
+    components from zeros and one, as WebGL fills an attribute, and one the
+    geometry lacks from the program's defaults.
 
     Args:
         assets: Where the program is.
@@ -745,13 +745,16 @@ def _customs(
         var first = program.attribute_offsets[index]
         var width = program.attribute_widths[index]
         var size = 0
-        if geometry.has_attribute(name):
+        var missing = not geometry.has_attribute(name)
+        if not missing:
             size = geometry.attribute_view(name).item_size
         # A drawn geometry has vertices.
         for vertex in range(count):  # pragma: no branch
             for lane in range(width):  # pragma: no branch
                 var value = Float32(1) if lane == 3 else Float32(0)
-                if lane < size:
+                if missing:
+                    value = program.attribute_defaults[first + lane]
+                elif lane < size:
                     value = geometry.attribute_view(name).component(
                         vertex, lane
                     )
@@ -995,6 +998,10 @@ struct _Draw(ImplicitlyCopyable):
     # Which faces a light's view of the casters draws: the object's own
     # material's `shadow_face`, whatever material draws it there.
     var cast_side: Side
+    # Which of its object's draws this is: the instance of an instanced
+    # mesh, and zero for the rest. What the last frame's morph weights are
+    # found by.
+    var place: Int
 
     def source(self) -> _Source:
         """Return what drew this draw, for its run's `RenderItem`."""
@@ -1044,6 +1051,11 @@ struct _RendererState(Movable):
     var current_projection: Matrix4
     var previous_worlds: Dict[Int, Matrix4]
     var drawn_worlds: Dict[Int, Matrix4]
+    # And how much of each morph target each morphed draw wore, by its
+    # node, its geometry and its place in its object: three.js's
+    # `getPreviousMorphInfluences` and `getPreviousMorphTexture`.
+    var previous_morphs: Dict[String, MorphInfluences]
+    var drawn_morphs: Dict[String, MorphInfluences]
 
     def __init__(out self):
         """Count nothing yet."""
@@ -1059,6 +1071,8 @@ struct _RendererState(Movable):
         self.current_projection = Matrix4()
         self.previous_worlds = Dict[Int, Matrix4]()
         self.drawn_worlds = Dict[Int, Matrix4]()
+        self.previous_morphs = Dict[String, MorphInfluences]()
+        self.drawn_morphs = Dict[String, MorphInfluences]()
 
     def advance_camera(mut self, view: Matrix4, projection: Matrix4):
         """Begin a frame that keeps velocities: the camera's matrices of the
@@ -1097,13 +1111,50 @@ struct _RendererState(Movable):
         """
         return self.current_projection * self.current_view * world
 
-    def previous_clip(
+    def current_eye(self, world: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where this frame has
+        it, in camera space, for the change of its depth.
+
+        Args:
+            world: The draw's world matrix this frame.
+
+        Returns:
+            The view and model, in one.
+        """
+        return self.current_view * world
+
+    def previous_clip(self, model: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where the last frame
+        had it, in clip space: three.js's `previousProjectionMatrix`,
+        `previousCameraViewMatrix` and `previousModelWorldMatrix`.
+
+        Args:
+            model: The draw's world matrix the frame before, from
+                `previous_model`.
+
+        Returns:
+            The last frame's projection, view and model, in one.
+        """
+        return self.previous_projection * self.previous_view * model
+
+    def previous_eye(self, model: Matrix4) -> Matrix4:
+        """Return the matrix that puts a draw's vertex where the last frame
+        had it, in camera space.
+
+        Args:
+            model: The draw's world matrix the frame before, from
+                `previous_model`.
+
+        Returns:
+            The last frame's view and model, in one.
+        """
+        return self.previous_view * model
+
+    def previous_model(
         mut self, node: NodeId, node_world: Matrix4, world: Matrix4
     ) raises -> Matrix4:
-        """Return the matrix that puts a draw's vertex where the last frame
-        had it, in clip space, and note the object's world matrix for the
-        next frame: three.js's `previousProjectionMatrix`,
-        `previousCameraViewMatrix` and `previousModelWorldMatrix`.
+        """Return a draw's world matrix the frame before, and note the
+        object's for the next frame: three.js's `previousModelWorldMatrix`.
 
         An object first drawn now has not moved. One that moved carries
         what its node's matrix does not, an instance's own matrix, from
@@ -1115,7 +1166,7 @@ struct _RendererState(Movable):
             world: The draw's world matrix this frame.
 
         Returns:
-            The last frame's projection, view and model, in one.
+            The world matrix.
 
         Raises:
             Error: Never: the node is looked up after it is known.
@@ -1128,14 +1179,50 @@ struct _RendererState(Movable):
                 var undo = node_world
                 undo.invert()
                 model = then * undo * world
-        return self.previous_projection * self.previous_view * model
+        return model^
+
+    def previous_morph(
+        mut self,
+        node: NodeId,
+        geometry: GeometryId,
+        place: Int,
+        worn: MorphInfluences,
+    ) raises -> MorphInfluences:
+        """Return how much of each morph target a draw wore the frame
+        before, and note this frame's for the next: three.js's
+        `getPreviousMorphInfluences`.
+
+        A draw first seen now has not morphed.
+
+        Args:
+            node: The draw's node.
+            geometry: Its geometry.
+            place: Its place in its object.
+            worn: How much of each target it wears this frame.
+
+        Returns:
+            The last frame's weights.
+
+        Raises:
+            Error: Never: the draw is looked up after it is known.
+        """
+        var key = String(node.value, "/", geometry.value, "/", place)
+        var then = worn
+        if key in self.previous_morphs:
+            then = self.previous_morphs[key]
+        self.drawn_morphs[key] = worn
+        return then^
 
     def commit_worlds(mut self):
         """End a frame that keeps velocities: each object it drew keeps its
-        world matrix for the next, three.js's `updateAfter`."""
+        world matrix and its morph weights for the next, three.js's
+        `updateAfter`."""
         for entry in self.drawn_worlds.items():
             self.previous_worlds[entry.key] = entry.value
         self.drawn_worlds = Dict[Int, Matrix4]()
+        for entry in self.drawn_morphs.items():
+            self.previous_morphs[entry.key] = entry.value
+        self.drawn_morphs = Dict[String, MorphInfluences]()
         self.tracks_velocity = False
 
     def begin_frame(mut self, auto_reset: Bool):
@@ -1465,6 +1552,7 @@ def _gather(
                 group_count,
                 node,
                 cast_side,
+                index,
             )
         )
 
@@ -1881,6 +1969,7 @@ def _draws(
                 -1,
                 sprite.node,
                 FRONT_SIDE,
+                0,
             )
         )
     # The wide lines, sorted among the meshes by their own depth, as the
@@ -1934,6 +2023,7 @@ def _draws(
                 -1,
                 line.node,
                 FRONT_SIDE,
+                0,
             )
         )
 
@@ -2035,6 +2125,13 @@ def _clip_of(matrix: Matrix4, point: Vector3) -> Vector3:
         e[1] * point.x + e[5] * point.y + e[9] * point.z + e[13],
         e[3] * point.x + e[7] * point.y + e[11] * point.z + e[15],
     )
+
+
+def _eye_z(matrix: Matrix4, point: Vector3) -> Float32:
+    """Return a point's z under `matrix`, an affine one, which takes it as
+    a position."""
+    ref e = matrix.elements
+    return e[2] * point.x + e[6] * point.y + e[10] * point.z + e[14]
 
 
 def light_masks(assets: Assets) raises -> List[LightMask]:
@@ -2696,6 +2793,7 @@ struct _Paint(ImplicitlyCopyable):
             corner.scatter_scale = scattering.scale
         corner.current = vertex.current
         corner.previous = vertex.previous
+        corner.depth_motion = vertex.depth_motion
         return corner^
 
     def emit_in_uv_space(
@@ -3075,6 +3173,11 @@ def _layer_factors(
     factors.clearcoat_normal_map = _checked_data_map(
         assets, material.clearcoat_normal_map, "A clearcoat normal map"
     )
+    factors.diffuse_roughness = material.diffuse_roughness
+    factors.retroreflectivity = material.retroreflectivity
+    factors.diffuse_roughness_map = _checked_data_map(
+        assets, material.diffuse_roughness_map, "A diffuse roughness map"
+    )
     if shading == SHADE_TEXTURE:
         factors.sheen_color_map = material.sheen_color_map
         factors.sheen_roughness_map = material.sheen_roughness_map
@@ -3087,6 +3190,7 @@ def _layer_factors(
         factors.clearcoat_map = NO_TEXTURE
         factors.clearcoat_roughness_map = NO_TEXTURE
         factors.clearcoat_normal_map = NO_TEXTURE
+        factors.diffuse_roughness_map = NO_TEXTURE
     return factors
 
 
@@ -3393,6 +3497,7 @@ def _emit_sprite(
     shading: ShadeMode,
     any_of: List[Plane] = List[Plane](),
     casters_only: Bool = False,
+    program: NodeProgramId = NO_NODES,
 ) raises:
     """Build a sprite's two triangles in camera space and append them.
 
@@ -3424,6 +3529,8 @@ def _emit_sprite(
         any_of: The clipping planes of which a kept point needs one.
         casters_only: Whether this is a light's view of the casters, which
             takes no depth, color or stencil state; see `_draw_state`.
+        program: The program the draw runs in place of its material's, for
+            a level in an LOD's crossfade, or `NO_NODES` for its own.
 
     Raises:
         Error: If the material is not `BASIC` or is a wireframe, names a
@@ -3451,6 +3558,8 @@ def _emit_sprite(
         )
     var physics = _Physics()
     physics.nodes = _checked_nodes(assets, material.nodes)
+    if program != NO_NODES:
+        physics.nodes = program
     if material.wireframe:
         raise Error(
             "A sprite cannot be a wireframe: it is a picture, and its"
@@ -3717,7 +3826,8 @@ struct _Ribbon(ImplicitlyCopyable):
     at its end's own depth: three.js moves the clip-space corner by an
     offset times `w`, which is the same move. With the width in the world,
     a corner is its end moved in camera space, across the segment and
-    square to the direction of its middle, three.js's `worldUp`. The caps
+    square to the direction of its middle, three.js's `worldUp`, or to the
+    view direction under an orthographic camera. The caps
     lie square to that direction too; three.js traces a capsule per
     fragment instead, whose outline this matches.
     """
@@ -3780,9 +3890,13 @@ struct _Ribbon(ImplicitlyCopyable):
         if along.length() == 0:
             along = Vector3(1, 0, 0)
         along.normalize()
-        # three.js's `tmpFwd`: toward the segment's middle from the eye.
-        var forward = (a.position + b.position) * 0.5
-        forward.normalize()
+        # three.js's `tmpFwd`: toward the segment's middle from the eye, or
+        # straight ahead under a parallel projection, whose rays all run
+        # that way.
+        var forward = Vector3(0, 0, -1)
+        if not to_screen.is_affine():
+            forward = (a.position + b.position) * 0.5
+            forward.normalize()
         var across = along
         across.cross(forward)
         if across.length() == 0:
@@ -4868,6 +4982,23 @@ struct _BackdropRays(ImplicitlyCopyable):
     var blur: Float32
     var shown: Float32
 
+    def direction(self, x: Int, y: Int) -> Vector3:
+        """Return the way a pixel's ray leaves the camera, in the world and
+        before `spin` turns it.
+
+        Args:
+            x: The pixel's column. It can be outside the target.
+            y: The pixel's row, from the top. It can be outside the target.
+
+        Returns:
+            The direction, of any length.
+        """
+        var ndc_x = texel_ndc(x - self.viewport.x, self.viewport.width)
+        var ndc_y = texel_ndc_up(y - self.top, self.viewport.height)
+        var near = self.unproject.transform_point(Vector3(ndc_x, ndc_y, -1))
+        var far = self.unproject.transform_point(Vector3(ndc_x, ndc_y, 1))
+        return self.to_world.transform_direction(far - near)
+
     def paint(
         self,
         mut image: Framebuffer,
@@ -4894,17 +5025,7 @@ struct _BackdropRays(ImplicitlyCopyable):
                     x, y, self.height
                 ) or not self.viewport.contains_pixel(x, y, self.height):
                     continue
-                var ndc_x = texel_ndc(x - self.viewport.x, self.viewport.width)
-                var ndc_y = texel_ndc_up(y - self.top, self.viewport.height)
-                var near = self.unproject.transform_point(
-                    Vector3(ndc_x, ndc_y, -1)
-                )
-                var far = self.unproject.transform_point(
-                    Vector3(ndc_x, ndc_y, 1)
-                )
-                var looked = self.spin.turn(
-                    self.to_world.transform_direction(far - near)
-                )
+                var looked = self.spin.turn(self.direction(x, y))
                 var seen: FloatColor
                 if self.backdrop.kind == TEXTURE_BACKGROUND:
                     seen = _panorama_seen(
@@ -4951,11 +5072,10 @@ def _sky_seen(
     sky: CubeTexture, direction: Vector3, blurriness: Float32
 ) -> FloatColor:
     """Return what a cube background shows in a direction: its faces, or
-    above a blurriness of zero the environment read at that roughness,
-    from its PMREM when it has one, as three.js's `backgroundCube` shader
-    reads `textureCubeUV` at `backgroundBlurriness`."""
+    above a blurriness of zero the image blurred for it, as three.js's
+    `backgroundCube` shader does."""
     if blurriness > 0:
-        return sky.sample_rough(direction, blurriness)
+        return sky.sample_blurred(direction, blurriness)
     return sky.sample(direction)
 
 
@@ -5183,6 +5303,7 @@ struct _TriangleJob(Movable):
     var tracks: Bool
     var current_points: List[Vector3]
     var previous_points: List[Vector3]
+    var depth_motions: List[Float32]
     var paint: _Paint
     var in_uv_space: Bool
     var viewport: Rect
@@ -5219,6 +5340,7 @@ struct _TriangleJob(Movable):
         tracks: Bool,
         var current_points: List[Vector3],
         var previous_points: List[Vector3],
+        var depth_motions: List[Float32],
         paint: _Paint,
         in_uv_space: Bool,
         viewport: Rect,
@@ -5255,6 +5377,7 @@ struct _TriangleJob(Movable):
             tracks: Whether the corners carry velocity.
             current_points: Each vertex in this frame's clip space.
             previous_points: Each vertex in the last frame's clip space.
+            depth_motions: How far each vertex's view-space z changed.
             paint: What every corner of the draw carries.
             in_uv_space: Whether the frame is a light map's.
             viewport: Where a light map's square is on the target.
@@ -5288,6 +5411,7 @@ struct _TriangleJob(Movable):
         self.tracks = tracks
         self.current_points = current_points^
         self.previous_points = previous_points^
+        self.depth_motions = depth_motions^
         self.paint = paint
         self.in_uv_space = in_uv_space
         self.viewport = viewport
@@ -5446,6 +5570,9 @@ struct _TriangleJob(Movable):
                 corner_a.previous = self.previous_points[first_corner]
                 corner_b.previous = self.previous_points[second]
                 corner_c.previous = self.previous_points[third]
+                corner_a.depth_motion = self.depth_motions[first_corner]
+                corner_b.depth_motion = self.depth_motions[second]
+                corner_c.depth_motion = self.depth_motions[third]
             # In texture space the triangle is placed by its second
             # coordinates, whole: nothing clips it and neither side
             # is culled.

@@ -58,8 +58,7 @@ in any of the seven typed arrays, its index, its groups and its morph
 targets. An interleaved attribute reads the
 geometry's `interleavedBuffers` and `arrayBuffers`, and the attributes that
 name one buffer share it. An `InstancedBufferGeometry` is read with its
-`instanceCount` and its per-instance attributes' `meshPerAttribute`, which
-three.js's loader leaves at their defaults. A geometry of any of the
+`instanceCount` and its per-instance attributes' `meshPerAttribute`. A geometry of any of the
 nineteen types three.js writes as parameters is built again by
 `loaders.geometry_json`, its shapes read first from the `shapes`
 library. A material is built with
@@ -135,8 +134,8 @@ A track on the scene itself is refused, since the scene is not a node.
 `mapping`. A flat texture with an equirectangular mapping, named as an
 `envMap`, the `environment` or a blurred background, becomes a cube that
 reads it directly, with its PMREM where a standard or physical surface
-reflects it or the background is blurred, as three.js's `WebGLCubeUVMaps`
-builds one. A material reads its `envMapRotation`, a basic, lambert or
+reflects it, as three.js's `WebGLEnvironments` builds one. A blurred
+background is blurred as `render.background_blur` does it. A material reads its `envMapRotation`, a basic, lambert or
 phong material its `refractionRatio`, and a material with a normal map
 its `normalMapType`. The scene reads its `backgroundBlurriness`,
 `backgroundIntensity`, `backgroundRotation`, `environmentIntensity` and
@@ -162,6 +161,7 @@ from core.buffer_attribute import BufferAttribute, component_of_array
 from core.buffer_geometry import (
     BufferGeometry,
     MaterialIndex,
+    TO_STREAM_END,
 )
 from core.interleaved_buffer import InterleavedBuffer
 from core.morph import MorphInfluences
@@ -233,7 +233,7 @@ from lights.light import (
     light_probe,
     spot_light,
 )
-from lights.shadow import MAX_MAP_SIZE
+from lights.shadow import DEFAULT_BLUR_SAMPLES, MAX_MAP_SIZE
 from loaders.bytes import decode_base64
 from loaders.image_file import decode_image
 from materials.node_json import read_node_program
@@ -242,6 +242,7 @@ from materials.node_program_id import NodeProgramId
 from loaders.js_number import is_decimal_text
 from loaders.json import (
     ARRAY,
+    NULL,
     NO_NODE,
     NULL,
     OBJECT,
@@ -300,6 +301,7 @@ from objects.points import Points
 from objects.skeleton import Bone, Skeleton, bind_skeleton
 from objects.skinned_mesh import ATTACHED, DETACHED, BindMode, SkinnedMesh
 from objects.sprite import Sprite
+from render.background_blur import blur_background
 from render.cube_texture import (
     SEEN_FROM_OUTSIDE,
     cube_of_panorama,
@@ -386,6 +388,7 @@ comptime UNSIGNED_BYTE_TYPE = 1009
 comptime UNSIGNED_INT_TYPE = 1014
 comptime FLOAT_TYPE = 1015
 comptime RGBA_FORMAT = 1023
+comptime RED_FORMAT = 1028
 comptime RED_INTEGER_FORMAT = 1029
 # three.js numbers its stencil functions from `NeverStencilFunc`, 512;
 # `StencilFunc` numbers them from zero in the same order.
@@ -1353,9 +1356,13 @@ struct _Loader(Movable):
         if groups != NO_NODE:
             for at in range(self.document.length(groups)):
                 var group = self.document.at(groups, at)
+                var count = self.document.get(group, "count")
+                var open = (
+                    count != NO_NODE and self.document.kind(count) == NULL
+                )
                 geometry.add_group(
                     self.integer(group, "start", 0),
-                    self.integer(group, "count", 0),
+                    TO_STREAM_END if open else self.integer(group, "count", 0),
                     MaterialIndex(self.integer(group, "materialIndex", 0)),
                 )
         self.morph_targets(data, geometry, shared)
@@ -1668,8 +1675,8 @@ struct _Loader(Movable):
         reads the panorama directly, as `cube_of_panorama` builds it.
 
         With `prefilter`, the cube gets its PMREM, as three.js's
-        `WebGLCubeUVMaps` prefilters a panorama that a standard or
-        physical surface reflects or a blurred background shows.
+        `WebGLEnvironments` prefilters a panorama that a standard or
+        physical surface reflects.
         """
         var at = self.textures[uuid]
         var item = self.document.at(self.library("textures"), at)
@@ -1818,9 +1825,24 @@ struct _Loader(Movable):
         var light_map_intensity = Float32(1)
         if light_map != NO_TEXTURE:
             light_map_intensity = self.number(item, "lightMapIntensity", 1)
+        # r187 replaced the range by two numbers. A range still wins, as in
+        # three.js.
         var film = self.numbers(item, "iridescenceThicknessRange", 2)
         if len(film) == 0:
-            film = [100, 400]
+            film = [
+                self.number(item, "iridescenceThicknessMinimum", 100),
+                self.number(item, "iridescenceThicknessMaximum", 400),
+            ]
+        # A map of a diffuse roughness of zero multiplies nothing.
+        var chalk = self.number(item, "diffuseRoughness", 0)
+        var chalk_map = NO_TEXTURE
+        if chalk > 0:
+            chalk_map = self.map(item, "diffuseRoughnessMap", IGNORED, assets)
+        # JSON has no infinity: three.js writes it as null.
+        var reach = inf[DType.float32]()
+        var written = self.document.get(item, "attenuationDistance")
+        if written != NO_NODE and not self.document.is_null(written):
+            reach = self.number(item, "attenuationDistance", reach)
         var built = Material(
             color,
             map=self.map(item, "map", COVERAGE, assets),
@@ -1878,10 +1900,7 @@ struct _Loader(Movable):
             thickness=Length(self.number(item, "thickness", 0), METER),
             thickness_map=self.map(item, "thicknessMap", IGNORED, assets),
             attenuation_color=self.color(item, "attenuationColor", 0xFFFFFF),
-            attenuation_distance=Length(
-                self.number(item, "attenuationDistance", inf[DType.float32]()),
-                METER,
-            ),
+            attenuation_distance=Length(reach, METER),
             dispersion=self.number(item, "dispersion", 0),
             depth_packing=DepthPacking(
                 self.integer(item, "depthPacking", BASIC_DEPTH_PACKING.value)
@@ -1921,6 +1940,9 @@ struct _Loader(Movable):
                 item, "clearcoatNormalMap", IGNORED, assets
             ),
             clearcoat_normal_scale=Vector2(coat_scale[0], coat_scale[1]),
+            diffuse_roughness=chalk,
+            diffuse_roughness_map=chalk_map,
+            retroreflectivity=self.number(item, "retroreflectivity", 0),
             env_map_rotation=env_map_rotation,
             refraction_ratio=refraction_ratio,
             normal_map_type=normal_map_type,
@@ -2141,14 +2163,20 @@ struct _Loader(Movable):
         if background != NO_NODE:
             if self.document.kind(background) == STRING:
                 var uuid = self.document.string(background)
-                # A blurred background is read from its PMREM, which
-                # three.js's `WebGLBackground` builds for a cube or a
-                # panorama: here the panorama becomes a cube to hold one.
+                # three.js's `WebGLBackground` blurs a cube or a panorama
+                # by itself: here the panorama becomes a cube to hold the
+                # blurred image.
                 var blurred = scene.background_blurriness > 0
                 if self.is_cube(uuid) or (blurred and self.is_panorama(uuid)):
-                    scene.background = cube_background(
-                        self.cube(uuid, blurred, assets)
-                    )
+                    var sky = self.cube(uuid, False, assets)
+                    if blurred:
+                        assets.cube_textures.textures[
+                            sky.value
+                        ] = blur_background(
+                            assets.cube_textures.get(sky),
+                            scene.background_blurriness,
+                        )
+                    scene.background = cube_background(sky)
                 else:
                     scene.background = texture_background(
                         self.texture(uuid, COVERAGE, assets)
@@ -2179,8 +2207,12 @@ struct _Loader(Movable):
             self.place(self.document.at(list, at), parent, scene, assets)
 
     def transform(self, item: Int, mut node: Object3D) raises:
-        """Set a node from an object's matrix, or its separate parts, and
-        its `up`."""
+        """Set a node from an object's matrix, or its separate parts, its
+        `up` and its `pivot`."""
+        # The pivot comes first: it says how the matrix splits into parts.
+        var pivot = self.numbers(item, "pivot", 3)
+        if len(pivot) == 3:
+            node.pivot = Vector3(pivot[0], pivot[1], pivot[2])
         var up = self.numbers(item, "up", 3)
         if len(up) == 3:
             node.up = Vector3(up[0], up[1], up[2])
@@ -2283,10 +2315,10 @@ struct _Loader(Movable):
             self.meshes[mine] = len(scene.meshes)
             scene.add_mesh(mesh)
         elif kind == "InstancedMesh":
-            scene.add_instanced_mesh(self.instanced(item, id))
+            scene.add_instanced_mesh(self.instanced(item, id, assets))
         elif light >= 0:
             self.lamps[mine] = len(scene.lights)
-            self.light(item, LightKind(light), id, mask, scene)
+            self.light(item, LightKind(light), id, mask, scene, assets)
         elif kind == "PerspectiveCamera":
             self.lenses[mine] = len(self.model.cameras.perspective)
             self.lens_slots[mine] = PERSPECTIVE_SLOT
@@ -2377,7 +2409,11 @@ struct _Loader(Movable):
         levels beside it. The distance is taken as its size, as three.js's
         `addLevel` takes `Math.abs` of it.
         """
-        var built = Lod(id, auto_update=self.flag(item, "autoUpdate", True))
+        var built = Lod(
+            id,
+            auto_update=self.flag(item, "autoUpdate", True),
+            transition=self.flag(item, "transition", False),
+        )
         var levels = self.array(item, "levels")
         if levels != NO_NODE:
             for at in range(self.document.length(levels)):
@@ -2582,8 +2618,11 @@ struct _Loader(Movable):
         self._require_material(uuid)
         return MaterialId(self.materials[uuid])
 
-    def instanced(self, item: Int, id: NodeId) raises -> InstancedMesh:
-        """Build an instanced mesh and place its instances."""
+    def instanced(
+        self, item: Int, id: NodeId, assets: Assets
+    ) raises -> InstancedMesh:
+        """Build an instanced mesh, place its instances, and give them the
+        colors and the morph weights the document has."""
         var count = self.integer(item, "count", 0)
         var mesh = InstancedMesh(
             self.geometry_named(item),
@@ -2607,6 +2646,37 @@ struct _Loader(Movable):
             for element in range(16):  # pragma: no branch
                 matrix.elements[element] = attribute.component(index, element)
             mesh.set_matrix_at(index, matrix)
+        var tints = self.entry(item, "instanceColor")
+        if tints != NO_NODE:
+            var colors = self.attribute(tints, NO_NODE, none)
+            if colors.item_size < 3 or colors.count() != count:
+                raise Error("Object JSON: an instanceColor of count colors")
+            for index in range(count):
+                mesh.set_color_at(
+                    index,
+                    FloatColor(
+                        colors.component(index, 0),
+                        colors.component(index, 1),
+                        colors.component(index, 2),
+                    ).encode(),
+                )
+        var weights = self.data_texture(item, "morphTexture")
+        if len(weights) == 0:
+            return mesh^
+        var targets = assets.geometries.get(mesh.geometry).morph_count()
+        if len(weights) != count * (targets + 1):
+            raise Error(
+                "Object JSON: a morphTexture must hold a row for each instance,"
+                " and one number more than there are morph targets in a row"
+            )
+        for index in range(count):  # pragma: no branch
+            var worn = MorphInfluences(count=targets)
+            for target in range(targets):
+                # The first number of a row is what is left for the shape.
+                worn.weights[target] = weights[
+                    index * (targets + 1) + target + 1
+                ]
+            mesh.set_morph_at(index, worn)
         return mesh^
 
     def light(
@@ -2616,6 +2686,7 @@ struct _Loader(Movable):
         id: NodeId,
         mask: Int,
         mut scene: Scene,
+        mut assets: Assets,
     ) raises:
         """Build a light on a node, and note the target it names."""
         var color = self.color(item, "color", 0xFFFFFF)
@@ -2653,6 +2724,7 @@ struct _Loader(Movable):
                 self.number(item, "penumbra", 0),
                 decay,
             )
+            built.map = self.map(item, "map", IGNORED, assets)
         else:
             built = rect_area_light(
                 color,
@@ -2669,6 +2741,11 @@ struct _Loader(Movable):
             built.shadow.normal_bias = self.number(shadow, "normalBias", 0)
             built.shadow.radius = self.number(shadow, "radius", 1)
             built.shadow.intensity = self.number(shadow, "intensity", 1)
+            built.shadow.auto_update = self.flag(shadow, "autoUpdate", True)
+            built.shadow.blur_samples = self.integer(
+                shadow, "blurSamples", DEFAULT_BLUR_SAMPLES
+            )
+            built.shadow.focus = self.number(shadow, "focus", 1)
             var size = self.numbers(shadow, "mapSize", 2)
             if len(size) == 2:
                 if size[0] != size[1]:

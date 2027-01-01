@@ -21,6 +21,7 @@ from core.object3d import NodeId, Object3D
 from core.scene import Scene
 from geometries.plane import plane
 from lights.vxgi_scene_collector import (
+    _MaterialInfo,
     TRIANGLE_STRIDE,
     _clip_triangle,
     collect_scene_triangles,
@@ -62,6 +63,7 @@ from render.texture import (
     UV_CHANNEL_1,
     Wrap,
 )
+from render.texture_store import TextureId
 from std.math import inf, nan
 from std.testing import TestSuite, assert_equal, assert_true
 
@@ -238,6 +240,15 @@ def test_a_lit_material_glows_with_its_emissive_times_its_intensity() raises:
     _ = placed(assets, scene, small(), matcap)
     scene.update()
     assert_equal(collect(scene, assets)[16], 0)
+
+
+def test_a_metalness_map_hides_the_metalness_of_a_material() raises:
+    # Upstream's `getMaterialInfo` reads a metalness only without a map.
+    var metal = Material(WHITE, kind=STANDARD)
+    metal.metalness = 0.75
+    assert_equal(_MaterialInfo(metal).metalness, 0.75)
+    metal.metalness_map = TextureId(0)
+    assert_equal(_MaterialInfo(metal).metalness, 0)
 
 
 def test_a_material_with_no_color_is_white() raises:

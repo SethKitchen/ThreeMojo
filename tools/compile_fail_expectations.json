@@ -3686,6 +3686,18 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/a_pass_denoiser_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 44,
+        "line": 12,
+        "message": "invalid call to 'ssgi_pass': value passed to 'denoiser' cannot be converted from 'IntLiteral[1]' to 'PassDenoiser'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_pass_kind_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -4478,6 +4490,18 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_sculptor_mirror_axis_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 30,
+        "line": 17,
+        "message": "invalid call to 'set_mirror_axis': value passed to 'value' cannot be converted from 'IntLiteral[1]' to 'MirrorAxis'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/a_secondary_structure_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -4583,6 +4607,18 @@
         "column": 26,
         "line": 13,
         "message": "invalid call to 'set_shading': value passed to 'mode' cannot be converted from 'IntLiteral[1]' to 'ShadeMode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
+  "tests/compile_fail/a_shadow_light_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 14,
+        "column": 51,
+        "message": "invalid call to 'builtin_shadow_context': value passed to 'light' cannot be converted from 'IntLiteral[0]' to 'ShadowLight'"
       }
     ],
     "notes": [
@@ -5010,6 +5046,18 @@
     "notes": [
       "candidate not viable: value passed to 'array' cannot be converted from 'IntLiteral[3]' to 'WorkgroupArrayId'",
       "candidate not viable: value passed to 'buffer' cannot be converted from 'IntLiteral[3]' to 'StorageBufferId'"
+    ]
+  },
+  "tests/compile_fail/a_storage_struct_is_not_a_storage_buffer.mojo": {
+    "errors": [
+      {
+        "column": 27,
+        "line": 24,
+        "message": "invalid call to 'atomic_add': value passed to 'buffer' cannot be converted from 'StorageStructNode' to 'StorageBufferNode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
     ]
   },
   "tests/compile_fail/a_storey_id_is_not_a_bare_int.mojo": {
@@ -6701,6 +6749,18 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/an_array_of_structs_is_not_a_storage_buffer.mojo": {
+    "errors": [
+      {
+        "column": 27,
+        "line": 24,
+        "message": "invalid call to 'atomic_add': value passed to 'buffer' cannot be converted from 'StorageStructArrayNode' to 'StorageBufferNode'"
+      }
+    ],
+    "notes": [
+      "function declared here"
+    ]
+  },
   "tests/compile_fail/an_arrow_length_is_not_a_bare_float.mojo": {
     "errors": [
       {
@@ -7295,6 +7355,16 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/an_impostor_blend_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 21,
+        "line": 13,
+        "message": "cannot implicitly convert 'IntLiteral[1]' value to 'ImpostorBlend'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/an_input_kind_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -7470,16 +7540,6 @@
       "candidate not viable: value passed to 'join' cannot be converted from 'IntLiteral[2]' to 'SvgLineJoin'"
     ]
   },
-  "tests/compile_fail/an_svg_point_location_is_not_a_bare_int.mojo": {
-    "errors": [
-      {
-        "column": 35,
-        "line": 12,
-        "message": "cannot implicitly convert 'IntLiteral[3]' value to 'PointLocation'"
-      }
-    ],
-    "notes": []
-  },
   "tests/compile_fail/an_svg_quality_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -7504,6 +7564,26 @@
       "function declared here"
     ]
   },
+  "tests/compile_fail/an_svgf_alpha_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 22,
+        "line": 13,
+        "message": "cannot implicitly convert 'IntLiteral[1]' value to 'SvgfAlpha'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/an_svgf_quality_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 24,
+        "line": 13,
+        "message": "cannot implicitly convert 'IntLiteral[1]' value to 'SvgfQuality'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/an_unsigned_uniform_is_not_a_float.mojo": {
     "errors": [
       {
@@ -7518,6 +7598,21 @@
       "candidate not viable: value passed to 'value' cannot be converted from 'Float32' to 'SIMD[.uint32, 4]'",
       "candidate not viable: value passed to 'value' cannot be converted from 'Float32' to 'SIMD[.uint32, width]'",
       "candidate not viable: value passed to 'value' cannot be converted from 'Float32' to 'UInt32'"
+    ]
+  },
+  "tests/compile_fail/an_unwrap_mode_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "column": 22,
+        "line": 12,
+        "message": "no matching function in initialization"
+      }
+    ],
+    "notes": [
+      "candidate not viable: missing required argument: 'copy'",
+      "candidate not viable: missing required argument: 'mode'",
+      "candidate not viable: missing required argument: 'move'",
+      "candidate not viable: value passed to 'mode' cannot be converted from 'IntLiteral[1]' to 'UnwrapMode'"
     ]
   },
   "tests/compile_fail/an_up_axis_is_not_a_bare_int.mojo": {

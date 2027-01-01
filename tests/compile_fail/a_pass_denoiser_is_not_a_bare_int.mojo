@@ -3,11 +3,10 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""A bare integer must not stand in for where a point lies on an edge."""
+"""A bare integer must not stand in for a pass's denoiser."""
 
-from loaders.svg_shapes import PointLocation
+from postprocessing.composer import ssgi_pass
 
 
 def main() raises:
-    var location: PointLocation = 3
-    print(location.value)
+    print(ssgi_pass(denoise=True, denoiser=1).denoiser.value)

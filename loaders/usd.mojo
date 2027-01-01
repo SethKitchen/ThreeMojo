@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """USD scenes: USDA text, USDC crates and USDZ archives, from three.js
-r186's `examples/jsm/loaders/USDLoader.js` and `USDZLoader.js`, which is
+r188's `examples/jsm/loaders/USDLoader.js` and `USDZLoader.js`, which is
 its old name.
 
 `read_usd` reads a file as three.js's `load` does, and `parse_usd` reads

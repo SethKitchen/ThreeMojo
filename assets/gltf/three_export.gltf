@@ -1,7 +1,7 @@
 {
  "asset": {
   "version": "2.0",
-  "generator": "THREE.GLTFExporter r180"
+  "generator": "THREE.GLTFExporter r188"
  },
  "scenes": [
   {
@@ -197,21 +197,21 @@
    "type": "perspective",
    "perspective": {
     "aspectRatio": 1.5,
-    "yfov": 0.8726646259971648,
+    "yfov": 0.45812338131450153,
     "zfar": 100,
     "znear": 0.1
    },
-   "name": "PerspectiveCamera"
+   "name": "eye"
   },
   {
    "type": "orthographic",
    "orthographic": {
-    "xmag": 4,
-    "ymag": 2,
+    "xmag": 0.5,
+    "ymag": 0.25,
     "zfar": 20,
     "znear": 0.5
    },
-   "name": "OrthographicCamera"
+   "name": "flat"
   }
  ],
  "bufferViews": [

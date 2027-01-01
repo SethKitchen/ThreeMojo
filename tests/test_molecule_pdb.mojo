@@ -141,7 +141,7 @@ def test_secondary_structure() raises:
 
 def test_three_js_fixture() raises:
     var s = read_pdb_structure("assets/pdb/fixture.pdb", ALL_LOCATIONS)
-    assert_equal(len(s.atoms), 6)
+    assert_equal(len(s.atoms), 8)
     assert_equal(s.atoms[0].name, "C1")
     assert_equal(s.atoms[0].element, "C")
     assert_equal(s.name, "")

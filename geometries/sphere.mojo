@@ -116,8 +116,11 @@ def sphere(
     for ring in range(height_segments + 1):  # pragma: no branch
         var ring_fraction = Float64(ring) / Float64(height_segments)
         var theta = theta0 + rounded_product(ring_fraction, theta_run)
-        var sin_theta = sin(theta)
-        var cos_theta = cos(theta)
+        # The ring's radius comes from its height, as in three.js. It is zero
+        # at a pole and never negative, so a part that goes past the south
+        # pole comes back up on the side it went down.
+        var y = r * cos(theta)
+        var ring_radius = sqrt(rounded_product(r, r) - rounded_product(y, y))
         # At a pole every column's vertex is the same point, and the one
         # triangle each quad keeps there has its tip at it. three.js moves
         # the tip's u half a column toward the middle of that triangle --
@@ -133,9 +136,8 @@ def sphere(
         for column in range(width_segments + 1):  # pragma: no branch
             var column_fraction = Float64(column) / Float64(width_segments)
             var phi = phi0 + rounded_product(column_fraction, phi_run)
-            var x = -r * cos(phi) * sin_theta
-            var y = r * cos_theta
-            var z = r * sin(phi) * sin_theta
+            var x = -ring_radius * cos(phi)
+            var z = ring_radius * sin(phi)
             data.append(Float32(x))
             data.append(Float32(y))
             data.append(Float32(z))

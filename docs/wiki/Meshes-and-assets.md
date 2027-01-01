@@ -212,6 +212,8 @@ scene.update_lods(camera_position)                  # before each frame
 | `shown` | The level last chosen. Zero at first. |
 | `auto_update` | Whether `scene.update_lods` updates the LOD. three.js's `autoUpdate`. |
 | `scene.add_lod(lod)` | Add an LOD. Each level becomes a child of its node, and only level zero shows. |
+| `transition`, `transition_progress()`, `level_state(index)` | Whether adjacent levels crossfade, how far the crossfade is, and the state of one level in it. |
+| `lod_opacity(state)`, `lod_dither(state, noise)` | The opacity of a level, and whether a fragment of it is drawn. three.js's `lodTransition` and `lodDither`. |
 | `scene.add_lod_level(index, object, distance, hysteresis)` | Add a level to an LOD in the scene. |
 | `scene.remove_lod_level(index, distance) -> Bool` | Remove a level, and take its node off the LOD's node. |
 | `scene.update_lods(eye, zoom=1)` | Choose, show and hide the levels of every LOD with `auto_update`, for a camera at `eye`. |
@@ -225,9 +227,75 @@ three.js's renderer calls `LOD.update(camera)` on every LOD while it draws. This
 
 A level's `hysteresis` is a fraction of its distance, from zero to one. Once the level is shown, it keeps showing until the camera comes that fraction nearer than its distance. That stops the level flipping every frame when the camera hovers at the distance. three.js's `addLevel` takes the same fraction.
 
+To crossfade adjacent levels, set `transition=True` on the `Lod`, as in three.js r188. The hysteresis of a level is then the band before its distance. In the band, both levels are visible and `transition_progress()` goes from zero to one. A material shows the crossfade when it asks for it, with a node of `materials/lod_nodes.mojo`:
+
+```mojo
+var graph = NodeGraph()
+graph.set_output(MASK_NODE, lod_dither(graph))
+material.nodes = assets.programs.add(graph.compile())
+```
+
+| Function | Meaning |
+|---|---|
+| `lod_dither(graph, noise=None)` | Give it to `MASK_NODE`. Each pixel shows one of the two levels, with no blending. three.js's `lodDither`. |
+| `lod_transition(graph)` | Give it to `OPACITY_NODE` of a transparent material. The two opacities add up to one. three.js's `lodTransition`. |
+| `lod_transition_state(graph)` | The state that both read: one for a level drawn alone. three.js's `lodTransitionState`. |
+
+Give both levels a material with the node. The levels can share one material. Meshes, lines, points and sprites fade, and so do their shadows. The renderer gives each level in a crossfade its own copy of the program for the frame. So the CPU and the GPU need no other rule.
+
+`Renderer.prepare` returns the corners without the copies. Use `prepare_frame` for a crossfade. A `POSITION_NODE` or a `SIZE_NODE` that reads the state reads one.
+
+Without a node, both levels draw whole. `lod_opacity(state)` and `lod_dither(state, noise)` give the same numbers to a program of your own.
+
 A distance is a `Length`. A bare number does not compile. A negative distance raises. A hysteresis outside zero to one raises. A level that is the LOD's own node, a node that is a level already, or a node above the LOD's node raises.
 
 `raycaster.intersect_lod(scene, assets, index)` is three.js's `LOD.raycast`. It tests the meshes on the node of the level that the ray's origin picks. `intersect_scene` finds the level meshes as meshes, once.
+
+## Impostors
+
+An impostor is a card of two triangles that shows baked views of an object. Use it as the last level of an LOD, or for each tree of a far forest. `objects/impostor_atlas.mojo` bakes the views, and `objects/impostor.mojo` draws the card. three.js: `ImpostorAtlas`, `Impostor` and `ImpostorUtils`.
+
+```mojo
+scene.update()
+var atlas = ImpostorAtlas(scene, assets, tree)      # bake the node and all under it
+var far = scene.add(Object3D())
+var impostor = Impostor(scene, assets, atlas, far)  # hang a card on a node
+scene.add_lod_level(lod, far, Length(80.0, METER), 0)
+
+scene.update()                                      # before each frame
+impostor.face(scene, assets, atlas, view_of(camera, scene))
+```
+
+The atlas has one column of views for each azimuth around the y axis of the object, and one row for each elevation. The bake writes two textures: the unlit color with the coverage in its alpha, and the normal in the space of the object. So the scene's lights light the card.
+
+| `ImpostorOptions` field | Meaning | Default |
+|---|---|---|
+| `azimuths` | The views around the y axis. | 8 |
+| `elevations` | The rows, from the horizon up. | 3 |
+| `max_elevation` | The elevation of the highest row, an `Angle`. | 0.8 radians |
+| `tile_width` | The width of a view in texels. The height follows the shape of the object. | 128 |
+| `samples` | The samples of each texel: 0, 1, 4 or 16. | 4 |
+| `alpha_test` | The alpha test of the material. | 0.5 |
+| `blend` | `IMPOSTOR_LINEAR` blends the four nearest views. `IMPOSTOR_DITHER` picks one of the two rows for each pixel, and reads half the views. | `IMPOSTOR_LINEAR` |
+
+| Function | Meaning |
+|---|---|
+| `ImpostorAtlas(scene, assets, node, options)` | Bake a node. A mesh on a node that is not visible is left out. A skinned mesh is baked at rest, and an instanced mesh as one instance. |
+| `atlas.bake(scene, assets)` | Bake again, after a change of the object or of `atlas.options`. The ids stay the same. |
+| `atlas.material`, `atlas.albedo`, `atlas.normal` | The material of the cards and the two textures. |
+| `atlas.layout` | The size and the place of each view, an `ImpostorLayout`. |
+| `impostor.face(scene, assets, atlas, view)` | Turn the card toward a camera. |
+| `impostor.cast(scene, assets, atlas, view)` | Turn a second card toward a light. It casts the shadow, and draws nothing. |
+| `view_of(camera, scene)` | Where a camera sees impostors from. For a directional light, use `ImpostorView(toward_the_light, False)`. |
+
+Make a material of your own with `impostor_sample(graph, layout, albedo, map, blend)` from `materials/impostor_nodes.mojo`. It is three.js's `ImpostorAtlas.sample`. Set `atlas.material` before you make the impostors.
+
+### Differences from three.js
+
+- three.js bakes an atlas and turns its cards while it draws. This renderer does not change the scene or the assets it draws. Bake before a frame, and call `face` for each camera.
+- One card casts a shadow for one light.
+- The bake has no other outputs. three.js's `outputs` adds atlases of nodes.
+- `screenRadius` and `shadowScreenRadius` are not here. Only the WebGPU meshlet pipeline of three.js reads them.
 
 ## Rules
 

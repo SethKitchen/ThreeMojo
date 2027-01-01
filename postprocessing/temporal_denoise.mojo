@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""The denoiser three.js r186 runs after its screen-space passes:
+"""The denoiser three.js r188 runs after its screen-space passes:
 `TemporalReprojectNode` and `RecurrentDenoiseNode`, from
 `examples/jsm/tsl/display/`, in their diffuse mode and their specular
 mode.
@@ -16,8 +16,13 @@ clipped toward the box of the 3 by 3 neighbors' mean and deviation, in
 YCoCg and scaled down by luminance. The confidence falls with the clip,
 with fast motion, and where the reprojection stretches the image, which
 three.js measures with the derivatives of the history's coordinate. The
-result keeps the history's color and, in alpha, one over the frames it
-holds, at most `max_frames`.
+result keeps the history's color and its frame weight: one over the frames
+it holds, at most `max_frames`.
+
+**The alpha.** The alpha is a part of the signal: the coverage of a
+reflection, or the AO of an SSGI. The two nodes clip, denoise and blend it
+with the color. The color is premultiplied by the coverage. So a ray that
+missed is a good sample of zero, and it counts as a frame.
 
 **The denoise.** Each pixel then takes eight taps on a Vogel disk in the
 plane of its surface, turned by an analytic noise and scaled by its AO,
@@ -32,14 +37,17 @@ example's `setHistoryTexture( denoise )` makes it. The first frame's
 history is the raw signal, and its last depth, normals and camera are its
 own.
 
+**The hit distance.** A second input holds each ray's length, as the
+`hitDistance` output of a stochastic `SSRNode` gives it. Without it, the
+rays count as ones that reached the environment.
+
 **The specular mode.** `SPECULAR_DENOISE` is the mode three.js's SSR
-denoise example runs over a stochastic `SSRNode`, whose alpha holds each
-ray's length. The reprojection reads the history a second time, where the
+examples run over a stochastic `SSRNode`. The reprojection reads the history a second time, where the
 point that the ray hit was: the surface moved along the camera's ray by
 the mean ray length of the 3 by 3 neighbors. It mixes the two histories.
 The hit point's weighs less where the ray lengths differ, where the
-normal curves, and where rays reached the environment. A pixel with no
-reflection this frame holds one frame less. The denoise then sizes its
+normal curves, and where rays reached the environment. The frame weight
+stays the surface's. The denoise then sizes its
 disk by the ray length and the roughness, lays it across the reflected
 lobe, and weighs each tap by its roughness too.
 
@@ -50,25 +58,25 @@ bilinear.
 
 **What differs from three.js.** The derivatives are the difference
 across each 2 by 2 quad, as a GPU's fine derivatives are. A normalized
-zero vector is zero here, where a GPU gives a NaN; so a surface that faces
-the camera takes the denoise's second tangent, as three.js means it to.
+zero vector is zero here, where a GPU gives a NaN.
 A hit point whose place on the last frame is not finite has no place.
 The denoise's base color term, `diffusePhi`, is not ported: the frame has
 no base color attachment, and the examples give the node none.
 """
 from core.ordinal import ordinal_valid, require_valid, require_non_negative
 
-from render.color_math import floor_channels
+from render.color_math import floor_channels, safe_half_float
 from math.finite import require_finite_group
 from math.matrix4 import Matrix4
 from math.norm import squared_length2
-from math.sine import fraction
+from math.orthonormal import orthonormal_basis
 from math.smoothstep import smoothstep
 from math.vector2 import Vector2
 from math.utils import clamped_texel, edge_index, mix_delta, rec709_luminance
 from math.vector3 import Vector3, mix_delta3, reflect_vector
 from postprocessing.display_nodes import exp_f
 from postprocessing.importance_sampled_environment import ENV_RAY_LENGTH
+from postprocessing.rnoise import analytic_noise4
 from postprocessing.traa import variance_gamma
 from postprocessing.sampling import LightView, nearest_held_index
 from postprocessing.screen_space import DepthView
@@ -118,20 +126,20 @@ struct AlphaSource(Equatable, ImplicitlyCopyable, Writable):
     var value: Int
 
     def is_valid(self) -> Bool:
-        """Return True if this is one of the three sources.
+        """Return True if this is one of the two sources.
 
         Returns:
             Whether the value names a source.
         """
-        return ordinal_valid(self.value, 2)
+        return ordinal_valid(self.value, 1)
 
 
-# `'raylength'`: the distance to what a ray hit, three.js's default.
-comptime RAY_LENGTH_ALPHA = AlphaSource(0)
-# `'ao'`: the ambient occlusion, as an SSGI signal holds it.
-comptime AO_ALPHA = AlphaSource(1)
-# Anything else: the alpha is not read.
-comptime NO_ALPHA = AlphaSource(2)
+# `'ao'`: the ambient occlusion, as an SSGI signal holds it. It stops the
+# denoise at an edge.
+comptime AO_ALPHA = AlphaSource(0)
+# `'none'`, three.js's default: the alpha is filtered with the color, and
+# stops nothing.
+comptime NO_ALPHA = AlphaSource(1)
 
 
 @fieldwise_init
@@ -153,7 +161,7 @@ struct DenoiseMode(Equatable, ImplicitlyCopyable, Writable):
 
 # `'diffuse'`: an SSGI's light, three.js's default.
 comptime DIFFUSE_DENOISE = DenoiseMode(0)
-# `'specular'`: an SSR's reflections, with the ray length in alpha.
+# `'specular'`: an SSR's reflections, with their coverage in alpha.
 comptime SPECULAR_DENOISE = DenoiseMode(1)
 
 
@@ -191,8 +199,9 @@ struct TemporalDenoiseSettings(Copyable, Movable):
     var roughness_phi: Float32
     # The noise's frame, three.js's `frameId`.
     var frame_id: Int
-    # The last denoised result, `(rgb, 1 / frames)`, and its size.
+    # The last denoised result, its frame weights and its size.
     var history: List[FloatColor]
+    var history_weight: List[Float32]
     var history_width: Int
     var history_height: Int
     # The last frame's window depth and view-space normals.
@@ -232,6 +241,7 @@ struct TemporalDenoiseSettings(Copyable, Movable):
         self.roughness_phi = 100
         self.frame_id = 0
         self.history = List[FloatColor]()
+        self.history_weight = List[Float32]()
         self.history_width = 0
         self.history_height = 0
         self.previous_depth = List[Float32]()
@@ -253,14 +263,14 @@ def check_temporal_denoise(settings: TemporalDenoiseSettings) raises:
         settings: The settings.
 
     Raises:
-        Error: If the alpha source is none of the three, the mode is
+        Error: If the alpha source is neither of the two, the mode is
             neither of the two, a number is not finite, the velocity
             length or the frame limit is not positive, or the frame count
             is negative.
     """
     require_valid(
         settings.alpha_source.is_valid(),
-        "A denoiser's alpha source must be one of the three",
+        "A denoiser's alpha source must be one of the two",
     )
     require_valid(
         settings.mode.is_valid(),
@@ -381,12 +391,16 @@ def from_ycocg(c: Vector3) -> Vector3:
     return Vector3(c.x + c.y - c.z, c.x + c.z, c.x - c.y - c.z)
 
 
-def clip_to_aabb(history: Vector3, low: Vector3, high: Vector3) -> Vector3:
-    """Return a point clipped toward the middle of a box, as far as it lies
-    outside: three.js's `clipToAABB`.
+def clip_to_aabb(
+    history: SIMD[DType.float32, 4],
+    low: SIMD[DType.float32, 4],
+    high: SIMD[DType.float32, 4],
+) -> SIMD[DType.float32, 4]:
+    """Return a color and its alpha clipped toward the middle of a box, as
+    far as they lie outside: three.js's `clipToAABB`.
 
     Args:
-        history: The point.
+        history: The color in YCoCg and the alpha.
         low: The box's low corner.
         high: The box's high corner.
 
@@ -394,14 +408,22 @@ def clip_to_aabb(history: Vector3, low: Vector3, high: Vector3) -> Vector3:
         The point, or where the line to it leaves the box.
     """
     var mid = (high + low) * 0.5
-    var ext = (high - low) * 0.5 + Vector3(1e-7, 1e-7, 1e-7)
+    var ext = (high - low) * 0.5 + 1e-7
     var off = history - mid
-    var most = max(
-        abs(off.x / ext.x), max(abs(off.y / ext.y), abs(off.z / ext.z))
-    )
+    var most = abs(off / ext).reduce_max()
     if most > 1:
         return mid + off / most
     return history
+
+
+@fieldwise_init
+struct FilteredPixel(ImplicitlyCopyable):
+    """One pixel of a node's two outputs."""
+
+    # The signal and its alpha.
+    var color: FloatColor
+    # One over the frames that the signal holds, `frameWeight`.
+    var frame_weight: Float32
 
 
 # --- TemporalReprojectNode ---------------------------------------------------
@@ -437,6 +459,10 @@ struct ReprojectInputs(Movable):
     var signal_height: Int
     var signal: List[FloatColor]
     var history: List[FloatColor]
+    # The history's frame weights, one a pixel.
+    var history_weight: List[Float32]
+    # Each ray's length, one a pixel of the raw signal, or empty for none.
+    var hit_distance: List[Float32]
     var depth: List[Float32]
     var previous_depth: List[Float32]
     var normals: List[Vector3]
@@ -456,6 +482,8 @@ struct ReprojectInputs(Movable):
         var velocities: List[Vector2],
         signal_width: Int = 0,
         signal_height: Int = 0,
+        var hit_distance: List[Float32] = List[Float32](),
+        var history_weight: List[Float32] = List[Float32](),
     ) raises:
         """Gather a frame's inputs.
 
@@ -464,7 +492,7 @@ struct ReprojectInputs(Movable):
             height: Its height.
             signal: The raw signal, one a pixel of its own size, row by
                 row from the top.
-            history: The last result, `(rgb, 1 / frames)`.
+            history: The last result, color and alpha.
             depth: This frame's window depth.
             previous_depth: The last frame's.
             normals: This frame's view-space normals.
@@ -473,6 +501,10 @@ struct ReprojectInputs(Movable):
             signal_width: The raw signal's width in pixels. Zero, with a
                 height of zero, is the frame's size.
             signal_height: The raw signal's height.
+            hit_distance: Each ray's length in meters, one a pixel of the
+                raw signal, or empty for none, `hitDistance`.
+            history_weight: One over the frames that each history pixel
+                holds, or empty for one frame each.
 
         Raises:
             Error: If a side is below one, a pixel count does not fit,
@@ -495,7 +527,12 @@ struct ReprojectInputs(Movable):
             and len(previous_normals) == count
             and len(velocities) == count
         )
-        if not complete:
+        var rays = len(hit_distance)
+        if rays != 0 and rays != len(signal):
+            complete = False
+        if len(history_weight) == 0:
+            history_weight = List[Float32](length=count, fill=1)
+        if not complete or len(history_weight) != count:
             raise Error("A reprojection needs one of each input a pixel")
         self.width = width
         self.height = height
@@ -503,6 +540,8 @@ struct ReprojectInputs(Movable):
         self.signal_height = raw_height
         self.signal = signal^
         self.history = history^
+        self.history_weight = history_weight^
+        self.hit_distance = hit_distance^
         self.depth = depth^
         self.previous_depth = previous_depth^
         self.normals = normals^
@@ -588,12 +627,12 @@ def _history_tap(
     share: Float32,
     world_position: Vector3,
     world_normal: Vector3,
-) -> Tuple[FloatColor, Float32, Float32]:
+) -> Tuple[FloatColor, Float32, Float32, Float32]:
     """Return one texel of the history weighed by how well its surface
-    matches: three.js's `sampleBilinearTap`. The color is already weighed.
-    """
+    matches: three.js's `sampleBilinearTap`. The color and the frame weight
+    are already weighed."""
     var slot = inputs.slot(x, y)
-    var color = floor_channels(inputs.history[slot])
+    var color = safe_half_float(inputs.history[slot])
     var depth = inputs.previous_depth[slot]
     var u = (Float32(edge_index(x, inputs.width)) + 0.5) / Float32(inputs.width)
     var v = (Float32(edge_index(y, inputs.height)) + 0.5) / Float32(
@@ -617,7 +656,21 @@ def _history_tap(
         ),
         weight,
         confidence,
+        inputs.history_weight[slot] * weight,
     )
+
+
+@fieldwise_init
+struct HistorySample(ImplicitlyCopyable):
+    """What a read of the history gives: `sampleHistory4Tap`'s struct."""
+
+    # The history's color and alpha.
+    var color: FloatColor
+    # One over the frames that it holds.
+    var frame_weight: Float32
+    # The best and the worst of the four texels' confidences.
+    var confidence: Float32
+    var worst: Float32
 
 
 def sample_history(
@@ -628,38 +681,7 @@ def sample_history(
     world_position: Vector3,
     world_normal: Vector3,
     fallback: FloatColor,
-) -> FloatColor:
-    """Return the history at a coordinate from its four texels, each
-    weighed by how well its surface matches: the color of three.js's
-    `sampleHistory4Tap`.
-
-    Args:
-        inputs: The frame's inputs.
-        camera: The camera's matrices.
-        u: Across.
-        v_down: Down.
-        world_position: The pixel's surface, in the world.
-        world_normal: Its normal, in the world.
-        fallback: The raw signal, which stands in where no texel matches.
-
-    Returns:
-        The history, `(rgb, 1 / frames)`, or the fallback with an alpha of
-        one.
-    """
-    return sample_history_confidence(
-        inputs, camera, u, v_down, world_position, world_normal, fallback
-    )[0]
-
-
-def sample_history_confidence(
-    inputs: ReprojectInputs,
-    camera: ReprojectCamera,
-    u: Float32,
-    v_down: Float32,
-    world_position: Vector3,
-    world_normal: Vector3,
-    fallback: FloatColor,
-) -> Tuple[FloatColor, Float32, Float32]:
+) -> HistorySample:
     """Return the history at a coordinate from its four texels, and how
     well they match: three.js's `sampleHistory4Tap`.
 
@@ -673,9 +695,7 @@ def sample_history_confidence(
         fallback: The raw signal, which stands in where no texel matches.
 
     Returns:
-        The history, `(rgb, 1 / frames)`, or the fallback with an alpha of
-        one. Then the best and the worst of the four texels' confidences,
-        `tapConfidence` and `minConfidence`.
+        The history, or the fallback with a frame weight of one.
     """
     var px = u * Float32(inputs.width) - 0.5
     var py = v_down * Float32(inputs.height) - 0.5
@@ -707,14 +727,15 @@ def sample_history_confidence(
     var best = max(max(t00[2], t10[2]), max(t01[2], t11[2]))
     var worst = min(min(t00[2], t10[2]), min(t01[2], t11[2]))
     if not (total > 0.01):
-        return (FloatColor(fallback.r, fallback.g, fallback.b, 1), best, worst)
-    return (
+        return HistorySample(fallback, 1, best, worst)
+    return HistorySample(
         FloatColor(
             (t00[0].r + t10[0].r + t01[0].r + t11[0].r) / total,
             (t00[0].g + t10[0].g + t01[0].g + t11[0].g) / total,
             (t00[0].b + t10[0].b + t01[0].b + t11[0].b) / total,
             (t00[0].a + t10[0].a + t01[0].a + t11[0].a) / total,
         ),
+        (t00[3] + t10[3] + t01[3] + t11[3]) / total,
         best,
         worst,
     )
@@ -763,24 +784,24 @@ def stretch_confidence(inputs: ReprojectInputs, x: Int, y: Int) -> Float32:
     return min(max(sig_min, 0), 1)
 
 
-def _dampened(color: FloatColor, flicker: Float32) -> Vector3:
-    """Return a color scaled down by its luminance and in YCoCg, as
-    `collectNeighborhood` reads each texel."""
+def _dampened(color: FloatColor, flicker: Float32) -> SIMD[DType.float32, 4]:
+    """Return a color scaled down by its luminance and in YCoCg, and its
+    alpha, as `collectNeighborhood` reads each texel."""
     var scale = (
         rec709_luminance(color.r, color.g, color.b)
         * flicker
         * VARIANCE_CLIP_LUMA_SCALE
         + 1
     )
-    return to_ycocg(color.r / scale, color.g / scale, color.b / scale)
+    var c = to_ycocg(color.r / scale, color.g / scale, color.b / scale)
+    return SIMD[DType.float32, 4](c.x, c.y, c.z, color.a)
 
 
 def ray_length_stats(
     inputs: ReprojectInputs, x: Int, y: Int
 ) -> Tuple[Float32, Float32, Float32]:
-    """Return what three.js's `collectNeighborhood` gathers from the alpha
-    of a pixel's 3 by 3 raw neighbors, where an SSR pass leaves each ray's
-    length.
+    """Return what three.js's `collectNeighborhood` gathers from the hit
+    distances of a pixel's 3 by 3 raw neighbors.
 
     Args:
         inputs: The frame's inputs.
@@ -789,14 +810,14 @@ def ray_length_stats(
 
     Returns:
         The mean length of the rays that hit a surface, or
-        `ENV_RAY_LENGTH` when none did. Then the share of the nine rays
+        `ENV_RAY_LENGTH` when none did, or when the frame has no hit
+        distances. Then the share of the nine rays
         that reached the environment. Then the deviation of the lengths
         that hit, at least a thousandth.
     """
+    if len(inputs.hit_distance) == 0:
+        return (ENV_RAY_LENGTH, Float32(1), Float32(1e-3))
     var texel = inputs.signal_texel(x, y)
-    var view = LightView(
-        inputs.signal, inputs.signal_width, inputs.signal_height
-    )
     # The pixel, then its eight neighbors in three.js's order.
     var offsets = SIMD[DType.int32, 16](
         -1, -1, -1, 1, 1, -1, 1, 1, 1, 0, 0, -1, 0, 1, -1, 0
@@ -811,13 +832,16 @@ def ray_length_stats(
         if at > 0:
             column += Int(offsets[at * 2 - 2])
             row += Int(offsets[at * 2 - 1])
-        var alpha = max(view.load(column, row).a, Float32(0))
-        if alpha < ENV_RAY_LENGTH_THRESHOLD:
-            total += alpha
+        var slot = clamped_texel(
+            column, row, inputs.signal_width, inputs.signal_height
+        )
+        var ray = max(inputs.hit_distance[slot], Float32(0))
+        if ray < ENV_RAY_LENGTH_THRESHOLD:
+            total += ray
             count += 1
-            var delta = alpha - mean
+            var delta = ray - mean
             mean += delta / count
-            m2 += delta * (alpha - mean)
+            m2 += delta * (ray - mean)
     var ray_length = ENV_RAY_LENGTH
     if count >= 0.5:
         ray_length = total / max(count, Float32(1e-4))
@@ -923,19 +947,34 @@ def _in_unit(uv: Vector2) -> Bool:
     return min(uv.x, uv.y) >= 0 and max(uv.x, uv.y) <= 1
 
 
+@fieldwise_init
+struct SpecularHistory(ImplicitlyCopyable):
+    """What `resolveSpecularHistory` gives."""
+
+    # The mixed history's color and alpha.
+    var color: FloatColor
+    # The surface history's frame weight, or one for a new pixel.
+    var frame_weight: Float32
+    # How well the mixed history matches.
+    var confidence: Float32
+    # How far the hit point's history is trusted, before the environment's
+    # share is taken off.
+    var trust: Float32
+
+
 def specular_history(
     inputs: ReprojectInputs,
     camera: ReprojectCamera,
     x: Int,
     y: Int,
     back: Vector2,
-    surface: Tuple[FloatColor, Float32, Float32],
+    surface: HistorySample,
     world_position: Vector3,
     world_normal: Vector3,
     input: FloatColor,
     motion: Float32,
     settings: TemporalDenoiseSettings,
-) -> Tuple[FloatColor, Float32, Float32]:
+) -> SpecularHistory:
     """Return three.js's `resolveSpecularHistory`: the history where the
     surface was, mixed with the history where the ray's hit point was.
 
@@ -945,7 +984,7 @@ def specular_history(
         x: The column.
         y: The row, down from the top.
         back: Where the surface was, `historyUV`.
-        surface: The history there, from `sample_history_confidence`.
+        surface: The history there, from `sample_history`.
         world_position: The pixel's surface, in the world.
         world_normal: Its normal, in the world.
         input: The pixel's raw signal.
@@ -953,9 +992,8 @@ def specular_history(
         settings: The node's settings.
 
     Returns:
-        The mixed history, with the surface history's alpha. Then its
-        confidence. Then how far the hit point's history is trusted,
-        before the environment's share is taken off.
+        The mixed history. Where neither history can be used, or the mix
+        has no coverage, it is the raw signal with a frame weight of one.
     """
     var stats = ray_length_stats(inputs, x, y)
     var hit_uv = reproject_hit_point(
@@ -965,7 +1003,7 @@ def specular_history(
         camera.previous_view,
         camera.previous_projection,
     )
-    var hit = sample_history_confidence(
+    var hit = sample_history(
         inputs,
         camera,
         hit_uv.x,
@@ -976,34 +1014,30 @@ def specular_history(
     )
     var hit_confidence = Float32(0)
     if _in_unit(hit_uv) and settings.hit_point_reprojection:
-        hit_confidence = hit[1]
+        hit_confidence = hit.confidence
     var surface_confidence = Float32(0)
     if _in_unit(back):
-        surface_confidence = surface[1]
+        surface_confidence = surface.confidence
     var edge = 1 - min(stats[2] * min(motion * 100, Float32(1)) * 3.5, 1)
     var curvature = normal_curvature(inputs, camera.view, x, y)
-    var trust = hit[2] * edge * (1 - curvature) * hit_confidence
+    var trust = hit.worst * edge * (1 - curvature) * hit_confidence
     var w_hit = trust * (1 - stats[1] * stats[1])
     var w_surface = (1 - w_hit) * surface_confidence
     var w_sum = max(w_hit + w_surface, TSL_EPSILON)
-    var from_hit = floor_channels(hit[0])
-    var from_surface = floor_channels(surface[0])
-    var mixed = Vector3(
+    var from_hit = floor_channels(hit.color)
+    var from_surface = floor_channels(surface.color)
+    var mixed = FloatColor(
         (from_hit.r * w_hit + from_surface.r * w_surface) / w_sum,
         (from_hit.g * w_hit + from_surface.g * w_surface) / w_sum,
         (from_hit.b * w_hit + from_surface.b * w_surface) / w_sum,
+        (from_hit.a * w_hit + from_surface.a * w_surface) / w_sum,
     )
     var confidence = (
         hit_confidence * w_hit + surface_confidence * w_surface
     ) / w_sum
-    # A blend near black means neither history was usable.
-    if mixed.length() < TSL_EPSILON:
-        return (FloatColor(input.r, input.g, input.b, 1), confidence, trust)
-    return (
-        FloatColor(mixed.x, mixed.y, mixed.z, surface[0].a),
-        confidence,
-        trust,
-    )
+    if w_hit + w_surface < TSL_EPSILON or mixed.a < TSL_EPSILON:
+        return SpecularHistory(input, 1, confidence, trust)
+    return SpecularHistory(mixed, surface.frame_weight, confidence, trust)
 
 
 def temporal_reproject_pixel(
@@ -1012,7 +1046,7 @@ def temporal_reproject_pixel(
     x: Int,
     y: Int,
     settings: TemporalDenoiseSettings,
-) -> FloatColor:
+) -> FilteredPixel:
     """Return one pixel of three.js's `TemporalReprojectNode`, in the
     settings' mode.
 
@@ -1024,17 +1058,18 @@ def temporal_reproject_pixel(
         settings: The node's settings.
 
     Returns:
-        The history, clipped, `(rgb, 1 / frames)`; black with an alpha of
-        one where the pixel holds no surface, as the cleared target reads.
+        The history, clipped, and its frame weight. Where the pixel holds
+        no surface: black with an alpha of one and a frame weight of zero,
+        as the cleared targets read.
     """
     var w = inputs.width
     var h = inputs.height
     var slot = y * w + x
     var depth = inputs.depth[slot]
     if depth >= 1:
-        return FloatColor(0, 0, 0, 1)
+        return FilteredPixel(FloatColor(0, 0, 0, 1), 0)
     var texel = inputs.signal_texel(x, y)
-    var input = floor_channels(
+    var input = safe_half_float(
         inputs.signal[texel[1] * inputs.signal_width + texel[0]]
     )
     var flicker = settings.flicker_suppression
@@ -1048,7 +1083,7 @@ def temporal_reproject_pixel(
         inputs.signal, inputs.signal_width, inputs.signal_height
     )
     for at in range(8):  # pragma: no branch
-        var near = floor_channels(
+        var near = safe_half_float(
             view.load(
                 texel[0] + Int(offsets[at * 2]),
                 texel[1] + Int(offsets[at * 2 + 1]),
@@ -1058,11 +1093,7 @@ def temporal_reproject_pixel(
         m1 = m1 + c
         m2 = m2 + c * c
     var mean = m1 * (1.0 / 9.0)
-    var deviation = Vector3(
-        sqrt(max(m2.x / 9 - mean.x * mean.x, 0)),
-        sqrt(max(m2.y / 9 - mean.y * mean.y, 0)),
-        sqrt(max(m2.z / 9 - mean.z * mean.z, 0)),
-    )
+    var deviation = sqrt(max(m2 / 9 - mean * mean, 0))
     var u = (Float32(x) + 0.5) / Float32(w)
     var v = (Float32(y) + 0.5) / Float32(h)
     var world_normal = inverse_view_normal(inputs.normals[slot], camera.view)
@@ -1080,10 +1111,11 @@ def temporal_reproject_pixel(
         1,
     )
     var back = _history_uv(inputs, x, y)
-    var surface = sample_history_confidence(
+    var surface = sample_history(
         inputs, camera, back.x, back.y, world_position, world_normal, input
     )
-    var history = surface[0]
+    var history = surface.color
+    var a = max(surface.frame_weight, TSL_EPSILON)
     var confidence = Float32(1)
     var trust = Float32(0)
     var specular = settings.mode == SPECULAR_DENOISE
@@ -1101,10 +1133,10 @@ def temporal_reproject_pixel(
             motion,
             settings,
         )
-        history = resolved[0]
-        confidence = resolved[1]
-        trust = resolved[2]
-    var a = max(history.a, TSL_EPSILON)
+        history = resolved.color
+        a = max(resolved.frame_weight, TSL_EPSILON)
+        confidence = resolved.confidence
+        trust = resolved.trust
     var stretch = stretch_confidence(inputs, x, y)
     confidence *= stretch * stretch
     var gamma = variance_gamma(motion)
@@ -1117,18 +1149,15 @@ def temporal_reproject_pixel(
         * VARIANCE_CLIP_LUMA_SCALE
         + 1
     )
-    var clipped = (
-        from_ycocg(
-            clip_to_aabb(
-                to_ycocg(
-                    history.r / scale, history.g / scale, history.b / scale
-                ),
-                low,
-                high,
-            )
-        )
-        * scale
+    var damped = to_ycocg(
+        history.r / scale, history.g / scale, history.b / scale
     )
+    var held = clip_to_aabb(
+        SIMD[DType.float32, 4](damped.x, damped.y, damped.z, history.a),
+        low,
+        high,
+    )
+    var clipped = from_ycocg(Vector3(held[0], held[1], held[2])) * scale
     var clamp_intensity = (
         settings.clamp_intensity
         * max(min(motion * 10, 1), Float32(0.25))
@@ -1136,16 +1165,16 @@ def temporal_reproject_pixel(
     )
     var original = Vector3(history.r, history.g, history.b)
     var mixed = mix_delta3(original, clipped, clamp_intensity)
+    var alpha = mix_delta(history.a, held[3], clamp_intensity)
     confidence *= exp_f(-(original - clipped).length() * clamp_intensity * 30)
     confidence *= 1 + (trust * 0.05 + 0.95 - 1) * min(max(motion * 100, 0), 1)
-    if confidence < TSL_EPSILON:
-        mixed = Vector3(input.r, input.g, input.b)
+    # A miss is a good sample of no coverage, so each frame counts.
     var frames = min(1 / a * confidence + 1, settings.max_frames)
-    # A black raw signal means that no reflection was found this frame.
-    # The denoise adds a frame, so the count goes back by one.
-    if specular and Vector3(input.r, input.g, input.b).length() < TSL_EPSILON:
-        frames = max(frames - 1, Float32(1))
-    return FloatColor(mixed.x, mixed.y, mixed.z, 1 / frames)
+    if confidence < TSL_EPSILON:
+        return FilteredPixel(input, 1 / frames)
+    return FilteredPixel(
+        FloatColor(mixed.x, mixed.y, mixed.z, alpha), 1 / frames
+    )
 
 
 # --- RecurrentDenoiseNode ----------------------------------------------------
@@ -1164,23 +1193,7 @@ def analytic_noise(x: Int, y: Int, index: Int) -> Float32:
     Returns:
         A number from zero up to one.
     """
-    var at = Float32(index + NOISE_ROTATION_SEED)
-    var ox = at * Float32(0.7548776662)
-    var oy = at * Float32(0.5698402910)
-    var shift_x = floor(fraction(ox) * 32)
-    var shift_y = floor(fraction(oy) * 32)
-    var cx = Float32(x) + shift_x
-    var cy = Float32(y) + shift_y
-    cx = cx - floor(cx / 32) * 32
-    cy = cy - floor(cy / 32) * 32
-    comptime P = 1.32471795724474602596
-    var t = (
-        cx * Float32(1 / P)
-        + cy * Float32(1 / (P * P))
-        + Float32(NOISE_ROTATION_SEED)
-    )
-    var r = t * Float32(P) * Float32(1 / P)
-    return fraction(r)
+    return analytic_noise4(x, y, index, NOISE_ROTATION_SEED).x
 
 
 def vogel_disk(index: Int, radius: Float32) -> Vector2:
@@ -1265,7 +1278,7 @@ def hit_dist_factor(
     )
 
 
-def karis_blend(
+def karis_raw_weight(
     denoised: Vector3,
     raw: Vector3,
     a: Float32,
@@ -1273,10 +1286,10 @@ def karis_blend(
     trust: Float32,
     mean_luma: Float32,
     deviation_luma: Float32,
-) -> Vector3:
-    """Return three.js's `karisTemporalBlend`: the denoised history and the
-    denoised raw signal mixed by their shares, each weighed down by its
-    brightness.
+) -> Float32:
+    """Return three.js's `karisTemporalBlend`: how much of the mix of the
+    denoised history and the denoised raw signal is the raw signal. Each
+    has its share, weighed down by its brightness.
 
     Args:
         denoised: The denoised history.
@@ -1288,7 +1301,7 @@ def karis_blend(
         deviation_luma: Their deviation.
 
     Returns:
-        The blend.
+        The raw signal's weight, zero to one.
     """
     var cov = deviation_luma / max(mean_luma, Float32(1e-4))
     var suppress = min(max(cov * trust * (1 - a), 0), Float32(0.9))
@@ -1302,7 +1315,7 @@ def karis_blend(
     var w_raw = a_trust / (
         rec709_luminance(raw.x, raw.y, raw.z) * effective * 10 + 1
     )
-    return (denoised * w_hist + raw * w_raw) / max(w_hist + w_raw, TSL_EPSILON)
+    return w_raw / max(w_hist + w_raw, TSL_EPSILON)
 
 
 struct DenoiseInputs(Movable):
@@ -1316,6 +1329,11 @@ struct DenoiseInputs(Movable):
     var raw: List[FloatColor]
     var raw_width: Int
     var raw_height: Int
+    # The history's frame weights, in red.
+    var frame_weights: List[FloatColor]
+    # Each ray's length, in red, one a pixel of the raw signal, or empty for
+    # none.
+    var hit_distances: List[FloatColor]
     var depth: List[Float32]
     var normals: List[FloatColor]
     # The metalness in red and the roughness in green, three.js's
@@ -1339,13 +1357,15 @@ struct DenoiseInputs(Movable):
         metal_roughs: List[Vector2] = List[Vector2](),
         raw_width: Int = 0,
         raw_height: Int = 0,
+        hit_distance: List[Float32] = List[Float32](),
+        frame_weight: List[Float32] = List[Float32](),
     ) raises:
         """Gather a frame's inputs.
 
         Args:
             width: The frame's width in pixels.
             height: Its height.
-            history: The reprojection's result, `(rgb, 1 / frames)`.
+            history: The reprojection's result, color and alpha.
             raw: The raw signal, one a pixel of its own size.
             depth: The window depth.
             normals: The view-space normals.
@@ -1357,6 +1377,10 @@ struct DenoiseInputs(Movable):
             raw_width: The raw signal's width in pixels. Zero, with a
                 height of zero, is the frame's size.
             raw_height: The raw signal's height.
+            hit_distance: Each ray's length in meters, one a pixel of the
+                raw signal, or empty for none, `hitDistance`.
+            frame_weight: One over the frames that each history pixel
+                holds, or empty for one frame each, `frameWeight`.
 
         Raises:
             Error: If a side is below one, a pixel count does not fit, a
@@ -1378,6 +1402,12 @@ struct DenoiseInputs(Movable):
             and len(depth) == count
             and len(normals) == count
         )
+        var rays = len(hit_distance)
+        if rays != 0 and rays != len(raw):
+            complete = False
+        var weighed = len(frame_weight)
+        if weighed != 0 and weighed != count:
+            complete = False
         if not complete or (surfaced != 0 and surfaced != count):
             raise Error("A denoise needs one of each input a pixel")
         if projection.determinant() == 0:
@@ -1391,9 +1421,15 @@ struct DenoiseInputs(Movable):
         self.depth = depth^
         self.normals = List[FloatColor](capacity=count)
         self.surfaces = List[FloatColor](capacity=surfaced)
+        self.frame_weights = List[FloatColor](capacity=count)
+        self.hit_distances = List[FloatColor](capacity=rays)
         for slot in range(count):  # pragma: no branch
             ref n = normals[slot]
             self.normals.append(FloatColor(n.x, n.y, n.z, 0))
+            var held = frame_weight[slot] if weighed != 0 else Float32(1)
+            self.frame_weights.append(FloatColor(held, 0, 0, 0))
+        for slot in range(rays):
+            self.hit_distances.append(FloatColor(hit_distance[slot], 0, 0, 0))
         for slot in range(surfaced):
             ref m = metal_roughs[slot]
             self.surfaces.append(FloatColor(m.x, m.y, 0, 0))
@@ -1439,6 +1475,25 @@ struct DenoiseInputs(Movable):
                 v * Float32(self.raw_height) - 0.5,
             )
         )
+
+    def hit_distance_at(self, u: Float32, v: Float32) -> Float32:
+        """Return the ray length read bilinear, no less than zero. The frame
+        must have hit distances.
+
+        Args:
+            u: Across.
+            v: Down.
+
+        Returns:
+            The length, in meters.
+        """
+        var seen = LightView(
+            self.hit_distances, self.raw_width, self.raw_height
+        ).tap(
+            u * Float32(self.raw_width) - 0.5,
+            v * Float32(self.raw_height) - 0.5,
+        )
+        return max(seen.r, Float32(0))
 
     def metal_rough(self, u: Float32, v: Float32) -> Vector2:
         """Return the metalness and the roughness read bilinear: three.js's
@@ -1503,17 +1558,17 @@ def _neighborhood(
     var m2 = Float32(0)
     var count = Float32(0)
     var env = False
+    var rays = len(inputs.hit_distances) != 0
     var du = SIMD[DType.float32, 8](0, -1, 1, 0, 0, 0, 0, 0)
     var dv = SIMD[DType.float32, 8](0, 0, 0, -1, 1, 0, 0, 0)
     for at in range(5):  # pragma: no branch
+        var su = u + du[at] / Float32(inputs.width)
+        var sv = v + dv[at] / Float32(inputs.height)
         var sample = center
         if at > 0:
-            sample = inputs.raw_at(
-                u + du[at] / Float32(inputs.width),
-                v + dv[at] / Float32(inputs.height),
-            )
-        if settings.alpha_source == RAY_LENGTH_ALPHA:
-            var rl = sample.a
+            sample = inputs.raw_at(su, sv)
+        if rays:
+            var rl = inputs.hit_distance_at(su, sv)
             if rl > ENV_RAY_LENGTH_THRESHOLD:
                 rl = 0.25
                 env = True
@@ -1527,9 +1582,14 @@ def _neighborhood(
             mean += delta / count
             m2 += delta * (luma - mean)
     var average = Float32(1)
-    if settings.alpha_source == RAY_LENGTH_ALPHA:
+    if rays:
         average = rl_sum / rl_weight
     return (average, mean, sqrt(m2 / max(count, 1)), env)
+
+
+def _lanes(color: FloatColor) -> SIMD[DType.float32, 4]:
+    """Return a color's four channels side by side."""
+    return SIMD[DType.float32, 4](color.r, color.g, color.b, color.a)
 
 
 def recurrent_denoise_pixel(
@@ -1537,7 +1597,7 @@ def recurrent_denoise_pixel(
     x: Int,
     y: Int,
     settings: TemporalDenoiseSettings,
-) -> FloatColor:
+) -> FilteredPixel:
     """Return one pixel of three.js's `RecurrentDenoiseNode`, in the
     settings' mode, with a raw signal, accumulating.
 
@@ -1548,14 +1608,15 @@ def recurrent_denoise_pixel(
         settings: The node's settings.
 
     Returns:
-        The denoised signal and, in alpha, the raw signal's share; black
-        with an alpha of one where the pixel holds no surface.
+        The denoised signal and its frame weight. Where the pixel holds no
+        surface: black with an alpha of one and a frame weight of zero, as
+        the cleared targets read.
     """
     var u = (Float32(x) + 0.5) / Float32(inputs.width)
     var v = (Float32(y) + 0.5) / Float32(inputs.height)
     var depth = inputs.depth_at(u, v)
     if depth >= 1:
-        return FloatColor(0, 0, 0, 1)
+        return FilteredPixel(FloatColor(0, 0, 0, 1), 0)
     var normal = inputs.normal(u, v)
     var world_normal = inverse_view_normal(normal, inputs.view)
     var texel = floor_channels(inputs.sample(inputs.history, u, v))
@@ -1563,7 +1624,8 @@ def recurrent_denoise_pixel(
     var turn = analytic_noise(x, y, settings.frame_id) * 2 * Float32(pi)
     var c = cos(turn)
     var s = sin(turn)
-    var frames = 1 / texel.a
+    var texel_weight = inputs.sample(inputs.frame_weights, u, v).r
+    var frames = 1 / texel_weight
     var variance = max(1 / pow(frames, 1 - settings.strength), Float32(0.05))
     var aggressivity = 1 - variance
     var raw = inputs.raw_at(u, v)
@@ -1571,29 +1633,27 @@ def recurrent_denoise_pixel(
     var roughness = surface.y
     var specular = settings.mode == SPECULAR_DENOISE
     var view_z = abs(here.z)
+    var rays = len(inputs.hit_distances) != 0
     var stats = _neighborhood(inputs, u, v, raw, settings)
     var rl = stats[0]
     var mean_luma = stats[1]
     var deviation_luma = stats[2]
     var env = stats[3]
     var hit_factor = Float32(1)
-    if settings.alpha_source == RAY_LENGTH_ALPHA:
+    if rays:
         hit_factor = hit_dist_factor(rl, view_z, inputs.tan_half_fov)
-    var denoised = Vector3(texel.r, texel.g, texel.b)
+    var denoised = _lanes(texel)
     var total = Float32(1)
     var frame_sum = frames
     var frame_weight = Float32(1)
-    var raw_sum = Vector3(raw.r, raw.g, raw.b)
+    # A miss is a good sample of no coverage.
+    var raw_sum = _lanes(raw)
     var raw_weight = Float32(1)
-    if raw_sum.length() < 0.0001:
-        raw_sum = Vector3(0, 0, 0)
-        raw_weight = 0
     var is_ao = settings.alpha_source == AO_ALPHA
     var average_ao = raw.a if is_ao else Float32(1)
     var mapped_ao = pow(average_ao, Float32(0.1)) if is_ao else Float32(0)
     var world_radius = settings.radius * WORLD_RADIUS_SCALE
-    var tangent = Vector3(0, 0, 1)
-    var bitangent = normal
+    var tangent, bitangent = orthonormal_basis(normal)
     if specular:
         # The disk grows with the ray's length and the roughness, and
         # lies across the reflected lobe.
@@ -1618,14 +1678,6 @@ def recurrent_denoise_pixel(
         tangent = tangent * mix_delta(Float32(1), roughness, view_angle)
     else:
         world_radius *= average_ao * average_ao * abs(here.z)
-        tangent.cross(normal)
-        tangent.normalize()
-        if tangent.length() < TSL_EPSILON:
-            tangent = Vector3(0, 1, 0)
-            tangent.cross(normal)
-            tangent.normalize()
-        bitangent.cross(tangent)
-        bitangent.normalize()
     world_radius *= 1 + (AGGRESSIVITY_RADIUS_MIN - 1) * aggressivity
     tangent = tangent * world_radius
     bitangent = bitangent * world_radius
@@ -1674,16 +1726,17 @@ def recurrent_denoise_pixel(
                 * settings.alpha_phi
                 * aggressivity
             )
-        elif settings.alpha_source == RAY_LENGTH_ALPHA:
+        elif rays:
+            var neighbor_ray = inputs.hit_distance_at(su, sv)
             var neighbor_factor = hit_dist_factor(
-                raw_neighbor.a, n_view_z, inputs.tan_half_fov
+                neighbor_ray, n_view_z, inputs.tan_half_fov
             )
             var ray_factor = (
                 abs(hit_factor - neighbor_factor)
                 * settings.alpha_phi
                 / abs(here.z)
             )
-            if raw_neighbor.a > ENV_RAY_LENGTH_THRESHOLD and env:
+            if neighbor_ray > ENV_RAY_LENGTH_THRESHOLD and env:
                 ray_factor = 1
             diff += ray_factor
         if specular:
@@ -1704,36 +1757,33 @@ def recurrent_denoise_pixel(
         )
         var boost = 1 / (neighbor_luma * neighbor_luma + 0.01)
         w *= boost + (1 - boost) * min(frames / 5, 1)
-        raw_sum = (
-            raw_sum
-            + Vector3(raw_neighbor.r, raw_neighbor.g, raw_neighbor.b) * w
-        )
+        raw_sum = raw_sum + _lanes(raw_neighbor) * w
         raw_weight += w
-        denoised = denoised + Vector3(neighbor.r, neighbor.g, neighbor.b) * w
+        denoised = denoised + _lanes(neighbor) * w
         total += w
-        if settings.smooth_disocclusions and neighbor.a > texel.a:
-            var share = w * 0.33
-            frame_sum += 1 / neighbor.a * share
-            frame_weight += share
-    denoised = denoised / max(total, TSL_EPSILON)
-    denoised = Vector3(
-        max(denoised.x, TSL_EPSILON),
-        max(denoised.y, TSL_EPSILON),
-        max(denoised.z, TSL_EPSILON),
-    )
+        if settings.smooth_disocclusions:
+            var neighbor_weight = max(
+                inputs.sample(inputs.frame_weights, su, sv).r, TSL_EPSILON
+            )
+            if neighbor_weight > texel_weight:
+                var share = w * 0.33
+                frame_sum += 1 / neighbor_weight * share
+                frame_weight += share
+    denoised = max(denoised / max(total, TSL_EPSILON), TSL_EPSILON)
     raw_sum = raw_sum / max(raw_weight, TSL_EPSILON)
     var computed = frame_sum / max(frame_weight, TSL_EPSILON)
     var a = 1 / max(computed, TSL_EPSILON)
-    var blended = karis_blend(
-        denoised,
-        raw_sum,
+    var share = karis_raw_weight(
+        Vector3(denoised[0], denoised[1], denoised[2]),
+        Vector3(raw_sum[0], raw_sum[1], raw_sum[2]),
         a,
         settings.denoise_flicker_suppression,
         settings.adaptive_trust,
         mean_luma,
         deviation_luma,
     )
-    return FloatColor(blended.x, blended.y, blended.z, a)
+    var out = denoised + (raw_sum - denoised) * share
+    return FilteredPixel(FloatColor(out[0], out[1], out[2], out[3]), a)
 
 
 # --- the loop ----------------------------------------------------------------
@@ -1749,6 +1799,7 @@ def temporal_denoise(
     metal_roughs: List[Vector2] = List[Vector2](),
     raw_width: Int = 0,
     raw_height: Int = 0,
+    hit_distance: List[Float32] = List[Float32](),
 ) raises -> List[FloatColor]:
     """Run one frame of the examples' loop: `TemporalReprojectNode` over the
     raw signal with the last denoised result as its history, then
@@ -1768,9 +1819,12 @@ def temporal_denoise(
         raw_width: The raw signal's width in pixels. Zero, with a height
             of zero, is the frame's size.
         raw_height: The raw signal's height.
+        hit_distance: Each ray's length in meters, one a pixel of the raw
+            signal, or empty for none.
 
     Returns:
-        The denoised signal at the frame's size, `(rgb, share)`.
+        The denoised signal at the frame's size, color and alpha. Its frame
+        weights are in the settings' `history_weight`.
 
     Raises:
         Error: Everything `check_temporal_denoise` raises, or if an input
@@ -1795,6 +1849,7 @@ def temporal_denoise(
     # frame's last depth, normals and camera are its own.
     var seeds = settings.history_width != w or settings.history_height != h
     var seed: List[FloatColor]
+    var seed_weight = List[Float32]()
     if seeds:
         seed = List[FloatColor](length=count, fill=FloatColor(0, 0, 0, 0))
         settings.previous_depth = view.depth.copy()
@@ -1805,6 +1860,7 @@ def temporal_denoise(
         settings.previous_projection_inverse = settings.projection_inverse
     else:
         seed = settings.history.copy()
+        seed_weight = settings.history_weight.copy()
     var inputs = ReprojectInputs(
         w,
         h,
@@ -1817,24 +1873,28 @@ def temporal_denoise(
         velocities.copy(),
         raw_width,
         raw_height,
+        hit_distance.copy(),
+        seed_weight^,
     )
     if seeds:
-        # three.js's seed: each pixel takes the raw texel under it.
+        # three.js's seed: each pixel takes the raw texel under it, and
+        # holds one frame.
         for y in range(h):  # pragma: no branch
             for x in range(w):  # pragma: no branch
                 var texel = inputs.signal_texel(x, y)
-                inputs.history[y * w + x] = floor_channels(
+                inputs.history[y * w + x] = safe_half_float(
                     raw[texel[1] * inputs.signal_width + texel[0]]
                 )
         settings.history_width = w
         settings.history_height = h
     var camera = ReprojectCamera(settings)
     var reprojected = List[FloatColor](capacity=count)
+    var weights = List[Float32](capacity=count)
     for y in range(h):  # pragma: no branch
         for x in range(w):  # pragma: no branch
-            reprojected.append(
-                temporal_reproject_pixel(inputs, camera, x, y, settings)
-            )
+            var seen = temporal_reproject_pixel(inputs, camera, x, y, settings)
+            reprojected.append(seen.color)
+            weights.append(seen.frame_weight)
     var denoise = DenoiseInputs(
         w,
         h,
@@ -1847,12 +1907,17 @@ def temporal_denoise(
         metal_roughs,
         raw_width,
         raw_height,
+        hit_distance,
+        weights,
     )
     var result = List[FloatColor](capacity=count)
     for y in range(h):  # pragma: no branch
         for x in range(w):  # pragma: no branch
-            result.append(recurrent_denoise_pixel(denoise, x, y, settings))
+            var seen = recurrent_denoise_pixel(denoise, x, y, settings)
+            result.append(seen.color)
+            weights[y * w + x] = seen.frame_weight
     settings.history = result.copy()
+    settings.history_weight = weights^
     settings.previous_depth = view.depth.copy()
     settings.previous_normals = normals.copy()
     settings.frame_id += 1

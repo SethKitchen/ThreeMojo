@@ -24,7 +24,7 @@
  "gltf_plain": {
   "asset": {
    "version": "2.0",
-   "generator": "THREE.GLTFExporter r180"
+   "generator": "THREE.GLTFExporter r188"
   },
   "scenes": [
    {
@@ -151,7 +151,7 @@
  "gltf_custom": {
   "asset": {
    "version": "2.0",
-   "generator": "THREE.GLTFExporter r180"
+   "generator": "THREE.GLTFExporter r188"
   },
   "scenes": [
    {
@@ -336,11 +336,11 @@
    3
   ],
   "color": [
-   1,
+   255,
    0,
    0,
    0,
-   1,
+   255,
    0
   ],
   "quality": [
@@ -351,7 +351,7 @@
   ],
   "quality_size": 2
  },
- "ply_colors_ascii": "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty uchar red\nproperty uchar green\nproperty uchar blue\nelement face 1\nproperty list uchar int vertex_index\nend_header\n0 0 0 254 254 254\n1 0 0 187 136 0\n0 1 0 123 203 243\n3 0 1 2\n\n",
+ "ply_colors_ascii": "ply\nformat ascii 1.0\nelement vertex 3\nproperty float x\nproperty float y\nproperty float z\nproperty float red\nproperty float green\nproperty float blue\nelement face 1\nproperty list uchar int vertex_index\nend_header\n0 0 0 0.9999999999999999 0.9999999999999999 0.9999999999999999\n1 0 0 0.5371042026626895 0.5371042026626895 0\n0 1 0 0.4845349967876276 0.7977406511565698 0.9546878699492031\n3 0 1 2\n\n",
  "gltf_unlit_material": {
   "pbrMetallicRoughness": {
    "metallicFactor": 0,

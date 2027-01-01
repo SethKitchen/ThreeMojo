@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.nrrd` and `objects.volume`: the files in
-`assets/nrrd/` read as three.js 0.180's `NRRDLoader` reads them, from
+`assets/nrrd/` read as three.js 0.188's `NRRDLoader` reads them, from
 `assets/nrrd/three_nrrd.mjs`."""
 
 from loaders.json import JsonDocument, STRING, parse_json
@@ -64,6 +64,7 @@ def test_each_file_is_read_as_three_js_reads_it() raises:
         "ascii.nrrd",
         "hex.nrrd",
         "whole.nrrd",
+        "last.nrrd",
     ]:
         var volume = read_nrrd("assets/nrrd/" + name)
         var want = doc.get(doc.root(), name)
@@ -411,6 +412,16 @@ def test_a_volume_reads_its_voxels_as_three_js_does() raises:
     var empty = Volume()
     _ = empty.compute_min_max()
     assert_equal(empty.min, inf[DType.float64]())
+
+
+def test_a_space_origin_without_its_last_bracket_runs_to_the_end() raises:
+    # `split( ')' )[ 0 ]` is the whole text when there is no `)`.
+    var text = List[Int]()
+    for b in String("NRRD1\nspace origin: (1,2,3\nend: x").as_bytes():
+        text.append(Int(b))
+    var header = parse_nrrd_header(text)
+    assert_equal(len(header.space_origin.value()), 3)
+    assert_equal(header.space_origin.value()[2], "3")
 
 
 def main() raises:

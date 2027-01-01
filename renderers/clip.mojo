@@ -98,6 +98,9 @@ struct ClipVertex(ImplicitlyCopyable):
     # sets them.
     var current: Vector3
     var previous: Vector3
+    # How far the corner's view-space z changed between the two frames:
+    # three.js's `velocityViewZ`.
+    var depth_motion: Float32
 
     def __init__(
         out self,
@@ -137,6 +140,7 @@ struct ClipVertex(ImplicitlyCopyable):
         self.gouraud_back_indirect = Vector3(0, 0, 0)
         self.current = Vector3(0, 0, 0)
         self.previous = Vector3(0, 0, 0)
+        self.depth_motion = 0
 
 
 @fieldwise_init
@@ -237,6 +241,7 @@ def _mix_vertex(a: ClipVertex, b: ClipVertex, t: Float32) -> ClipVertex:
     )
     mixed.current = mix_delta3(a.current, b.current, t)
     mixed.previous = mix_delta3(a.previous, b.previous, t)
+    mixed.depth_motion = mix_delta(a.depth_motion, b.depth_motion, t)
     return mixed^
 
 

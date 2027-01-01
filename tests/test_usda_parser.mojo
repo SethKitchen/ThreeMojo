@@ -4,7 +4,7 @@
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
 """Tests for `loaders.usda_parser`: the text's cleaning, the tree, the
-regular expressions and the values, one quirk of three.js r186's
+regular expressions and the values, one quirk of three.js r188's
 `USDAParser` at a time. `tests/test_usd.mojo` compares whole files with
 three.js."""
 
@@ -70,6 +70,14 @@ def test_comments() raises:
     assert_equal(preprocess_usda("a /"), "a /")
     assert_equal(preprocess_usda("a/b"), "a/b")
     assert_equal(preprocess_usda("a /* * / *"), "a")
+    # A string keeps what looks like a comment, to its last quote.
+    assert_equal(preprocess_usda('"/*" /* b */'), '"/*"')
+    assert_equal(preprocess_usda("'\\'/*' /* b */"), "'\\'/*'")
+    assert_equal(preprocess_usda('"/* a\n/* b */c'), '"/* a\nc')
+    assert_equal(preprocess_usda('"/* a'), '"/* a')
+    assert_equal(preprocess_usda("'''/*\n*/''' /* b */"), "'''/*\\n*/'''")
+    assert_equal(preprocess_usda('"""/* a'), '"""/* a')
+    assert_equal(preprocess_usda('""/* a */'), '""')
 
 
 def test_triple_quotes() raises:
@@ -297,12 +305,12 @@ def test_prims() raises:
         + '    over "C"\n    {\n    }\n}\ndef Scope "T" = 5\n'
     )
     assert_equal(layer.paths[0], "/")
-    # `over "C"` reads as an attribute of type `over`.
-    assert_equal(layer.paths[1], '/A."C"')
-    assert_equal(layer.paths[2], "/A")
-    assert_equal(layer.paths[3], "/A/B")
-    assert_equal(layer.paths[4], "/T")
-    assert_true(layer.specs[3].spec_type == SPEC_PRIM)
+    # `over "C"` holds a group, so it is no attribute.
+    assert_equal(len(layer.paths), 4)
+    assert_equal(layer.paths[1], "/A")
+    assert_equal(layer.paths[2], "/A/B")
+    assert_equal(layer.paths[3], "/T")
+    assert_true(layer.specs[2].spec_type == SPEC_PRIM)
     assert_equal(layer.text(layer.field("/A", "typeName")), "Xform")
     assert_equal(layer.text(layer.field("/A/B", "typeName")), "")
     var children = layer.field("/", "primChildren")
@@ -371,9 +379,8 @@ def test_relationships() raises:
     )
     assert_equal(layer.field("/P.a", "bindMaterialAs"), -1)
     assert_equal(layer.field("/P.b", "bindMaterialAs"), -1)
-    assert_equal(
-        layer.text(layer.field("/P.c", "bindMaterialAs")), "[object Object]"
-    )
+    # A group is no text.
+    assert_equal(layer.field("/P.c", "bindMaterialAs"), -1)
     with assert_raises(contains="is a group"):
         _ = _one("rel a = {\n}")
 
@@ -386,6 +393,9 @@ def test_connections_and_samples() raises:
         + "    1.5: (7, 8, 9)\n    x = 1\n    : 4\n    0 {\n    }\n}\nfloat"
         " d.timeSamples = 5\n"
         + "float e.timeSamples = {\n}\n"
+        + "float f.timeSamples = {\n    -2: 1\n    -1: None\n    -: 3\n    4"
+        " {\n    }\n}\n"
+        + "float g = {\n}\nfloat g.connect = {\n}\nfloat h = None\n"
         + "float a = 3"
     )
     var a = layer.spec("/P.a")
@@ -411,6 +421,17 @@ def test_connections_and_samples() raises:
     assert_equal(layer.number(_default(layer, "/P.d.timeSamples")), 5)
     var empty = layer.field("/P.e", "timeSamples")
     assert_equal(len(layer.values[empty].numbers), 0)
+    # Times before zero, and a value of `None`, which is undefined.
+    var early = layer.field("/P.f", "timeSamples")
+    assert_equal(len(layer.values[early].numbers), 3)
+    assert_equal(layer.values[early].numbers[0], -2)
+    assert_false(layer.defined(layer.values[early].items[1]))
+    # A sample that is a group is undefined too.
+    assert_equal(layer.values[early].numbers[2], 4)
+    assert_false(layer.defined(layer.values[early].items[2]))
+    assert_equal(layer.spec("/P.g"), -1)
+    assert_true(layer.spec("/P.h") >= 0)
+    assert_false(layer.defined(_default(layer, "/P.h")))
 
 
 def test_values_by_type() raises:

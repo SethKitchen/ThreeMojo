@@ -206,7 +206,9 @@ def interleave_attributes(
     for index in range(len(attributes)):  # pragma: no branch
         # One attribute at least, so this runs.
         var size = attributes[index].item_size
-        out.append(BufferAttribute(buffer, size, offset))
+        var laid = BufferAttribute(buffer, size, offset)
+        laid.set_normalized(attributes[index].is_normalized())
+        out.append(laid^)
         offset += size
     return out^
 
@@ -239,20 +241,22 @@ def deinterleave_attribute(
         for axis in range(min(size, 4)):  # pragma: no branch
             # An item size is positive.
             data[item * size + axis] = attribute.component(item, axis)
+    var plain: BufferAttribute
     if attribute.is_instanced():
-        return BufferAttribute(
+        plain = BufferAttribute(
             data^, size, mesh_per_attribute=attribute.mesh_per_attribute()
         )
-    return BufferAttribute(data^, size)
+    else:
+        plain = BufferAttribute(data^, size)
+    plain.set_normalized(attribute.is_normalized())
+    return plain^
 
 
 def deinterleave_geometry(mut geometry: BufferGeometry) raises:
     """Give every interleaved attribute of a geometry an array of its own,
     three.js's `deinterleaveGeometry`.
 
-    The morph targets are deinterleaved too. three.js means to, but reads
-    `geometry.morphTargets`, which a geometry does not have, and so leaves
-    them.
+    The morph targets are deinterleaved too.
 
     Args:
         geometry: The geometry, changed in place.
@@ -427,7 +431,8 @@ def merge_groups(mut geometry: BufferGeometry) raises:
     material, three.js's `mergeGroups`.
 
     A geometry without an index is given one that reads its vertices in
-    order. The index is then rewritten to hold each group's entries in the
+    order. A group that runs to the end of the stream gets the count it
+    stands for, as three.js gives it since r187. The index is then rewritten to hold each group's entries in the
     sorted order, and the groups are moved to match. A geometry without
     groups is left alone, as in three.js.
 
@@ -450,6 +455,8 @@ def merge_groups(mut geometry: BufferGeometry) raises:
     for group in range(len(groups)):  # pragma: no branch
         # There are groups, so this runs.
         var start = groups[group].start
+        if groups[group].is_open():
+            groups[group].count = max(0, len(index) - start)
         var end = start + groups[group].count
         if end > len(index):
             raise Error("A group reaches past the end of the index")
@@ -476,16 +483,17 @@ struct MorphedAttributes(Movable):
     object three.js's `computeMorphedAttributes` returns."""
 
     var position: BufferAttribute
-    var normal: BufferAttribute
+    # None when the geometry has no normals, as in three.js since r188.
+    var normal: Optional[BufferAttribute]
     var morphed_position: BufferAttribute
-    var morphed_normal: BufferAttribute
+    var morphed_normal: Optional[BufferAttribute]
 
     def __init__(
         out self,
         var position: BufferAttribute,
-        var normal: BufferAttribute,
+        var normal: Optional[BufferAttribute],
         var morphed_position: BufferAttribute,
-        var morphed_normal: BufferAttribute,
+        var morphed_normal: Optional[BufferAttribute],
     ):
         """Hold the four attributes.
 
@@ -559,14 +567,16 @@ def _worn(
     """Return a geometry's positions and normals as worn, with or without
     one carrying matrix per vertex."""
     ref positions = geometry.attribute_view(String(POSITION))
-    if not geometry.has_attribute(String(NORMAL)):
-        raise Error("Morphed attributes need normals")
-    ref normals = geometry.attribute_view(String(NORMAL))
-    if positions.item_size != 3 or normals.item_size != 3:
+    if positions.item_size != 3:
         raise Error("Morphed attributes need three numbers a vertex")
     var count = positions.count()
-    if normals.count() != count:
-        raise Error("Morphed normals must cover every vertex")
+    var normal: Optional[BufferAttribute] = None
+    if geometry.has_attribute(String(NORMAL)):
+        normal = geometry.attribute_view(String(NORMAL)).clone()
+        if normal.value().item_size != 3:
+            raise Error("Morphed attributes need three numbers a vertex")
+        if normal.value().count() != count:
+            raise Error("Morphed normals must cover every vertex")
     if skinned and len(carriers) != count:
         raise Error("A skinned mesh needs one carrying matrix a vertex")
     var moved = List[Float32](length=count * 3, fill=0)
@@ -581,24 +591,28 @@ def _worn(
                 influences,
                 vertex,
             )
+            if skinned:
+                p = _carried(carriers[vertex], p, 1)
+            for axis in range(3):  # pragma: no branch
+                moved[vertex * 3 + axis] = Float32(p[axis])
+            if not Bool(normal):
+                continue
             var n = _morphed(
-                normals,
+                normal.value(),
                 geometry.morph_normals,
                 geometry.morph_relative,
                 influences,
                 vertex,
             )
             if skinned:
-                p = _carried(carriers[vertex], p, 1)
                 n = _carried(carriers[vertex], n, 0)
             for axis in range(3):  # pragma: no branch
-                moved[vertex * 3 + axis] = Float32(p[axis])
                 turned[vertex * 3 + axis] = Float32(n[axis])
+    var worn_normal: Optional[BufferAttribute] = None
+    if Bool(normal):
+        worn_normal = BufferAttribute(turned^, 3)
     return MorphedAttributes(
-        positions.clone(),
-        normals.clone(),
-        BufferAttribute(moved^, 3),
-        BufferAttribute(turned^, 3),
+        positions.clone(), normal^, BufferAttribute(moved^, 3), worn_normal^
     )
 
 
@@ -613,21 +627,20 @@ def compute_morphed_attributes(
     itself for targets that hold offsets. A target of no weight is skipped.
     A vertex that no triangle uses stays at zero, as in three.js.
 
-    The normals wear the normal targets. three.js wears the position
-    targets on the normals as well, which moves each normal by how far its
-    vertex moved; this port does not. A geometry whose targets carry no
-    normals keeps its base normals.
+    The normals wear the normal targets. A geometry whose targets carry no
+    normals keeps its base normals, and one without normals gives none, as
+    in three.js since r188.
 
     Args:
-        geometry: The geometry, with `position` and `normal`.
+        geometry: The geometry, with `position`.
         influences: How much of each target the mesh wears.
 
     Returns:
         The modeled attributes, copied, and the worn ones.
 
     Raises:
-        Error: If the geometry has no positions or no normals, either
-            holds other than three numbers a vertex or they differ in
+        Error: If the geometry has no positions, they or the normals hold
+            other than three numbers a vertex or they differ in
             count, or an index entry points past the last vertex.
     """
     return _worn(geometry, influences, List[Matrix4](), False)
@@ -644,11 +657,10 @@ def compute_morphed_attributes(
 
     `carriers` holds one matrix per vertex, as `core.deform.skin_carriers`
     gives them. A position is carried as a point. A normal is carried as a
-    direction and is not made unit length. three.js carries a normal as a
-    point, which moves it by the bones' translation; this port does not.
+    direction and is not made unit length, as in three.js since r187.
 
     Args:
-        geometry: The geometry, with `position` and `normal`.
+        geometry: The geometry, with `position`.
         influences: How much of each target the mesh wears.
         carriers: One matrix per vertex.
 

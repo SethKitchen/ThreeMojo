@@ -83,6 +83,7 @@ from core.object3d import (
 from core.ordinal import require_index_in_count, require_valid
 from lights.light import Light
 from materials.material import MaterialId
+from materials.node_program_id import NO_NODES, NodeProgramId
 from math.finite import (
     require_non_negative_finite,
     require_positive_finite,
@@ -313,6 +314,10 @@ struct Scene(Movable):
     # `color_background`, `texture_background` or `cube_background`
     # returns, and the renderer reads it every frame. See `core.background`.
     var background: Background
+    # A node program that colors what shows where nothing is drawn,
+    # three.js's `scene.backgroundNode`, or `NO_NODES`. It is drawn in the
+    # place of `background`. See `renderers.scene_nodes`.
+    var background_node: NodeProgramId
     # The cube texture a material reflects when its `env_map` is
     # `SCENE_ENVIRONMENT`, three.js's `scene.environment`, or
     # `NO_CUBE_TEXTURE` for none. Public and assignable for the same reason.
@@ -360,6 +365,7 @@ struct Scene(Movable):
         self.clipping_groups = List[ClippingGroup]()
         self.fog = no_fog()
         self.background = no_background()
+        self.background_node = NO_NODES
         self.environment = NO_CUBE_TEXTURE
         self.background_blurriness = 0
         self.background_intensity = 1
@@ -380,10 +386,15 @@ struct Scene(Movable):
         frame, as it asks `Background.validate`.
 
         Raises:
-            Error: If `background_blurriness` is outside zero to one or not
+            Error: If `background_node` is no program's id,
+                `background_blurriness` is outside zero to one or not
                 finite, either intensity is negative or not finite, or
                 either rotation is refused by `check_rotation`.
         """
+        require_valid(
+            self.background_node.is_valid(),
+            "A background node names no node program",
+        )
         var blur = self.background_blurriness
         require_unit_finite(
             Float64(blur),
@@ -539,12 +550,15 @@ struct Scene(Movable):
         return True
 
     def _show_level(mut self, index: Int):
-        """Show the level an LOD has chosen and hide the others, as
-        three.js's `LOD.update` sets each level object's `visible`."""
+        """Show the level an LOD has chosen, and the next while it fades
+        in, and hide the others, as three.js's `LOD.update` sets each level
+        object's `visible`."""
         ref lod = self.lods[index]
         for level in range(len(lod.levels)):
             ref node = self._nodes[lod.levels[level].object.value]
-            var shown = level == lod.shown
+            var shown = level == lod.shown or (
+                level == lod.shown + 1 and lod.progress > 0
+            )
             # Only a change leaves the scene to be updated again.
             if node.visible != shown:
                 node.visible = shown

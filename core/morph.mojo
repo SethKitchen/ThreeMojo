@@ -23,6 +23,7 @@ stays implicitly copyable: a scene adds one by value.
 
 from core.ordinal import require_non_negative
 from math.finite import require_finite
+from std.math import max
 
 
 # `set` grows the list one weight at a time. The maximum integer never
@@ -99,6 +100,21 @@ struct MorphInfluences(ImplicitlyCopyable, Sized):
         if target < 0 or target >= len(self.weights):
             return 0
         return self.weights[target]
+
+    def wears_as(self, other: Self) -> Bool:
+        """Return True if two sets of weights wear every target alike.
+
+        Args:
+            other: The other weights.
+
+        Returns:
+            Whether each target has one weight in both. A target past the
+            end of a list is worn at zero.
+        """
+        for target in range(max(len(self), len(other))):
+            if self[target] != other[target]:
+                return False
+        return True
 
     def get(self, target: Int) raises -> Float32:
         """Return the weight of one target.

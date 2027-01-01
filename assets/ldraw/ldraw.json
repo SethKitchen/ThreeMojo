@@ -233,22 +233,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -314,7 +314,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -328,7 +328,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -351,7 +351,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -425,7 +425,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -533,7 +533,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -778,22 +778,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -859,7 +859,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -873,7 +873,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -896,7 +896,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -970,7 +970,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -1078,7 +1078,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -1193,29 +1193,29 @@
         ],
         "normal": [
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -1228,7 +1228,7 @@
         "opacity": 0.5019607843137255,
         "transparent": true,
         "depthWrite": false,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -1277,7 +1277,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -1534,22 +1534,22 @@
            0,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0,
            0,
            1,
@@ -1615,7 +1615,7 @@
           ],
           [
            33,
-           "Infinity",
+           3,
            1
           ]
          ],
@@ -1629,7 +1629,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -1652,7 +1652,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -1726,7 +1726,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           10,
            0
           ]
          ],
@@ -1834,7 +1834,7 @@
           ],
           [
            2,
-           "Infinity",
+           2,
            1
           ]
          ],
@@ -1949,29 +1949,29 @@
           ],
           "normal": [
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0
           ]
          },
          "groups": [
           [
            0,
-           "Infinity",
+           6,
            0
           ]
          ],
@@ -1984,7 +1984,7 @@
           "opacity": 1,
           "transparent": false,
           "depthWrite": true,
-          "premultipliedAlpha": true,
+          "premultipliedAlpha": false,
           "polygonOffset": true,
           "polygonOffsetFactor": 1,
           "color": [
@@ -2033,7 +2033,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           2,
            0
           ]
          ],
@@ -2121,10 +2121,10 @@
          1,
          1,
          0,
+         0,
+         0,
+         0,
          1,
-         0,
-         0,
-         0,
          1,
          0,
          1,
@@ -2140,55 +2140,55 @@
          1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0
+         -1
         ]
        },
        "groups": [
@@ -2199,7 +2199,7 @@
         ],
         [
          6,
-         "Infinity",
+         12,
          1
         ]
        ],
@@ -2213,7 +2213,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -2236,7 +2236,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -2328,29 +2328,29 @@
         ],
         "normal": [
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -2363,7 +2363,7 @@
         "opacity": 1,
         "transparent": false,
         "depthWrite": true,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -2412,7 +2412,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -2509,29 +2509,29 @@
         ],
         "normal": [
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -2593,7 +2593,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -2661,28 +2661,28 @@
       "normal": [
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       -1,
        0,
        0,
+       -1,
        0,
        0,
-       0,
-       0,
-       0,
-       0,
-       0,
-       0
+       -1
       ]
      },
      "groups": [
       [
        0,
-       "Infinity",
+       6,
        0
       ]
      ],
@@ -2695,7 +2695,7 @@
       "opacity": 1,
       "transparent": false,
       "depthWrite": true,
-      "premultipliedAlpha": true,
+      "premultipliedAlpha": false,
       "polygonOffset": true,
       "polygonOffsetFactor": 1,
       "color": [
@@ -2744,7 +2744,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       2,
        0
       ]
      ],
@@ -2777,7 +2777,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2800,7 +2800,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2823,7 +2823,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2846,7 +2846,7 @@
     "opacity": 0.5019607843137255,
     "transparent": true,
     "depthWrite": false,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2869,7 +2869,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2892,7 +2892,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2915,7 +2915,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2938,7 +2938,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2961,7 +2961,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -2984,7 +2984,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -3007,7 +3007,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -3338,7 +3338,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -3352,7 +3352,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -3375,7 +3375,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -3449,7 +3449,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -3557,7 +3557,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -3883,7 +3883,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -3897,7 +3897,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -3920,7 +3920,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -3994,7 +3994,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -4102,7 +4102,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -4239,7 +4239,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -4252,7 +4252,7 @@
         "opacity": 0.5019607843137255,
         "transparent": true,
         "depthWrite": false,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -4301,7 +4301,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -4639,7 +4639,7 @@
           ],
           [
            33,
-           "Infinity",
+           3,
            1
           ]
          ],
@@ -4653,7 +4653,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -4676,7 +4676,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -4750,7 +4750,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           10,
            0
           ]
          ],
@@ -4858,7 +4858,7 @@
           ],
           [
            2,
-           "Infinity",
+           2,
            1
           ]
          ],
@@ -4995,7 +4995,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           6,
            0
           ]
          ],
@@ -5008,7 +5008,7 @@
           "opacity": 1,
           "transparent": false,
           "depthWrite": true,
-          "premultipliedAlpha": true,
+          "premultipliedAlpha": false,
           "polygonOffset": true,
           "polygonOffsetFactor": 1,
           "color": [
@@ -5057,7 +5057,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           2,
            0
           ]
          ],
@@ -5145,10 +5145,10 @@
          1,
          1,
          0,
+         0,
+         0,
+         0,
          1,
-         0,
-         0,
-         0,
          1,
          0,
          1,
@@ -5223,7 +5223,7 @@
         ],
         [
          6,
-         "Infinity",
+         12,
          1
         ]
        ],
@@ -5237,7 +5237,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -5260,7 +5260,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -5374,7 +5374,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -5387,7 +5387,7 @@
         "opacity": 1,
         "transparent": false,
         "depthWrite": true,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -5436,7 +5436,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -5555,7 +5555,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -5617,7 +5617,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -5706,7 +5706,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       6,
        0
       ]
      ],
@@ -5719,7 +5719,7 @@
       "opacity": 1,
       "transparent": false,
       "depthWrite": true,
-      "premultipliedAlpha": true,
+      "premultipliedAlpha": false,
       "polygonOffset": true,
       "polygonOffsetFactor": 1,
       "color": [
@@ -5768,7 +5768,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       2,
        0
       ]
      ],
@@ -5801,7 +5801,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5824,7 +5824,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5847,7 +5847,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5870,7 +5870,7 @@
     "opacity": 0.5019607843137255,
     "transparent": true,
     "depthWrite": false,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5893,7 +5893,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5916,7 +5916,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5939,7 +5939,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5962,7 +5962,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -5985,7 +5985,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -6008,7 +6008,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -6031,7 +6031,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -6281,22 +6281,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -6362,7 +6362,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -6376,7 +6376,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -6399,7 +6399,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -6473,7 +6473,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -6581,7 +6581,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -6826,22 +6826,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -6907,7 +6907,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -6944,7 +6944,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -7018,7 +7018,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -7126,12 +7126,27 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
        "material": [
-        null,
+        {
+         "type": "LDrawConditionalLineMaterial",
+         "name": "__DEFAULT",
+         "code": null,
+         "opacity": 1,
+         "transparent": false,
+         "depthWrite": true,
+         "premultipliedAlpha": false,
+         "polygonOffset": false,
+         "polygonOffsetFactor": 0,
+         "color": [
+          1,
+          0,
+          1
+         ]
+        },
         {
          "type": "LDrawConditionalLineMaterial",
          "name": "Red - Conditional Edge",
@@ -7226,29 +7241,29 @@
         ],
         "normal": [
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -7261,7 +7276,7 @@
         "opacity": 0.5019607843137255,
         "transparent": true,
         "depthWrite": false,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -7310,7 +7325,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -7567,22 +7582,22 @@
            0,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0,
            0,
            1,
@@ -7648,7 +7663,7 @@
           ],
           [
            33,
-           "Infinity",
+           3,
            1
           ]
          ],
@@ -7662,7 +7677,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -7685,7 +7700,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -7759,7 +7774,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           10,
            0
           ]
          ],
@@ -7867,7 +7882,7 @@
           ],
           [
            2,
-           "Infinity",
+           2,
            1
           ]
          ],
@@ -7982,29 +7997,29 @@
           ],
           "normal": [
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0
           ]
          },
          "groups": [
           [
            0,
-           "Infinity",
+           6,
            0
           ]
          ],
@@ -8017,7 +8032,7 @@
           "opacity": 1,
           "transparent": false,
           "depthWrite": true,
-          "premultipliedAlpha": true,
+          "premultipliedAlpha": false,
           "polygonOffset": true,
           "polygonOffsetFactor": 1,
           "color": [
@@ -8066,7 +8081,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           2,
            0
           ]
          ],
@@ -8154,10 +8169,10 @@
          1,
          1,
          0,
+         0,
+         0,
+         0,
          1,
-         0,
-         0,
-         0,
          1,
          0,
          1,
@@ -8173,55 +8188,55 @@
          1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0
+         -1
         ]
        },
        "groups": [
@@ -8232,7 +8247,7 @@
         ],
         [
          6,
-         "Infinity",
+         12,
          1
         ]
        ],
@@ -8246,7 +8261,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -8269,7 +8284,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -8361,29 +8376,29 @@
         ],
         "normal": [
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -8396,7 +8411,7 @@
         "opacity": 1,
         "transparent": false,
         "depthWrite": true,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -8445,7 +8460,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -8542,29 +8557,29 @@
         ],
         "normal": [
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -8626,7 +8641,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -8694,28 +8709,28 @@
       "normal": [
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       -1,
        0,
        0,
+       -1,
        0,
        0,
-       0,
-       0,
-       0,
-       0,
-       0,
-       0
+       -1
       ]
      },
      "groups": [
       [
        0,
-       "Infinity",
+       6,
        0
       ]
      ],
@@ -8728,7 +8743,7 @@
       "opacity": 1,
       "transparent": false,
       "depthWrite": true,
-      "premultipliedAlpha": true,
+      "premultipliedAlpha": false,
       "polygonOffset": true,
       "polygonOffsetFactor": 1,
       "color": [
@@ -8777,7 +8792,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       2,
        0
       ]
      ],
@@ -8810,7 +8825,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8833,7 +8848,7 @@
     "opacity": 0.5019607843137255,
     "transparent": true,
     "depthWrite": false,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8856,7 +8871,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8879,7 +8894,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8902,7 +8917,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8925,7 +8940,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8948,7 +8963,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8971,7 +8986,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -8994,7 +9009,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -9244,22 +9259,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -9325,7 +9340,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -9339,7 +9354,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -9362,7 +9377,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -9436,7 +9451,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -9544,7 +9559,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -9789,22 +9804,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -9870,7 +9885,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -9884,7 +9899,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -9907,7 +9922,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -9981,7 +9996,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -10089,7 +10104,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -10334,22 +10349,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -10415,7 +10430,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -10429,7 +10444,7 @@
          "opacity": 0.5019607843137255,
          "transparent": true,
          "depthWrite": false,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -10452,7 +10467,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -10526,7 +10541,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -10634,7 +10649,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -10909,22 +10924,22 @@
            0,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0,
            0,
            1,
@@ -10990,7 +11005,7 @@
           ],
           [
            33,
-           "Infinity",
+           3,
            1
           ]
          ],
@@ -11004,7 +11019,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -11027,7 +11042,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -11101,7 +11116,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           10,
            0
           ]
          ],
@@ -11209,7 +11224,7 @@
           ],
           [
            2,
-           "Infinity",
+           2,
            1
           ]
          ],
@@ -11454,22 +11469,22 @@
            0,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0,
            0,
            1,
@@ -11535,7 +11550,7 @@
           ],
           [
            33,
-           "Infinity",
+           3,
            1
           ]
          ],
@@ -11549,7 +11564,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -11572,7 +11587,7 @@
            "opacity": 1,
            "transparent": false,
            "depthWrite": true,
-           "premultipliedAlpha": true,
+           "premultipliedAlpha": false,
            "polygonOffset": true,
            "polygonOffsetFactor": 1,
            "color": [
@@ -11646,7 +11661,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           10,
            0
           ]
          ],
@@ -11754,7 +11769,7 @@
           ],
           [
            2,
-           "Infinity",
+           2,
            1
           ]
          ],
@@ -11860,10 +11875,10 @@
          1,
          1,
          0,
+         0,
+         0,
+         0,
          1,
-         0,
-         0,
-         0,
          1,
          0,
          1,
@@ -11879,55 +11894,55 @@
          1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0
+         -1
         ]
        },
        "groups": [
@@ -11938,7 +11953,7 @@
         ],
         [
          6,
-         "Infinity",
+         12,
          1
         ]
        ],
@@ -11952,7 +11967,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -11975,7 +11990,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -12197,22 +12212,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -12278,7 +12293,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -12292,7 +12307,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -12315,7 +12330,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -12389,7 +12404,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -12497,7 +12512,7 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
@@ -12742,22 +12757,22 @@
          0,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0,
+         1,
          0,
          0,
          1,
@@ -12823,7 +12838,7 @@
         ],
         [
          33,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -12860,7 +12875,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -12934,7 +12949,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         10,
          0
         ]
        ],
@@ -13042,12 +13057,27 @@
         ],
         [
          2,
-         "Infinity",
+         2,
          1
         ]
        ],
        "material": [
-        null,
+        {
+         "type": "LDrawConditionalLineMaterial",
+         "name": "__DEFAULT",
+         "code": null,
+         "opacity": 1,
+         "transparent": false,
+         "depthWrite": true,
+         "premultipliedAlpha": false,
+         "polygonOffset": false,
+         "polygonOffsetFactor": 0,
+         "color": [
+          1,
+          0,
+          1
+         ]
+        },
         {
          "type": "LDrawConditionalLineMaterial",
          "name": "Red - Conditional Edge",
@@ -13113,28 +13143,28 @@
       "normal": [
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       -1,
        0,
        0,
+       -1,
        0,
        0,
-       0,
-       0,
-       0,
-       0,
-       0,
-       0
+       -1
       ]
      },
      "groups": [
       [
        0,
-       "Infinity",
+       6,
        0
       ]
      ],
@@ -13147,7 +13177,7 @@
       "opacity": 1,
       "transparent": false,
       "depthWrite": true,
-      "premultipliedAlpha": true,
+      "premultipliedAlpha": false,
       "polygonOffset": true,
       "polygonOffsetFactor": 1,
       "color": [
@@ -13196,7 +13226,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       2,
        0
       ]
      ],
@@ -13229,7 +13259,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13252,7 +13282,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13275,7 +13305,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13298,7 +13328,7 @@
     "opacity": 0.5019607843137255,
     "transparent": true,
     "depthWrite": false,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13321,7 +13351,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13344,7 +13374,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13367,7 +13397,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13390,7 +13420,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13413,7 +13443,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13436,7 +13466,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -13459,7 +13489,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -14040,7 +14070,7 @@
         ],
         [
          75,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -14054,7 +14084,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -14077,7 +14107,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -14144,7 +14174,7 @@
         ],
         [
          2,
-         "Infinity",
+         4,
          1
         ]
        ],
@@ -14241,7 +14271,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -14797,7 +14827,7 @@
         ],
         [
          75,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -14811,7 +14841,7 @@
          "opacity": 0,
          "transparent": true,
          "depthWrite": false,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -14834,7 +14864,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -14901,7 +14931,7 @@
         ],
         [
          2,
-         "Infinity",
+         4,
          1
         ]
        ],
@@ -14998,7 +15028,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -15554,7 +15584,7 @@
         ],
         [
          75,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -15568,7 +15598,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -15591,7 +15621,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -15658,7 +15688,7 @@
         ],
         [
          2,
-         "Infinity",
+         4,
          1
         ]
        ],
@@ -15755,7 +15785,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -16311,7 +16341,7 @@
         ],
         [
          75,
-         "Infinity",
+         3,
          1
         ]
        ],
@@ -16325,7 +16355,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -16348,7 +16378,7 @@
          "opacity": 1,
          "transparent": false,
          "depthWrite": true,
-         "premultipliedAlpha": true,
+         "premultipliedAlpha": false,
          "polygonOffset": true,
          "polygonOffsetFactor": 1,
          "color": [
@@ -16415,7 +16445,7 @@
         ],
         [
          2,
-         "Infinity",
+         4,
          1
         ]
        ],
@@ -16512,7 +16542,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -16599,7 +16629,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -16678,7 +16708,7 @@
        "groups": [
         [
          0,
-         "Infinity",
+         2,
          0
         ]
        ],
@@ -16804,29 +16834,29 @@
           ],
           "normal": [
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           -1,
            0,
            0,
+           1,
            0,
            0,
+           1,
            0,
            0,
-           0,
-           0,
-           0,
-           0,
-           0,
-           0,
+           1,
            0
           ]
          },
          "groups": [
           [
            0,
-           "Infinity",
+           6,
            0
           ]
          ],
@@ -16839,7 +16869,7 @@
           "opacity": 1,
           "transparent": false,
           "depthWrite": true,
-          "premultipliedAlpha": true,
+          "premultipliedAlpha": false,
           "polygonOffset": true,
           "polygonOffsetFactor": 1,
           "color": [
@@ -16888,7 +16918,7 @@
          "groups": [
           [
            0,
-           "Infinity",
+           2,
            0
           ]
          ],
@@ -16988,28 +17018,28 @@
         "normal": [
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         1,
          0,
          0,
+         -1,
          0,
          0,
+         -1,
          0,
          0,
-         0,
-         0,
-         0,
-         0,
-         0,
-         0
+         -1
         ]
        },
        "groups": [
         [
          0,
-         "Infinity",
+         6,
          0
         ]
        ],
@@ -17022,7 +17052,7 @@
         "opacity": 1,
         "transparent": false,
         "depthWrite": true,
-        "premultipliedAlpha": true,
+        "premultipliedAlpha": false,
         "polygonOffset": true,
         "polygonOffsetFactor": 1,
         "color": [
@@ -17156,25 +17186,22 @@
       "normal": [
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
+       -1,
        0,
        0,
+       -1,
        0,
        0,
-       0,
-       0,
-       0,
-       0,
-       0,
-       0,
-       0,
-       "NaN",
-       "NaN",
+       -1,
        0,
        "NaN",
        "NaN",
@@ -17191,6 +17218,8 @@
        "NaN",
        "NaN",
        0,
+       "NaN",
+       "NaN",
        0,
        0,
        0,
@@ -17210,21 +17239,22 @@
        0,
        0,
        0,
+       -1,
        0,
        0,
+       -1,
        0,
        0,
+       -1,
        0,
        0,
+       1,
        0,
        0,
+       1,
        0,
        0,
-       0,
-       0,
-       0,
-       0,
-       0,
+       1,
        0,
        0,
        0,
@@ -17254,7 +17284,7 @@
       ],
       [
        24,
-       "Infinity",
+       6,
        1
       ]
      ],
@@ -17268,7 +17298,7 @@
        "opacity": 1,
        "transparent": false,
        "depthWrite": true,
-       "premultipliedAlpha": true,
+       "premultipliedAlpha": false,
        "polygonOffset": true,
        "polygonOffsetFactor": 1,
        "color": [
@@ -17341,7 +17371,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       2,
        0
       ]
      ],
@@ -17420,7 +17450,7 @@
      "groups": [
       [
        0,
-       "Infinity",
+       2,
        0
       ]
      ],
@@ -17453,7 +17483,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17476,7 +17506,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17499,7 +17529,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17522,7 +17552,7 @@
     "opacity": 0,
     "transparent": true,
     "depthWrite": false,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17545,7 +17575,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17568,7 +17598,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17591,7 +17621,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17614,7 +17644,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17637,7 +17667,7 @@
     "opacity": 1,
     "transparent": false,
     "depthWrite": true,
-    "premultipliedAlpha": true,
+    "premultipliedAlpha": false,
     "polygonOffset": true,
     "polygonOffsetFactor": 1,
     "color": [
@@ -17654,27 +17684,27 @@
   ]
  },
  "broken/bad_alpha.ldr": {
-  "error": "Error: LDrawLoader: Invalid alpha value in material definition at line 1."
+  "error": "Error: THREE.LDrawLoader: Invalid alpha value in material definition at line 1."
  },
  "broken/bad_edge.ldr": {
-  "error": "Error: LDrawLoader: Invalid edge color while parsing material at line 1."
+  "error": "Error: THREE.LDrawLoader: Invalid edge color while parsing material at line 1."
  },
  "broken/bad_line.ldr": {
-  "error": "Error: LDrawLoader: Unknown line type \"7\" at line 1."
+  "error": "Error: THREE.LDrawLoader: Unknown line type \"7\" at line 1."
  },
  "broken/bad_luminance.ldr": {
-  "error": "Error: LDrawLoader: Invalid luminance value in material definition at line 1."
+  "error": "Error: THREE.LDrawLoader: Invalid luminance value in material definition at line 1."
  },
  "broken/bad_token.ldr": {
-  "error": "Error: LDrawLoader: Unknown token \"GLITTER\" while parsing material at line 1."
+  "error": "Error: THREE.LDrawLoader: Unknown token \"GLITTER\" while parsing material at line 1."
  },
  "broken/bad_value.ldr": {
-  "error": "Error: LDrawLoader: Invalid color while parsing material at line 1."
+  "error": "Error: THREE.LDrawLoader: Invalid color while parsing material at line 1."
  },
  "broken/missing.ldr": {
-  "error": "Error: LDrawLoader: Subobject \"nowhere.dat\" could not be loaded."
+  "error": "Error: THREE.LDrawLoader: Subobject \"nowhere.dat\" could not be loaded."
  },
  "broken/no_name.ldr": {
-  "error": "Error: LDrawLoader: Material name was expected after \"!COLOUR tag at line 1."
+  "error": "Error: THREE.LDrawLoader: Material name was expected after \"!COLOUR tag at line 1."
  }
 }

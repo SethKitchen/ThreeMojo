@@ -183,6 +183,32 @@ comptime SCULPT_SCALE = SculptTool(8)
 
 
 @fieldwise_init
+struct MirrorAxis(Equatable, ImplicitlyCopyable, Writable):
+    """The mesh-local axis that a sculptor's mirror plane is perpendicular
+    to, three.js r188's `mirrorAxis`, as a type rather than a string."""
+
+    var value: Int
+
+    def is_valid(self) -> Bool:
+        """Return True if this is no axis, x, y or z.
+
+        Returns:
+            Whether the value names an axis or none.
+        """
+        return ordinal_valid(self.value, 3)
+
+
+# three.js's `'none'`, the default: no mirrored stamp.
+comptime MIRROR_NONE = MirrorAxis(0)
+# three.js's `'x'`: across the plane x = 0.
+comptime MIRROR_X = MirrorAxis(1)
+# three.js's `'y'`: across the plane y = 0.
+comptime MIRROR_Y = MirrorAxis(2)
+# three.js's `'z'`: across the plane z = 0.
+comptime MIRROR_Z = MirrorAxis(3)
+
+
+@fieldwise_init
 struct SculptorEventKind(Equatable, ImplicitlyCopyable, Writable):
     """What happened to a sculptor, three.js's event type, as a type rather
     than a string."""
@@ -376,6 +402,7 @@ struct Sculptor(Movable):
     var _strength: Float64
     var _negative: Bool
     var _detail: Float64
+    var _mirror_axis: MirrorAxis
     var _sculpt_mesh: SculptorMesh
     var _sculpting: Bool
     var _active_pointer: Optional[Int]
@@ -431,6 +458,7 @@ struct Sculptor(Movable):
         self._strength = self._tool_settings[0].strength
         self._negative = self._tool_settings[0].negative
         self._detail = 0.75
+        self._mirror_axis = MIRROR_NONE
         self._sculpt_mesh = SculptorMesh()
         ref source = assets.geometries.get(scene.meshes[mesh].geometry)
         self._sculpt_mesh.init_from_geometry(source)
@@ -892,6 +920,34 @@ struct Sculptor(Movable):
         self._sculpt_mesh.update_geometry(faces, affected)
         self._mark_vertices_dirty(affected)
 
+    def _mirror_ray(mut self):
+        """Turn the ray around the mirror plane through the mesh's origin."""
+        var turn = Point3(1, 1, 1)
+        if self._mirror_axis == MIRROR_X:
+            turn.x = -1
+        elif self._mirror_axis == MIRROR_Y:
+            turn.y = -1
+        else:
+            turn.z = -1
+        ref o = self._ray_origin
+        ref d = self._ray_direction
+        self._ray_origin = Point3(o.x * turn.x, o.y * turn.y, o.z * turn.z)
+        self._ray_direction = Point3(d.x * turn.x, d.y * turn.y, d.z * turn.z)
+
+    def _apply_mirrored_stroke(mut self) raises:
+        """Repeat the stamp across the mirror plane, three.js's
+        `_applyMirroredStroke`. Drag and scale never come here."""
+        if self._mirror_axis == MIRROR_NONE:
+            return
+        # The stamp, then the pointer's own hit, which the next stamp reads.
+        for restoring in [False, True]:  # pragma: no branch
+            self._mirror_ray()
+            if not self._pick_closest_face():
+                continue
+            self._compute_picked_normal()
+            if not restoring:
+                self._apply_stroke()
+
     def _mark_vertices_dirty(mut self, vertices: List[Int]):
         """Note the vertices to write back, three.js's
         `_markVerticesDirty`."""
@@ -1040,6 +1096,7 @@ struct Sculptor(Movable):
             return False
         self.begin_stroke()
         self._apply_stroke()
+        self._apply_mirrored_stroke()
         self._sync_geometry(assets)
         return True
 
@@ -1267,6 +1324,7 @@ struct Sculptor(Movable):
                 break
             self._compute_picked_normal()
             self._apply_stroke()
+            self._apply_mirrored_stroke()
             stamped += 1
             x += step_x
             y += step_y
@@ -1485,6 +1543,30 @@ struct Sculptor(Movable):
             Error: If the value is outside that range or not finite.
         """
         self._detail = _validate_unit_interval("detail", value)
+
+    def get_mirror_axis(self) -> MirrorAxis:
+        """Return the axis the mirror plane is perpendicular to.
+
+        Returns:
+            The axis, `MIRROR_NONE` at first.
+        """
+        return self._mirror_axis
+
+    def set_mirror_axis(mut self, value: MirrorAxis) raises:
+        """Repeat every stamp across a plane through the mesh's origin,
+        three.js r188's `mirrorAxis`. The drag and scale tools follow the
+        pointer and are not mirrored.
+
+        Args:
+            value: The mesh-local axis the plane is perpendicular to, or
+                `MIRROR_NONE`.
+
+        Raises:
+            Error: If the axis is not one of the four.
+        """
+        if not value.is_valid():
+            raise Error("Sculptor: Unknown mirror axis ", value.value, ".")
+        self._mirror_axis = value
 
     def is_sculpting(self) -> Bool:
         """Return whether a stroke is on, three.js's `isSculpting`.

@@ -69,8 +69,9 @@ comptime AO_DISTANCE_FLOOR = Float32(1e-6)
 # The distance an unbounded cone may reach, three.js's `1e10`.
 comptime UNBOUNDED = Float32(1e10)
 
-# The golden-ratio step that turns cone directions, three.js's `0.618034`.
-comptime GOLDEN_STEP = Float32(0.618034)
+# The golden-ratio step that turns cone directions, as a fraction of two to
+# the thirty-two: three.js's `R1_STEPS`.
+comptime R1_STEP = UInt32(2654435769)
 
 # The two-pi of three.js's `PI.mul( 2 )`.
 comptime TWO_PI = Float32(6.283185307179586)
@@ -583,6 +584,21 @@ def pcg_hash(seed: UInt32) -> Float32:
     var word = ((state >> ((state >> 28) + 4)) ^ state) * 277803737
     var result = (word >> 22) ^ word
     return Float32(result) * Float32(2.3283064365386963e-10)
+
+
+def r1_sequence(index: Int) -> Float32:
+    """Return a term of the golden-ratio sequence, three.js's
+    `rSequence( index, 1 )`. The product wraps as an integer, so a large
+    index keeps its precision.
+
+    Args:
+        index: The term, from zero.
+
+    Returns:
+        A number from zero up to one, in steps of two to the minus
+        twenty-four.
+    """
+    return Float32((R1_STEP * UInt32(index)) >> 8) * Float32(1.0 / 16777216.0)
 
 
 def fract(value: Float32) -> Float32:

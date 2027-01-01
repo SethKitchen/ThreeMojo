@@ -800,8 +800,8 @@ def test_an_output_takes_its_own_type_only() raises:
         graph.set_output(OPACITY_NODE, three)
     with assert_raises(contains="takes a vec3, not a float"):
         graph.set_output(NORMAL_NODE, graph.float(1))
-    with assert_raises(contains="none of the twenty-five"):
-        graph.set_output(NodeOutput(25), three)
+    with assert_raises(contains="none of the thirty-one"):
+        graph.set_output(NodeOutput(NODE_OUTPUT_COUNT), three)
     with assert_raises(contains="no node with that ref"):
         graph.set_output(COLOR_NODE, NodeRef(99))
 
@@ -857,8 +857,8 @@ def test_a_program_is_laid_out_header_instructions_then_values() raises:
     assert_equal(program.uniform_offsets[0], len(program.code) - 4)
     assert_true(program.has(COLOR_NODE))
     assert_false(program.has(OPACITY_NODE))
-    with assert_raises(contains="none of the twenty-five"):
-        _ = program.has(NodeOutput(25))
+    with assert_raises(contains="none of the thirty-one"):
+        _ = program.has(NodeOutput(NODE_OUTPUT_COUNT))
     var source = ProgramSource(Pointer(to=program))
     assert_true(has_output(source, EMISSIVE_NODE))
     assert_false(has_output(source, NORMAL_NODE))
@@ -948,6 +948,24 @@ def test_compiling_refuses_a_graph_it_cannot_run() raises:
     )
     with assert_raises(contains="more than 32 values alive at once"):
         _ = wide.compile()
+    # Forty numbers that are read twice, first in one order and then in the
+    # other, need no register between their readers: they are loaded again.
+    var again = NodeGraph()
+    var sums = again.uv()
+    for index in range(40):
+        sums = again.add(sums, again.float(Float32(index)))
+    for index in range(39, -1, -1):
+        sums = again.mul(sums, again.float(1 + Float32(index) / 1000))
+    var shifted = again.swizzle(sums, "yx")
+    for index in range(40):
+        shifted = again.add(shifted, again.float(Float32(index)))
+    again.set_output(COLOR_NODE, again.swizzle(shifted, "xyx"))
+    # The fragment is at a v of 0.75.
+    var kept = Float32(780.75)
+    for index in range(40):
+        kept *= 1 + Float32(index) / 1000
+    var got = color_of(again)
+    assert_almost_equal(got[0], kept + 780, rtol=1e-4)
     # An output of more instructions than a fragment may run is refused.
     var huge = NodeGraph()
     var total = huge.uv()
@@ -2300,7 +2318,7 @@ def test_the_other_materialx_noises_are_three_js_s() raises:
     var moved = graph.perlin_noise(graph.vec2(19.3, 73.7))
     assert_almost_equal(one(graph, graph.swizzle(four, "w")), one(graph, moved))
     var deep = graph.mx_noise_vec4(point)
-    var shifted = graph.perlin_noise(graph.vec3(19.3, 73.7, 0.2))
+    var shifted = graph.perlin_noise(graph.vec3(19.3, 73.7, 29.2))
     assert_almost_equal(
         one(graph, graph.swizzle(deep, "w")), one(graph, shifted)
     )
@@ -2381,7 +2399,7 @@ def test_the_new_outputs_take_floats() raises:
     graph.set_output(DEPTH_NODE, graph.float(0.25))
     assert_equal(graph.output(AO_NODE).value, 1)
     assert_equal(graph.output(COLOR_NODE).value, -1)
-    with assert_raises(contains="none of the twenty-five"):
+    with assert_raises(contains="none of the thirty-one"):
         _ = graph.output(NodeOutput(-1))
     var program = graph.compile()
     var source = Corners(program)

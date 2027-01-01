@@ -159,6 +159,8 @@ def prepare_gaussian_splat[
         rect.height,
         depth_mode,
         log_depth_factor(camera.far_distance()),
+        splat.antialiased,
+        splat.filter_size,
     )
     var run = _SplatRun(
         place,

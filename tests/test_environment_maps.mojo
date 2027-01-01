@@ -222,13 +222,22 @@ def test_a_refraction_bends_the_view_or_answers_nothing() raises:
 
 
 def test_an_environment_rotation_turns_the_lookup_back() raises:
-    # three.js negates the angles: a quarter turn about y reads +z in
+    # three.js transposes the rotation: a quarter turn about y reads +z in
     # the direction -x.
     var quarter = env_rotation(turned_y(Float32(pi / 2)))
     var read = quarter.turn(Vector3(0, 0, 1))
     assert_almost_equal(read.x, -1, atol=1e-6)
     assert_almost_equal(read.z, 0, atol=1e-6)
     assert_true(Basis3() == env_rotation(NO_ENV_ROTATION))
+    # A turn about two axes is undone whole, as three.js's transpose does,
+    # and not angle by angle.
+    var both = Euler(
+        Angle(90.0, DEGREE), Angle(90.0, DEGREE), Angle(0.0, DEGREE), XYZ
+    )
+    var ahead = env_rotation(both).turn(Vector3(0, 1, 0))
+    assert_almost_equal(ahead.x, 1, atol=1e-6)
+    assert_almost_equal(ahead.y, 0, atol=1e-6)
+    assert_almost_equal(ahead.z, 0, atol=1e-6)
     assert_false(is_turned(NO_ENV_ROTATION))
     assert_true(is_turned(turned_y(0.5)))
     var x_turned = Euler(
@@ -352,11 +361,11 @@ def test_a_panorama_cube_is_checked() raises:
 
 
 def test_a_pmrem_image_is_checked_axis_by_axis() raises:
-    # The smallest layout: sixteen texels a tile, 336 by 64.
+    # The smallest layout: eight texels a tile, 30 by 20.
     var layout = float_texture(
-        336,
-        64,
-        List[Float32](length=336 * 64 * 4, fill=0),
+        30,
+        20,
+        List[Float32](length=30 * 20 * 4, fill=0),
         CLAMP,
         BILINEAR,
         False,
@@ -373,7 +382,7 @@ def test_a_pmrem_image_is_checked_axis_by_axis() raises:
 
 
 def test_a_pmrem_of_a_panorama_keeps_the_panorama() raises:
-    var kept = pmrem_from_equirectangular(a_panorama())
+    var kept = pmrem_from_equirectangular(a_panorama(), minimum=16)
     assert_true(kept.has_panorama())
     assert_true(kept.is_prefiltered())
     assert_almost_equal(kept.sample(Vector3(0, 0, 1)).b, 1, atol=1e-6)
@@ -517,7 +526,7 @@ def test_a_pmrem_is_turned_dimmed_and_blurred() raises:
     # One PMREM for every reader, since building one is slow.
     var renderer = a_renderer()
     var assets = Assets()
-    var sky = assets.cube_textures.add(pmrem_from_cube(a_cube()))
+    var sky = assets.cube_textures.add(pmrem_from_cube(a_cube(), minimum=16))
     # A physical surface turns its own environment.
     var scene = Scene()
     a_ball(scene, assets, a_metal(assets, sky))
@@ -541,7 +550,7 @@ def test_a_pmrem_is_turned_dimmed_and_blurred() raises:
     assert_true(behind.r > behind.g and behind.b > behind.g)
     shared.environment_intensity = 0
     assert_color(draw(renderer, shared, assets, 4), Color(0, 0, 0))
-    # A blurred background reads the PMREM: the neighbors blur in.
+    # A background nobody blurred reads the PMREM: the neighbors blur in.
     var open = Scene()
     _ = open.add(Object3D())
     open.update()
@@ -679,11 +688,15 @@ def test_prefiltering_builds_what_a_physical_reader_needs() raises:
     assert_equal(prefilter_environments(scene, assets), 1)
     assert_true(assets.cube_textures.get(own).is_prefiltered())
     assert_false(assets.cube_textures.get(basic).is_prefiltered())
-    scene.background_blurriness = 0.25
+    # A blurred sky is blurred by itself, once for each blurriness.
+    scene.background_blurriness = 0.75
     assert_equal(prefilter_environments(scene, assets), 1)
-    assert_true(assets.cube_textures.get(basic).is_prefiltered())
+    assert_false(assets.cube_textures.get(basic).is_prefiltered())
+    assert_true(assets.cube_textures.get(basic).is_blurred_for(0.75))
     assert_equal(prefilter_environments(scene, assets), 0)
-    # A blurred picture has no PMREM to build, and no environment.
+    scene.background_blurriness = 1
+    assert_equal(prefilter_environments(scene, assets), 1)
+    # A blurred picture has nothing to build, and no environment.
     scene.background = texture_background(assets.textures.add(solid(2, RED)))
     scene.environment = NO_CUBE_TEXTURE
     assert_equal(prefilter_environments(scene, assets), 0)

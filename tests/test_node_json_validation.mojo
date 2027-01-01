@@ -13,7 +13,12 @@ from materials.node_validation import _span, _whole, validate_surface_program
 from math.matrix4 import Matrix4
 from math.vector3 import Vector3
 from std.math import inf, nan
-from std.testing import TestSuite, assert_equal, assert_raises
+from std.testing import (
+    TestSuite,
+    assert_equal,
+    assert_raises,
+    assert_true,
+)
 
 
 def _program() raises -> nodes.NodeProgram:
@@ -53,6 +58,46 @@ def test_valid_scalar_vector_matrix_and_texture_programs_are_accepted() raises:
         nodes.COLOR_NODE, custom.attribute("paint", nodes.NODE_VEC3)
     )
     _read(custom.compile())
+
+
+def test_the_attribute_defaults_are_read_back() raises:
+    var graph = nodes.NodeGraph()
+    var paint = graph.attribute("paint", nodes.NODE_VEC4)
+    var heat = graph.attribute(
+        "heat", nodes.NODE_VEC2, SIMD[DType.float32, 4](0.25, 3, 0, 0)
+    )
+    graph.set_output(
+        nodes.COLOR_NODE,
+        graph.add(graph.swizzle(paint, "xyz"), graph.swizzle(heat, "xyx")),
+    )
+    var program = graph.compile()
+    var writer = JsonWriter()
+    var none = List[String]()
+    write_node_program(writer, program, none, none)
+    var text = writer.finish()
+    var document = parse_json(text)
+    var read = read_node_program(document, document.root())
+    assert_equal(
+        read.program.attribute_defaults,
+        SIMD[DType.float32, 8](0, 0, 0, 1, 0.25, 3, 0, 0),
+    )
+    var key = String('"attributeDefaults"')
+    assert_true(key in text)
+    # A file from before the defaults has zeros and one.
+    document = parse_json(text.replace(key, '"other"'))
+    read = read_node_program(document, document.root())
+    assert_equal(
+        read.program.attribute_defaults,
+        SIMD[DType.float32, 8](0, 0, 0, 1, 0, 0, 0, 0),
+    )
+    document = parse_json(text.replace(key, key + ':[1],"other"'))
+    with assert_raises(contains="eight attribute defaults"):
+        _ = read_node_program(document, document.root())
+    document = parse_json(
+        text.replace(key, key + ':[1e99,0,0,0,0,0,0,0],"other"')
+    )
+    with assert_raises(contains="finite"):
+        _ = read_node_program(document, document.root())
 
 
 def test_derivatives_varyings_and_multiple_outputs_keep_valid_layouts() raises:

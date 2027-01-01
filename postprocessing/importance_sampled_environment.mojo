@@ -6,7 +6,9 @@
 """An equirectangular environment sampled for screen-space reflections:
 three.js r186's `ImportanceSampledEnvironment`, from
 `examples/jsm/tsl/display/ImportanceSampledEnvironment.js`, and the
-helpers it takes from `tsl/utils/SpecularHelpers.js`.
+helpers of three.js r188's `tsl/utils/SpecularHelpers.js`. three.js r188
+removed the environment node, because its materials now fill the part of a
+reflection that has no hit. This port keeps the sampler.
 
 **The map.** The environment is kept as three.js keeps it: each channel
 rounded to a half float, and its rows turned over when the texture's
@@ -34,13 +36,14 @@ a rough lobe keeps.
 `equirectUV`, which takes a direction. This port turns the coordinate into
 its direction with `equirectUvToDir`, which is what the code means.
 
-`postprocessing.ssr_node` reads this in its stochastic mode: a ray that
-reaches no surface takes the environment's light.
+`postprocessing.ssr_node` reads this in its stochastic mode: the part of a
+ray that reaches no surface takes `sample_reflect`.
 """
 
 from core.extent import require_positive_extent, require_texel_count
 from lights.ggx import ggx_base, ggx_smith_root
 from math.matrix4 import Matrix4
+from math.orthonormal import orthonormal_basis
 from math.utils import mix_bilinear, mix_delta, rec709_luminance
 from math.norm import squared_length2
 from math.vector2 import Vector2
@@ -495,9 +498,8 @@ def ggx_reflection_sample(
     The weight is `F G (k n.v + t) / (2 n.v)`. It is the BRDF times the
     cosine over the density, with the distribution canceled.
 
-    A normal along the view's z takes the second tangent. three.js tests
-    the length of a normalized zero vector, which is not a number on a
-    GPU. A normalized zero vector is zero here.
+    The tangent frame is `orthonormal_basis`. So the lobe turns evenly
+    about each normal, and also about one along the view's z.
 
     three.js turns a microfacet normal with a negative z over.
     `sample_ggx_vndf` gives none, so this port has no such step.
@@ -515,16 +517,7 @@ def ggx_reflection_sample(
         The sample.
     """
     var alpha = max(roughness * roughness, Float32(0.001))
-    var tangent = Vector3(0, 0, 1)
-    tangent.cross(normal)
-    tangent.normalize()
-    if tangent.length() < 1e-3:
-        tangent = Vector3(0, 1, 0)
-        tangent.cross(normal)
-        tangent.normalize()
-    var bitangent = normal
-    bitangent.cross(tangent)
-    bitangent.normalize()
+    var tangent, bitangent = orthonormal_basis(normal)
     var local = Vector3(
         tangent.dot(view_dir), bitangent.dot(view_dir), normal.dot(view_dir)
     )

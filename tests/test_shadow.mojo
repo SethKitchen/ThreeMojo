@@ -32,6 +32,7 @@ from lights.shadow import (
     POINT_SHADOW_TAPS,
     SHADOW_COLORS_AT,
     SHADOW_HEADER,
+    SHADOW_LIGHT_AT,
     SHADOW_INTENSITY_AT,
     SHADOW_TYPE_AT,
     SOFT_TAPS,
@@ -400,7 +401,7 @@ def test_a_tap_is_lit_when_the_fragment_is_not_beyond_the_stored_depth() raises:
     assert_equal(shadow_tap(-0.5, 0.2, 0.1), Float32(0))
     # Nothing stored is nothing in the way.
     assert_equal(shadow_tap(inf[DType.float32](), 1, 0), Float32(1))
-    assert_equal(SHADOW_HEADER, 23)
+    assert_equal(SHADOW_HEADER, 24)
 
 
 def test_a_map_lights_a_surface_by_how_many_taps_find_nothing() raises:
@@ -1107,9 +1108,10 @@ def test_a_shadow_map_type_is_one_of_three_js_four() raises:
     assert_false(ShadowMapType(-1).is_valid())
     # A map is PCF unless it says otherwise, as three.js's default is.
     assert_true(half_map(2).shadow_type == PCF_SHADOW_MAP)
-    assert_equal(SHADOW_TYPE_AT, SHADOW_HEADER - 3)
-    assert_equal(SHADOW_INTENSITY_AT, SHADOW_HEADER - 2)
-    assert_equal(SHADOW_COLORS_AT, SHADOW_HEADER - 1)
+    assert_equal(SHADOW_TYPE_AT, SHADOW_HEADER - 4)
+    assert_equal(SHADOW_INTENSITY_AT, SHADOW_HEADER - 3)
+    assert_equal(SHADOW_COLORS_AT, SHADOW_HEADER - 2)
+    assert_equal(SHADOW_LIGHT_AT, SHADOW_HEADER - 1)
     # A type that is none of the four is refused, square or cube.
     with assert_raises():
         _ = ShadowMap(
@@ -1395,6 +1397,29 @@ def test_a_variance_map_shadows_by_the_bound() raises:
         VSM_SHADOW_MAP,
     )
     assert_equal(eased.lit(Vector3(-0.9, 0, 0), UP), Float32(1))
+
+
+def test_a_volume_s_step_reads_one_sample() raises:
+    # On the seam, seventeen taps soften the edge; one is lit or not.
+    var soft = ShadowMap(0, 4, flat_frame(), half_map(4).depths.copy(), 0, 0, 1)
+    assert_equal(soft.through[True](Vector3(-0.05, 0, 0), UP).x, Float32(0))
+    assert_equal(soft.through[True](Vector3(0.05, 0, 0), UP).x, Float32(1))
+    var seam = Vector3(5, 0, 4.99)
+    var toward = Vector3(-1, 0, 0)
+    assert_equal(a_cube(radius=1).through[True](seam, toward).x, Float32(0))
+    # A variance map has no single sample to read.
+    var variance = ShadowMap(
+        0,
+        4,
+        flat_frame(),
+        vsm_moments(half_map(4).depths.copy(), 4, 1, 3),
+        0,
+        0,
+        1,
+        VSM_SHADOW_MAP,
+    )
+    var edge = Vector3(0, 0, -0.5)
+    assert_equal(variance.through[True](edge, UP).x, variance.lit(edge, UP))
 
 
 def main() raises:

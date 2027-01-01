@@ -3,7 +3,7 @@
 # Noncommercial use is free; commercial use requires a paid license.
 # See LICENSE, LICENSE-COMMERCIAL.md and THIRD-PARTY-NOTICES.md.
 
-"""A USD mesh's geometry, from three.js r186's
+"""A USD mesh's geometry, from three.js r188's
 `examples/jsm/loaders/usd/USDComposer.js`: `_buildGeometry`,
 `_buildGeometryWithSubsets` and the triangulation they share.
 
@@ -14,7 +14,8 @@ earcut after it is projected onto its plane, and a face with holes, which
 Arnold's `primvars:arnold:polygon_holes` names, by earcut with the holes.
 The cut is kept as a pattern of face corners, so normals and texture
 coordinates that are given for each face corner follow the same cut. A
-mesh with no normals gets the normals of its shared vertices.
+mesh with no normals gets the normals of its shared vertices, or none when
+its `subdivisionScheme` is `none` or `bilinear`: such a mesh is drawn flat.
 `build_usd_geometry_with_subsets` does the same for a mesh with
 `GeomSubset`s, and sorts the triangles into one group for each subset,
 as three.js's `_buildGeometryWithSubsets` does.
@@ -117,6 +118,8 @@ struct UsdMeshArrays(Copyable, Movable):
     var uv_indices: UsdArray
     var uvs2: UsdArray
     var uv2_indices: UsdArray
+    # Whether a mesh with no normals gets those of its shared vertices.
+    var smooth: Bool
 
     def __init__(out self):
         """Make a mesh with no arrays."""
@@ -130,6 +133,7 @@ struct UsdMeshArrays(Copyable, Movable):
         self.uv_indices = UsdArray()
         self.uvs2 = UsdArray()
         self.uv2_indices = UsdArray()
+        self.smooth = True
 
 
 def value_at(values: List[Float64], index: Float64) -> Float64:
@@ -890,7 +894,7 @@ def build_usd_geometry(mesh: UsdMeshArrays) raises -> BufferGeometry:
         mesh: The mesh's arrays.
 
     Returns:
-        The geometry: `position`, `normal`, and `uv` and `uv1` when the
+        The geometry: `position`, and `normal`, `uv` and `uv1` when the
         mesh has them. It is empty when the mesh has no points.
 
     Raises:
@@ -936,7 +940,7 @@ def build_usd_geometry(mesh: UsdMeshArrays) raises -> BufferGeometry:
             )
             normals = expand_attribute(mesh.normals.values, corners, 3)
         geometry.set_attribute(String(NORMAL), _attribute(normals, 3))
-    else:
+    elif mesh.smooth:
         if not indices.present:
             raise Error("USD: a mesh with no normals and no corners")
         var computed = compute_vertex_normals(points, indices.values)
@@ -1031,7 +1035,7 @@ def build_usd_geometry_with_subsets(
         subsets: Each subset's face indices.
 
     Returns:
-        The geometry: `position` and `normal`, and `uv` and `uv1` when the
+        The geometry: `position`, and `normal`, `uv` and `uv1` when the
         mesh has them. It is empty when the mesh has no points or faces.
 
     Raises:
@@ -1112,11 +1116,11 @@ def build_usd_geometry_with_subsets(
     ):
         normal_corners = apply_pattern(_identity(face_vertices), cut.pattern)
     var computed = List[Float64]()
-    var has_computed = not mesh.normals.present and len(cut.indices) > 0
+    var has_computed = (
+        mesh.smooth and not mesh.normals.present and len(cut.indices) > 0
+    )
     if has_computed:
         computed = compute_vertex_normals(points, cut.indices)
-    if not mesh.normals.present and not has_computed:
-        raise Error("USD: a mesh with no normals and no corners")
     var count = triangles * 3
     var positions = List[Float64](length=count * 3, fill=0)
     var uvs = List[Float64](length=count * 2, fill=0)
@@ -1177,7 +1181,8 @@ def build_usd_geometry_with_subsets(
         geometry.set_attribute(String(UV), _attribute(uvs, 2))
     if mesh.uvs2.present:
         geometry.set_attribute(String(UV1), _attribute(uvs2, 2))
-    geometry.set_attribute(String(NORMAL), _attribute(normals, 3))
+    if mesh.normals.present or has_computed:
+        geometry.set_attribute(String(NORMAL), _attribute(normals, 3))
     return geometry^
 
 

@@ -364,6 +364,34 @@ def test_a_line_in_the_world_is_as_wide_as_asked() raises:
     assert_true(lit(image, 13, 7))
 
 
+def test_a_line_in_the_world_faces_a_parallel_camera() raises:
+    # Half a meter in front of the camera and 0.7 up. A parallel camera sees
+    # each line straight on, so the width is the same four rows here. Square
+    # to the direction from the eye, it would be two.
+    var high: List[Vector3] = [Vector3(-0.5, 0.7, 3.5), Vector3(0.5, 0.7, 3.5)]
+    var image = draw(
+        high, line_material(RED, LineWidth(world=Length(0.5, METER)))
+    )
+    assert_equal(rows_lit(image, 8), 4)
+
+
+def test_a_line_that_goes_deep_keeps_its_width_under_parallel_rays() raises:
+    # An orthographic camera looks along -z everywhere, so the line is
+    # widened square to -z and not to the direction of its middle, as
+    # three.js r188 does. Widened the old way, it is three pixels wide.
+    var image = draw(
+        [Vector3(0.6, -0.5, 3), Vector3(0.6, 0.5, -3)],
+        line_material(RED, LineWidth(world=Length(0.5, METER))),
+    )
+    var count = 0
+    for x in range(SIZE):
+        if lit(image, x, 8):
+            count += 1
+    assert_equal(count, 4)
+    assert_false(lit(image, 10, 8))
+    assert_true(lit(image, 14, 8))
+
+
 def test_a_dashed_line_is_cut_and_has_no_caps() raises:
     var points: List[Vector3] = [Vector3(-0.75, 0, 0), Vector3(0.75, 0, 0)]
     var image = draw(

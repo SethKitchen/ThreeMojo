@@ -16,6 +16,7 @@
 - [Write documentation](How-to-write-documentation)
 
 **Reference**
+- [Three.js parity](Three.js-parity)
 - [Scene graph](Scene-graph)
 - [Rotations](Rotations)
 - [Cameras](Cameras)
@@ -50,6 +51,7 @@
 - [GPU computation](GPU-computation)
 - [Compute nodes](Compute-nodes)
 - [Progressive light map](Progressive-light-map)
+- [Light mapper](Light-mapper)
 - [Gaussian splats](Gaussian-splats)
   - [Splat level of detail](Splat-level-of-detail)
   - [GPU splats](GPU-splats)

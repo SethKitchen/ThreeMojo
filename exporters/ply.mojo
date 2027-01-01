@@ -11,7 +11,7 @@ mesh into one `face` element, in world space, in three.js's `traverse`
 order, as three.js writes them. A skinned mesh is at rest and an
 instanced mesh is its one geometry; see `exporters.common`. A vertex has `x`, `y` and `z` as
 `float`; `nx`, `ny` and `nz` when any mesh has normals; `s` and `t` when
-any has texture coordinates; and `red`, `green` and `blue` as `uchar`
+any has texture coordinates; and `red`, `green` and `blue` as `float`
 when any has colors. A mesh without one of them writes zeros for its
 normal and texture coordinate and white for its color, as three.js does.
 A face is `property list uchar int vertex_index`, three corners each.
@@ -30,13 +30,11 @@ The format is `loaders.ply`'s own `PlyFormat`: `PLY_ASCII`, the default,
 `PLY_BINARY_LITTLE_ENDIAN` or `PLY_BINARY_BIG_ENDIAN`, the three that
 three.js's `binary` and `littleEndian` options choose between.
 
-**Colors are rounded down.** A color is encoded from linear light to sRGB
-and scaled to a byte, then rounded down, as three.js's `PLYExporter`
-writes `Math.floor(color * 255)`. It is clamped to zero through one
-first, where three.js writes a byte out of range. So white is 254 when
-its encoding lands a hair below one, as in three.js's files. A byte
-`read_ply` decodes can come back one lower, as it does in three.js.
-Alpha is not written, as three.js writes none.
+**Colors.** A color is encoded from linear light to sRGB and written as a
+`float`, as three.js writes a floating or a normalized attribute since
+r187. It is not clamped or rounded. An attribute that is not normalized
+has no meaning as a color, so three.js's `uchar` and `ushort` colors are
+not written. Alpha is not written, as three.js writes none.
 """
 
 from core.assets import Assets
@@ -55,24 +53,9 @@ from loaders.ply import (
     PLY_BINARY_LITTLE_ENDIAN,
     PlyFormat,
 )
-from loaders.js_number import js_linear_to_srgb
+from loaders.js_number import js_linear_to_srgb, js_number_text
 from std.pathlib import Path
 from core.ordinal import require_valid
-
-
-def color_byte(value: Float32) -> Int:
-    """Return a linear color channel as the sRGB byte PLY stores.
-
-    Args:
-        value: The channel, in linear light.
-
-    Returns:
-        The byte, from zero to 255: clamped, encoded with three.js's
-        `LinearToSRGB` and rounded down, as three.js's
-        `Math.floor(color * 255)`.
-    """
-    var clamped = min(max(value, Float32(0)), Float32(1))
-    return Int(js_linear_to_srgb(Float64(clamped)) * 255)
 
 
 def _format_name(format: PlyFormat) -> String:
@@ -103,6 +86,15 @@ struct _Rows:
             self.line += " " + format_js_float32(value)
         else:
             push_f32(self.bytes, value, self.little)
+
+    def color(mut self, value: Float32) raises:
+        """Write a linear color channel as a `float` in sRGB. A text file
+        holds the digits of the double, as in three.js."""
+        var encoded = js_linear_to_srgb(Float64(value))
+        if self.text:
+            self.line += " " + js_number_text(encoded)
+        else:
+            push_f32(self.bytes, Float32(encoded), self.little)
 
     def word(mut self, value: Int, size: Int):
         """Write an integer of `size` bytes."""
@@ -193,7 +185,7 @@ def export_ply(
         header += "property float s\nproperty float t\n"
     if colors:
         header += (
-            "property uchar red\nproperty uchar green\nproperty uchar blue\n"
+            "property float red\nproperty float green\nproperty float blue\n"
         )
     if index:
         header += "element face " + String(faces) + "\n"
@@ -219,13 +211,10 @@ def export_ply(
                     )
             if colors:
                 for lane in range(3):  # pragma: no branch
-                    rows.word(
-                        color_byte(
-                            mesh.colors[vertex * mesh.color_size + lane]
-                        ) if mesh.color_size
-                        > 0 else 255,
-                        1,
-                    )
+                    if mesh.color_size > 0:
+                        rows.color(mesh.colors[vertex * mesh.color_size + lane])
+                    else:
+                        rows.number(1)
             rows.end()
     var base = 0
     for mesh in meshes:

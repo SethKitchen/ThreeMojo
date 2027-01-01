@@ -228,6 +228,28 @@ def perspective_depth_to_view_z(
     return g.div(g.mul(near, far), g.sub(g.mul(g.sub(far, near), depth), far))
 
 
+def orthographic_depth_to_view_z(
+    mut g: NodeGraph, depth: NodeRef, near: NodeRef, far: NodeRef
+) raises -> NodeRef:
+    """Return the view-space `z` of an orthographic depth, three.js's
+    `orthographicDepthToViewZ`: `(near - far) * depth - near`.
+
+    Args:
+        g: The graph to build the nodes in.
+        depth: A `float`, zero at the near plane and one at the far plane.
+        near: A `float`, the near plane's distance in meters.
+        far: A `float`, the far plane's distance in meters.
+
+    Returns:
+        A `float`, negative in front of the camera.
+
+    Raises:
+        Error: If one is not a `float` of this graph.
+    """
+    _floats(g, [depth, near, far], "orthographicDepthToViewZ")
+    return g.sub(g.mul(g.sub(near, far), depth), near)
+
+
 def contrast_curve(
     mut g: NodeGraph, input: NodeRef, power: NodeRef
 ) raises -> NodeRef:
@@ -262,11 +284,13 @@ def soft_particles(
     opacity: Optional[NodeRef] = None,
     distance: Length = Length(1.0, METER),
     contrast: Float32 = 2,
+    orthographic: Bool = False,
 ) raises -> NodeRef:
     """Return a particle's opacity, faded where it nears the scene behind
     it, three.js's `softParticles`.
 
-    The scene's view `z` is `perspective_depth_to_view_z` of the depth.
+    The scene's view `z` is `perspective_depth_to_view_z` of the depth, or
+    `orthographic_depth_to_view_z` for an orthographic camera.
     The gap is `saturate((positionView.z - sceneZ) / distance)`, and the
     answer is `opacity * contrast_curve(gap, contrast)`.
 
@@ -280,6 +304,8 @@ def soft_particles(
         opacity: A `float`, the particle's opacity; one if none.
         distance: The gap over which the particle fades.
         contrast: How sharp the fade is.
+        orthographic: Whether the camera is orthographic. three.js asks
+            the camera itself.
 
     Returns:
         A `float`.
@@ -297,8 +323,12 @@ def soft_particles(
         raise Error("softParticles needs a distance above zero")
     var alpha = opacity.value() if opacity else g.float(1)
     _floats(g, [viewport_depth, alpha], "softParticles")
-    var scene_z = perspective_depth_to_view_z(
-        g, viewport_depth, g.float(near_m), g.float(far_m)
+    var near_node = g.float(near_m)
+    var far_node = g.float(far_m)
+    var scene_z = orthographic_depth_to_view_z(
+        g, viewport_depth, near_node, far_node
+    ) if orthographic else perspective_depth_to_view_z(
+        g, viewport_depth, near_node, far_node
     )
     var gap = g.saturate(
         g.div(

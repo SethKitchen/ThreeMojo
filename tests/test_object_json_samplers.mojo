@@ -288,6 +288,7 @@ def test_a_panorama_becomes_an_environment_read_directly() raises:
     ref cube = assets.cube_textures.get(scene.environment)
     assert_true(cube.has_panorama())
     assert_true(cube.is_prefiltered())
+    assert_true(cube.is_blurred_for(0.5))
     assert_equal(cube.mapping, EQUIRECTANGULAR_REFLECTION_MAPPING)
     # A basic mirror reads it without a PMREM, and a sharp background is
     # the flat texture itself.

@@ -47,13 +47,13 @@ from objects.line import Line
 from objects.mesh import Mesh
 from objects.skeleton import bind_skeleton
 from objects.skinned_mesh import SKIN_INDEX, SKIN_WEIGHT, SkinnedMesh
-from render.cube_texture import CubeTexture, cube_uv_width
+from render.cube_texture import CubeTexture
 from render.cube_texture_store import (
     NO_CUBE_TEXTURE,
     SCENE_ENVIRONMENT,
     CubeTextureId,
 )
-from render.cube_uv import CUBE_UV_MIN_MIP
+from render.cube_uv import CUBE_UV_LOD_MIN, cube_uv_height, cube_uv_width
 from render.framebuffer import Color, Framebuffer
 from render.pmrem import pmrem_from_cube
 from render.png import encode as encode_png
@@ -748,11 +748,11 @@ def _prefiltered() raises -> CubeTexture:
     """Return a cube that holds a blank PMREM of the right size: the writer
     asks only that there is one."""
     var cube = _cube_texture()
-    var tall = 4 << CUBE_UV_MIN_MIP
+    var tall = cube_uv_height(CUBE_UV_LOD_MIN)
     cube.cube_uv = float_texture(
-        cube_uv_width(CUBE_UV_MIN_MIP),
+        cube_uv_width(CUBE_UV_LOD_MIN),
         tall,
-        List[Float32](length=cube_uv_width(CUBE_UV_MIN_MIP) * tall * 4, fill=0),
+        List[Float32](length=cube_uv_width(CUBE_UV_LOD_MIN) * tall * 4, fill=0),
     )
     cube.validate()
     return cube^

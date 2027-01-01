@@ -1,9 +1,9 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes scene.json: a three.js 0.180 scene with one mesh for each of the
+// Writes scene.json: a three.js 0.188 scene with one mesh for each of the
 // nineteen geometry types that `fromJSON` reads, for
-// `tests/test_geometry_json.mojo`. Run it with three 0.180 installed
+// `tests/test_geometry_json.mojo`. Run it with three 0.188 installed
 // beside it: `node three_scene.mjs > scene.json`.
 //
 // - `scene`: `scene.toJSON()`, geometries written as their parameters.
@@ -69,7 +69,7 @@ const geometries = [
 	new THREE.ShapeGeometry( [ plate, badge ], 6 ),
 	new THREE.SphereGeometry( 1, 12, 8, 0.2, 5, 0.3, 2 ),
 	new THREE.TetrahedronGeometry( 1, 1 ),
-	new THREE.TorusGeometry( 1, 0.3, 8, 20, 5 ),
+	new THREE.TorusGeometry( 1, 0.3, 8, 20, 5, 0.5, 4 ),
 	new THREE.TorusKnotGeometry( 1, 0.3, 40, 6, 3, 5 ),
 	new THREE.TubeGeometry( wire, 20, 0.2, 6, false ),
 ];
@@ -96,4 +96,23 @@ data.setAttribute( 'position', new THREE.Float32BufferAttribute( [ 0, 0, 0, 1, 0
 data.setIndex( [ 0, 1, 2 ] );
 const material = new THREE.MeshStandardMaterial( { color: 0x336699, roughness: 0.25, metalness: 0.5, name: 'steel' } );
 
-console.log( JSON.stringify( { scene: json, arrays, box: box.toJSON(), data: data.toJSON(), material: material.toJSON() } ) );
+// three.js 0.188 writes these at their defaults. This port's writer leaves
+// them out, as earlier versions of three.js did, and a loader fills them in.
+// So the fixture leaves them out too.
+const defaults = {
+	name: '', usage: THREE.StaticDrawUsage, gpuType: THREE.FloatType,
+	visible: true, static: false, count: 1, matrixAutoUpdate: true, matrixWorldAutoUpdate: true,
+	castShadow: false, receiveShadow: false, frustumCulled: true, renderOrder: 0,
+	flatShading: false, emissiveIntensity: 1, fog: true,
+	wireframe: false, wireframeLinewidth: 1, wireframeLinecap: 'round', wireframeLinejoin: 'round',
+	backgroundIntensity: 1, backgroundBlurriness: 0, environmentIntensity: 1,
+};
+const plain = new THREE.Material().toJSON();
+const sparse = ( key, value ) => {
+
+	if ( value === null || typeof value !== 'object' || Array.isArray( value ) ) return value;
+	const known = value.type?.endsWith( 'Material' ) ? { ...plain, ...defaults, blendColor: undefined, type: undefined, uuid: undefined } : defaults;
+	return Object.fromEntries( Object.entries( value ).filter( ( [ name, held ] ) => ! ( name in known ) || held !== known[ name ] ) );
+
+};
+console.log( JSON.stringify( { scene: json, arrays, box: box.toJSON(), data: data.toJSON(), material: material.toJSON() }, sparse ) );

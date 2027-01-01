@@ -1,8 +1,8 @@
 // Copyright (c) 2026 Seth Kitchen, PE
 // SPDX-License-Identifier: PolyForm-Noncommercial-1.0.0
 //
-// Writes three.json: the order three.js 0.180's `radixSort` puts items in,
-// for `tests/test_sort_utils.mojo`. Run it with three 0.180 installed beside
+// Writes three.json: the order three.js 0.188's `radixSort` puts items in,
+// for `tests/test_sort_utils.mojo`. Run it with three 0.188 installed beside
 // it: `node three_sort.mjs > three.json`.
 //
 // Six hundred items take 32-bit keys from `MathUtils.seededRandom` from 11,

@@ -49,6 +49,11 @@ An input that three.js gives a default is an `Optional` here. `None` reads three
 | `position_world_direction(g)` | `positionWorldDirection` | The unit direction from the camera to the fragment. |
 | `matcap_uv(g)` | `matcapUV` | Where the view normal reads a matcap. |
 | `pack_normal_to_rgb`, `unpack_rgb_to_normal`, `unpack_normal` | `packNormalToRGB` and the rest | A normal as a color, and back. |
+| `pack_normal_to_octahedral`, `unpack_octahedral_to_normal` | `packNormalToOctahedral`, `unpackOctahedralToNormal` | A direction as two signed numbers, and back. |
+| `orthonormal_basis` | `orthonormalBasis` | A `mat3` with a tangent and a bitangent around a normal. |
+| `safe_half_float` | `safeHalfFloat` | A color that a half float target can hold. |
+| `dither` | `dither` | A color with noise of half an 8-bit step, to remove bands. |
+| `get_parallax_correct_normal` | `getParallaxCorrectNormal` | Where a direction meets a box, for a room's cube texture. |
 
 `rotate` multiplies the three axes' matrices in the order, first on the left, as three.js's `RotateNode` does. `XYZ` is the default. An order that does not name three different axes is refused.
 
@@ -124,7 +129,7 @@ A step count whose product does not fit in an integer is refused.
 
 ## Soft particles
 
-`soft_particles(g, viewport_depth, near, far, opacity, distance, contrast)` fades a particle where it nears the scene behind it. The gap is the particle's view `z` less the scene's, over `distance`. `contrast_curve` makes the gap an S curve, and the opacity multiplies it.
+`soft_particles(g, viewport_depth, near, far, opacity, distance, contrast, orthographic=False)` fades a particle where it nears the scene behind it. The gap is the particle's view `z` less the scene's, over `distance`. `contrast_curve` makes the gap an S curve, and the opacity multiplies it. With `orthographic` on, the depth is read as a parallel camera stores it.
 
 The scene's depth is a node that you give, from zero at the near plane to one at the far plane. `perspective_depth_to_view_z` takes it to the view `z`. `near`, `far` and `distance` are `Length`s. A camera that is not `0 < near < far`, and a distance that is not above zero, are refused.
 

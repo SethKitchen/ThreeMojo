@@ -42,6 +42,7 @@ from postprocessing.composer import (
     afterimage_light,
     afterimage_pass,
     bloom_light,
+    bright_pixel,
     bloom_pass,
     blur_light,
     blur_pass,
@@ -399,6 +400,19 @@ def test_a_blur_spreads_one_bright_pixel_by_three_js_weights() raises:
     assert_true(total_light(corner) > 1, "the edge lost light")
 
 
+def test_the_bright_pass_holds_the_light_in_the_half_float_range() raises:
+    # `LuminosityHighPassShader` clamps the texel, so an infinite, a negative
+    # and a NaN channel do not spread through the blur.
+    var infinite = Float32.max_finite * 2
+    var kept = bright_pixel(FloatColor(infinite, -3, 1, 1), 0.5)
+    assert_equal(kept.r, Float32(65504))
+    assert_equal(kept.g, Float32(0))
+    assert_equal(kept.b, Float32(1))
+    var broken = bright_pixel(FloatColor(infinite - infinite, 1, 1, 1), 0.1)
+    assert_equal(broken.r, Float32(0))
+    assert_equal(broken.g, Float32(1))
+
+
 def test_a_bloom_bleeds_light_past_the_threshold_and_none_below() raises:
     # A bright pixel in the dark blooms onto its neighbors; the same
     # pixel below the threshold does not; and no strength adds nothing.
@@ -528,35 +542,42 @@ def test_film_grain_is_three_js_rand_of_the_wrapped_coordinate() raises:
 
 
 def test_the_dot_screen_stretches_the_average_about_a_half() raises:
-    # With no scale the grid is flat and a gray of 0.6 comes out as one,
-    # exactly ten times its average less five; with the grid on, white
-    # stays at or above white and black at or below black, and the dots
-    # vary across the frame.
-    var gray = flat(2, 2, FloatColor(0.6, 0.6, 0.6, 1))
+    # With no scale the grid is flat. The average is encoded first, so a
+    # linear gray of 0.25 is 0.5370987 in sRGB, and ten times that less five
+    # is 0.370987. With the grid on, white stays white and black stays
+    # black, and the dots vary across the frame between them.
+    var gray = flat(2, 2, FloatColor(0.25, 0.25, 0.25, 1))
     dot_screen_light(gray, Vector2(0.5, 0.5), Angle(1.57, RADIAN), 0.0)
-    assert_almost_equal(straight(gray, 0, 0).r, Float32(1), atol=1e-5)
-    assert_almost_equal(straight(gray, 1, 1).b, Float32(1), atol=1e-5)
-    var mixed = flat(1, 1, FloatColor(0.9, 0.3, 0.6, 0.5))
+    assert_almost_equal(straight(gray, 0, 0).r, Float32(0.370987), atol=1e-4)
+    assert_almost_equal(straight(gray, 1, 1).b, Float32(0.370987), atol=1e-4)
+    var mixed = flat(1, 1, FloatColor(0.45, 0.1, 0.2, 0.5))
     dot_screen_light(mixed, Vector2(0.5, 0.5), Angle(1.57, RADIAN), 0.0)
-    assert_almost_equal(straight(mixed, 0, 0).g, Float32(1), atol=1e-5)
+    assert_almost_equal(straight(mixed, 0, 0).g, Float32(0.370987), atol=1e-4)
     assert_almost_equal(straight(mixed, 0, 0).a, Float32(0.5), atol=1e-6)
     var white = flat(8, 8, FloatColor(1, 1, 1, 1))
     dot_screen_light(white, Vector2(0.5, 0.5), Angle(1.57, RADIAN), 1.0)
     var black = flat(8, 8, FloatColor(0, 0, 0, 1))
     dot_screen_light(black, Vector2(0.5, 0.5), Angle(1.57, RADIAN), 1.0)
-    var varied = False
+    var middle = flat(8, 8, FloatColor(0.21, 0.21, 0.21, 1))
+    dot_screen_light(middle, Vector2(0.5, 0.5), Angle(1.57, RADIAN), 1.0)
+    var varied = 0
     for y in range(8):
         for x in range(8):
-            assert_true(straight(white, x, y).r >= 1 - 1e-5, "white fell")
-            assert_true(straight(black, x, y).r <= -1 + 1e-5, "black rose")
-            if straight(white, x, y).r != straight(white, 0, 0).r:
-                varied = True
-    assert_true(varied, "the dots were the same everywhere")
+            # Clamped to zero and one, not past them.
+            assert_equal(straight(white, x, y).r, Float32(1))
+            assert_equal(straight(black, x, y).r, Float32(0))
+            if straight(middle, x, y).r != straight(middle, 0, 0).r:
+                varied += 1
+    assert_true(varied > 0, "the dots were the same everywhere")
     # Turned, the pattern differs.
-    var turned = flat(8, 8, FloatColor(1, 1, 1, 1))
+    var turned = flat(8, 8, FloatColor(0.21, 0.21, 0.21, 1))
     dot_screen_light(turned, Vector2(0.5, 0.5), Angle(0.3, RADIAN), 1.0)
+    var moved = 0
+    for slot in range(64):
+        if turned.colors[slot].r != middle.colors[slot].r:
+            moved += 1
     assert_true(
-        straight(turned, 3, 2).r != straight(white, 3, 2).r,
+        moved > 0,
         "the angle changed nothing",
     )
 

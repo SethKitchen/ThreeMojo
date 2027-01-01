@@ -10,9 +10,8 @@
 `bake_light_probe_grid` is three.js's `LightProbeGrid.bake( renderer,
 scene, options )`. For each probe it draws the scene into a cube at the
 probe, three.js's `CubeCamera`, and projects the cube onto the nine
-spherical harmonic terms with `project_sh`: `sample_count` directions on
-an equal-area Fibonacci sphere, each sample times the basis, times
-`4 pi / sample_count`.
+spherical harmonic terms with `project_sh`: every texel of the cube, times
+the basis and the exact solid angle of the texel.
 
 **Bounces.** With `bounces` above zero, the bake runs again that many
 times. Each pass draws the scene lit by a copy of the grid as the pass
@@ -30,7 +29,7 @@ It is here, beside the renderer, and not in `lights/`, because it draws.
 
 from core.assets import Assets
 from core.object3d import NodeId
-from core.ordinal import require_non_negative, require_positive
+from core.ordinal import require_non_negative
 from core.scene import Scene
 from lights.light import DIRECTIONAL, Light
 from lights.light_probe_grid import LightProbeGrid
@@ -38,97 +37,81 @@ from lights.shadow import SUN_BLEND, ShadowCascade
 from math.bounds import Box3
 from math.spherical_harmonics3 import SH_COUNT, SphericalHarmonics3, sh_basis
 from math.vector3 import Vector3
-from render.cube_texture import CubeTexture
+from render.cube_texture import FACE_COUNT, CubeTexture, face_direction
 from renderers.environment import scene_cube
 from renderers.renderer import Renderer
-from std.math import cos, max, pi, sin, sqrt
+from std.math import atan2, max, sqrt
 from units.si import Length, METER
 
-# three.js's `bake` options: an 8-texel cube, planes at a tenth of a meter
-# and a hundred, and 512 directions a probe.
+# three.js's `bake` options: an 8-texel cube, and planes at a tenth of a
+# meter and a hundred.
 comptime DEFAULT_CUBEMAP_SIZE = 8
 comptime DEFAULT_PROBE_NEAR = Length(0.1, METER)
 comptime DEFAULT_PROBE_FAR = Length(100.0, METER)
-comptime DEFAULT_SAMPLE_COUNT = 512
-# Extra passes and sample directions this port runs. The maximum integer
-# wraps `bounces + 1` into an empty bake, and one below that never
-# finishes. A sample count past 2^24 is not the float the sphere divides
-# by, and the maximum integer never finishes the read.
+# Extra passes this port runs. The maximum integer wraps `bounces + 1` into
+# an empty bake, and one below that never finishes.
 comptime MAX_LIGHT_PROBE_COUNT = 16777216
 # What `count` means when it is left out: every probe from `start` on.
 comptime ALL_PROBES = -1
-# three.js's `GOLDEN_ANGLE`, the turn between two Fibonacci directions.
-comptime GOLDEN_ANGLE = Float32(pi * (3.0 - 2.2360679774997896))
 
 
-def fibonacci_direction(index: Int, sample_count: Int) -> Vector3:
-    """Return direction `index` of an equal-area Fibonacci sphere of
-    `sample_count`, three.js's `projectSHNode`.
+def _corner_area(x: Float32, y: Float32) -> Float32:
+    """Return the signed solid angle of the rectangle from a face's middle
+    to a place on it, the face one unit away and two wide."""
+    return atan2(x * y, sqrt(x * x + y * y + 1))
+
+
+def texel_solid_angle(x: Int, y: Int, size: Int) -> Float32:
+    """Return how much of the sphere one texel of a cube's face covers.
 
     Args:
-        index: Which direction, from zero.
-        sample_count: How many directions the sphere holds.
+        x: The texel's column.
+        y: The texel's row.
+        size: How many texels a side the face is.
 
     Returns:
-        The unit direction.
+        The solid angle in steradians. The texels of six faces add up to
+        four pi.
     """
-    var step = Float32(index)
-    var z = 1 - (step * 2 + 1) / Float32(sample_count)
-    var r = sqrt(max(1 - z * z, Float32(0)))
-    var phi = step * GOLDEN_ANGLE
-    return Vector3(r * cos(phi), z, r * sin(phi))
+    var step = 2 / Float32(size)
+    var left = Float32(x) * step - 1
+    var low = Float32(y) * step - 1
+    return (
+        _corner_area(left + step, low + step)
+        - _corner_area(left, low + step)
+        - _corner_area(left + step, low)
+        + _corner_area(left, low)
+    )
 
 
-def require_probe_samples(sample_count: Int) raises:
-    """Refuse a probe bake that reads no direction.
-
-    Nothing. The call returns when the count is one or more.
-
-    Args:
-        sample_count: How many directions to read.
-
-    Raises:
-        Error: If the count is below one or above 16777216.
-    """
-    require_positive(sample_count, "A probe bake reads one direction or more")
-    if sample_count > MAX_LIGHT_PROBE_COUNT:
-        raise Error(
-            "A probe bake's sample count is larger than this port reads"
-        )
-
-
-def project_sh(
-    cube: CubeTexture, sample_count: Int
-) raises -> SphericalHarmonics3:
+def project_sh(cube: CubeTexture) raises -> SphericalHarmonics3:
     """Return the nine terms of a cube's light, three.js's `projectSHNode`:
-    each of `sample_count` Fibonacci directions read from the cube at its
-    full size, times `sh_basis`, summed, and scaled by `4 pi /
-    sample_count`.
+    every texel of the faces times `sh_basis` and `texel_solid_angle`.
 
     Args:
         cube: The cube drawn at the probe.
-        sample_count: How many directions to read.
 
     Returns:
         The coefficients, linear.
 
     Raises:
-        Error: If the sample count is below one or above 16777216, or the
-            cube is refused by `CubeTexture.validate`.
+        Error: If the cube is refused by `CubeTexture.validate`.
     """
-    require_probe_samples(sample_count)
     cube.validate()
     var sh = SphericalHarmonics3()
-    for sample in range(sample_count):  # pragma: no branch
-        var direction = fibonacci_direction(sample, sample_count)
-        var radiance = cube.sample(direction)
-        for index in range(SH_COUNT):  # pragma: no branch
-            var basis = sh_basis(index, direction)
-            var at = index * 3
-            sh.lanes[at] += radiance.r * basis
-            sh.lanes[at + 1] += radiance.g * basis
-            sh.lanes[at + 2] += radiance.b * basis
-    sh.scale(Float32(4.0 * pi) / Float32(sample_count))
+    for face in range(FACE_COUNT):  # pragma: no branch
+        for y in range(cube.size):  # pragma: no branch
+            for x in range(cube.size):  # pragma: no branch
+                var direction = face_direction(face, x, y, cube.size)
+                var radiance = cube.sample(direction)
+                direction.normalize()
+                var share = texel_solid_angle(x, y, cube.size)
+                for index in range(SH_COUNT):  # pragma: no branch
+                    var basis = sh_basis(index, direction) * share
+                    var at = index * 3
+                    sh.lanes[at] += radiance.r * basis
+                    sh.lanes[at + 1] += radiance.g * basis
+                    sh.lanes[at + 2] += radiance.b * basis
     return sh
 
 
@@ -281,17 +264,18 @@ def bake_light_probe_grid(
     near: Length = DEFAULT_PROBE_NEAR,
     far: Length = DEFAULT_PROBE_FAR,
     bounces: Int = 0,
-    sample_count: Int = DEFAULT_SAMPLE_COUNT,
     start: Int = 0,
     count: Int = ALL_PROBES,
+    lit_by: LightProbeGrid = LightProbeGrid.none(),
 ) raises:
     """Measure the light at the probes of a grid, three.js's
     `LightProbeGrid.bake`.
 
     Args:
         grid: The grid. The probes from `start` on are replaced.
-        renderer: What to take the drawing settings from. Its own grid is
-            not used.
+        renderer: What to take the drawing settings from. Its grids light
+            what is outside this grid's box, or inside a box of a higher
+            priority. An earlier copy of this grid does no harm.
         scene: The scene to measure, updated. Its suns are replaced for
             the bake and put back after it.
         assets: The geometry, materials and textures it names.
@@ -300,16 +284,20 @@ def bake_light_probe_grid(
         far: Each cube's far plane.
         bounces: How many more passes to draw, each lit by the grid the
             pass before left.
-        sample_count: How many directions `project_sh` reads a cube in.
-        start: The first probe to bake.
+        start: The first step of the bake. The steps go along x, then z,
+            then y, so they fill level layers from the bottom to the top.
         count: How many probes to bake, or `ALL_PROBES` for every probe
             from `start` on.
+        lit_by: What the first pass is lit by, three.js's `pass` above zero.
+            To bounce light over ranges, bake the whole grid, copy it, and
+            give the copy to each range of the next pass. Empty, the
+            default, takes direct light alone.
 
     Raises:
         Error: If the grid is refused by `LightProbeGrid.validate`; the
             range is outside the grid; `bounces` is negative, above
             16777216, or above zero for a range that is not the whole
-            grid; the sample count is below one or above 16777216; or
+            grid; `lit_by` holds another number of probes than the grid; or
             `scene_cube` refuses a probe's cube.
     """
     grid.validate()
@@ -332,16 +320,26 @@ def bake_light_probe_grid(
         raise Error(
             "A light probe grid bakes every probe when the light bounces"
         )
-    require_probe_samples(sample_count)
+    if not lit_by.is_empty():
+        lit_by.validate()
+        if lit_by.count() != total:
+            raise Error("The light of a bake must have the grid's probes")
     if amount == 0:
         return
     var saved = replace_sun_lights(scene, assets)
     try:
         for bounce in range(bounces + 1):  # pragma: no branch
-            var lit = LightProbeGrid.none()
-            if bounce > 0:
-                lit = LightProbeGrid(copy=grid)
-            for index in range(start, end):  # pragma: no branch
+            # The grid's own light, the last to win: dark in the first
+            # pass, and what the pass before left after it.
+            var own = LightProbeGrid(copy=grid)
+            if bounce == 0 and lit_by.is_empty():
+                own.intensity = 0
+            elif bounce == 0:
+                own.probes = lit_by.probes.copy()
+            var lit = renderer.probe_grids.copy()
+            lit.append(own^)
+            for step in range(start, end):  # pragma: no branch
+                var index = grid.bake_order(step)
                 var cube = scene_cube(
                     renderer,
                     scene,
@@ -352,6 +350,6 @@ def bake_light_probe_grid(
                     grid.position_of(index),
                     lit,
                 )
-                grid.probes[index] = project_sh(cube, sample_count)
+                grid.probes[index] = project_sh(cube)
     finally:
         restore_sun_lights(scene, saved)

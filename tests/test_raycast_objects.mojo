@@ -184,6 +184,26 @@ def test_a_skinned_mesh_is_picked_where_its_bones_carry_it() raises:
         _ = _down(0, 0).intersect_skinned_mesh(scene, assets, -1)
 
 
+def test_a_skinned_hit_has_the_normal_its_bone_turned() raises:
+    var rig = _rigged()
+    ref scene = rig[0]
+    ref assets = rig[1]
+    var shape = scene.skinned_meshes[0].geometry
+    var geometry = assets.geometries.get(shape).clone()
+    geometry.set_attribute(
+        "normal", BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0], 3)
+    )
+    scene.skinned_meshes[0].geometry = assets.geometries.add(geometry^)
+    # The bone turns the triangle a quarter around z.
+    scene.node(NodeId(1)).rotate_z(Angle(90.0, DEGREE))
+    scene.update()
+    var hits = _down(4.8, 0.2).intersect_skinned_mesh(scene, assets, 0)
+    assert_equal(len(hits), 1)
+    var normal = hits[0].vertex_normal.value()
+    assert_almost_equal(normal.x, Float32(0), atol=TOLERANCE)
+    assert_almost_equal(normal.y, Float32(1), atol=TOLERANCE)
+
+
 def test_a_slot_with_no_weight_may_name_any_bone() raises:
     # An exporter can leave any number in an unused slot. three.js's
     # `applyBoneTransform` skips a slot of weight zero, so the triangle is
@@ -522,19 +542,18 @@ def _met(made: Tuple[Scene, Assets], x: Float32) raises -> Tuple[Int, Int]:
     )
 
 
-def test_a_parents_scale_grows_the_threshold() raises:
-    # three.js divides the threshold by the mean of the object's own scale,
-    # and measures the gap in the object's own space. Under a parent of
-    # scale two, a gap of 0.4 m is 0.2 there, within 0.3; 0.7 m is not.
+def test_the_threshold_is_a_gap_in_the_world() raises:
+    # three.js r188 divides the threshold by the largest scale of the world
+    # matrix, and measures the gap in the object's own space. So 0.3 m
+    # holds in the world under a parent of scale two.
     var made = _scaled(Vector3(2, 2, 2), Vector3(1, 1, 1))
-    var near = _met(made, 2.4)
+    var near = _met(made, 2.25)
     assert_equal(near[0], 1)
     assert_equal(near[1], 1)
-    var far = _met(made, 2.7)
+    var far = _met(made, 2.4)
     assert_equal(far[0], 0)
     assert_equal(far[1], 0)
-    # The node's own scale divides the threshold and grows the gap alike,
-    # so 0.3 m holds in the world, as it did before.
+    # The node's own scale counts the same way.
     for own in [Float32(1), Float32(2)]:
         var plain = _scaled(Vector3(1, 1, 1), Vector3(own, own, own))
         var inside = _met(plain, own + 0.25)
@@ -543,8 +562,7 @@ def test_a_parents_scale_grows_the_threshold() raises:
         var outside = _met(plain, own + 0.4)
         assert_equal(outside[0], 0)
         assert_equal(outside[1], 0)
-    # An own scale whose mean is zero keeps 0.3 m in the world. three.js
-    # divides by zero there.
+    # So does one whose mean is zero, which three.js divided by until r188.
     var flat = _scaled(Vector3(1, 1, 1), Vector3(-1, 0.5, 0.5))
     var close = _met(flat, -1.25)
     assert_equal(close[0], 1)
@@ -554,19 +572,40 @@ def test_a_parents_scale_grows_the_threshold() raises:
     assert_equal(away[1], 0)
 
 
+def test_an_uneven_scale_measures_the_threshold_along_its_longest_axis() raises:
+    # Stretched by four along y, the threshold is 0.3 / 4 in the object's
+    # own space, and x is not stretched: 0.07 m across is met, 0.1 m not.
+    var made = _scaled(Vector3(1, 4, 1), Vector3(1, 1, 1))
+    var near = _met(made, 1.07)
+    assert_equal(near[0], 1)
+    assert_equal(near[1], 1)
+    var far = _met(made, 1.1)
+    assert_equal(far[0], 0)
+    assert_equal(far[1], 0)
+
+
+def test_lines_and_points_on_a_flattened_node_are_not_met() raises:
+    # three.js inverts such a world to the zero matrix.
+    var met = _met(_scaled(Vector3(1, 0, 1), Vector3(1, 1, 1)), 1)
+    assert_equal(met[0], 0)
+    assert_equal(met[1], 0)
+
+
 def test_the_bound_grows_by_the_threshold_as_it_is() raises:
-    # three.js grows the world bound by the threshold as it is, and scales
-    # the threshold only for each point and segment. Under a parent of
-    # scale ten the bound has a radius of 5 m about (10, 5, 0). A ray at
-    # x = 12.5 passes 5.59 m from its center, beyond 5.3 m. So it meets
-    # nothing, though it passes 2.5 m from the point, within 3 m.
+    # three.js grows the world bound by the threshold as it is. Under a
+    # parent of scale ten the bound has a radius of 5 m about (10, 5, 0). A
+    # ray at x = 12.5 passes 5.59 m from its center, beyond 5.3 m.
     var made = _scaled(Vector3(10, 10, 10), Vector3(1, 1, 1))
     var off = _met(made, 12.5)
     assert_equal(off[0], 0)
     assert_equal(off[1], 0)
     # At x = 11.7 the ray passes 5.28 m from the center, inside the bound,
-    # and 1.7 m from the point, within the scaled threshold.
-    var inside = _met(made, 11.7)
+    # and 1.7 m from the point, beyond the threshold.
+    var bounded = _met(made, 11.7)
+    assert_equal(bounded[0], 0)
+    assert_equal(bounded[1], 0)
+    # At x = 10.2 it passes both.
+    var inside = _met(made, 10.2)
     assert_equal(inside[0], 1)
     assert_equal(inside[1], 1)
 

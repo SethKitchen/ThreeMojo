@@ -625,6 +625,7 @@ def build_splat_lod(
             if current.merged == slot:
                 slot += 1
             nodes[at] = current
+    g.antialiased = geometry.antialiased
     return SplatLod(GaussianSplat(g^, node), nodes^, order.copy())
 
 
@@ -1096,6 +1097,8 @@ def prepare_splat_lod[
             rect.height,
             depth_mode,
             log_depth_factor(camera.far_distance()),
+            lod.splat.antialiased,
+            lod.splat.filter_size,
         ),
         eye,
         lod.splat.splat_geometry.spherical_harmonics_degree(),

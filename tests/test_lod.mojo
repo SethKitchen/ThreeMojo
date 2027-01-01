@@ -19,7 +19,7 @@ from geometries.box import cube
 from geometries.sphere import sphere
 from materials.material import Material, MaterialId
 from math.vector3 import Vector3
-from objects.lod import Lod
+from objects.lod import Lod, lod_dither, lod_opacity
 from objects.mesh import Mesh
 from render.framebuffer import Color, Framebuffer
 from renderers.renderer import Renderer
@@ -294,6 +294,60 @@ def test_every_lod_changes_level_in_one_update() raises:
     assert_true(scene.is_shown(NodeId(2)))
     assert_true(scene.is_shown(NodeId(5)))
     assert_false(scene.is_stale())
+
+
+def test_a_transition_fades_the_next_level_in_over_its_band() raises:
+    """The levels, the progress and what is visible at each distance are
+    three.js r188's."""
+    var scene = Scene()
+    var lod = Lod(scene.add(Object3D()), transition=True)
+    var objects = List[NodeId]()
+    var bands: List[Float32] = [0, 0.2, 0]
+    for at in range(3):
+        objects.append(scene.add(Object3D()))
+        lod.add_level(objects[at], Length(Float32(at * 10), METER), bands[at])
+    scene.add_lod(lod^)
+    scene.update()
+    var distances: List[Float32] = [5, 8, 9, 9.5, 10, 15, 19.9, 20]
+    var levels: List[Int] = [0, 0, 0, 0, 1, 1, 1, 2]
+    var progress: List[Float32] = [0, 0, 0.5, 0.75, 0, 0, 0, 0]
+    # Farthest first too: the band does not depend on where the camera was.
+    for turn in range(16):
+        var at = turn if turn < 8 else 15 - turn
+        scene.update_lods(Vector3(0, 0, distances[at]))
+        ref now = scene.lods[0]
+        assert_equal(now.current_level(), levels[at])
+        assert_almost_equal(now.transition_progress(), progress[at], atol=1e-5)
+        for level in range(3):
+            assert_equal(
+                scene.get(objects[level]).visible,
+                level == levels[at]
+                or (level == levels[at] + 1 and progress[at] > 0),
+            )
+
+
+def test_two_levels_in_a_transition_cover_each_pixel_once() raises:
+    var lod = Lod(NodeId(0), transition=True)
+    lod.add_level(NodeId(1))
+    lod.add_level(NodeId(2), Length(10, METER), 0.4)
+    _ = lod.update(Length(7, METER))
+    var leaving = lod.level_state(0)
+    var coming = lod.level_state(1)
+    assert_almost_equal(leaving, -0.75, atol=1e-6)
+    assert_almost_equal(coming, 0.25, atol=1e-6)
+    assert_almost_equal(
+        lod_opacity(leaving) + lod_opacity(coming), 1, atol=1e-6
+    )
+    for step in range(10):
+        var noise = Float32(step) / 10
+        assert_equal(lod_dither(coming, noise), step < 3)
+        assert_equal(lod_dither(leaving, noise), step >= 3)
+    # Alone, a level is drawn whole. Removing a level ends the crossfade.
+    _ = lod.remove_level(Length(10, METER))
+    assert_equal(lod.level_state(0), 1)
+    assert_true(lod_dither(1, 0.99))
+    with assert_raises(contains="No level"):
+        _ = lod.level_state(1)
 
 
 def test_an_lod_without_auto_update_waits_to_be_told() raises:

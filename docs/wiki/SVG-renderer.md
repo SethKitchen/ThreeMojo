@@ -57,7 +57,7 @@ A color is converted to linear and back to sRGB, as three.js converts it. It is 
 A lit face gets one color, at its center:
 
 - The ambient lights are added, without their intensity.
-- A directional light adds its color times its intensity times the cosine of the angle to its node's position. The light shines toward the origin, whatever its target.
+- A directional light adds its color times its intensity times the cosine of the angle to the direction from its target to its node. A light with no target shines toward the origin.
 - A point light adds the same, from the direction to the light. With a distance, the light is multiplied by one minus the distance over the light's distance, down to zero.
 - The sum is multiplied by the material's color, and the emissive color is added.
 

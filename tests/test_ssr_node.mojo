@@ -5,7 +5,7 @@
 
 """Tests for three.js's `SSRNode`: the metalness attachment it reads, its
 settings, and a metal floor that reflects a red box. Then its stochastic
-mode, its environment, its history and its refinement, on a row of pixels
+mode, its environment, its coverage and its refinement, on a row of pixels
 whose geometry is known."""
 
 from cameras.perspective_camera import PerspectiveCamera
@@ -36,17 +36,21 @@ from postprocessing.screen_space import DepthView
 from postprocessing.sampling import LightView
 from postprocessing.ssr_node import (
     SsrNodeFrame,
+    SsrNodeSample,
     SsrNodeSettings,
     check_ssr_node,
+    clipped_ray_end,
     next_noise_index,
+    ray_fraction,
     screen_border_factor,
+    specular_albedo,
     ssr_node_add,
     ssr_node_light,
     ssr_node_pixel,
     ssr_node_blur,
     ssr_node_signal,
 )
-from postprocessing.temporal_denoise import RAY_LENGTH_ALPHA, SPECULAR_DENOISE
+from postprocessing.temporal_denoise import NO_ALPHA, SPECULAR_DENOISE
 from render.framebuffer import Color, FloatColor
 from render.rect import Rect
 from render.target import (
@@ -59,7 +63,7 @@ from render.target import (
     TargetOutput,
 )
 from renderers.renderer import Renderer
-from std.math import pi
+from std.math import min, sqrt
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -293,9 +297,14 @@ def test_non_metals_reflect_when_asked() raises:
     settings.quality = 1
     ssr_node_light(target, view_of(target), world_of(), settings)
     assert_almost_equal(red_on_floor(target), before, atol=1e-4)
+    # A non-metal reflects about a twenty-fifth of the light head on, and
+    # more toward the horizon.
     settings.reflect_non_metals = True
     ssr_node_light(target, view_of(target), world_of(), settings)
-    assert_almost_equal(red_on_floor(target), before, atol=1e-4)
+    var faint = red_on_floor(target) - before
+    var metal = drawn(scene, assets)
+    var bright = reflected_red(metal, settings)
+    assert_true(faint > 0.01 * bright and faint < 0.5 * bright)
 
 
 def test_a_surface_seen_edge_on_reflects_nothing() raises:
@@ -323,8 +332,8 @@ def test_a_surface_seen_edge_on_reflects_nothing() raises:
     _ = colors^
     _ = across^
     _ = metal^
-    assert_equal(seen.r, 0)
-    assert_equal(seen.a, 0)
+    assert_equal(seen.light.r, 0)
+    assert_equal(seen.light.a, 0)
 
 
 def reflected_red(
@@ -498,10 +507,10 @@ def test_a_ray_with_only_vertical_projection_overflow_reflects_nothing() raises:
     _ = colors^
     _ = normals^
     _ = metal^
-    assert_equal(seen.a, Float32(0))
+    assert_equal(seen.light.a, Float32(0))
 
 
-# --- the stochastic mode, the environment, the history and the refinement ---
+# --- the stochastic mode, the environment, the coverage and the refinement ---
 
 
 def test_the_stochastic_settings_are_checked() raises:
@@ -558,7 +567,7 @@ def test_the_stochastic_settings_are_checked() raises:
     assert_equal(len(outputs), 4)
     assert_true(outputs[2] == OUTPUT_VELOCITY)
     assert_true(steps[1].temporal_denoise.mode == SPECULAR_DENOISE)
-    assert_true(steps[1].temporal_denoise.alpha_source == RAY_LENGTH_ALPHA)
+    assert_true(steps[1].temporal_denoise.alpha_source == NO_ALPHA)
     steps[1].enabled = False
     assert_equal(len(frame_outputs(steps)), 1)
     var plain: List[Pass] = [render_pass(), ssr_node_pass(stochastic=True)]
@@ -605,11 +614,12 @@ def row_reflection(
     settings: SsrNodeSettings,
     environment: Optional[EquirectEnvironment] = None,
     roughness: Float32 = 0,
-    tint: Bool = False,
-) raises -> FloatColor:
+    coverage: Float32 = 1,
+) raises -> SsrNodeSample:
     """Return the reflection of the pixel at column one of an 8 by 8
     orthographic frame whose every row is alike. A pixel is a meter wide,
-    and the pixel's surface is ten meters away with the given normal.
+    and the pixel's surface is ten meters away with the given normal. The
+    coverage is what the frame's color holds in alpha.
     """
     from cameras.orthographic_camera import centered
 
@@ -620,17 +630,15 @@ def row_reflection(
     var colors = List[FloatColor]()
     var normals = List[FloatColor]()
     var surfaces = List[FloatColor]()
-    var tints = List[FloatColor]()
     for _ in range(ROW):
         for x in range(ROW):
             depth.append(projection.transform_point(Vector3(0, 0, depths[x])).z)
-            colors.append(FloatColor(0.5, 0.25, 0.125, 1))
+            colors.append(FloatColor(0.5, 0.25, 0.125, coverage))
             if x == 1:
                 normals.append(FloatColor(normal.x, normal.y, normal.z, 0))
             else:
                 normals.append(FloatColor(-1, 0, 0, 0))
             surfaces.append(FloatColor(1, roughness, 0, 0))
-            tints.append(FloatColor(1, 0.5, 0, 1))
     var view = DepthView(
         depth, ROW, ROW, projection, Length(0.1, METER), Length(20.0, METER)
     )
@@ -645,13 +653,10 @@ def row_reflection(
         0.1,
         20,
     )
-    if tint:
-        frame = frame.with_diffuse(LightView(tints, ROW, ROW))
     var seen = ssr_node_pixel(frame, view, 1, 3, settings, environment)
     _ = colors^
     _ = normals^
     _ = surfaces^
-    _ = tints^
     return seen
 
 
@@ -672,63 +677,136 @@ def row_settings(stochastic: Bool) -> SsrNodeSettings:
     return settings
 
 
-def test_a_refined_mirror_hit_past_the_reach_reflects_nothing() raises:
+def test_a_ray_is_cut_at_the_image_s_border() raises:
+    # Inside, the end stays. Outside, it moves back along the ray, with its
+    # depth, by the axis that leaves first.
+    var origin = Vector3(0.5, 0.25, 0.2)
+    var inside = clipped_ray_end(origin, Vector3(0.75, 0.5, 0.6))
+    assert_almost_equal(inside.x, 0.75, atol=1e-6)
+    assert_almost_equal(inside.z, 0.6, atol=1e-6)
+    var right = clipped_ray_end(origin, Vector3(1.5, 0.5, 0.6))
+    assert_almost_equal(right.x, 1, atol=1e-6)
+    assert_almost_equal(right.y, 0.375, atol=1e-6)
+    assert_almost_equal(right.z, 0.4, atol=1e-6)
+    var up = clipped_ray_end(origin, Vector3(0, -0.75, 0.6))
+    assert_almost_equal(up.x, 0.375, atol=1e-6)
+    assert_almost_equal(up.y, 0, atol=1e-6)
+
+
+def test_the_stochastic_steps_grow() raises:
+    # three.js's `sampleFraction` in its stochastic mode: the share to the
+    # power of the exponent, and at least a pixel a step.
+    assert_almost_equal(ray_fraction(32, 0.5, 64, 100, 2), 0.32, atol=1e-6)
+    assert_almost_equal(ray_fraction(32, 1, 64, 1000, 2), 0.2578735, atol=1e-6)
+    assert_almost_equal(ray_fraction(1, 0.5, 64, 10, 2), 0.1, atol=1e-6)
+    # A step before the start has no power, and is the pixel's.
+    assert_equal(ray_fraction(0, 0, 1, 10, 2), 0)
+
+
+def test_the_albedo_is_a_material_s() raises:
+    var toward_eye = Vector3(0, 0, 1)
+    # Head on, a smooth metal reflects all of a white base color, and a
+    # non-metal four percent.
+    var metal = specular_albedo(Vector3(0, 0, 1), toward_eye, 1, 0)
+    assert_almost_equal(metal.x, 1, atol=2e-2)
+    var paint = specular_albedo(Vector3(0, 0, 1), toward_eye, 0, 0)
+    assert_almost_equal(paint.x, 0.04, atol=1e-2)
+    # Toward the horizon the non-metal reflects more.
+    var grazing = specular_albedo(Vector3(1, 0, 0), toward_eye, 0, 0)
+    assert_true(grazing.x > 0.5)
+
+
+def test_a_mirror_ray_passes_a_blocker_and_refines_its_hit() raises:
     # The ray runs along the row. It passes behind a blocker that is too
     # far in front of it to count, and then hits the wall.
     var depths = row_depths(wall_from=5, blocker=4)
     var settings = row_settings(False)
     var coarse = row_reflection(depths, toward(1, 0), settings)
-    assert_true(coarse.r > 0)
-    assert_true(coarse.a > 3 and coarse.a < 5)
-    # The refinement bisects back to where the ray first passed behind the
-    # depth: the blocker, eight meters off the ray and past its reach.
+    assert_true(coarse.light.r > 0)
+    assert_true(coarse.hit_distance > 3 and coarse.hit_distance < 5)
+    # A mirror hit fades with the square of the reach that is left, and so
+    # does its coverage.
+    assert_almost_equal(coarse.light.r, coarse.light.a * 0.5, atol=1e-6)
+    # The refinement does not stop on the blocker, eight meters off the
+    # ray. The hit is the wall's near edge.
     settings.binary_refine = True
     var refined = row_reflection(depths, toward(1, 0), settings)
-    assert_equal(refined.r, 0)
-    assert_equal(refined.a, 0)
-    # With no blocker, the refined hit is the wall's near edge.
+    assert_true(refined.light.r >= coarse.light.r)
+    assert_true(refined.hit_distance <= coarse.hit_distance)
     var clear = row_reflection(row_depths(wall_from=5), toward(1, 0), settings)
-    assert_true(clear.r > 0)
-    assert_true(clear.a < coarse.a)
+    assert_true(clear.hit_distance < coarse.hit_distance + 1e-6)
+    # The wall's edge is at x = 1, three and a half meters along and half a
+    # meter toward the viewer.
+    assert_almost_equal(clear.hit_distance, sqrt(Float32(12.5)), atol=2e-2)
+    var left = 1 - Float32(4) / sqrt(Float32(2)) / 4
+    assert_almost_equal(clear.light.a, left * left, atol=5e-3)
+
+
+def test_a_mirror_hit_past_the_reach_reflects_nothing() raises:
+    # A deep thickness lets the ray hit the blocker, which is further from
+    # the pixel's plane than the ray reaches.
+    var settings = row_settings(False)
+    settings.thickness = Length(100, METER)
+    var hit = row_reflection(
+        row_depths(wall_from=5, blocker=4), toward(1, 0), settings
+    )
+    assert_equal(hit.light.r, 0)
+    assert_equal(hit.light.a, 0)
+    assert_equal(hit.hit_distance, ENV_RAY_LENGTH)
+
+
+def test_a_hit_takes_the_coverage_of_what_it_reads() raises:
+    # A beauty that a reprojection gives has holes: its alpha is how much
+    # of it the last frame saw.
+    var depths = row_depths(wall_from=5)
+    for stochastic in range(2):
+        var settings = row_settings(stochastic == 1)
+        settings.screen_edge_fade = 0
+        var whole = row_reflection(depths, toward(1, 0), settings)
+        var half = row_reflection(depths, toward(1, 0), settings, coverage=0.5)
+        assert_true(whole.light.a > 0)
+        assert_almost_equal(half.light.a, whole.light.a * 0.5, atol=1e-6)
+        assert_almost_equal(half.light.r, whole.light.r * 0.5, atol=1e-6)
+        assert_almost_equal(half.light.r, half.light.a * 0.5, atol=1e-6)
+        # The intensity scales the light and its coverage.
+        settings.intensity = 0.5
+        var dim = row_reflection(depths, toward(1, 0), settings)
+        assert_almost_equal(dim.light.a, whole.light.a * 0.5, atol=1e-6)
+        assert_almost_equal(dim.light.r, whole.light.r * 0.5, atol=1e-6)
 
 
 def test_a_stochastic_ray_marches_a_fixed_count_of_steps() raises:
     var settings = row_settings(True)
     # A mirror's lobe is a thousandth wide, so the ray runs along the row
-    # and hits the wall. The alpha is the distance times the lobe's
+    # and hits the wall. The hit distance is the distance times the lobe's
     # dominant factor, which is one for a mirror seen at 45 degrees.
     var hit = row_reflection(row_depths(wall_from=5), toward(1, 0), settings)
-    assert_true(hit.a > 2 and hit.a < 5)
-    assert_almost_equal(hit.r / hit.g, 2, atol=1e-3)
-    # The base color tints a metal's reflection.
-    var tinted = row_reflection(
-        row_depths(wall_from=5), toward(1, 0), settings, tint=True
-    )
-    assert_almost_equal(tinted.r, hit.r, atol=1e-3)
-    assert_almost_equal(tinted.g / tinted.r, 0.25, atol=1e-2)
-    assert_true(tinted.b < 1e-3)
+    assert_true(hit.hit_distance > 3.5 and hit.hit_distance < 5)
+    assert_almost_equal(hit.light.r / hit.light.g, 2, atol=1e-3)
     # The blocker is too far in front of the ray, and is passed over.
     var passed = row_reflection(
         row_depths(wall_from=5, blocker=4), toward(1, 0), settings
     )
-    assert_true(passed.a > 2 and passed.a < 5)
-    # A ray that ends over the background hits nothing, and reads as the
-    # environment's ray. There is no environment, so it is black.
+    assert_almost_equal(passed.hit_distance, hit.hit_distance, atol=1e-5)
+    # A ray that ends over the background hits nothing. It has no light and
+    # no coverage.
     settings.max_distance = Length(1, METER)
     var short = row_reflection(row_depths(), toward(1, 0), settings)
-    assert_equal(short.a, ENV_RAY_LENGTH)
-    assert_equal(short.r, 0)
+    assert_equal(short.hit_distance, ENV_RAY_LENGTH)
+    assert_equal(short.light.r, 0)
+    assert_equal(short.light.a, 0)
     # A march of one step takes none.
     settings.max_distance = Length(4, METER)
     settings.quality = 0.001
     var none = row_reflection(row_depths(wall_from=5), toward(1, 0), settings)
-    assert_equal(none.a, ENV_RAY_LENGTH)
+    assert_equal(none.hit_distance, ENV_RAY_LENGTH)
     # A pixel with no surface reflects nothing at all.
     var sky = row_depths()
     sky[1] = -25
     settings.quality = 1
     var empty = row_reflection(sky, toward(1, 0), settings)
-    assert_equal(empty.a, 0)
+    assert_equal(empty.light.a, 0)
+    assert_equal(empty.hit_distance, 0)
 
 
 def test_a_stochastic_ray_stops_at_each_edge_of_the_image() raises:
@@ -737,13 +815,13 @@ def test_a_stochastic_ray_stops_at_each_edge_of_the_image() raises:
     # Right, left, up and down: each ray leaves the image over the
     # background.
     var right = row_reflection(row_depths(), toward(1, 0), settings)
-    assert_equal(right.a, ENV_RAY_LENGTH)
+    assert_equal(right.hit_distance, ENV_RAY_LENGTH)
     var left = row_reflection(row_depths(), toward(-1, 0), settings)
-    assert_equal(left.a, ENV_RAY_LENGTH)
+    assert_equal(left.hit_distance, ENV_RAY_LENGTH)
     var up = row_reflection(row_depths(), toward(0, 1), settings)
-    assert_equal(up.a, ENV_RAY_LENGTH)
+    assert_equal(up.hit_distance, ENV_RAY_LENGTH)
     var down = row_reflection(row_depths(), toward(0, -1), settings)
-    assert_equal(down.a, ENV_RAY_LENGTH)
+    assert_equal(down.hit_distance, ENV_RAY_LENGTH)
 
 
 def test_a_stochastic_hit_is_refined() raises:
@@ -762,15 +840,21 @@ def test_a_stochastic_hit_is_refined() raises:
         else:
             above += 1
         var refined = row_reflection(depths, toward(1, 0), settings)
-        assert_true(refined.a > 0 and refined.a < 2)
-        assert_true(refined.r > 0)
+        # The bisection ends at the wall's edge, half a meter along and half
+        # a meter nearer. The ray runs along the pixel's own depth, so a
+        # rounding can also stop it where the filtered normal turns to face
+        # the ray: the share `t` with `(1 - t) * sqrt(0.5) = t`.
+        var edge = abs(refined.hit_distance - sqrt(Float32(0.5)))
+        var turn = abs(refined.hit_distance - (sqrt(Float32(2)) - 1))
+        assert_true(min(edge, turn) < 2e-2)
+        assert_true(refined.light.r > 0)
     assert_true(below > 0 and above > 0)
     # A refined march that hits nothing is not refined.
     var settings = row_settings(True)
     settings.binary_refine = True
     settings.max_distance = Length(1, METER)
     var none = row_reflection(row_depths(), toward(1, 0), settings)
-    assert_equal(none.a, ENV_RAY_LENGTH)
+    assert_equal(none.hit_distance, ENV_RAY_LENGTH)
 
 
 def gray_environment(
@@ -791,79 +875,61 @@ def test_a_ray_that_hits_nothing_takes_the_environment() raises:
     settings.max_distance = Length(1, METER)
     var env = Optional[EquirectEnvironment](gray_environment(0.5, False))
     var lit = row_reflection(row_depths(), toward(1, 0), settings, env)
-    assert_equal(lit.a, ENV_RAY_LENGTH)
-    # A mirror's weight is its reflectance, so the light is the map's,
-    # times three.js's pi.
-    assert_almost_equal(lit.r, 0.5 * Float32(pi), atol=1e-2)
-    assert_almost_equal(lit.g, lit.r, atol=1e-6)
+    assert_equal(lit.hit_distance, ENV_RAY_LENGTH)
+    # The light is the map's along the ray, and it covers the pixel.
+    assert_almost_equal(lit.light.r, 0.5, atol=1e-5)
+    assert_almost_equal(lit.light.g, 0.5, atol=1e-5)
+    assert_equal(lit.light.a, 1)
+    settings.environment_intensity = 3
+    var strong = row_reflection(row_depths(), toward(1, 0), settings, env)
+    assert_almost_equal(strong.light.r, 1.5, atol=1e-5)
+    # The intensity and the cap are the reflections', not the map's.
     settings.environment_intensity = 1
-    var plain = row_reflection(row_depths(), toward(1, 0), settings, env)
-    assert_almost_equal(plain.r, 0.5, atol=1e-2)
-    # The intensity scales the light, and the luminance cap holds it.
     settings.intensity = 0.5
-    var dim = row_reflection(row_depths(), toward(1, 0), settings, env)
-    assert_almost_equal(dim.r, plain.r * 0.5, atol=1e-6)
-    settings.intensity = 1
     settings.max_luminance = 0.25
-    var capped = row_reflection(row_depths(), toward(1, 0), settings, env)
-    assert_almost_equal(capped.r, 0.25, atol=1e-3)
-    settings.max_luminance = 10
-    # A map with distributions is sampled by the power heuristic.
-    var sampled = Optional[EquirectEnvironment](gray_environment(0.5, True))
-    var mis = row_reflection(
-        row_depths(), toward(1, 0), settings, sampled, roughness=0.5
+    var same = row_reflection(row_depths(), toward(1, 0), settings, env)
+    assert_almost_equal(same.light.r, 0.5, atol=1e-5)
+    # A mirror ray leaves the rest to the frame.
+    var mirror = row_settings(False)
+    var bare = row_reflection(row_depths(), toward(1, 0), mirror, env)
+    assert_equal(bare.light.a, 0)
+
+
+def test_a_bright_hit_is_capped() raises:
+    var settings = row_settings(True)
+    settings.screen_edge_fade = 0
+    settings.max_luminance = 0.1
+    var hit = row_reflection(row_depths(wall_from=5), toward(1, 0), settings)
+    # The cap holds the light, and not the coverage.
+    var light = (
+        0.2126 * hit.light.r + 0.7152 * hit.light.g + 0.0722 * hit.light.b
     )
-    assert_equal(mis.a, ENV_RAY_LENGTH)
-    assert_true(mis.r > 0 and mis.r < 2)
-    # A fade to black darkens the light of a pixel near the border.
-    settings.screen_edge_fade_black = True
-    settings.screen_edge_fade = 0.5
-    var faded = row_reflection(row_depths(), toward(1, 0), settings, env)
-    assert_true(faded.r > 0 and faded.r < plain.r)
-    assert_almost_equal(
-        faded.r / plain.r,
-        screen_border_factor(1.5 / 8, 3.5 / 8, 0.5),
-        atol=1e-3,
-    )
+    assert_almost_equal(light, 0.1, atol=1e-5)
+    assert_almost_equal(hit.light.a, 1, atol=1e-6)
 
 
 def test_a_stochastic_hit_fades_at_the_border() raises:
     var depths = row_depths(wall_from=5)
     var env = Optional[EquirectEnvironment](gray_environment(4, False))
     var settings = row_settings(True)
-    settings.environment_intensity = 1
-    # No fade: the hit's color as it is.
+    # No fade: the hit's color as it is, and a whole coverage.
     settings.screen_edge_fade = 0
     var whole = row_reflection(depths, toward(1, 0), settings, env)
-    assert_almost_equal(whole.r, 0.5, atol=1e-2)
-    # A wide fade mixes the hit toward the environment's light.
+    assert_almost_equal(whole.light.r, 0.5, atol=1e-5)
+    # A wide fade takes the light and the coverage down together.
     settings.screen_edge_fade = 1
-    var toward_env = row_reflection(depths, toward(1, 0), settings, env)
-    assert_true(toward_env.r > whole.r + 0.1)
-    # Without an environment it mixes toward black.
-    var toward_black = row_reflection(depths, toward(1, 0), settings)
-    assert_true(toward_black.r < whole.r - 0.05)
-    assert_true(toward_black.r > 0)
-    # A fade to black scales the hit by the border factor at the hit.
-    settings.screen_edge_fade_black = True
-    var black = row_reflection(depths, toward(1, 0), settings, env)
-    assert_true(black.r < whole.r - 0.05)
-    assert_true(black.r > 0)
-
-
-def with_velocities(scene: Scene, assets: Assets) raises -> RenderTarget:
-    """Return the scene drawn with its normals, velocities and metalness."""
-    var renderer = Renderer(SIZE, SIZE)
-    renderer.set_background(Color(0, 0, 0))
-    var outputs: List[TargetOutput] = [
-        OUTPUT_COLOR,
-        OUTPUT_NORMAL,
-        OUTPUT_VELOCITY,
-        OUTPUT_METAL_ROUGH,
-    ]
-    var target = RenderTarget(SIZE, SIZE, Color(0, 0, 0), FLOAT_TARGET, outputs)
-    renderer.render_into(target, scene, assets, a_camera())
-    return target^
+    var faded = row_reflection(depths, toward(1, 0), settings)
+    assert_true(faded.light.a > 0 and faded.light.a < 0.95)
+    assert_almost_equal(faded.light.r, faded.light.a * 0.5, atol=1e-5)
+    # The environment fills what the coverage leaves.
+    var filled = row_reflection(depths, toward(1, 0), settings, env)
+    assert_almost_equal(
+        filled.light.r, faded.light.r + 4 * (1 - faded.light.a), atol=1e-4
+    )
+    # A surface of a roughness of a quarter or more does not fade.
+    var rough = row_reflection(depths, toward(1, 0), settings, roughness=0.25)
+    if rough.hit_distance < ENV_RAY_LENGTH:
+        assert_almost_equal(rough.light.a, 1, atol=1e-6)
 
 
 def red_of(signal: List[FloatColor]) -> Float32:
@@ -874,48 +940,30 @@ def red_of(signal: List[FloatColor]) -> Float32:
     return total
 
 
-def test_the_last_result_adds_a_second_bounce() raises:
+def test_the_rays_can_read_another_beauty() raises:
     var assets = Assets()
     var scene = a_scene(assets)
-    var target = with_velocities(scene, assets)
+    var target = drawn(scene, assets)
     var view = view_of(target)
-    for stochastic in range(2):
-        var settings = SsrNodeSettings()
-        settings.max_distance = Length(3, METER)
-        settings.quality = 1
-        settings.stochastic = stochastic == 1
-        var once = red_of(ssr_node_signal(target, view, world_of(), settings))
-        assert_true(once > 0)
-        # A history that holds many frames adds its light to each hit.
-        var bright = List[FloatColor](
-            length=SIZE * SIZE, fill=FloatColor(1, 1, 1, 0)
-        )
-        var twice = red_of(
-            ssr_node_signal(target, view, world_of(), settings, None, bright)
-        )
-        assert_true(twice > once * 1.5)
-        # A history of one frame adds nothing.
-        var new = List[FloatColor](
-            length=SIZE * SIZE, fill=FloatColor(1, 1, 1, 1)
-        )
-        var same = red_of(
-            ssr_node_signal(target, view, world_of(), settings, None, new)
-        )
-        assert_almost_equal(same, once, atol=1e-3)
-    # A history of another size, and a frame with no velocities, are
-    # refused.
     var settings = SsrNodeSettings()
-    var short = List[FloatColor](length=4, fill=FloatColor(1, 1, 1, 0))
-    with assert_raises(contains="history"):
-        _ = ssr_node_signal(target, view, world_of(), settings, None, short)
-    var still = drawn(scene, assets)
-    var whole = List[FloatColor](
-        length=SIZE * SIZE, fill=FloatColor(1, 1, 1, 0)
+    settings.max_distance = Length(3, METER)
+    settings.quality = 1
+    var once = red_of(ssr_node_signal(target, view, world_of(), settings).light)
+    assert_true(once > 0)
+    # The same colors, twice as bright, with a hole over all of them.
+    var beauty = List[FloatColor]()
+    for slot in range(SIZE * SIZE):
+        var c = target.straight_at(slot)
+        beauty.append(FloatColor(c.r * 2, c.g * 2, c.b * 2, 0.25))
+    var other = ssr_node_signal(
+        target, view, world_of(), settings, None, beauty
     )
-    with assert_raises(contains="history"):
-        _ = ssr_node_signal(
-            still, view_of(still), world_of(), settings, None, whole
-        )
+    assert_almost_equal(
+        red_of(other.light), once * 0.5, atol=Float64(once) * 1e-3
+    )
+    var short = List[FloatColor](length=4, fill=FloatColor(1, 1, 1, 0))
+    with assert_raises(contains="one entry a pixel"):
+        _ = ssr_node_signal(target, view, world_of(), settings, None, short)
 
 
 def test_a_stochastic_floor_reflects_the_box() raises:
@@ -932,10 +980,11 @@ def test_a_stochastic_floor_reflects_the_box() raises:
     var misses = 0
     var empty = 0
     for slot in range(SIZE * SIZE):
-        if signal[slot].a == 0:
+        if signal.hit_distance[slot] == 0:
             empty += 1
-        elif signal[slot].a == ENV_RAY_LENGTH:
+        elif signal.hit_distance[slot] == ENV_RAY_LENGTH:
             misses += 1
+            assert_equal(signal.light[slot].a, 0)
         else:
             hits += 1
     assert_true(hits > 0 and misses > 0 and empty > 0)
@@ -953,11 +1002,12 @@ def test_a_stochastic_floor_reflects_the_box() raises:
     var rough = ssr_node_signal(
         target, view_of(target), world_of(), settings, env
     )
-    assert_equal(len(rough), SIZE * SIZE // 4)
+    assert_equal(len(rough.light), SIZE * SIZE // 4)
+    assert_equal(len(rough.hit_distance), SIZE * SIZE // 4)
     var lit = 0
-    for slot in range(len(rough)):
-        assert_true(rough[slot].r >= 0 and rough[slot].a >= 0)
-        if rough[slot].r > 0:
+    for slot in range(len(rough.light)):
+        assert_true(rough.light[slot].r >= 0 and rough.light[slot].a >= 0)
+        if rough.light[slot].r > 0:
             lit += 1
     assert_true(lit > 0)
     ssr_node_light(target, view_of(target), world_of(), settings, env)
@@ -999,7 +1049,9 @@ def test_a_stochastic_orthographic_camera_reflects_too() raises:
         settings.quality = 1
         settings.binary_refine = True
         settings.stochastic = stochastic == 1
-        assert_true(red_of(ssr_node_signal(target, view, world, settings)) > 0)
+        assert_true(
+            red_of(ssr_node_signal(target, view, world, settings).light) > 0
+        )
 
 
 def test_a_stochastic_ray_with_no_place_takes_the_environment() raises:
@@ -1028,7 +1080,8 @@ def test_a_stochastic_ray_with_no_place_takes_the_environment() raises:
         10,
     )
     var seen = ssr_node_pixel(edge_on, view, 0, 0, settings, env)
-    assert_equal(seen.a, ENV_RAY_LENGTH)
+    assert_equal(seen.hit_distance, ENV_RAY_LENGTH)
+    assert_equal(seen.light.a, 1)
     # A projection that overflows down the image only.
     var normals = List[FloatColor](
         length=4, fill=FloatColor(0, 0.70710677, 0.70710677, 0)
@@ -1051,22 +1104,50 @@ def test_a_stochastic_ray_with_no_place_takes_the_environment() raises:
     _ = across^
     _ = normals^
     _ = metal^
-    assert_equal(lost.a, ENV_RAY_LENGTH)
-    assert_true(lost.r > 0)
+    assert_equal(lost.hit_distance, ENV_RAY_LENGTH)
+    assert_true(lost.light.r > 0)
 
 
 def test_an_image_is_added_to_the_frame() raises:
-    var frame = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET)
-    var light = List[FloatColor](length=1, fill=FloatColor(0.25, 0.5, 1, 9))
-    ssr_node_add(frame, light, 1, 1)
-    assert_almost_equal(frame.color_at(1, 1).r, 0.25, atol=1e-6)
-    assert_almost_equal(frame.color_at(0, 1).b, 1, atol=1e-6)
+    var outputs: List[TargetOutput] = [
+        OUTPUT_COLOR,
+        OUTPUT_NORMAL,
+        OUTPUT_METAL_ROUGH,
+    ]
+    var frame = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET, outputs)
+    # Four pixels: a metal that faces the viewer, a non-metal, a pixel with
+    # no normal, and the sky.
+    for slot in range(4):
+        frame.depth[slot] = 0
+        frame.normals[slot] = Vector3(0, 0, 1)
+        frame.metal_roughs[slot] = Vector2(1, 0)
+    frame.metal_roughs[1] = Vector2(0, 0)
+    frame.normals[2] = Vector3(0, 0, 0)
+    frame.depth[3] = 1
+    var view = DepthView(
+        frame.depth, 2, 2, Matrix4(), Length(0.1, METER), Length(10, METER)
+    )
+    var light = List[FloatColor](length=1, fill=FloatColor(0.25, 0.5, 1, 1))
+    ssr_node_add(frame, view, light, 1, 1)
+    var metal = specular_albedo(Vector3(0, 0, 1), Vector3(0, 0, 1), 1, 0)
+    var paint = specular_albedo(Vector3(0, 0, 1), Vector3(0, 0, 1), 0, 0)
+    assert_almost_equal(frame.straight_at(0).r, 0.25 * metal.x, atol=1e-6)
+    assert_almost_equal(frame.straight_at(1).b, paint.z, atol=1e-6)
+    assert_equal(frame.straight_at(2).b, 0)
+    assert_equal(frame.straight_at(3).b, 0)
     with assert_raises(contains="one entry a pixel"):
-        ssr_node_add(frame, light, 0, 1)
+        ssr_node_add(frame, view, light, 0, 1)
     with assert_raises(contains="one entry a pixel"):
-        ssr_node_add(frame, light, 1, 0)
+        ssr_node_add(frame, view, light, 1, 0)
     with assert_raises(contains="one entry a pixel"):
-        ssr_node_add(frame, light, 2, 2)
+        ssr_node_add(frame, view, light, 2, 2)
+    var plain = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET)
+    with assert_raises(contains="attachments"):
+        ssr_node_add(plain, view, light, 1, 1)
+    var half: List[TargetOutput] = [OUTPUT_COLOR, OUTPUT_NORMAL]
+    plain = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET, half)
+    with assert_raises(contains="attachments"):
+        ssr_node_add(plain, view, light, 1, 1)
 
 
 def test_the_composer_denoises_stochastic_reflections() raises:

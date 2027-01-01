@@ -17,8 +17,7 @@ and as long as the segment is, and a corner faces the sum of the two
 segments it joins, made unit length. The longer segment pulls the corner
 its way, which is three.js's weighting exactly. The first point faces the
 way its segment does, made unit length. The last faces the way its own
-segment does, and three.js leaves that one as long as the segment, so
-this does too.
+segment does, made unit length too, as in three.js since r187.
 
 A profile that comes back along a segment to exactly the point before it
 leaves that corner facing nowhere: the two normals cancel, and there is no
@@ -49,7 +48,7 @@ from geometries.surface import (
 from math.curve_checks import require_at_least_one
 from core.user_data import json_number_text
 from geometries.circle import FULL_TURN, check_sweep
-from math.finite import require_finite, require_finite_group
+from math.finite import require_finite_group
 from math.norm import rounded_product
 from math.vector2 import Vector2
 from std.math import cos, pi, sin, sqrt
@@ -84,28 +83,20 @@ def _profile_normals(points: List[Vector2]) raises -> List[_Normal]:
     point faces the way its segment does; every point after it faces the
     sum of the segment before it and the segment after it, so a corner
     shades smoothly and a longer segment weighs more; the last point, with
-    no segment after it, faces the way the last segment does, left as long
-    as that segment, as three.js leaves it.
+    no segment after it, faces the way the last segment does.
     Consecutive points were checked to differ, so no segment is zero, but
     two that cancel are caught here. No difference of `Float32` points, nor
     its square, overflows a double.
 
     Raises:
         Error: If a point's two segments face exactly opposite ways, which
-            leaves it no direction to face, or the last unnormalized normal
-            cannot fit in Float32.
+            leaves it no direction to face.
     """
     var normals = List[_Normal]()
     var previous = _Normal(0, 0)
     for index in range(len(points)):  # pragma: no branch
         if index == len(points) - 1:
-            # Checked radii are nonnegative Float32 values, so their
-            # difference (previous[1]) fits in Float32.
-            require_finite(
-                Float64(Float32(previous[0])),
-                "A lathe's final profile normal must fit in Float32",
-            )
-            normals.append(previous)
+            normals.append(_unit(previous))
             continue
         var dx = Float64(points[index + 1].x) - Float64(points[index].x)
         var dy = Float64(points[index + 1].y) - Float64(points[index].y)

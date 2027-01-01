@@ -25,7 +25,7 @@ from core.object3d import NodeId, Object3D
 from core.scene import Scene
 from exporters.common import WorldMesh, world_meshes
 from exporters.obj import export_obj, write_obj
-from exporters.ply import color_byte, export_ply, write_ply
+from exporters.ply import export_ply, write_ply
 from exporters.stl import (
     STL_ASCII,
     STL_BINARY,
@@ -45,9 +45,9 @@ from loaders.ply import (
 from loaders.stl import parse_stl, read_stl
 from materials.material import Material, MaterialId
 from math.vector3 import Vector3
+from objects.line import Line, SEGMENTS
 from objects.mesh import Mesh
 from render.framebuffer import Color
-from render.srgb import srgb_to_linear
 from std.math import inf, nan, sqrt
 from std.memory import bitcast
 from std.testing import (
@@ -247,6 +247,44 @@ def test_an_obj_reads_back_to_the_same_world_geometry() raises:
                 assert_equal(uv.data[slot * 2 + 1], mesh.uvs[vertex * 2 + 1])
     write_obj("out/export.obj", built.scene, built.assets)
     assert_equal(read_obj("out/export.obj").count(), 4)
+
+
+def test_an_obj_writes_mesh_colors_and_indexed_lines() raises:
+    """The text is three.js r188's."""
+    var assets = Assets()
+    var corners: List[Float32] = [0, 0, 0, 1, 0, 0, 0, 1, 0]
+    var tinted = BufferGeometry()
+    tinted.set_attribute(String(POSITION), BufferAttribute(corners.copy(), 3))
+    tinted.set_attribute(
+        String(COLOR),
+        BufferAttribute([Float32(0), 0.25, 1, 1, 0, 0, 0.25, 0.25, 0.25], 3),
+    )
+    var path = BufferGeometry()
+    path.set_attribute(String(POSITION), BufferAttribute(corners^, 3))
+    path.index = [2, 0, 1, 2, 0]
+    var paint = assets.materials.add(Material(Color(hex=0xFFFFFF)))
+    var line = assets.geometries.add(path^)
+    var scene = Scene()
+    var nodes = List[NodeId]()
+    for name in [String("m"), String("a"), String("b")]:
+        var node = Object3D()
+        node.name = name
+        nodes.append(scene.add(node^))
+    scene.add_mesh(Mesh(assets.geometries.add(tinted^), paint, nodes[0]))
+    scene.add_line(Line(line, paint, nodes[1]))
+    scene.add_line(Line(line, paint, nodes[2], mode=SEGMENTS))
+    scene.update()
+    assert_equal(
+        export_obj(scene, assets),
+        (
+            "o m\nv 0 0 0 0 0.5371042026626895 0.9999999999999999\n"
+            "v 1 0 0 0.9999999999999999 0 0\n"
+            "v 0 1 0 0.5371042026626895 0.5371042026626895 0.5371042026626895\n"
+            "f 1 2 3\n"
+            "o a\nv 0 0 0\nv 1 0 0\nv 0 1 0\nl 6 4 5 6 4 \n"
+            "o b\nv 0 0 0\nv 1 0 0\nv 0 1 0\nl 9 7\nl 8 9\n"
+        ),
+    )
 
 
 def test_an_obj_writes_a_material_list_as_runs_that_read_back() raises:
@@ -474,10 +512,7 @@ def check_ply(format: PlyFormat) raises:
                     ] if mesh.color_size
                     > 0 else 1
                 )
-                var clamped = min(max(paint, Float32(0)), Float32(1))
-                assert_almost_equal(
-                    color.data[at * 3 + lane], clamped, atol=0.01
-                )
+                assert_almost_equal(color.data[at * 3 + lane], paint, atol=1e-5)
             for lane in range(2):
                 var place = mesh.uvs[vertex * 2 + lane] if mesh.with_uvs else 0
                 assert_equal(uvs.data[at * 2 + lane], place)
@@ -524,24 +559,6 @@ def test_a_ply_writes_only_the_properties_some_mesh_has() raises:
     # An empty scene has an empty vertex element and an empty face element.
     var empty = parse_ply(export_ply(Scene(), Assets()))
     assert_equal(empty.vertex_count(), 0)
-
-
-def test_a_color_is_rounded_down_as_three_js_does() raises:
-    # three.js's `Math.floor( color * 255 )`, clamped here first. White
-    # encodes a hair below one, so it is 254, as in three.js's files.
-    assert_equal(color_byte(-1), 0)
-    assert_equal(color_byte(2), color_byte(1))
-    assert_equal(color_byte(1), 254)
-    # three.js's linear values for sRGB 16, 128 and 200, as its
-    # `ColorManagement` holds them. Its `LinearToSRGB` gives the bytes back.
-    assert_equal(color_byte(Float32(0.005181516520678997)), 16)
-    assert_equal(color_byte(Float32(0.2158605009317398)), 128)
-    assert_equal(color_byte(Float32(0.577580451965332)), 200)
-    # A byte decoded as `read_ply` decodes it writes back as itself or one
-    # below, as it does in three.js.
-    for byte in range(256):
-        var again = color_byte(srgb_to_linear(Float32(byte) / 255))
-        assert_true(again == byte or again == byte - 1)
 
 
 def test_a_mesh_of_no_vertices_writes_nothing_for_it() raises:

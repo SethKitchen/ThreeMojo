@@ -226,6 +226,17 @@ def test_a_morph_influence_must_be_a_number() raises:
         mesh.set_morph_influence(0, nowhere)
 
 
+def test_two_sets_of_weights_wear_alike_by_their_targets() raises:
+    var few = MorphInfluences()
+    var many = MorphInfluences(count=3)
+    assert_true(few.wears_as(many))
+    many.set(2, 0.5)
+    assert_false(few.wears_as(many))
+    assert_false(many.wears_as(few))
+    few.set(2, 0.5)
+    assert_true(few.wears_as(many))
+
+
 # --- the renderer -----------------------------------------------------------
 
 

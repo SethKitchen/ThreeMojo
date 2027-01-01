@@ -13,11 +13,9 @@ and sets the color from those, and `get_hsv` takes the color's HSL apart
 the other way. Both work in the linear working space, as three.js's
 `setHSL` and `getHSL` do by default.
 
-One difference from three.js. Black and white have no saturation, and
-three.js's arithmetic divides zero by zero for both. `setHSV` then gives a
-color that is not a number, and `getHSV` a saturation that is not a
-number. Here both give a saturation of zero, which is the answer the
-arithmetic approaches. Every other input gives three.js's numbers.
+Black and white have no saturation, and the arithmetic divides zero by zero
+for both. Both directions then give a saturation of zero, as in three.js
+0.188.
 """
 
 from render.framebuffer import FloatColor
