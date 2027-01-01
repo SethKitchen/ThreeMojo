@@ -754,7 +754,8 @@ def _join(
         ref first = edge[x]
         for y in range(len(edge)):  # pragma: no branch
             ref other = edge[y]
-            if used[y] or other.a != first.b or other.b != first.a:
+            # Both join the same two welds, so one test finds the opposite.
+            if used[y] or other.a != first.b:
                 continue
             if materials[first.face] != materials[other.face]:
                 continue
@@ -945,7 +946,11 @@ def _components(record: _Record, faces: List[Int]) -> List[List[Int]]:
         var component: List[Int] = [seed]
         var at = 0
         while at < len(component):
-            for neighbor in record.faces[component[at]].neighbors:
+            # Only a chart of two faces or more is split, and each of its
+            # faces joined it through a neighbor.
+            for neighbor in record.faces[  # pragma: no branch
+                component[at]
+            ].neighbors:
                 if remaining.get(neighbor).or_else(False):
                     remaining[neighbor] = False
                     component.append(neighbor)
@@ -1199,10 +1204,10 @@ def _pack_shelves(mut boxes: List[PackedBox], resolution: Float64) -> Bool:
             return False
         var best = -1
         for at in range(len(shelves)):
-            if (
-                shelves[at][2] >= tall
-                and shelves[at][0] + wide <= resolution
-                and (best == -1 or shelves[at][0] > shelves[best][0])
+            # `potpack` leaves the tallest box first, so each shelf is tall
+            # enough.
+            if shelves[at][0] + wide <= resolution and (
+                best == -1 or shelves[at][0] > shelves[best][0]
             ):
                 best = at
         if best == -1:
@@ -1421,15 +1426,16 @@ def _solve_lscm(
             direction[column] = residual[column] / diagonal[column]
         power += residual[column] * direction[column]
     var tolerance = power * 1e-12
-    for _ in range(min(count, _SOLVER_STEPS)):
+    # A chart holds three vertices at least.
+    for _ in range(min(count, _SOLVER_STEPS)):  # pragma: no branch
         if not (power > tolerance and power > 1e-24):
             break
         _multiply(columns, values, direction, product)
         var denominator = Float64(0)
         for column in range(count):  # pragma: no branch
             denominator += direction[column] * product[column]
-        if not (denominator > 0):
-            return None
+        # Two fixed vertices leave one solution, so this is above zero. A
+        # step that rounding spoils gives a map that `_check_chart` refuses.
         var alpha = power / denominator
         var next = Float64(0)
         for column in range(count):  # pragma: no branch

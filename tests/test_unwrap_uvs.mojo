@@ -33,7 +33,7 @@ from objects.mesh import Mesh
 from objects.skeleton import Bone, Skeleton
 from objects.skinned_mesh import SkinnedMesh
 from materials.material import Color
-from std.math import nan, sqrt
+from std.math import cos, inf, nan, pi, sin, sqrt
 from std.pathlib import Path
 from std.testing import (
     TestSuite,
@@ -51,11 +51,16 @@ def _m(value: Float32) -> Length:
 
 
 def _add(
-    mut scene: Scene, mut assets: Assets, var geometry: BufferGeometry
+    mut scene: Scene,
+    mut assets: Assets,
+    var geometry: BufferGeometry,
+    scale: Float32 = 1,
 ) raises:
     """Put a mesh of a geometry on a node of its own."""
     var paint = assets.materials.add(Material(Color(255, 255, 255)))
-    var node = scene.add(Object3D())
+    var place = Object3D()
+    place.set_scale(scale, scale, scale)
+    var node = scene.add(place^)
     scene.add_mesh(Mesh(assets.geometries.add(geometry^), paint, node))
 
 
@@ -591,6 +596,206 @@ def test_only_the_meshes_under_a_node_are_unwrapped() raises:
     assert_true(scene.skinned_meshes[0].geometry == atlas.meshes[1].geometry)
 
 
+def test_a_ramp_over_itself_is_cut() raises:
+    """A turn and a half of a flat ramp folds nowhere, but its end is over
+    its start. So it is two charts, as in three.js."""
+    var points = List[Float32]()
+    var index = List[Int]()
+    for step in range(49):
+        var angle = Float64(step) / 32 * 2 * pi
+        for radius in [Float64(1), 2]:
+            points.append(Float32(radius * cos(angle)))
+            points.append(Float32(radius * sin(angle)))
+            points.append(Float32(Float64(step) * 0.005))
+    for step in range(48):
+        var a = 2 * step
+        index.extend([a, a + 1, a + 2, a + 2, a + 1, a + 3])
+    var atlas = _unwrap(_corners(points, index), UnwrapOptions())
+    assert_equal(len(atlas.charts), 2)
+    assert_almost_equal(atlas.texels_per_meter, 147.31415155638751, rtol=1e-4)
+    assert_equal(len(atlas.meshes[0].source_vertices), 100)
+    assert_equal(atlas.charts[1].y, 512)
+    for face in range(96):
+        assert_equal(atlas.meshes[0].face_charts[face], face // 48)
+
+
+def _folded(uv: List[Float32]) raises -> BufferGeometry:
+    """Return two triangles folded flat onto each other, with no mean
+    normal."""
+    var out = _corners([0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 1, 0], [0, 1, 2, 1, 0, 3])
+    out.set_attribute("uv", BufferAttribute(uv.copy(), 2))
+    return out^
+
+
+def test_a_sheet_folded_flat_has_no_mean_normal() raises:
+    var options = UnwrapOptions()
+    options.use_input_uvs = True
+    # Good coordinates keep it in one chart.
+    _ = _compare(
+        _folded([0, 0, 1, 0, 0, 1, 0, -1]),
+        options,
+        507.4999971729193,
+        1,
+        4,
+        7,
+        0,
+        2.51318359375,
+    )
+    # With bad ones there is nothing to project along, so it is split.
+    _ = _compare(
+        _folded([0, 0, 0, 0, 0, 0, 0, 0]),
+        options,
+        502.99995994997255,
+        2,
+        6,
+        15,
+        1,
+        4.008788883686066,
+    )
+
+
+def test_a_face_past_the_largest_number_is_left_out() raises:
+    var scene = Scene()
+    var assets = Assets()
+    _add(
+        scene,
+        assets,
+        _corners(
+            [-3e38, -3e38, 0, 3e38, -3e38, 0, -3e38, 3e38, 0], List[Int]()
+        ),
+        3e38,
+    )
+    scene.update()
+    var atlas = unwrap_uvs(scene, assets).value().copy()
+    assert_equal(len(atlas.charts), 0)
+    assert_equal(atlas.excluded_faces, 1)
+    assert_equal(atlas.meshes[0].face_charts[0], -1)
+
+
+def test_rounding_loses_a_sliver_and_keeps_its_neighbor() raises:
+    """The sliver is thinner than a step of `Float32` beside wide charts."""
+    var scene = Scene()
+    var assets = Assets()
+    for _ in range(3):
+        _add(scene, assets, plane(_m(200), _m(200)))
+    _add(
+        scene,
+        assets,
+        _corners(
+            [0, 0, 0, 1, 0, 0, 0, 1, 0, 0.5, -2.2e-6, 0], [0, 1, 2, 1, 0, 3]
+        ),
+    )
+    scene.update()
+    var options = UnwrapOptions()
+    options.texels_per_meter = 2
+    var atlas = unwrap_uvs(scene, assets, options=options).value().copy()
+    assert_equal(len(atlas.charts), 4)
+    assert_equal(atlas.meshes[3].face_charts[0], 3)
+    assert_equal(atlas.meshes[3].face_charts[1], -1)
+    assert_equal(atlas.excluded_faces, 1)
+
+
+def test_a_tall_chart_sets_the_density() raises:
+    # Ten by one. At the first densities it is taller than the atlas.
+    var atlas = _unwrap(plane(_m(10), _m(1)), UnwrapOptions())
+    assert_almost_equal(atlas.texels_per_meter, 101.4999835131502, rtol=1e-6)
+    assert_equal(atlas.charts[0].width, 111)
+    assert_equal(atlas.charts[0].height, 1024)
+
+
+def test_a_surface_a_billionth_of_a_meter_wide_is_solved() raises:
+    """The solver stops at a floor here, and not at a share of its start."""
+    var scene = Scene()
+    var assets = Assets()
+    _add(scene, assets, _torus(), 1e-9)
+    scene.update()
+    var atlas = (
+        unwrap_uvs(scene, assets, options=UnwrapOptions(UNWRAP_NORMAL))
+        .value()
+        .copy()
+    )
+    assert_equal(atlas.excluded_faces, 0)
+    # three.js packs 1.534e11 texels a meter.
+    assert_almost_equal(atlas.texels_per_meter / 1.534e11, 1, atol=0.05)
+
+
+def test_what_is_empty_gives_an_empty_atlas() raises:
+    var assets = Assets()
+    var bare_scene = Scene()
+    var nothing = unwrap_uvs(bare_scene, assets).value().copy()
+    assert_equal(len(nothing.charts), 0)
+    assert_equal(len(nothing.meshes), 0)
+    assert_equal(nothing.texels_per_meter, 0)
+    # A mesh and a skinned mesh with no vertices. Each still gets its
+    # attribute.
+    var scene = Scene()
+    var bare = BufferGeometry()
+    for name in [String("position"), "uv", "skinIndex", "skinWeight"]:
+        var size = 3 if name == "position" else (2 if name == "uv" else 4)
+        bare.set_attribute(name, BufferAttribute(List[Float32](), size))
+    _add(scene, assets, bare.clone())
+    var node = scene.add(Object3D())
+    scene.update()
+    scene.add_skinned_mesh(
+        SkinnedMesh(
+            assets.geometries.add(bare^),
+            scene.meshes[0].material,
+            node,
+            Skeleton([Bone(node, Matrix4())]),
+        )
+    )
+    scene.update()
+    var options = UnwrapOptions(UNWRAP_NORMAL)
+    var atlas = unwrap_uvs(scene, assets, options=options).value().copy()
+    assert_equal(len(atlas.charts), 0)
+    assert_equal(len(atlas.meshes), 2)
+    assert_equal(atlas.excluded_faces, 0)
+    for mesh in atlas.meshes:
+        ref built = assets.geometries.get(mesh.geometry)
+        assert_equal(built.attribute_view("uv1").count(), 0)
+
+
+def test_input_coordinates_and_groups_can_be_absent() raises:
+    # Kept coordinates are asked for, and the mesh has none.
+    var options = UnwrapOptions()
+    options.use_input_uvs = True
+    var triangle = _corners([0, 0, 0, 1, 0, 0, 0, 1, 0], List[Int]())
+    triangle.add_group(0, 0, MaterialIndex(1))
+    _ = _compare(triangle^, options, 1015, 1, 3, 3, 0, 3)
+    # Written to `uv`, with no tangents to take away.
+    options = UnwrapOptions()
+    options.attribute = "uv"
+    _ = _compare(plane(_m(1), _m(1)), options, 1015, 1, 4, 9, 0, 4)
+
+
+def test_a_skinned_mesh_elsewhere_is_left_alone() raises:
+    var scene = Scene()
+    var assets = Assets()
+    _add(scene, assets, _box())
+    var skin = plane(_m(1), _m(1))
+    skin.set_attribute(
+        "skinIndex", BufferAttribute(List[Float32](length=16, fill=0), 4)
+    )
+    skin.set_attribute(
+        "skinWeight", BufferAttribute(List[Float32](length=16, fill=0.25), 4)
+    )
+    var node = scene.add(Object3D())
+    scene.update()
+    var id = assets.geometries.add(skin^)
+    scene.add_skinned_mesh(
+        SkinnedMesh(
+            id,
+            scene.meshes[0].material,
+            node,
+            Skeleton([Bone(node, Matrix4())]),
+        )
+    )
+    scene.update()
+    var atlas = unwrap_uvs(scene, assets, NodeId(0)).value().copy()
+    assert_equal(len(atlas.meshes), 1)
+    assert_true(scene.skinned_meshes[0].geometry == id)
+
+
 def test_options_and_geometries_are_checked() raises:
     var scene = Scene()
     var assets = Assets()
@@ -613,7 +818,11 @@ def test_options_and_geometries_are_checked() raises:
         options.padding = padding
         with assert_raises(contains="padding"):
             _ = unwrap_uvs(scene, assets, options=options)
-    for density in [Float64(-1), nan[DType.float64]()]:
+    for density in [
+        Float64(-1),
+        nan[DType.float64](),
+        inf[DType.float64](),
+    ]:
         options = UnwrapOptions()
         options.texels_per_meter = density
         with assert_raises(contains="density"):

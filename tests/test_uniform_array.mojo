@@ -191,5 +191,17 @@ def test_an_array_refuses_what_it_cannot_hold() raises:
         _ = array.element(graph, NodeRef(-1))
 
 
+def test_an_empty_array_of_each_type_is_refused() raises:
+    var graph = NodeGraph()
+    with assert_raises(contains="one element or more"):
+        _ = uniform_array(graph, "a", List[Vector2]())
+    with assert_raises(contains="one element or more"):
+        _ = uniform_array(graph, "b", List[Vector3]())
+    with assert_raises(contains="one element or more"):
+        _ = uniform_array(graph, "c", List[Vector4]())
+    with assert_raises(contains="one element or more"):
+        _ = uniform_array(graph, "d", List[Color]())
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

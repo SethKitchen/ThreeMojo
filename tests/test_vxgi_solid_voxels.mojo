@@ -155,6 +155,61 @@ def test_a_node_scaled_out_of_range_fills_nothing() raises:
     expect(of_one(box(meters(8), meters(1), meters(1)), node^), 0, 0)
 
 
+def test_a_mesh_partly_out_of_range_fills_nothing() raises:
+    # The far end is past the largest number, so its triangles cross no row.
+    # The near end leaves each row with one crossing, which is no inside.
+    var node = Object3D()
+    node.set_position(3e38, 0, 0)
+    node.set_scale(5e37, 1, 1)
+    expect(of_one(box(meters(8), meters(1), meters(1)), node^), 0, 0)
+
+
+def test_a_size_past_the_largest_number_is_not_closed() raises:
+    var wide = BufferGeometry()
+    wide.set_attribute(
+        POSITION, BufferAttribute([-3e38, 0, 0, 3e38, 0, 0, 0, 1, 0], 3)
+    )
+    assert_false(is_closed(wide))
+    # And no vertices leave nothing open.
+    var nothing = BufferGeometry()
+    nothing.set_attribute(POSITION, BufferAttribute(List[Float32](), 3))
+    assert_true(is_closed(nothing))
+
+
+def test_a_collapsed_triangle_does_not_open_a_surface() raises:
+    var cube = box(meters(1), meters(1), meters(1))
+    var a = cube.index[0]
+    var b = cube.index[1]
+    # Each of the three pairs of corners in turn.
+    cube.index.extend([a, a, b, a, b, b, a, b, a])
+    assert_true(is_closed(cube))
+    expect(of_one(cube^), 512, 712275)
+
+
+def test_an_empty_scene_fills_nothing() raises:
+    var scene = Scene()
+    scene.update()
+    assert_equal(counted(scene, Assets())[0], 0)
+
+
+def test_an_open_skinned_or_instanced_mesh_is_hollow() raises:
+    var assets = Assets()
+    var scene = Scene()
+    var sheet = assets.geometries.add(plane(meters(1), meters(1)))
+    var cube = assets.geometries.add(box(meters(1), meters(1), meters(1)))
+    var solid = assets.materials.add(Material(WHITE))
+    var node = scene.add(Object3D())
+    scene.update()
+    scene.add_skinned_mesh(
+        SkinnedMesh(sheet, solid, node, Skeleton([Bone(node, Matrix4())]))
+    )
+    scene.add_instanced_mesh(InstancedMesh(sheet, solid, node, 1))
+    # A solid geometry with no instances has no inside either.
+    scene.add_instanced_mesh(InstancedMesh(cube, solid, node, 0))
+    scene.update()
+    assert_equal(counted(scene, assets)[0], 0)
+
+
 def test_only_an_opaque_single_sided_material_is_solid() raises:
     assert_true(is_solid_material(Material(WHITE)))
     var cube = box(meters(1), meters(1), meters(1))
