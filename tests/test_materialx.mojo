@@ -1752,6 +1752,13 @@ def test_the_geometry_nodes() raises:
         3,
         "model",
     )
+    near(
+        shown(node_of("position", "vector3", input_of("space", "string", ""))),
+        1,
+        2,
+        3,
+        "no space",
+    )
     # The camera is at the origin.
     near(
         shown(node_of("viewdirection", "vector3", "")),
@@ -2268,10 +2275,75 @@ def test_a_node_that_a_graph_implements() raises:
         _ = shown(node_of("mute", "float", ""), outside=DOUBLER)
     with assert_raises(contains="nothing is named who"):
         _ = shown(node_of("ask", "float", ""), outside=DOUBLER)
+    # An input that the nodedef does not declare changes nothing.
+    near(
+        shown(
+            node_of("twice", "color3", amount + input_of("odd", "float", "9")),
+            outside=DOUBLER,
+        ),
+        6,
+        12,
+        18,
+        "an input of its own",
+    )
+    # Two outputs of one node read one scope: 2 * 3, and 2 * 2 * 3.
+    near(
+        shown(
+            '<twice name="t" type="multioutput">'
+            + amount
+            + "</twice>"
+            + node_of(
+                "add",
+                "color3",
+                (
+                    '<input name="in1" type="color3" nodename="t" output="big"'
+                    ' /><input name="in2" type="float" nodename="t"'
+                    ' output="small" />'
+                ),
+            ),
+            outside=DOUBLER,
+        ),
+        12,
+        18,
+        24,
+        "two outputs",
+    )
     # Such a graph is not a material of its own.
     var assets = Assets()
     var none = read_materialx("<materialx>" + DOUBLER + "</materialx>", assets)
     assert_equal(len(none.ids), 0)
+
+
+def test_which_graph_implements_a_node() raises:
+    # The first graph of a nodedef is its implementation, and a nodedef that
+    # only other source implements has none.
+    var graphs = (
+        '<nodedef name="ND_h" node="host" type="float" />'
+        '<nodedef name="ND_s" node="shaded" type="float" />'
+        '<implementation name="IM_s" nodedef="ND_s" file="shaded.glsl" />'
+        '<nodedef name="ND_a" node="aged" type="float" version="2.0" />'
+    )
+    for entry in ["h:0.25", "h:0.75", "a:0.5"]:
+        var parts = String(entry).split(":")
+        graphs += (
+            '<nodegraph name="NG_'
+            + String(parts[1])
+            + '" nodedef="ND_'
+            + String(parts[0])
+            + '"><constant name="c" type="float">'
+            + input_of("value", "float", String(parts[1]))
+            + '</constant><output name="out" type="float" nodename="c" />'
+            + "</nodegraph>"
+        )
+    var first = shown(node_of("host", "float", ""), outside=graphs)
+    near(first, 0.25, 0.25, 0.25, "the first")
+    with assert_raises(contains="the node shaded is not read"):
+        _ = shown(node_of("shaded", "float", ""), outside=graphs)
+    # A version that is not the default must be asked for.
+    var dated = '<aged name="n" type="float" version="2.0" />'
+    near(shown(dated, outside=graphs), 0.5, 0.5, 0.5, "asked for")
+    with assert_raises(contains="the node aged is not read"):
+        _ = shown(node_of("aged", "float", ""), outside=graphs)
 
 
 comptime IMAGED = """
@@ -2322,6 +2394,13 @@ def test_an_image_whose_file_an_interface_names() raises:
         _ = shown(
             '<extract name="n" type="float"><input name="index"'
             ' type="integer" interfacename="nobody" /></extract>'
+        )
+    # An input that names itself has no value.
+    with assert_raises(contains="must be a value"):
+        _ = shown(
+            '<input name="self" type="integer" interfacename="self" />'
+            '<extract name="n" type="float"><input name="index"'
+            ' type="integer" interfacename="self" /></extract>'
         )
     with assert_raises(contains="is an input of itself"):
         _ = shown(
@@ -2602,6 +2681,18 @@ def test_a_displacement_moves_the_vertices() raises:
         assets,
     )
     near(lane(assets, waves, POSITION_NODE), 1, 2, 6, "waves")
+    # A vertex has no slope, so it has no tangent.
+    for name in ["Tworld", "Bworld"]:
+        with assert_raises(contains="the property " + String(name)):
+            _ = surfaced(
+                plain
+                + '<geompropvalue name="t" type="vector3">'
+                + input_of("geomprop", "string", String(name))
+                + '</geompropvalue><displacement name="D"'
+                ' type="displacementshader"><input name="displacement"'
+                ' type="vector3" nodename="t" /></displacement>',
+                assets,
+            )
 
 
 def test_a_graph_drives_a_surface() raises:
@@ -3073,6 +3164,19 @@ def test_the_matrix_nodes() raises:
         shown(
             node_of(
                 "transformmatrix",
+                "vector2",
+                input_of("in", "vector2", "1,2") + wide,
+            )
+        ),
+        11,
+        22,
+        0,
+        "vector2 and a matrix44",
+    )
+    near(
+        shown(
+            node_of(
+                "transformmatrix",
                 "vector4",
                 input_of("in", "vector4", "1,2,3,0") + wide,
             )
@@ -3125,7 +3229,8 @@ def test_the_matrix_nodes() raises:
         1e-3,
     )
     # A value with no inverse gives the identity.
-    for flat in ["0,0,0,0,0,0,0,0,0", "1,2,3,4,5,6,7,8,9"]:
+    # So does one of too few numbers.
+    for flat in ["0,0,0,0,0,0,0,0,0", "1,2,3,4,5,6,7,8,9", "2,3"]:
         near(
             shown(
                 back.replace("1,2,3,4,5,6,7,8,10", String(flat))
@@ -3192,6 +3297,29 @@ def test_a_matrix_is_made_of_its_columns() raises:
         22,
         33,
         "moved",
+    )
+    # Four columns of four numbers are used as they are: the last number of
+    # the first column moves `w`, which the vector3 drops.
+    var full = (
+        '<creatematrix name="c" type="matrix44">'
+        + input_of("in1", "vector4", "2,0,0,7")
+        + input_of("in4", "vector4", "10,20,30,2")
+        + "</creatematrix>"
+    )
+    near(
+        shown(
+            full
+            + node_of(
+                "transformmatrix",
+                "vector4",
+                input_of("in", "vector4", "1,2,3,1") + by,
+            ),
+            port="outw",
+        ),
+        9,
+        9,
+        9,
+        "the last row",
     )
     with assert_raises(contains="creatematrix makes a matrix"):
         _ = shown(node_of("creatematrix", "vector3", ""))
@@ -3327,6 +3455,32 @@ def test_a_resolver_comes_before_the_loader() raises:
         var material = assets.materials.get(ids[index]).copy()
         var want = wanted[index]
         near(first_color(assets, material), want, want, want, String(index))
+
+
+def test_a_resolver_reads_the_library_defaults() raises:
+    def asks(
+        node: MaterialXNode, output: String
+    ) raises {} -> Optional[NodeRef]:
+        # The nodedef of `host` does not declare `max`. Only the surfaces
+        # have a `base_color`.
+        return node.input("max" if node.tag() == "host" else "base_color")
+
+    var graphs = (
+        '<nodedef name="ND_h" node="host" type="float" />'
+        '<nodegraph name="NG_h" nodedef="ND_h"><output name="out"'
+        ' type="float" nodename="c" /></nodegraph>'
+    )
+    var assets = Assets()
+    var wanted: List[Float32] = [1, 0.8]
+    var tags: List[String] = ["host", "standard_surface"]
+    for index in range(2):
+        var text = hosted(node_of(tags[index], "color3", ""), "", graphs)
+        if index == 0:
+            text = hosted(node_of(tags[index], "float", ""), "", graphs)
+        var read = read_materialx(text, assets, "", asks)
+        var material = assets.materials.get(read.ids[0]).copy()
+        var want = wanted[index]
+        near(first_color(assets, material), want, want, want, tags[index])
 
 
 def test_what_a_resolver_cannot_do_is_refused() raises:

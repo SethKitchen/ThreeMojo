@@ -17,6 +17,7 @@ from geometries.box import box
 from geometries.plane import plane
 from lights.light import directional_light
 from materials.material import BASIC, Material
+from math.matrix4 import Matrix4
 from math.utils import glsl_sign
 from math.vector3 import Vector3
 from objects.mesh import Mesh
@@ -50,7 +51,8 @@ from postprocessing.ssgi import (
     sss_pixel,
     widened,
 )
-from render.framebuffer import Color
+from postprocessing.trace_linear import any_surface, trace_linear
+from render.framebuffer import Color, FloatColor
 from render.target import (
     FLOAT_TARGET,
     OUTPUT_COLOR,
@@ -369,6 +371,54 @@ def test_a_reduced_signal_reads_the_nearest_depth() raises:
         check_ssgi(bad)
     with assert_raises(contains="resolution scale"):
         _ = ssgi_pass(resolution_scale=1.5)
+
+
+def test_a_signal_is_widened_to_a_size() raises:
+    var signal: List[FloatColor] = [
+        FloatColor(0, 0, 0, 1),
+        FloatColor(1, 1, 1, 1),
+    ]
+    assert_equal(len(widened(signal, 2, 1, 2, 1)), 2)
+    # The width alone is not the size: a second row repeats the first.
+    var tall = widened(signal, 2, 1, 2, 2)
+    assert_equal(len(tall), 4)
+    for row in range(2):
+        assert_almost_equal(tall[row * 2].r, 0, atol=1e-6)
+        assert_almost_equal(tall[row * 2 + 1].r, 1, atol=1e-6)
+
+
+def test_a_refined_march_ends_at_the_step() raises:
+    # A surface at a window depth of 0.5 in the right half of the image. A
+    # flat ray at 0.75 is behind it from the middle on.
+    var depth = List[Float32]()
+    for slot in range(64):
+        depth.append(0.5 if slot % 8 >= 4 else Float32(1))
+    var view = DepthView(
+        depth, 8, 8, Matrix4(), Length(0.1, METER), Length(20.0, METER)
+    )
+
+    def quarter(index: Int) {} -> Float32:
+        return Float32(index + 1) * 0.3
+
+    def taken(
+        u: Float32, v: Float32, s: Float32, raw: Float32, last: Float32
+    ) {} -> Bool:
+        return raw < 1
+
+    var start = Vector3(0, 0.5, 0.75)
+    var end = Vector3(1, 0.5, 0.75)
+    var coarse = trace_linear(
+        view, start, end, 3, quarter, taken, False, any_surface
+    )
+    assert_equal(coarse.found, 1)
+    assert_almost_equal(coarse.parameter, 0.6, atol=1e-6)
+    var fine = trace_linear(
+        view, start, end, 3, quarter, taken, True, any_surface
+    )
+    assert_equal(fine.found, 1)
+    # Eight halvings of a step of 0.3.
+    assert_almost_equal(fine.parameter, 0.5, atol=0.3 / 256 + 1e-6)
+    assert_true(fine.parameter >= 0.5)
 
 
 def test_the_first_step_is_moved_both_ways() raises:

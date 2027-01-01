@@ -69,6 +69,19 @@ def ray_view_position(
     return view.position(at.x, 1 - at.y, at.z)
 
 
+def any_surface(u: Float32, v: Float32) -> Bool:
+    """Take every sample: a march's `refine_hit` with no surface to refuse.
+
+    Args:
+        u: The coordinate across.
+        v: The coordinate down.
+
+    Returns:
+        True.
+    """
+    return True
+
+
 def trace_linear[
     P: def(Int) -> Float32,
     A: def(Float32, Float32, Float32, Float32, Float32) -> Bool,

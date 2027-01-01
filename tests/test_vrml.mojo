@@ -344,6 +344,22 @@ def test_r188_changes_match_three_js() raises:
             ids.append(texture.id.value)
     assert_equal(len(ids), 2)
     assert_true(ids[0] != ids[1])
+    # A copy of a texture whose file is not there has no image either.
+    var held = assets.textures.count()
+    var gone = parse_vrml(
+        (
+            "#VRML V2.0 utf8\nShape { appearance Appearance { texture DEF T"
+            ' ImageTexture { url "gone.png" } } geometry Box { } }\nShape {'
+            " appearance Appearance { texture USE T } geometry Box { } }"
+        ),
+        scene,
+        assets,
+    )
+    assert_equal(len(gone.textures), 2)
+    for texture in gone.textures:
+        assert_equal(texture.url, "gone.png")
+        assert_true(texture.id == NO_TEXTURE)
+    assert_equal(assets.textures.count(), held)
 
 
 def refuses(body: String, message: String) raises:
