@@ -580,7 +580,8 @@ struct _Exporter(Movable):
         for one material, and the geometry itself, with a `GeomSubset` for
         each group, for more than one."""
         var flat = True
-        for id in mesh.materials:
+        # One material, or a list that is not empty: the loop always runs.
+        for id in mesh.materials:  # pragma: no branch
             flat = flat and assets.materials.get(id).flat_shading
             if first_match(self.materials, id.value) < 0:
                 self.materials.append(id.value)

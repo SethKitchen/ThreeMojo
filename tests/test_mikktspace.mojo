@@ -24,6 +24,7 @@ from geometries.mikktspace import (
 )
 from math.utils import (
     FLOAT32_COMPONENT,
+    UINT8_COMPONENT,
     INT16_COMPONENT,
     INT8_COMPONENT,
 )
@@ -993,6 +994,36 @@ def test_quantized_normals_get_quantized_tangents() raises:
         geometry.attribute_view(String(TANGENT)).component_type()
         == FLOAT32_COMPONENT
     )
+
+
+def test_an_empty_quantized_geometry_gets_empty_tangents() raises:
+    var geometry = BufferGeometry()
+    geometry.set_attribute(
+        String(POSITION), BufferAttribute(List[Float32](), 3)
+    )
+    geometry.set_attribute(String(UV), BufferAttribute(List[Float32](), 2))
+    geometry.set_attribute(
+        String(NORMAL), BufferAttribute(List[Int](), 3, INT8_COMPONENT, True)
+    )
+    compute_mikktspace_tangents(geometry)
+    ref tangents = geometry.attribute_view(String(TANGENT))
+    assert_equal(tangents.count(), 0)
+    assert_true(tangents.component_type() == INT8_COMPONENT)
+
+
+def test_wide_normalized_normals_get_float_tangents() raises:
+    # Only signed eight and sixteen bits hold a tangent too.
+    var geometry = spokes()
+    var up = List[Int]()
+    for _ in range(27):
+        up.extend([0, 0, 255])
+    geometry.set_attribute(
+        String(NORMAL), BufferAttribute(up, 3, UINT8_COMPONENT, True)
+    )
+    compute_mikktspace_tangents(geometry)
+    ref tangents = geometry.attribute_view(String(TANGENT))
+    assert_true(tangents.component_type() == FLOAT32_COMPONENT)
+    assert_false(tangents.is_normalized())
 
 
 def test_tangents_need_the_three_attributes_that_fit() raises:

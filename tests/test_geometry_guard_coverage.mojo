@@ -146,6 +146,21 @@ def test_wide_tangents_validate_runs_and_empty_or_nonfinite_uvs() raises:
         # r188 crosses the normal with +x here, and gives +y.
         assert_equal(skipped[vertex * 4 + 1], Float32(1))
         assert_equal(skipped[vertex * 4 + 2], Float32(0))
+    # A direction along z alone is kept as it is.
+    var standing = BufferGeometry()
+    standing.set_attribute(
+        POSITION, BufferAttribute([0, 0, 0, 0, 0, 1, 0, 1, 0], 3)
+    )
+    standing.set_attribute(
+        NORMAL, BufferAttribute([1, 0, 0, 1, 0, 0, 1, 0, 0], 3)
+    )
+    standing.set_attribute(UV, BufferAttribute([0, 0, 1, 0, 0, 1], 2))
+    var along_z = _wide_tangents(standing)
+    for vertex in range(3):
+        assert_equal(along_z[vertex * 4], Float32(0))
+        assert_equal(along_z[vertex * 4 + 1], Float32(0))
+        assert_equal(along_z[vertex * 4 + 2], Float32(1))
+        assert_equal(along_z[vertex * 4 + 3], Float32(-1))
 
 
 def test_nonordinary_morph_delta_uses_its_base_normals_scale() raises:

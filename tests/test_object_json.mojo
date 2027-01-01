@@ -1853,6 +1853,66 @@ def test_instances_keep_their_colors_and_morphs() raises:
     )
 
 
+def test_colors_and_weights_of_no_instances_and_no_targets() raises:
+    """An instanced mesh keeps its colors when its count falls to zero, and a
+    `morphTexture` can hold the shape's own weight alone."""
+    var assets = Assets()
+    var shape = BufferGeometry()
+    shape.set_attribute(
+        String("position"),
+        BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 0, 1, 0], 3),
+    )
+    var morphed = shape.clone()
+    morphed.add_morph_target(
+        BufferAttribute([Float32(0), 0, 1, 1, 0, 1, 0, 1, 1], 3)
+    )
+    var paint = assets.materials.add(Material(WHITE))
+    var bare = assets.geometries.add(shape^)
+    var target = assets.geometries.add(morphed^)
+    var worn = MorphInfluences(count=1)
+    worn.weights[0] = 0.5
+    var scene = Scene()
+    var mesh = InstancedMesh(target, paint, scene.add(Object3D()), 2)
+    mesh.set_color_at(1, Color(hex=0xFF8000))
+    mesh.set_morph_at(0, worn)
+    # Weights with no targets to wear are not written.
+    var plain = InstancedMesh(bare, paint, scene.add(Object3D()), 2)
+    plain.set_morph_at(0, worn)
+    scene.add_instanced_mesh(plain^)
+    assert_false("morphTexture" in object_to_json(scene, assets))
+    scene.instanced_meshes.clear()
+    scene.add_instanced_mesh(mesh.copy())
+    var whole = object_to_json(scene, assets)
+    assert_true("morphTexture" in whole)
+    # Three numbers a color, but not a color for each instance.
+    var tints = '"array":[1.0,1.0,1.0,1.0,0.2158605,0.0]'
+    assert_true(tints in whole)
+    _refuses_whole(whole.replace(tints, '"array":[1.0,1.0,1.0]'))
+    # A shape of no targets: each row holds the shape's own weight.
+    var targets = String('"morphAttributes":{"position":[{"itemSize":3,')
+    targets += '"type":"Float32Array","array":[0.0,0.0,1.0,1.0,0.0,1.0,0.0,'
+    targets += '1.0,1.0],"normalized":false}]}'
+    var rows = '"data":[0.5,0.5,1.0,0.0],"width":2'
+    assert_true(targets in whole and rows in whole)
+    var alone = _read_whole(
+        whole.replace(targets, '"morphAttributes":{}').replace(
+            rows, '"data":[0.5,1.0],"width":1'
+        )
+    )
+    assert_equal(alone[0].instanced_meshes[0].count(), 2)
+    assert_equal(len(alone[0].instanced_meshes[0].morph_at(0)), 0)
+    # Its matrices gone, the colors are an empty array and no weights stay.
+    scene.instanced_meshes.clear()
+    mesh.matrices.clear()
+    scene.add_instanced_mesh(mesh^)
+    var text = object_to_json(scene, assets)
+    assert_false("morphTexture" in text)
+    assert_true('"instanceColor":' in text)
+    var read = _read_whole(text)
+    assert_equal(read[0].instanced_meshes[0].count(), 0)
+    assert_equal(len(read[0].instanced_meshes[0].colors), 0)
+
+
 def test_a_spot_lights_picture_and_shadow_settings_are_kept() raises:
     """Upstream three.js r187 reads `SpotLight.map`, and r188 writes the
     shadow's `autoUpdate`."""

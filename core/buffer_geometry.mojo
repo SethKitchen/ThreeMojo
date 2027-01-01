@@ -1992,9 +1992,9 @@ struct BufferGeometry(Movable):
                         BufferAttribute(_wide_tangents(self), 4),
                     )
                     return
+                # A tangent of no length went to `_wide_tangents`, which
+                # picks a perpendicular one.
                 tangent.normalize()
-                if tangent == Vector3(0, 0, 0):
-                    tangent = _perpendicular_tangent(normal)
                 var turned = normal
                 turned.cross(u_way)
                 var handedness = Float32(1)
