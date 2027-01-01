@@ -78,7 +78,7 @@ comptime SNAPSHOT_DIGEST = (
 )
 """The digest of the synthetic snapshot."""
 comptime HELD_DIGEST = (
-    "9fb1507ce158821ed60fd2c469c7844ee550c90e0edcd9df33ee8a358467430a"
+    "27310aed6ec910d4aed55bc89a63d8e462f816dd71e88e68749ace39110a300d"
 )
 """The digest of the snapshot that holds the committed evidence. It
 changes whenever the evidence is regenerated."""
