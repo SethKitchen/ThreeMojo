@@ -253,7 +253,7 @@
     {
       "family": "geometry_tools",
       "generator": "assets/geometry_tools/three_tools.mjs",
-      "generator_sha256": "4bcc60327ae78e52f91bad0d4c2a78734b6e3b4998826ae8e3acf6f6cc75ee0c",
+      "generator_sha256": "7b44829ea7b541d8c6722ff599594256591760d8ba0396b819cc0c4f91afa450",
       "three_version": "0.188.0",
       "version_evidence": "Generator header; abbreviated release normalized to an exact npm version.",
       "cwd": "assets/geometry_tools",
@@ -266,8 +266,8 @@
         "Artifact hashes cover the committed family inputs and expected results. They do not prove a fresh regeneration matches."
       ],
       "artifacts": {
-        "assets/geometry_tools/coaster.json": "231f3679f2c9bf309f81423a87f24b46b98f91ca00b36e6861792125cb7bd3cf",
-        "assets/geometry_tools/three.json": "f3d0786d86aac3c3c92989a882392842b5f2f49bd7eb42d3a3f8825195e904df"
+        "assets/geometry_tools/coaster.json": "c93bb5a266e1a20291307d779bd2f20108d0fbc8e685740602f0097ea3f3b68e",
+        "assets/geometry_tools/three.json": "9ba4006f663110903e95df79c9d2deacf281fa6caeffe6322c1131440e16e9dd"
       }
     },
     {

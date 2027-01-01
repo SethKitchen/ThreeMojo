@@ -346,6 +346,32 @@ def test_a_mesh_with_a_list_of_materials_matches_three_js() raises:
     _check("groups", usdz_files(scene, assets))
 
 
+def test_a_list_of_materials_keeps_empty_groups_and_needs_none() raises:
+    # three.js loops over the groups: no group gives no subset, and a group
+    # past the last face gives one of no faces.
+    var scene = Scene()
+    var assets = Assets()
+    var material = assets.materials.add(Material(Color(hex=0xFF0000)))
+    for grouped in [False, True]:
+        var shape = BufferGeometry()
+        shape.set_attribute(
+            String(POSITION),
+            BufferAttribute([Float32(0), 0, 0, 1, 0, 0, 0, 1, 0], 3),
+        )
+        if grouped:
+            shape.add_group(6, 3, MaterialIndex(1))
+        scene.add_mesh(
+            Mesh(
+                assets.geometries.add(shape^),
+                [material, material],
+                scene.add(Object3D()),
+            )
+        )
+        var text = usdz_files(scene, assets).text("model.usda")
+        assert_equal("GeomSubset" in text, grouped)
+        assert_equal("int[] indices = []" in text, grouped)
+
+
 def test_texture_inputs_are_typed_as_usd_asks() raises:
     # OpenUSD's validators report a `token` in either place.
     var world = _World()

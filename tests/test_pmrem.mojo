@@ -38,6 +38,8 @@ from render.cube_uv import (
     sample_cube_uv,
 )
 from render.pmrem import (
+    _ggx_kernel,
+    GGX_SAMPLES,
     lod_to_roughness,
     pmrem_from_cube,
     pmrem_from_equirectangular,
@@ -64,6 +66,17 @@ from std.testing import (
     assert_true,
 )
 from units.si import Angle, RADIAN
+
+
+def test_a_rough_lobe_leaves_out_what_is_below_the_surface() raises:
+    # At roughness one, `1 - share - alpha2 * share` is above zero for the
+    # first half of the samples alone.
+    assert_equal(_ggx_kernel(1, 8).count, GGX_SAMPLES // 2)
+    # A sharp lobe keeps every sample.
+    var sharp = _ggx_kernel(0.05, 8)
+    assert_equal(sharp.count, GGX_SAMPLES)
+    var taps = sharp.taps[0]
+    assert_equal(taps.z[0], 1)
 
 
 def a_colored_cube(size: Int, bright: Int = -1) raises -> CubeTexture:

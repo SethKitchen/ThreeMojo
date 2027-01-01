@@ -21,6 +21,7 @@ from core.object3d import NO_PARENT, Object3D
 from core.scene import Scene
 from lights.light import AMBIENT, DIRECTIONAL, POINT, SPOT
 from loaders.collada import (
+    _polygon_faces,
     UpAxis,
     X_UP,
     Y_UP,
@@ -1003,6 +1004,14 @@ def test_a_polygon_is_cut_as_three_js_cuts_it() raises:
     assert_equal(cut(xz, "0 1 2 3 4"), [3, 4, 0, 1, 2, 3, 3, 0, 1])
     # A polygon on a line has no triangles.
     assert_equal(len(cut("0 0 0 1 0 0 2 0 0 3 0 0 4 0 0", "0 1 2 3 4")), 0)
+    # A normal between x and z, and longest along z, is cut across x and y.
+    var tilted = "0 0 0 4 0 -2 4 4 -2 2 1 -1 0 4 0"
+    assert_equal(cut(tilted, "0 1 2 3 4"), cut(xy, "0 1 2 3 4"))
+    # Rounding gives this line an area below zero. It has no triangles.
+    var line = List[Float64]()
+    for step in [19, 58, 63, 4, 28]:
+        line.extend([Float64(2**30 + step), Float64(2**30 + step + 1), 0])
+    assert_equal(len(_polygon_faces(line, 0, 5)), 0)
     # What an outline refuses: no source, a narrow one, an index outside it,
     # and no positions.
     var head = (
@@ -1026,6 +1035,7 @@ def test_a_polygon_is_cut_as_three_js_cuts_it() raises:
         '<input semantic="POSITION" source="#p"/>' + tail + "2",
         '<input semantic="POSITION" source="#p"/>' + tail + "-1",
         '<input semantic="NORMAL" source="#p"/>' + tail + "0",
+        tail + "0",
     ]:
         refused(dae(head + body + end, scene))
 
@@ -1189,6 +1199,22 @@ def test_cameras_and_lights() raises:
     assert_almost_equal(
         across.perspective_cameras[0].fov.to(DEGREE), 53.1301, atol=1e-4
     )
+    # Neither angle is three.js's default of 50 degrees, at the file's shape.
+    var shaped = load_collada(
+        dae(
+            '<library_cameras><camera id="x"><optics><technique_common>'
+            + "<perspective><aspect_ratio>2</aspect_ratio></perspective>"
+            + "</technique_common></optics></camera></library_cameras>",
+            '<node><instance_camera url="#x"/></node>',
+        ),
+        "",
+        scene,
+        assets,
+    )
+    assert_almost_equal(
+        shaped.perspective_cameras[0].fov.to(DEGREE), 50, atol=1e-4
+    )
+    assert_almost_equal(shaped.perspective_cameras[0].aspect, 2)
     assert_equal(len(model.orthographic_cameras), 2)
     assert_almost_equal(model.orthographic_cameras[0].right.value, 2)
     assert_almost_equal(model.orthographic_cameras[0].top.value, 1)
