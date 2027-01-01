@@ -32,6 +32,7 @@ from materials.material import (
     LAMBERT,
     Material,
     NORMALS,
+    PHYSICAL,
     STANDARD,
 )
 from math.orthonormal import orthonormal_basis
@@ -49,6 +50,7 @@ from render.texture import (
 from renderers.light_mapper import BakePoint, LightMapper
 from renderers.ray_traced_radiosity import (
     RayTracedRadiosity,
+    _Stand,
     r2_sequence,
     r3_sequence,
 )
@@ -456,6 +458,7 @@ def test_a_sunlit_floor_lights_what_faces_it() raises:
     # A metal floor has no diffuse color, and a normal material none at all.
     var kinds = [
         Material(WHITE, kind=STANDARD, metalness=1),
+        Material(WHITE, kind=PHYSICAL, metalness=1),
         Material(WHITE, kind=NORMALS),
     ]
     for material in kinds:
@@ -466,6 +469,130 @@ def test_a_sunlit_floor_lights_what_faces_it() raises:
     assets.materials.materials[0].visible = False
     source.update(scene, assets)
     assert_equal(source._bvh.triangle_count(), 0)
+
+
+def leaning(normal: Vector3, face: Vector3, position: Vector3) -> BakePoint:
+    """Return a point whose smooth normal leans away from its face."""
+    return BakePoint(position, normal, face, 5, 9, 0)
+
+
+def test_no_light_comes_through_a_face() raises:
+    """A smooth normal can turn to light that is behind the triangle. None
+    of that light passes the triangle itself."""
+    var right = Vector3(1, 0, 0)
+    var down = Vector3(0, -1, 0)
+    # A sun of a sky, up and toward positive x.
+    var made = a_sun(False)
+    ref source = made[2]
+    source.begin_sample()
+    var place = Vector3(0, 5, 0)
+    assert_true(source.irradiance(leaning(right, right, place)).x > 1)
+    assert_equal(source.irradiance(leaning(right, down, place)).x, 0)
+    # A lamp above a wall, which faces down.
+    var scene = Scene()
+    var assets = Assets()
+    _ = show(
+        scene,
+        assets,
+        level(0.05, 1),
+        Material(WHITE, kind=BASIC, side=BACK_SIDE),
+    )
+    var lit = RayTracedRadiosity(bounces=0)
+    lit.update(scene, assets)
+    lit.begin_sample()
+    place = Vector3(-1, 0, 0)
+    assert_true(lit.irradiance(leaning(right, right, place)).x > 0)
+    assert_equal(lit.irradiance(leaning(right, down, place)).x, 0)
+    # A directional light from straight above.
+    var lamps = with_lamps()
+    var sunny = RayTracedRadiosity(bounces=0)
+    sunny.analytic_lights = True
+    for at in range(2, 4):
+        lamps[0].lights[at].intensity = 0
+    sunny.update(lamps[0], lamps[1])
+    sunny.begin_sample()
+    var slant = Vector3(0.6, 0.8, 0)
+    place = Vector3(3, 0, 0)
+    assert_almost_equal(
+        sunny.irradiance(leaning(slant, slant, place)).x, 2.4, atol=1e-5
+    )
+    assert_equal(sunny.irradiance(leaning(slant, right, place)).x, 0)
+
+
+def test_a_pick_past_the_last_light_of_the_sky_gives_none() raises:
+    """A first number that rounds up to one picks the last row, which is
+    dark. Its density of zero must not divide."""
+    var made = a_sun(False)
+    ref source = made[2]
+    var up = Vector3(0, 1, 0)
+    var pick = source._sky.pick(Vector3(1, 0.5, 0.5))
+    assert_equal(pick.density, 0)
+    assert_true(pick.direction.y > 0.9)
+    var none = source._gather_sky(
+        _Stand(Vector3(0, 5, 0), up, up), Vector3(1, 0.5, 0.5)
+    )
+    assert_equal(none.x, 0)
+
+
+def test_a_light_shines_toward_its_target() raises:
+    var made = with_lamps()
+    var source = RayTracedRadiosity(bounces=0)
+    source.analytic_lights = True
+    var aside = Object3D()
+    aside.set_position(4, 2, 0)
+    made[0].lights[1].target = made[0].add(aside^)
+    for at in range(2, 4):
+        made[0].lights[at].intensity = 0
+    made[0].update()
+    source.update(made[0], made[1])
+    # From (0, 2, 0) to (4, 2, 0): a wall that faces negative x takes it all.
+    var away = Vector3(-1, 0, 0)
+    assert_almost_equal(
+        gathered(source, Vector3(0, 0, 0), away, 1).x, 3, atol=1e-5
+    )
+    assert_equal(gathered(source, Vector3(0, 0, 0), Vector3(0, 1, 0), 1).x, 0)
+
+
+def test_triangles_that_give_or_hold_nothing() raises:
+    var scene = Scene()
+    var assets = Assets()
+    # A square whose corners are one point gives no light.
+    var point = Vector3(0, 1, 0)
+    _ = show(
+        scene,
+        assets,
+        squares([point, point, point, point], 1, False),
+        Material(WHITE, kind=BASIC, side=DOUBLE_SIDE),
+    )
+    # A mesh of many materials with no group draws nothing.
+    scene.add_mesh(
+        Mesh(
+            assets.geometries.add(level(1, 1, False)),
+            [assets.materials.add(Material(WHITE, kind=BASIC))],
+            scene.add(Object3D()),
+        )
+    )
+    scene.update()
+    # A bounce with no light map to hold it is dark as well.
+    var source = RayTracedRadiosity(bounces=1, cache_samples=1, cache_size=4)
+    source.update(scene, assets)
+    assert_equal(len(source._emitters), 0)
+    assert_equal(source._bvh.triangle_count(), 2)
+    assert_false(source.analytic_lights)
+    assert_equal(gathered(source, Vector3(0, 0, 0), Vector3(0, 1, 0), 4).x, 0)
+
+
+def test_a_sky_texel_past_every_number_counts_as_none() raises:
+    var scene = Scene()
+    var assets = Assets()
+    var image = float_texture(1, 1, [Float32(1e35), 1e35, 1e35, 1])
+    image.mapping = EQUIRECTANGULAR_REFLECTION_MAPPING
+    scene.background = texture_background(assets.textures.add(image^))
+    scene.update()
+    var source = RayTracedRadiosity(bounces=0)
+    source.update(scene, assets)
+    assert_equal(source._sky.total, 0)
+    assert_equal(gathered(source, Vector3(0, 0, 0), Vector3(0, 1, 0), 2).x, 0)
 
 
 def test_a_point_with_no_normal_faces_up() raises:

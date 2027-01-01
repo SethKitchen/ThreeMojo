@@ -88,11 +88,13 @@ struct LodFades(Movable):
             var above = scene.get(level).parent
             if above == NO_PARENT:
                 return -1
-            for index in range(len(scene.lods)):
+            # `program` asks only when a program reads a crossfade, so there is
+            # an LOD, and one in a crossfade.
+            for index in range(len(scene.lods)):  # pragma: no branch
                 ref lod = scene.lods[index]
                 if lod.node != above:
                     continue
-                for slot in range(len(self.fading)):
+                for slot in range(len(self.fading)):  # pragma: no branch
                     if self.fading[slot] == index:
                         var shown = lod.levels[lod.current_level()].object
                         return slot * 2 + (1 if shown == level else 0)

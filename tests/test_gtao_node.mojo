@@ -215,6 +215,14 @@ def test_the_settings_are_checked() raises:
     bad.radius = Length(0, METER)
     with assert_raises(contains="positive"):
         check_gtao_node(bad)
+    bad = GtaoNodeSettings()
+    bad.thickness = Length(0, METER)
+    with assert_raises(contains="positive"):
+        check_gtao_node(bad)
+    bad = GtaoNodeSettings()
+    bad.scale = 0
+    with assert_raises(contains="positive"):
+        check_gtao_node(bad)
     with assert_raises(contains="resolution scale"):
         _ = gtao_node_pass(resolution_scale=0)
     with assert_raises(contains="resolution scale"):

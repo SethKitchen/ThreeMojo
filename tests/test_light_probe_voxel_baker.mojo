@@ -403,6 +403,96 @@ def test_a_seed_tells_the_inside_from_the_outside() raises:
     assert_equal(baker.valid_probes(), 64)
 
 
+def test_a_point_outside_of_the_voxels_has_no_voxel() raises:
+    """The voxels go one past the grid, to three meters from its middle."""
+    var baker = LightProbeGridVoxelBaker(a_grid(), voxel_size=meters(1))
+    assert_true(Bool(baker._slot(Vector3(-2.9, 2.9, 2.9))))
+    for axis in range(3):
+        for side in [Float32(-3.1), Float32(3.1)]:
+            var point = Vector3(
+                side if axis == 0 else Float32(0),
+                side if axis == 1 else Float32(0),
+                side if axis == 2 else Float32(0),
+            )
+            assert_false(Bool(baker._slot(point)))
+    # A triangle across an edge fills the voxels it is in.
+    var count = baker.count_x * baker.count_y * baker.count_z
+    var sums = List[Float32](length=count * 7, fill=0)
+    baker._fill_triangle(
+        sums,
+        Vector3(0.5, 0.5, 0.5),
+        Vector3(9, 0.5, 0.5),
+        Vector3(9, 0.9, 0.5),
+        SIMD[DType.float32, 8](1),
+    )
+    var filled = 0
+    for voxel in range(count):
+        if sums[voxel * 7 + 6] > 0:
+            filled += 1
+    assert_equal(filled, 3)
+
+
+def test_boxes_fill_only_the_voxels_they_are_in() raises:
+    var grid = a_grid()
+    var baker = LightProbeGridVoxelBaker(grid, voxel_size=meters(1))
+    baker.voxelize_boxes(grid, List[VoxelBox]())
+    assert_equal(baker.valid_probes(), 1)
+    assert_equal(len(baker.emissive), 0)
+    # In open air, a seed reaches every voxel, the lowest ones too.
+    baker.seeds = [Vector3(0, 0, 0)]
+    for reached in baker._reach_air():
+        assert_true(reached)
+    baker.seeds = List[Vector3]()
+    var gray = FloatColor(0.25, 0.25, 0.25, 1)
+    # Boxes beside the voxels and behind them fill none. The color a box
+    # gives can be red alone or blue alone.
+    for away in [Vector3(9, 0, 0), Vector3(0, 0, 9)]:
+        for glow in [FloatColor(2, 0, 0, 1), FloatColor(0, 0, 2, 1)]:
+            baker.voxelize_boxes(
+                grid, [VoxelBox(away, Vector3(1, 1, 1), gray, glow)]
+            )
+            assert_true(len(baker.emissive) > 0)
+            for voxel in range(len(baker.voxels)):
+                assert_equal(baker.voxels[voxel], 0)
+
+
+def test_a_thin_floor_is_as_bright_as_a_thick_one() raises:
+    """A floor of one voxel has air on both sides, so the voxels around it
+    have no slope. The side the ray came to gives the normal."""
+    var thin = VoxelBox(
+        Vector3(0, -1.3, 0),
+        Vector3(8, 0.01, 8),
+        FloatColor(0.25, 0.25, 0.25, 1),
+        DARK,
+    )
+    var one = under_the_sun([thin], 0)
+    var other = under_the_sun([floor_box()], 0)
+    assert_true(one.probes[0].coefficient(0).x > 0)
+    assert_almost_equal(
+        one.probes[0].coefficient(0).x,
+        other.probes[0].coefficient(0).x,
+        atol=1e-5,
+    )
+
+
+def test_a_hidden_sun_gives_no_light() raises:
+    """The first sun that is shown is the one the baker reads."""
+    var scene = Scene()
+    var dark = Object3D()
+    dark.set_position(0, 3, 0)
+    dark.visible = False
+    var bright = Object3D()
+    bright.set_position(3, 0, 0)
+    scene.add_light(directional_light(WHITE, scene.add(dark^), 5))
+    var side = scene.add(bright^)
+    scene.add_light(directional_light(WHITE, side, 2))
+    scene.update()
+    var baker = LightProbeGridVoxelBaker(a_grid(), voxel_size=meters(1))
+    baker.start_bake(scene, Assets())
+    assert_almost_equal(baker._sun.x, 2, atol=1e-6)
+    assert_almost_equal(baker._toward_sun.x, 1, atol=1e-6)
+
+
 def test_a_sun_at_its_target_is_straight_up() raises:
     var grid = a_grid()
     var scene = Scene()
@@ -433,6 +523,16 @@ def test_what_cannot_be_baked_is_refused() raises:
     var baker = LightProbeGridVoxelBaker(grid, voxel_size=meters(1))
     with assert_raises(contains="cannot change its resolution"):
         baker.voxelize_boxes(a_grid(2), [])
+    # As many probes, in other layers.
+    with assert_raises(contains="cannot change its resolution"):
+        var row = LightProbeGrid(
+            meters(4), meters(4), meters(4), 4, 1, 1, Vector3(0, 0, 0)
+        )
+        var column = LightProbeGrid(
+            meters(4), meters(4), meters(4), 1, 4, 1, Vector3(0, 0, 0)
+        )
+        var along = LightProbeGridVoxelBaker(row, voxel_size=meters(1))
+        along.voxelize_boxes(column, [])
 
 
 def main() raises:

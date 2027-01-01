@@ -152,8 +152,9 @@ def test_a_frame_without_a_last_one_has_no_support() raises:
     history.keep(both[0], view_of(both[0], a_projection(0, 0)))
     assert_true(reprojected_beauty(both[1], view, history)[4].a > 0.5)
     # A surface that left the image last frame's edge has none.
-    both[1].velocities[4] = Vector2(1, 0)
-    assert_equal(reprojected_beauty(both[1], view, history)[4].a, 0)
+    for moved in [Vector2(1, 0), Vector2(-2, 0), Vector2(0, -2), Vector2(0, 2)]:
+        both[1].velocities[4] = moved
+        assert_equal(reprojected_beauty(both[1], view, history)[4].a, 0)
     # Nor has a surface that was much nearer than what was there.
     both[1].velocities[4] = Vector2(0, 0)
     both[1].depth_motions[4] = -1
@@ -191,9 +192,19 @@ def test_the_frames_are_checked() raises:
     var wide = RenderTarget(4, 2, Color(0, 0, 0), FLOAT_TARGET, moving())
     with assert_raises(contains="one depth a pixel"):
         _ = reprojected_beauty(wide, view, BeautyHistory())
+    var tall = RenderTarget(2, 4, Color(0, 0, 0), FLOAT_TARGET, moving())
+    with assert_raises(contains="one depth a pixel"):
+        _ = reprojected_beauty(tall, view, BeautyHistory())
     var history = BeautyHistory()
     with assert_raises(contains="one depth a pixel"):
         history.keep(wide, view)
+    # A last frame as wide, and not as high, supports nothing.
+    history.keep(plain, view)
+    var seen = reprojected_beauty(
+        tall, view_of(tall, a_projection(0, 0)), history
+    )
+    assert_equal(len(seen), 8)
+    assert_equal(seen[0].a, 0)
 
 
 def test_an_ssr_pass_of_more_than_one_bounce_reads_the_last_frame() raises:

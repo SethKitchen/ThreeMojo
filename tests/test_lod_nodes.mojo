@@ -331,6 +331,27 @@ def test_a_fading_level_reads_a_context_too() raises:
     assert_equal(LodFades().surface(reader, True), reader)
 
 
+def test_a_crossfade_no_program_reads_needs_no_copy() raises:
+    # A scene with no program at all, and one whose program has a uniform of
+    # its own.
+    var assets = Assets()
+    var scene = Scene()
+    var levels = _levels(scene)
+    scene.update()
+    scene.update_lods(Vector3(0, 0, QUARTER))
+    for count in range(2):
+        var fades = LodFades(scene, assets)
+        assert_equal(len(fades.fading), 1)
+        assert_equal(len(fades.readers), 0)
+        var programs = assets.programs.copy()
+        fades.extend(scene, programs)
+        assert_equal(programs.count(), count)
+        var graph = NodeGraph()
+        graph.set_output(OPACITY_NODE, graph.uniform("fade", Float32(0.5)))
+        var own = assets.programs.add(graph.compile())
+        assert_equal(fades.program(scene, levels[0], own), own)
+
+
 def test_the_state_is_one_node_of_a_graph() raises:
     var graph = NodeGraph()
     assert_false(Bool(graph.find_uniform(LOD_TRANSITION_UNIFORM)))

@@ -266,6 +266,45 @@ def test_a_lost_history_starts_again() raises:
     var small = svgf_denoise(signal(0, 4, 3), 4, 3, jumped, settings, history)
     assert_almost_equal(small[1 * 4 + 1].a, 1, atol=1e-6)
     assert_equal(history.width, 4)
+    # As wide as the last signal, and twice as high.
+    var tall = svgf_denoise(signal(0, 4, 6), 4, 6, jumped, settings, history)
+    assert_almost_equal(tall[2 * 4 + 1].a, 1, atol=1e-6)
+    assert_equal(history.height, 6)
+
+
+def test_a_reflection_behind_the_last_camera_is_not_followed() raises:
+    """The last camera was ten meters ahead, so the reflected points are
+    behind it. The surfaces are too, and the history is dropped."""
+    var history = SvgfHistory()
+    var ahead = a_frame(rough=True)
+    ahead.camera_view.elements[14] = 10
+    _ = svgf_denoise(signal(0), W, H, ahead, SvgfSettings(), history, hits())
+    var back = a_frame(rough=True)
+    var out = svgf_denoise(
+        signal(0), W, H, back, SvgfSettings(), history, hits()
+    )
+    var alone = SvgfHistory()
+    var want = svgf_denoise(
+        signal(0), W, H, back, SvgfSettings(), alone, hits()
+    )
+    for slot in range(W * H):
+        assert_equal(out[slot].r, want[slot].r)
+        assert_equal(out[slot].a, want[slot].a)
+
+
+def test_a_surface_of_one_texel_keeps_its_light() raises:
+    """The texel has no neighbor on its surface, so its own light is all
+    the filter has to take its noise from, and its light is its own."""
+    var frame = a_frame()
+    var depth = frame.view.depth[3 * W + 3]
+    frame.view.depth = List[Float32](length=W * H, fill=1)
+    frame.view.depth[3 * W + 3] = depth
+    var out = svgf_denoise(
+        signal(0), W, H, frame, settings_of(QUALITY_SVGF, SIGNAL_ALPHA)
+    )
+    var own = signal(0)[3 * W + 3]
+    seen(out, 3, 3, own)
+    seen(out, 4, 3, signal(0)[3 * W + 4])
 
 
 def test_the_history_follows_the_jitter_of_the_projection() raises:
@@ -383,6 +422,14 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="negative"):
         check_svgf(bad)
     bad = SvgfSettings()
+    bad.normal_phi = -1
+    with assert_raises(contains="negative"):
+        check_svgf(bad)
+    bad = SvgfSettings()
+    bad.relative_noise = -1
+    with assert_raises(contains="negative"):
+        check_svgf(bad)
+    bad = SvgfSettings()
     bad.plane_phi = 0
     with assert_raises(contains="positive"):
         check_svgf(bad)
@@ -391,9 +438,10 @@ def test_the_settings_are_checked() raises:
     with assert_raises(contains="one frame"):
         check_svgf(bad)
     bad = SvgfSettings()
-    bad.iterations = 12
-    with assert_raises(contains="11 passes"):
-        check_svgf(bad)
+    for passes in [0, 12]:
+        bad.iterations = passes
+        with assert_raises(contains="11 passes"):
+            check_svgf(bad)
     # The passes can be named.
     var one = SvgfSettings()
     one.iterations = 1
@@ -425,8 +473,27 @@ def test_the_inputs_are_checked() raises:
         _ = svgf_denoise(
             signal(0), W, H, a_frame(), SvgfSettings(), history, hits()
         )
+    with assert_raises(contains="one entry a pixel"):
+        _ = svgf_denoise(
+            signal(0),
+            W,
+            H,
+            a_frame(rough=True),
+            SvgfSettings(),
+            history,
+            [Float32(1)],
+        )
     with assert_raises(contains="one of each guide"):
         _ = SvgfTexture(1, 1, List[Vector3](), List[Vector3](), List[Float32]())
+    var one: List[Vector3] = [Vector3(0, 0, 1)]
+    with assert_raises(contains="one of each guide"):
+        _ = SvgfTexture(1, 1, one.copy(), List[Vector3](), [Float32(1)])
+    with assert_raises(contains="one of each guide"):
+        _ = SvgfTexture(1, 1, one.copy(), one.copy(), List[Float32]())
+    with assert_raises(contains="one of each guide"):
+        _ = SvgfTexture(
+            1, 1, one.copy(), one.copy(), [Float32(1)], [Float32(0), 0]
+        )
     with assert_raises(contains="no second signal"):
         _ = svgf_denoise_texture(
             signal(0), a_map(False), settings_of(FAST_SVGF, SIGNAL_ALPHA)

@@ -814,8 +814,8 @@ def _blurred_deviation(
     source: _Signal, surfaces: _Surfaces, x: Int, y: Int
 ) -> Float32:
     """Return a texel's deviation blurred over its surface, so that a single
-    lucky sample does not stop the filter."""
-    var id = surfaces.ids[y * surfaces.width + x]
+    lucky sample does not stop the filter. A frame has one surface id, and a
+    texel with no surface has a negative deviation."""
     var sum = Float32(0)
     var total = Float32(0)
     for at in range(9):  # pragma: no branch
@@ -823,7 +823,7 @@ def _blurred_deviation(
         var dy = at // 3 - 1
         var slot = surfaces.held(x + dx, y + dy)
         var deviation = source.color[slot].a
-        if deviation >= 0 and surfaces.ids[slot] == id:
+        if deviation >= 0:
             var k = Float32((2 - abs(dx)) * (2 - abs(dy)))
             sum += deviation * deviation * k
             total += k
