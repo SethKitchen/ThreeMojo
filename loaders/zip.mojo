@@ -434,14 +434,17 @@ def unzip(
     max_entries: Int = MAX_ZIP_ENTRIES,
     max_entry_bytes: Int = MAX_ZIP_ENTRY_BYTES,
     max_total_bytes: Int = MAX_ZIP_TOTAL_BYTES,
+    only: Optional[String] = None,
 ) raises -> List[ZipEntry]:
-    """Read every entry of a ZIP archive.
+    """Read the entries of a ZIP archive.
 
     Args:
         bytes: The whole archive.
         max_entries: The largest allowed entry count.
         max_entry_bytes: The largest allowed uncompressed size for one entry.
         max_total_bytes: The largest allowed total uncompressed size.
+        only: How the name of an entry must end. The other entries are not
+            expanded, checked or returned. Without it, every entry is.
 
     Returns:
         The entries, in central directory order.
@@ -518,6 +521,9 @@ def unzip(
                 copy_bytes(bytes, at + _CENTRAL_LENGTH, name_length)
             )
         )
+        if only and not name.endswith(only.value()):
+            at += _CENTRAL_LENGTH + name_length + extra_length + comment_length
+            continue
         what = "entry `" + name + "`"
         # A field at its largest value holds the real one in the entry's
         # ZIP64 extra field, in the format's order: size, compressed size,

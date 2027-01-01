@@ -66,7 +66,7 @@ An `Axes` maps a box of data onto a box of pixels, with y up. Its methods draw i
 | `band(frame, x_low, x_high, y_low, y_high, color)` | A filled box |
 | `cells(frame, map, colors)` | Each node of a `LabelMap` in the color of its label |
 
-`nice_ticks` picks round ticks: steps of 1, 2 or 5 times a power of ten. `tick_text` writes a tick with the decimals its step needs. The cells of a map fall on whole pixels, so the boxes that touch do not blend twice. The axes do not clip, so keep the data inside the box.
+`nice_ticks` of `extensions/visual/ticks.mojo` picks round ticks: steps of 1, 2 or 5 times a power of ten. `tick_text` writes a tick with the decimals its step needs. The cells of a map fall on whole pixels, so the boxes that touch do not blend twice. The axes do not clip, so keep the data inside the box.
 
 ## The gallery figures
 

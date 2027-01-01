@@ -5,13 +5,16 @@
 
 """Reads `export.xml`, the file that the Health app of an iPhone exports.
 
-- `read_health_export(path)` reads a file in parts, so an export of many
-  gigabytes needs memory only for the records that it keeps.
+- `read_health_export(path)` reads the zip file of the iPhone, or the
+  `export.xml` from it. It reads `export.xml` in parts, so an export of many
+  gigabytes needs memory only for the records that it keeps. A zip file needs
+  memory for all the text.
 - `parse_health_export(text)` reads a text.
 - `HealthReader` takes the bytes as they come, such as from a network.
 
 In the Health app, tap the picture of the profile, and then tap Export All
-Health Data. The result is a zip file, and `export.xml` is in it.
+Health Data. The result is a zip file, and `export.xml` is in it. The reader
+does not expand the other files of the zip file, such as the routes.
 
 The reader takes the elements `Me`, `Record`, `Workout`,
 `WorkoutStatistics` and `ActivitySummary`. It skips all the text before
@@ -27,6 +30,7 @@ unknown unit, and counts it in `HealthData.refused`. It raises an error when
 the file ends too soon.
 """
 
+from core.binary import little_endian_u32
 from extensions.health.instant import Instant, parse_day, parse_instant
 from extensions.health.records import (
     ASLEEP,
@@ -51,6 +55,7 @@ from extensions.health.signals import (
     unit_change,
 )
 from extensions.humanoid.sex import FEMALE, MALE, Sex
+from loaders.zip import unzip
 from std.math import isfinite
 from units.si import (
     Duration64,
@@ -63,6 +68,13 @@ from units.si import (
 
 comptime READ_BYTES = 4194304
 """The size of each part that `read_health_export` reads."""
+comptime EXPORT_NAME = "export.xml"
+"""The file with the records in the zip file of an iPhone."""
+comptime MAX_EXPORT_BYTES = 8589934592
+"""The largest `export.xml` that a zip file can hold: 8 GiB."""
+comptime MAX_EXPORT_FILES = 1048576
+"""The most files in the zip file. Each workout outdoors has a route file."""
+comptime _ZIP = 0x04034B50
 comptime _ROOT = "<HealthData"
 comptime _QUANTITY = "HKQuantityTypeIdentifier"
 comptime _SLEEP = "HKCategoryTypeIdentifierSleepAnalysis"
@@ -552,21 +564,36 @@ def read_health_export(
     """Return the records of an export file.
 
     Args:
-        path: The path of `export.xml`.
+        path: The path of the zip file of an iPhone, or of `export.xml`.
         signals: The signals to keep. An empty list keeps all of them.
 
     Returns:
         The records.
 
     Raises:
-        Error: If the file cannot be read, a signal is not valid, or the file
-            is not a whole export of the Health app.
+        Error: If the file cannot be read, a signal is not valid, the file is
+            not a whole export of the Health app, or the zip file does not
+            hold one `export.xml`.
     """
     var reader = HealthReader(signals)
     with open(path, "r") as source:
-        while True:
-            var part = source.read_bytes(READ_BYTES)
-            if len(part) == 0:
-                break
+        var part = source.read_bytes(READ_BYTES)
+        if len(part) > 4 and little_endian_u32(part, 0) == _ZIP:
+            part.extend(source.read_bytes())
+            var files = unzip(
+                part,
+                max_entries=MAX_EXPORT_FILES,
+                max_entry_bytes=MAX_EXPORT_BYTES,
+                max_total_bytes=MAX_EXPORT_BYTES,
+                only=EXPORT_NAME,
+            )
+            if len(files) != 1:
+                raise Error("The zip file must hold one ", EXPORT_NAME)
+            var text = Span(files[0].data)
+            for start in range(0, len(text), READ_BYTES):
+                reader.feed(text[start : min(start + READ_BYTES, len(text))])
+            return reader^.finish()
+        while len(part) > 0:
             reader.feed(part)
+            part = source.read_bytes(READ_BYTES)
     return reader^.finish()

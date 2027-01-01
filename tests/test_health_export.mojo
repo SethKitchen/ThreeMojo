@@ -52,6 +52,7 @@ from extensions.health.signals import (
     unit_change,
 )
 from extensions.humanoid.sex import FEMALE, MALE
+from loaders.zip import ZIP_STORED, ZipEntry, zip_archive
 from std.math import inf, nan
 from std.pathlib import Path
 from std.testing import (
@@ -324,6 +325,35 @@ def _record(kind: String, unit: String, value: String) -> String:
         value,
         '"/>',
     )
+
+
+def test_zip_files() raises:
+    var text = Path(SAMPLE).read_bytes()
+    var files: List[ZipEntry] = [
+        ZipEntry("apple_health_export/export_cda.xml", ZIP_STORED, [60]),
+        ZipEntry("apple_health_export/export.xml", ZIP_STORED, text.copy()),
+    ]
+    with TestScratch():
+        var path = temporary_path("export.zip")
+        Path(path).write_bytes(zip_archive(files))
+        var data = read_health_export(path, [STEPS])
+        var same = read_health_export(SAMPLE, [STEPS])
+        assert_equal(
+            len(data.samples[STEPS.value]), len(same.samples[STEPS.value])
+        )
+        assert_equal(len(data.workouts), len(same.workouts))
+        # A zip file with another file only, and a file that is no export.
+        Path(path).write_bytes(zip_archive([files[0].copy()]))
+        with assert_raises(contains="must hold one export.xml"):
+            _ = read_health_export(path)
+        var empty = files[1].copy()
+        empty.data = []
+        Path(path).write_bytes(zip_archive([empty^]))
+        with assert_raises(contains="not an export"):
+            _ = read_health_export(path)
+        Path(path).write_bytes(List[UInt8]())
+        with assert_raises(contains="not an export"):
+            _ = read_health_export(path)
 
 
 def test_refused_records() raises:

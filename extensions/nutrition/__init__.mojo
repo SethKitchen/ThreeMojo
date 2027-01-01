@@ -22,6 +22,8 @@
 - `molecules`: the 40 molecules that one cell holds, and the stock of each.
 - `requirements`: the vitamins, minerals, fats and amino acids that food must
   bring.
+- `food_table`: the nutrients and measures of 7793 foods, and the sum of a day.
+- `dash`: how close a diet is to the DASH diet.
 - `digestion`: the parts of 16 foods, and where each gram of them goes.
 - `plate`: the foods that meet the needs, by a linear program.
 - `blood`: why a marker is in the blood, and how a diet moves it.

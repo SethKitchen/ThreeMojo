@@ -19,8 +19,9 @@ from std.testing import (
     assert_true,
 )
 from extensions.chemistry.maps import LabelMap
-from extensions.chemistry.plot import Axes, nice_ticks, tick_text
+from extensions.chemistry.plot import Axes
 from extensions.visual.overlay import Overlay
+from extensions.visual.ticks import nice_ticks, tick_text
 from render.framebuffer import Color, Framebuffer
 
 comptime FONT = "assets/ttf/kenpixel.ttf"

@@ -21,8 +21,7 @@ The package holds functions and published numbers, and no data of a person. An e
 1. Open the Health app on the iPhone.
 2. Tap the picture of the profile.
 3. Tap **Export All Health Data**.
-4. Move the zip file to your computer.
-5. Extract `export.xml` from it. The reader does not open a zip file.
+4. Move the zip file to your computer. You do not have to extract it.
 
 ## Read an export
 
@@ -43,7 +42,9 @@ print(data.refused, "records were not clear")
 
 `assets/health/export.xml` is synthetic, and the person in it does not exist.
 
-`read_health_export` reads the file in parts of 4 MiB. It read a synthetic export of 263 MB, with 700,000 heart rates, in 0.6 seconds. Pass a list of signals to keep only those, such as `[STEPS, BODY_MASS]`. The sleep, the workouts and the rings are always there.
+`read_health_export` takes the zip file of the iPhone, or the `export.xml` from it. From a zip file it expands only `export.xml`, and that needs memory for all its text. If the memory is too small, extract `export.xml` first.
+
+`read_health_export` reads `export.xml` in parts of 4 MiB. It read a synthetic export of 263 MB, with 700,000 heart rates, in 0.6 seconds. Pass a list of signals to keep only those, such as `[STEPS, BODY_MASS]`. The sleep, the workouts and the rings are always there.
 
 Every sample is in the unit of `signal_facts`. The reader changes miles, pounds, kilojoules, degrees Fahrenheit and millimoles of glucose into that unit.
 

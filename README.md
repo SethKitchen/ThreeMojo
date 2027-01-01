@@ -1037,6 +1037,10 @@ Medical images, macromolecules, solid mechanics and the statistics of clinical r
 - [x] [Blood markers and diet](https://github.com/SethKitchen/ThreeMojo/wiki/Blood-markers-and-diet): the reaction and the reason of ten markers, and the change to expect from a new diet [#1160](https://github.com/SethKitchen/ThreeMojo/issues/1160)
 - [x] [Health records](https://github.com/SethKitchen/ThreeMojo/wiki/Health-records): Apple Health exports in, and days, nights, heart rate zones and training load out; they match pandas and scipy [#1175](https://github.com/SethKitchen/ThreeMojo/issues/1175)
 - [x] [Health advice](https://github.com/SethKitchen/ThreeMojo/wiki/Health-advice): steps, exercise, sleep and foods ranked by years of life, and the energy that a person eats from the weight [#1176](https://github.com/SethKitchen/ThreeMojo/issues/1176)
+- [x] [Blood pressure and heart risk](https://github.com/SethKitchen/ThreeMojo/wiki/Blood-pressure-and-heart-risk): the mean at home, what lowers it in trials, a DASH score and the PREVENT risk [#1177](https://github.com/SethKitchen/ThreeMojo/issues/1177)
+- [x] [Laboratory tests](https://github.com/SethKitchen/ThreeMojo/wiki/Laboratory-tests): names, units and limits of 15 tests of the blood and the urine [#1179](https://github.com/SethKitchen/ThreeMojo/issues/1179)
+- [x] [Food table](https://github.com/SethKitchen/ThreeMojo/wiki/Food-table): the nutrients and measures of 7793 foods, and a reader of CSV files [#1178](https://github.com/SethKitchen/ThreeMojo/issues/1178)
+- [x] [Web reports](https://github.com/SethKitchen/ThreeMojo/wiki/Web-reports): charts and tables in one HTML file [#1180](https://github.com/SethKitchen/ThreeMojo/issues/1180)
 - [x] [Linear programs](https://github.com/SethKitchen/ThreeMojo/wiki/Numerics#solve-a-linear-program): a sparse simplex solver for bounded variables, which solves genome-scale metabolic models [#1155](https://github.com/SethKitchen/ThreeMojo/issues/1155)
 
 ### Out of scope

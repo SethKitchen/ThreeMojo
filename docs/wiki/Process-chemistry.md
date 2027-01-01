@@ -54,7 +54,7 @@ Each layer uses only the layers above it in this table. Extend the library at th
 | `coating` | `ElasticLayer`, the coating stresses, and the peeling, buckling and cracking limits |
 | `crystal` | `read_cif`, `Crystal` and `bonds` |
 | `cif` | `parse_cif`, `cif_tokens`, `CifBlock` and `CifTable`, the CIF and mmCIF reader of the crystal and molecule readers |
-| `plot` | `Axes`, `nice_ticks` and `tick_text` |
+| `plot` | `Axes`, with the ticks of `extensions/visual/ticks.mojo` |
 | `production` | `Money64`, `Price`, `GrowthRun`, `run_cost`, `cost_floor` and `growth_for_price` |
 | `processes` | Worked processes: `titanium`, `diamond`, `lime`, `hpht` and `mpcvd` |
 

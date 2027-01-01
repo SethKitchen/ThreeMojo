@@ -16,6 +16,9 @@
 - `food_log` compares the log of an app with the needs of the body.
 - `habits` gives the hazard of steps, exercise and sleep.
 - `advice` ranks habits and foods by the years of life that go with them.
+- `blood_pressure` names the level of a pressure, and what lowers it.
+- `heart_risk` gives the risk of a heart attack, a stroke or heart failure.
+- `lab_tests` reads the values of a laboratory report.
 
 It works with `extensions.nutrition`. This package holds functions and
 published numbers, and no data of a person. Keep an export out of a

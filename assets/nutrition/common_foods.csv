@@ -1,0 +1,351 @@
+id,names
+171688,apple;apple with skin
+171695,applesauce
+171705,avocado
+173944,banana
+171711,blueberries
+167762,strawberries
+167755,raspberries
+173946,blackberries
+174683,grapes
+169097,orange
+169105,tangerine;mandarin;clementine
+174673,grapefruit
+169928,peach
+169118,pear
+169949,plum
+169124,pineapple
+169910,mango
+167765,watermelon
+169092,cantaloupe
+169911,honeydew
+168153,kiwi;kiwifruit
+171719,cherries
+168191,dates
+168162,prunes
+171723,dried cranberries
+171697,apricot
+169914,nectarine
+169134,pomegranate
+167746,lemon
+167747,lemon juice
+168156,lime juice
+169098,orange juice
+171695,unsweetened applesauce
+173933,apple juice
+170379,raw broccoli
+169967,broccoli;cooked broccoli
+170393,carrot;raw carrots
+170394,cooked carrots
+168462,spinach;raw spinach
+168463,cooked spinach
+168421,kale
+169238,cooked kale
+169247,romaine lettuce
+169248,iceberg lettuce
+169249,lettuce;green leaf lettuce
+169975,cabbage
+169976,cooked cabbage
+169986,raw cauliflower
+170397,cauliflower;cooked cauliflower
+169988,celery
+168409,cucumber
+170000,onion
+170001,cooked onion
+170005,green onion;scallions
+169230,garlic
+170108,red bell pepper;bell pepper
+170427,green bell pepper
+168576,jalapeno
+170457,tomato
+170054,tomato sauce
+170458,tomato juice
+170063,vegetable juice
+174524,salsa
+169251,mushrooms
+169252,cooked mushrooms
+169291,zucchini
+168390,asparagus
+169141,green beans
+170017,peas;green peas
+169999,corn
+168483,sweet potato;baked sweet potato
+170093,potato;baked potato
+170440,boiled potato
+168555,mashed potatoes;mashed potatoes with butter
+169146,beets
+169971,brussels sprouts
+169229,eggplant
+169296,butternut squash
+169094,olives;black olives
+168558,pickle;dill pickle
+169279,sauerkraut
+173735,black beans
+175194,kidney beans
+175200,pinto beans
+173757,chickpeas;garbanzo beans
+175182,baked beans
+172438,refried beans
+174289,hummus
+172421,lentils
+172475,tofu
+168411,edamame
+173768,soy milk;soymilk
+170567,almonds
+170187,walnuts
+170182,pecans
+170571,cashews
+170185,pistachios
+170581,hazelnuts
+170178,macadamia nuts
+170569,brazil nuts
+170585,mixed nuts
+173806,peanuts
+172470,unsalted peanut butter
+174266,peanut butter
+168588,almond butter
+170563,sunflower seeds
+170556,pumpkin seeds
+170554,chia seeds
+169414,flaxseed;flax seeds
+173904,oats;dry oats;rolled oats
+173905,oatmeal;cooked oatmeal
+168878,white rice;rice
+169704,brown rice
+168917,quinoa
+170287,bulgur
+170285,barley
+169700,couscous
+169737,pasta;spaghetti
+168910,whole wheat pasta
+168914,rice noodles
+172688,whole wheat bread
+174924,white bread;bread
+172684,rye bread
+172675,sourdough bread;french bread
+168013,multigrain bread
+174916,whole wheat pita
+174899,bagel
+175063,english muffin
+175037,flour tortilla
+175036,corn tortilla
+172796,hamburger bun;hot dog bun
+171845,naan
+175009,pancakes
+175038,waffles
+172746,saltines
+174987,croissant
+173884,cheerios
+174648,corn flakes
+171650,raisin bran
+171646,granola
+167959,popcorn
+169677,potato chips
+167558,tortilla chips
+167555,pretzels
+167542,granola bar
+167536,beef jerky
+171287,egg;eggs
+173424,boiled egg;hard boiled egg
+173423,fried egg
+172187,scrambled eggs
+172185,omelet
+172183,egg white
+171265,whole milk
+171267,milk;2% milk
+170872,1% milk
+171269,skim milk;fat free milk
+170880,chocolate milk
+174832,almond milk
+170874,buttermilk
+170904,kefir
+170894,greek yogurt
+171284,yogurt;plain yogurt
+170886,low fat yogurt
+171285,fruit yogurt
+173414,cheddar cheese;cheddar;cheese
+170847,mozzarella;mozzarella cheese
+171251,swiss cheese
+171247,parmesan;parmesan cheese
+173420,feta;feta cheese
+172182,cottage cheese
+171290,american cheese
+173418,cream cheese
+171248,ricotta
+170844,monterey jack
+173435,goat cheese
+173410,butter;salted butter
+173430,unsalted butter
+171255,half and half
+171257,sour cream
+167575,ice cream
+171477,chicken breast;chicken
+172388,chicken thigh
+171075,chicken breast with skin
+173630,chicken wings
+172111,chicken nuggets
+171496,turkey breast;turkey
+171506,ground turkey
+171797,ground beef;hamburger patty
+174031,90% lean ground beef;lean ground beef
+174752,93% lean ground beef
+168634,steak;sirloin steak
+168233,pork loin;pork
+168322,bacon
+171639,turkey bacon
+173864,ham
+174578,breakfast sausage
+171620,bratwurst
+174614,hot dog;frankfurter
+174603,salami
+172941,sliced turkey;deli turkey
+175168,salmon
+173692,sockeye salmon
+171998,wild salmon
+173709,tuna;canned tuna
+175158,white tuna;albacore
+171956,cod
+175177,tilapia
+171971,shrimp
+175139,sardines
+173718,trout
+175166,catfish
+174201,halibut
+174195,fish sticks
+171413,olive oil
+172336,canola oil
+172370,vegetable oil;soybean oil
+171412,coconut oil
+173573,avocado oil
+171018,margarine
+171009,mayonnaise;mayo
+173592,ranch dressing
+171019,italian dressing
+169055,caesar dressing
+172241,balsamic vinegar
+173468,salt
+169655,sugar
+168833,brown sugar
+169640,honey
+169661,maple syrup
+169641,jam;jelly
+168556,ketchup
+172234,mustard
+174277,soy sauce
+172473,low sodium soy sauce
+174523,barbecue sauce;bbq sauce
+171192,marinara sauce;pasta sauce
+171579,pesto
+170273,dark chocolate
+167587,milk chocolate;chocolate
+172716,chocolate chip cookie
+172713,brownie
+172758,glazed doughnut;donut
+172765,blueberry muffin
+175011,apple pie
+171890,coffee
+171889,decaf coffee
+171891,espresso
+173227,tea;black tea
+171917,green tea
+173647,water
+174158,bottled water
+174842,sparkling water
+174852,cola;soda;coke
+174850,diet cola;diet soda
+173210,energy drink
+171903,cranberry juice
+168746,beer
+168749,light beer
+173190,red wine;wine
+174837,white wine
+174815,liquor;whiskey;vodka;gin;rum
+173180,protein powder;whey protein
+173292,pizza;cheese pizza
+173295,pepperoni pizza
+170693,hamburger
+170690,cheeseburger
+170763,taco;beef taco
+172039,bean burrito
+173325,macaroni and cheese
+169850,lasagna
+175207,chili
+172909,chicken noodle soup
+171176,tomato soup;canned tomato soup
+174564,vegetable soup
+167668,fried rice
+169029,spaghetti and meatballs
+170300,coleslaw
+169269,potato salad
+174998,french toast
+169836,french fries;fries
+170698,fast food fries
+174570,roast beef;deli roast beef
+171232,ribeye;ribeye steak;rib eye steak
+168702,beef roast;roast
+168733,flank steak
+167827,pork chop;pork chops
+167903,cooked ground pork;ground pork
+168300,pork ribs;ribs;baby back ribs
+172489,lamb chop;lamb;lamb chops
+172376,chicken drumstick;drumstick
+173321,chicken tenders;chicken strips
+170368,grilled chicken sandwich
+170295,chicken sandwich;fried chicken sandwich
+170695,roast beef sandwich
+175160,tuna salad
+167694,sausage;sausage patty
+174909,cornbread;corn bread
+172667,biscuit;biscuits
+171564,beef gravy;gravy
+171568,turkey gravy
+173217,lemonade
+171888,sweet tea;iced tea;sweetened iced tea
+173660,gatorade;sports drink
+173667,pink lemonade
+168165,raisins
+172749,whole wheat crackers;triscuits
+175035,pop tart;toaster pastry
+171277,hot chocolate;hot cocoa
+169848,hash browns
+174205,crab
+167742,scallops
+174209,lobster
+171980,oysters
+173746,navy beans
+168402,black eyed peas;blackeyed peas
+168524,collard greens;collards
+170466,turnip greens
+168517,bok choy
+172697,chocolate cake;cake
+172710,yellow cake
+172711,cheesecake
+172799,cinnamon roll
+169855,enchilada;cheese enchilada
+169035,quesadilla;cheese quesadilla
+170787,breakfast burrito
+172103,egg roll
+170884,milkshake;vanilla milkshake
+170883,chocolate milkshake
+168838,pancake syrup
+168778,chocolate pudding;pudding
+169596,jello;gelatin
+173911,shredded wheat
+172990,frosted flakes
+171942,rice milk
+167561,trail mix
+171549,lentil soup
+171550,minestrone
+171151,manhattan clam chowder
+168604,tahini
+169387,arugula
+173741,canned kidney beans
+175188,canned black beans
+173801,canned chickpeas
+172687,toast;wheat toast
+173330,beef stew
+169276,radish;radishes
+173021,fig;figs
+169926,papaya
+174119,iced coffee;mocha
+173344,pulled pork

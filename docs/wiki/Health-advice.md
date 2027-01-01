@@ -130,7 +130,7 @@ Many apps leave out a nutrient that they do not know. So a low number can be a g
 - The people of the studies wrote down their own exercise. A watch measures it in another way.
 - The life table is that of the whole country. A person who already lives well gains less.
 - The intervals take the error before and after a change as independent. This makes them wide for a small change of a habit.
-- The hazards do not depend on the sex, a disease, smoking, alcohol, blood pressure or body weight.
+- The hazards do not depend on the sex, a disease, smoking, alcohol, blood pressure or body weight. [Blood pressure and heart risk](Blood-pressure-and-heart-risk) has the blood pressure, smoking and diabetes.
 - The needs of the micronutrients are those of a man from 31 to 50. A woman needs less of most of them, and more in a pregnancy.
 - The energy equations are for adults. They have no growth, no pregnancy and no disease.
 
