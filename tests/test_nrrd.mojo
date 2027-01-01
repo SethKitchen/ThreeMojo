@@ -414,5 +414,15 @@ def test_a_volume_reads_its_voxels_as_three_js_does() raises:
     assert_equal(empty.min, inf[DType.float64]())
 
 
+def test_a_space_origin_without_its_last_bracket_runs_to_the_end() raises:
+    # `split( ')' )[ 0 ]` is the whole text when there is no `)`.
+    var text = List[Int]()
+    for b in String("NRRD1\nspace origin: (1,2,3\nend: x").as_bytes():
+        text.append(Int(b))
+    var header = parse_nrrd_header(text)
+    assert_equal(len(header.space_origin.value()), 3)
+    assert_equal(header.space_origin.value()[2], "3")
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

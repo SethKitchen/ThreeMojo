@@ -641,5 +641,20 @@ def test_invalid_touches_are_refused() raises:
         )
 
 
+def test_a_pinch_left_with_one_finger_by_a_refused_action_stands_still() raises:
+    # The refused action leaves the pinch on, and a pinch needs two fingers.
+    for two in [TOUCH_DOLLY_PAN, TOUCH_DOLLY_ROTATE]:
+        var camera = _camera()
+        var controls = OrbitControls()
+        controls.touch_two = two
+        _pinch(controls, camera)
+        controls.touch_one = TouchAction(9)
+        with assert_raises(contains="touch action"):
+            _touch(controls, camera, POINTER_UP, 1, 40, 50)
+        _touch(controls, camera, POINTER_MOVE, 2, 80, 70)
+        assert_false(controls.update(camera, _frame()))
+        _near(camera.position, 0, 0, 5)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

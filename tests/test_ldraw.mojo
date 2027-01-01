@@ -20,6 +20,7 @@ from loaders.ldraw import (
     _face_normal,
     _stored_face_normal,
     _from_code,
+    _unit,
     LDrawModel,
     load_ldraw,
     parse_ldraw,
@@ -499,6 +500,18 @@ def test_nonfinite_stored_corners_keep_legacy_normal_components() raises:
     )
     assert_almost_equal(finite[1], -1 / sqrt(Float64(2)), atol=1e-12)
     assert_almost_equal(finite[2], -1 / sqrt(Float64(2)), atol=1e-12)
+
+
+def test_a_direction_too_short_to_square_keeps_its_way() raises:
+    comptime Vec = SIMD[DType.float64, 4]
+    var tiny = _unit(Vec(3e-200, 0, 4e-200, 0))
+    assert_almost_equal(tiny[0], 0.6, atol=1e-12)
+    assert_equal(tiny[1], Float64(0))
+    assert_almost_equal(tiny[2], 0.8, atol=1e-12)
+    # An edge from a point to itself has no direction.
+    var none = _unit(Vec(0, 0, 0, 0))
+    for lane in range(3):
+        assert_equal(none[lane], Float64(0))
 
 
 def main() raises:

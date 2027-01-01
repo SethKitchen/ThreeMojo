@@ -18,6 +18,7 @@ from render.framebuffer import (
     Framebuffer,
     HSL,
     SrgbBytes,
+    rounded_byte,
     unit_byte,
     _encoded,
     rgb_is_black,
@@ -660,6 +661,13 @@ def _assert_same(left: Color, right: Color) raises:
 def _to_byte_of(light: Float32) -> UInt8:
     """The encoding the table stands in for, worked out with the power."""
     return FloatColor(light, 0, 0, 1).encode().r
+
+
+def test_rounded_byte_holds_and_rounds_a_number() raises:
+    assert_equal(rounded_byte(Float64(-3)), 0)
+    assert_equal(rounded_byte(Float64(127.5)), 128)
+    assert_equal(rounded_byte(Float64(127.25)), 127)
+    assert_equal(rounded_byte(Float64(300)), 255)
 
 
 def main() raises:

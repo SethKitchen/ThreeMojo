@@ -360,5 +360,26 @@ def test_an_invalid_pointer_is_refused() raises:
         _touch(controls, POINTER_DOWN, -1, 50, 50)
 
 
+def test_a_release_of_a_finger_not_followed_restarts_the_turn_there() raises:
+    # Finger 2 came down while the controls were off. Its release leaves
+    # finger 1 followed, and three.js's `onTouchEnd` starts the turn again
+    # where finger 2 lifted.
+    var camera = _camera()
+    var controls = TrackballControls(camera)
+    _touch(controls, POINTER_DOWN, 1, 50, 50)
+    controls.enabled = False
+    _touch(controls, POINTER_DOWN, 2, 10, 10)
+    controls.enabled = True
+    _touch(controls, POINTER_UP, 2, 10, 10)
+    _touch(controls, POINTER_MOVE, 1, 60, 40)
+    assert_true(controls.update(camera))
+    var other_camera = _camera()
+    var other = TrackballControls(other_camera)
+    _touch(other, POINTER_DOWN, 1, 10, 10)
+    _touch(other, POINTER_MOVE, 1, 60, 40)
+    _ = other.update(other_camera)
+    _same(camera.position, other_camera.position)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()

@@ -882,5 +882,13 @@ def test_replacement_ignores_non_sun_lights_and_inactive_cascades() raises:
     restore_sun_lights(scene, saved)
 
 
+def test_a_grid_with_no_probe_scales_to_one_with_no_probe() raises:
+    var grid = LightProbeGrid(empty=True)
+    grid.intensity = 3
+    var scaled = grid.scaled()
+    assert_equal(len(scaled.probes), 0)
+    assert_equal(scaled.intensity, Float32(1))
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
