@@ -27,12 +27,17 @@ the variance of each texel's mean luminance, and minus one where there is
 no sample. With `guides`, `position_texture` and `normal_texture` return
 the surface each texel lies on. A denoiser reads all three.
 
+**The direct light.** With `lights`, the map also holds the light that comes
+straight from some of the scene's lights, three.js's `lights` option.
+`bake_lights` resolves them, with their shadow maps. A mesh takes a shadow
+only when it receives shadows. Take these lights out of the scene after the
+bake, or they light each surface twice.
+
 **What differs from three.js.** The sums are held as `Float64`, so there is
 no limit of 1024 samples and no weighting for half floats. A source reads
 the triangle's own plane, where three.js takes it from the change between
-two pixels. three.js's `lights` option, which bakes direct light from the
-shadow maps, is not here: `RayTracedRadiosity.analytic_lights` bakes the
-same light with shadow rays.
+two pixels. three.js bakes a light of its list that is hidden, and here
+`bake_lights` leaves it out.
 """
 
 from core.assets import Assets
@@ -40,6 +45,8 @@ from core.buffer_geometry import NORMAL, POSITION, UV1, BufferGeometry
 from core.ordinal import require_index_in_count, require_non_negative
 from core.ordinal import require_positive
 from core.scene import Scene
+from lights.light import lights_of
+from lights.lighting import Lighting
 from materials.material import BACK_SIDE, MaterialId
 from math.matrix3 import Matrix3
 from math.utils import rec709_luminance
@@ -48,7 +55,8 @@ from postprocessing.traa import halton
 from render.framebuffer import FloatColor
 from render.texture import IGNORED, NEAREST, Texture, UV_CHANNEL_1
 from render.texture import float_texture
-from std.math import ceil, floor
+from renderers.renderer import Renderer
+from std.math import ceil, floor, pi
 
 
 @fieldwise_init
@@ -93,6 +101,49 @@ trait IrradianceSource:
             Error: If the source cannot answer.
         """
         ...
+
+
+def bake_lights(
+    renderer: Renderer, scene: Scene, assets: Assets, lights: List[Int]
+) raises -> Lighting:
+    """Resolve some of the scene's lights for `LightMapper.lights`: draw the
+    shadow maps of those that cast, and the pictures and the beams of the
+    spot lights. three.js's `lights( directLights )`, whose shadows the
+    caller renders first.
+
+    Args:
+        renderer: The renderer, for its kind of shadow map.
+        scene: The scene, updated.
+        assets: Where its geometries, materials and textures are.
+        lights: The lights, by their places in `scene.lights`. A light that
+            is hidden is left out.
+
+    Returns:
+        The lights. They do not follow the scene: resolve them again when it
+        changes.
+
+    Raises:
+        Error: If there is no such light, a light is past the 64th or is a
+            cascade, or anything `Renderer.shadow_maps` or `Lighting`
+            raises.
+    """
+    for light in lights:
+        require_index_in_count(
+            light, len(scene.lights), "A baked light is not in the scene"
+        )
+        if scene.lights[light].cascade.is_cascade():
+            raise Error(
+                "A cascade lights a part of a camera's view, and cannot be"
+                " baked"
+            )
+    return Lighting(
+        scene,
+        shadows=renderer.shadow_maps(scene, assets),
+        ltc=renderer.ltc_tables(),
+        spot_maps=renderer.spot_light_maps(scene, assets),
+        chosen=lights_of(lights),
+        profiles=renderer.spot_profiles(scene, assets),
+    )
 
 
 @fieldwise_init
@@ -207,6 +258,9 @@ struct LightMapper(Movable):
     # Whether the noise and the surface are kept too.
     var variance: Bool
     var guides: Bool
+    # The lights whose direct light is baked too, or none: three.js's
+    # `lights`. See `bake_lights`. Call `reset` after a change.
+    var lights: Optional[Lighting]
     var _objects: List[_Object]
     # Four sums a texel: the light, and how many samples there are.
     var _sums: List[Float64]
@@ -219,7 +273,12 @@ struct LightMapper(Movable):
     var _guides_need_update: Bool
 
     def __init__(
-        out self, size: Int, *, variance: Bool = False, guides: Bool = False
+        out self,
+        size: Int,
+        *,
+        variance: Bool = False,
+        guides: Bool = False,
+        var lights: Optional[Lighting] = None,
     ) raises:
         """Make an empty light map.
 
@@ -227,6 +286,8 @@ struct LightMapper(Movable):
             size: The map's width and height in texels.
             variance: Whether to measure each texel's noise.
             guides: Whether to keep the surface each texel lies on.
+            lights: The lights whose direct light is baked too, from
+                `bake_lights`. None by default.
 
         Raises:
             Error: If the size is not positive, or its sums do not fit in
@@ -240,6 +301,7 @@ struct LightMapper(Movable):
         self.samples = 0
         self.variance = variance
         self.guides = guides
+        self.lights = lights^
         self._objects = List[_Object]()
         self._sums = List[Float64](length=texels * 4, fill=0)
         self._moments = List[Float64](
@@ -322,10 +384,11 @@ struct LightMapper(Movable):
 
     def _jitter(self, sample: Int) -> Tuple[Float64, Float64]:
         """Return how far a sample moves the meshes, in texels: right, and
-        down from the top."""
+        down from the top. three.js adds the second to a height that grows
+        as v falls."""
         return (
             Float64(halton(sample + 1, 2)) - 0.5,
-            0.5 - Float64(halton(sample + 1, 3)),
+            Float64(halton(sample + 1, 3)) - 0.5,
         )
 
     def _draw[
@@ -335,6 +398,7 @@ struct LightMapper(Movable):
         var jitter = self._jitter(self.samples)
         var size = self.size
         var sample = self.samples
+        var receives = scene.meshes[self._objects[which].mesh].receive_shadow
         var triangles = _triangles(
             scene, assets, self._objects[which].mesh, size, jitter
         )
@@ -354,6 +418,10 @@ struct LightMapper(Movable):
                         sample,
                     )
                 )
+                if Bool(self.lights):
+                    light = light + _direct(
+                        self.lights.value(), texel, receives
+                    )
                 var at = texel.row * size + texel.column
                 self._sums[at * 4] += Float64(light.x)
                 self._sums[at * 4 + 1] += Float64(light.y)
@@ -558,6 +626,14 @@ struct _Texel(ImplicitlyCopyable):
     var row: Int
     var position: Vector3
     var normal: Vector3
+
+
+def _direct(lighting: Lighting, texel: _Texel, receives: Bool) -> Vector3:
+    """Return the light that comes straight from the lights to a texel's
+    surface, in lux. `intensity_at` divides by pi, as a white surface does,
+    and three.js multiplies its white Lambert surface by pi."""
+    var seen = lighting.intensity_at(texel.normal, texel.position, receives)
+    return Vector3(seen.r, seen.g, seen.b) * Float32(pi)
 
 
 def _unit(vector: Vector3) -> Vector3:

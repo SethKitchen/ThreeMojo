@@ -61,6 +61,33 @@ kernel.assign(queue.member("elements"), slot, value)
 - `store.array(queue)` returns all the floats. `store.array(queue.member(name))` returns one member without the unused floats.
 - three.js marks an atomic member with `atomic: true`. Here an atomic function works on any `float` member.
 
+### An array of structs
+
+`instanced_array` takes a `StorageStruct` in place of a type. Each element is then a struct, as in three.js's `instancedArray( count, struct )` and `storage( attribute, struct )`.
+
+```mojo
+var type = StorageStruct([
+    StorageStructMember("position", NODE_VEC3),
+    StorageStructMember("life", NODE_FLOAT),
+])
+var particles = store.instanced_array(count, type)
+var i = kernel.instance_index()
+var life = kernel.element(particles.member("life"), i)
+kernel.assign(particles.member("position"), i, life)
+```
+
+| Call | three.js |
+|---|---|
+| `kernel.element(particles.member("life"), i)` | `particles.element( i ).get( 'life' )` |
+| `kernel.assign(particles.member("life"), i, value)` | `particles.element( i ).get( 'life' ).assign( value )` |
+| `kernel.assign(particles, i, [position, life])` | `particles.element( i ).assign( Particle( position, life ) )` |
+| `kernel.element(particles, i)` | `particles.element( i )` |
+
+- `kernel.element(particles, i)` returns one node for each member. Give the list to `assign` to copy a struct.
+- A struct starts `particles.stride` floats after the one before it. This is WGSL's stride: the size of the struct, rounded up to its widest alignment. It is also three.js's `getLength()`.
+- A member of the struct cannot be an array. three.js gives an array no size there.
+- `store.array(particles)` returns all the floats. `store.array(particles.member(name))` returns one member of each struct.
+
 ## A kernel
 
 A `ComputeKernel` holds a `NodeGraph`, `kernel.graph`, and the statements built on it. Build values with the graph's nodes. Read the invocation and the buffers through the kernel.
@@ -151,4 +178,4 @@ The prefix pass of a counting sort is one invocation with two statements for eac
 - A material that reads a storage buffer or a storage texture directly, such as `positionBuffer.toAttribute()`.
 - A 3D storage texture, `StorageTexture3DNode`.
 - A dispatch size in two or three dimensions, and `computeKernel` with a workgroup size in more than one dimension.
-- An array of structs, `struct` types in `instancedArray`. A struct is a whole buffer.
+- A matrix as a member of a struct.

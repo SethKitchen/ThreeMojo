@@ -14899,6 +14899,50 @@ def test_both_backends_fill_a_storage_struct_alike() raises:
         assert_equal(got[at], want[at])
 
 
+def test_both_backends_move_an_array_of_structs_alike() raises:
+    # Each invocation reads one padded struct and writes another, and all of
+    # them count on a member of the first.
+    if skipped_for_lack_of_a_gpu("both backends move an array of structs"):
+        return
+    from materials.compute_nodes import StorageStruct, StorageStructMember
+
+    var type = StorageStruct(
+        [
+            StorageStructMember("position", NODES_VEC3),
+            StorageStructMember("life", COMPUTE_FLOAT),
+            StorageStructMember("mass", COMPUTE_FLOAT),
+        ]
+    )
+    var floats = List[Float32]()
+    for at in range(10 * 8):
+        floats.append(Float32(at) * 0.5)
+    var host = StorageBufferStore()
+    var device = StorageBufferStore()
+    var source = host.instanced_array(floats.copy(), type)
+    var out = host.instanced_array(10, type)
+    _ = device.instanced_array(floats^, type)
+    var same = device.instanced_array(10, type)
+    var kernel = ComputeKernel()
+    var index = kernel.instance_index()
+    kernel.assign(
+        out,
+        kernel.graph.sub(kernel.graph.float(9), index),
+        kernel.element(source, index),
+    )
+    kernel.storage_barrier()
+    _ = kernel.atomic_add(
+        out.member("life"), kernel.graph.float(0), kernel.graph.float(1)
+    )
+    var node = kernel.compute(10, 4)
+    run_compute(host, node)
+    var gpu = GpuCompute()
+    gpu.compute(device, node)
+    var want = host.array(out)
+    var got = device.array(same)
+    for at in range(len(want)):
+        assert_equal(got[at], want[at])
+
+
 def test_both_backends_bitonic_sort_alike() raises:
     if skipped_for_lack_of_a_gpu("both backends bitonic sort alike"):
         return

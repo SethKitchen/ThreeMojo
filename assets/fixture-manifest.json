@@ -433,6 +433,24 @@
       }
     },
     {
+      "family": "light_mapper",
+      "generator": "assets/light_mapper/three_light_mapper.mjs",
+      "generator_sha256": "4c5da7d971c30a6b01f7da0fb9fc7825da31250194d1bea2053bc1ead2836b2d",
+      "three_version": "0.188.0",
+      "version_evidence": "The generator refuses another version of three.js.",
+      "cwd": "assets/light_mapper",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0 playwright",
+        "node three_light_mapper.mjs > three.json"
+      ],
+      "notes": [
+        "three.js bakes the map with the WebGL 2 backend of WebGPURenderer in headless Chromium."
+      ],
+      "artifacts": {
+        "assets/light_mapper/three.json": "bef977ef2632c3d697b7b748832ab29ff433b70e1aad7f4d844e6b507f4b37f5"
+      }
+    },
+    {
       "family": "lwo",
       "generator": "assets/lwo/three_lwo.mjs",
       "generator_sha256": "1672169c283200250f0dd06ac4081bee3737e61a17e6b48eb5e1bcfc202c5cf3",

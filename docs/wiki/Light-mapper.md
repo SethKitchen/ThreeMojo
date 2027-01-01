@@ -50,6 +50,22 @@ The direct light of directional, point and spot lights is not in the map, becaus
 
 Only the colors of the materials are read. A texture map is not read. All surfaces are opaque. A mesh with no `uv1` stops light and reflects none.
 
+## The direct light
+
+The materials add the direct light of each lamp in each frame. For a lamp that does not move, bake this light too. Give the lights to the light mapper. This is three.js's `lights` option.
+
+```mojo
+var lights = bake_lights(renderer, scene, assets, [0, 2])
+var mapper = LightMapper(256, lights=lights^)
+```
+
+- `bake_lights` takes places in `scene.lights`. It draws the shadow maps with the renderer's `shadow_map_type`.
+- A mesh takes a shadow only when its `receive_shadow` is on.
+- Directional, point, spot, hemisphere and ambient lights and light probes are baked. A rectangle light gives no light to a diffuse surface here, as in three.js.
+- Call `bake_lights` again and call `reset` when a light or a mesh moves. Set the result in `mapper.lights`.
+- Take the lights out of the scene after the bake. If you do not, they light each surface twice.
+- Do not set `analytic_lights` for the same lights. It bakes the same light with shadow rays.
+
 ## Another source
 
 `IrradianceSource` is a trait with two methods. `begin_sample` is called once before each sample. `irradiance(point)` returns the light on a `BakePoint`. Write a type with these methods to bake light from another method.
@@ -93,6 +109,6 @@ var map = assets.textures.add(fill_gutters(stitched, mipmapped=True))
 
 - The rays are traced on the CPU. three.js needs WebGPU.
 - The sums are 64-bit floats. three.js can have half floats, and then it stops at 1024 samples.
-- three.js's `lights` option is not here. Use `analytic_lights`.
+- A light that is hidden is not baked. three.js bakes each light in its list. A cascade of a `CSM` is refused.
 - The sky is read from its own texels. three.js reads the first level of its PMREM.
 - `add_object` does not make `uv1`. three.js makes it with `unwrapUVs`. The port of that function is `core/unwrap_uvs.mojo`.

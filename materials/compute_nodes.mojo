@@ -244,7 +244,7 @@ struct StorageBuffer(Copyable, Movable):
         stride: Int,
     ):
         """Name a struct's member, whose floats are in another buffer. Only
-        `StorageBufferStore.storage_struct` makes one.
+        `StorageBufferStore` makes one.
 
         Args:
             type: What an element is: a `float` or a vector.
@@ -338,7 +338,7 @@ struct StorageStructMember(Copyable, Movable):
 
 struct StorageStruct(Copyable, Movable):
     """The members of a storage buffer, three.js's `struct( { ... } )` as
-    `storageStruct` binds it. The floats are laid out as WGSL lays them out:
+    `storageStruct` binds one and `instancedArray` binds many. The floats are laid out as WGSL lays them out:
     a `vec2` starts at an even float, and a `vec3` or a `vec4` at a multiple
     of four, so an array of `vec3` has an unused float after each element.
     """
@@ -348,7 +348,8 @@ struct StorageStruct(Copyable, Movable):
     # one of its elements to the next.
     var offsets: List[Int]
     var strides: List[Int]
-    # How many floats a buffer needs, with one element of a runtime array.
+    # How many floats a buffer needs, with one element of a runtime array:
+    # three.js's `getLength()`, and so the stride in an array of structs.
     var least: Int
 
     def __init__(out self, var members: List[StorageStructMember]) raises:
@@ -430,10 +431,67 @@ struct StorageStructNode(Copyable, Movable):
         Raises:
             Error: If the struct has no such member.
         """
-        for index in range(len(self.names)):  # pragma: no branch
-            if self.names[index] == name:
-                return self.members[index]
-        raise Error("A storage struct has no member named " + name)
+        return _named_member(self.names, self.members, name)
+
+
+struct StorageStructArrayNode(Copyable, Movable):
+    """A storage buffer whose elements are structs, three.js's
+    `StorageBufferNode` of a `StructTypeNode`, as `instancedArray( count,
+    struct )` makes it. Read and write one member of one element through
+    `member`, and a whole element through `ComputeKernel.element` and
+    `ComputeKernel.assign`."""
+
+    var buffer: StorageBufferId
+    # How many elements.
+    var count: Int
+    # How many floats there are from one element to the next.
+    var stride: Int
+    var names: List[String]
+    var members: List[StorageBufferNode]
+
+    def __init__(out self, buffer: StorageBufferId, count: Int, stride: Int):
+        """Name a buffer with no members yet.
+
+        Args:
+            buffer: The buffer that holds the floats.
+            count: How many elements.
+            stride: How many floats from one element to the next.
+        """
+        self.buffer = buffer
+        self.count = count
+        self.stride = stride
+        self.names = List[String]()
+        self.members = List[StorageBufferNode]()
+
+    def member(self, name: String) raises -> StorageBufferNode:
+        """Return one member of every element as a buffer that a kernel
+        reads and writes: `kernel.element(node.member(name), index)` is
+        three.js's `node.element( index ).get( name )`.
+
+        Args:
+            name: The member's name.
+
+        Returns:
+            The buffer, one element for each struct.
+
+        Raises:
+            Error: If the struct has no such member.
+        """
+        return _named_member(self.names, self.members, name)
+
+
+def _named_member(
+    names: List[String], members: List[StorageBufferNode], name: String
+) raises -> StorageBufferNode:
+    """Return the member with a name.
+
+    Raises:
+        Error: If there is none.
+    """
+    for index in range(len(names)):  # pragma: no branch
+        if names[index] == name:
+            return members[index]
+    raise Error("A storage struct has no member named " + name)
 
 
 @fieldwise_init
@@ -577,6 +635,79 @@ struct StorageBufferStore(Movable):
             )
         return node^
 
+    def instanced_array(
+        mut self, count: Int, type: StorageStruct
+    ) raises -> StorageStructArrayNode:
+        """Add an array of structs of zeros, three.js's `instancedArray(
+        count, struct )`.
+
+        Args:
+            count: How many structs, one or more.
+            type: The struct.
+
+        Returns:
+            The node.
+
+        Raises:
+            Error: If `count` is not positive, the struct has an array, or
+                the floats do not fit in an integer.
+        """
+        require_positive(count, "A storage buffer needs one element or more")
+        if count > Int.max // type.least:
+            raise Error("A storage buffer is larger than this port stores")
+        return self.instanced_array(
+            List[Float32](length=count * type.least, fill=0), type
+        )
+
+    def instanced_array(
+        mut self, var array: List[Float32], type: StorageStruct
+    ) raises -> StorageStructArrayNode:
+        """Take floats as an array of structs, three.js's `storage(
+        attribute, struct )` and `instancedArray( array, struct )`. Each
+        struct is laid out as `StorageStruct` says, and starts `least`
+        floats after the one before it, WGSL's stride of the array.
+
+        Args:
+            array: The structs' floats, one struct after another.
+            type: The struct. A member cannot be an array, as three.js
+                gives an array no size in a struct.
+
+        Returns:
+            The node.
+
+        Raises:
+            Error: If the struct has an array, or the floats are not a
+                whole number of structs, one or more.
+        """
+        for index in range(len(type.members)):  # pragma: no branch
+            if type.members[index].is_array:
+                raise Error("A struct in a storage array cannot hold an array")
+        var stride = type.least
+        if len(array) == 0 or len(array) % stride != 0:
+            raise Error(
+                "A storage buffer holds a whole number of structs of "
+                + String(stride)
+                + " floats"
+            )
+        var count = len(array) // stride
+        var owner = self.storage(StorageBuffer(array^, NODE_FLOAT)).buffer
+        var node = StorageStructArrayNode(owner, count, stride)
+        for index in range(len(type.members)):  # pragma: no branch
+            ref member = type.members[index]
+            node.names.append(member.name)
+            node.members.append(
+                self.storage(
+                    StorageBuffer(
+                        member.type,
+                        count,
+                        owner=owner.value,
+                        offset=type.offsets[index],
+                        stride=stride,
+                    )
+                )
+            )
+        return node^
+
     def storage_texture(
         mut self, width: Int, height: Int
     ) raises -> StorageTexture:
@@ -655,20 +786,33 @@ struct StorageBufferStore(Movable):
         Raises:
             Error: If the store has no such buffer.
         """
-        return self.array(self._floats_of(node))
+        return self.array(self._floats_of(node.buffer))
 
-    def _floats_of(self, node: StorageStructNode) raises -> StorageBufferNode:
+    def array(self, node: StorageStructArrayNode) raises -> List[Float32]:
+        """Return a copy of all the floats of an array of structs, the
+        padding too: three.js's `attribute.array`.
+
+        Args:
+            node: The array of structs.
+
+        Returns:
+            Its floats, `node.stride` for each struct.
+
+        Raises:
+            Error: If the store has no such buffer.
+        """
+        return self.array(self._floats_of(node.buffer))
+
+    def _floats_of(self, buffer: StorageBufferId) raises -> StorageBufferNode:
         """Return a struct's floats as the buffer that holds them.
 
         Raises:
             Error: If the store has no such buffer.
         """
-        var id = node.buffer.value
+        var id = buffer.value
         if not index_in_count(id, len(self.buffers)):
             raise Error("A storage buffer store has no buffer " + String(id))
-        return StorageBufferNode(
-            node.buffer, NODE_FLOAT, self.buffers[id].count
-        )
+        return StorageBufferNode(buffer, NODE_FLOAT, self.buffers[id].count)
 
     def set_array(
         mut self, node: StorageStructNode, var array: List[Float32]
@@ -683,7 +827,22 @@ struct StorageBufferStore(Movable):
             Error: If the store has no such buffer, or the count of floats
                 differs.
         """
-        self.set_array(self._floats_of(node), array^)
+        self.set_array(self._floats_of(node.buffer), array^)
+
+    def set_array(
+        mut self, node: StorageStructArrayNode, var array: List[Float32]
+    ) raises:
+        """Replace all the floats of an array of structs.
+
+        Args:
+            node: The array of structs.
+            array: The new floats, as many as it holds.
+
+        Raises:
+            Error: If the store has no such buffer, or the count of floats
+                differs.
+        """
+        self.set_array(self._floats_of(node.buffer), array^)
 
     def set_array(
         mut self, node: StorageBufferNode, var array: List[Float32]
@@ -1107,6 +1266,55 @@ struct ComputeKernel(Movable):
         self._check_array(array)
         var loaded = self.graph.storage_element(array.array, index, array.type)
         return self._forwarded(-1 - array.array.value, index, loaded)
+
+    def element(
+        mut self, buffer: StorageStructArrayNode, index: NodeRef
+    ) raises -> List[NodeRef]:
+        """Return each member of one struct of an array, three.js's
+        `buffer.element( index )`. Hand the list to `assign` to copy the
+        struct.
+
+        Args:
+            buffer: The array of structs.
+            index: The struct's place, a `float`.
+
+        Returns:
+            One node a member, in the struct's order. Each reads zeros past
+            either end.
+
+        Raises:
+            Error: If the buffer cannot be, or `index` is not a `float` of
+                the graph.
+        """
+        var values = List[NodeRef]()
+        for at in range(len(buffer.members)):  # pragma: no branch
+            values.append(self.element(buffer.members[at], index))
+        return values^
+
+    def assign(
+        mut self,
+        buffer: StorageStructArrayNode,
+        index: NodeRef,
+        values: List[NodeRef],
+    ) raises:
+        """Store a whole struct in an array, three.js's `buffer.element(
+        index ).assign( Particle( a, b ) )`.
+
+        Args:
+            buffer: The array of structs.
+            index: The struct's place, a `float`.
+            values: One value a member, in the struct's order: of the
+                member's type, or a `float` repeated into each component.
+
+        Raises:
+            Error: If the count of values is not the count of members, the
+                buffer cannot be, a node is not the graph's, a type
+                differs, or a `graph.Loop` is open.
+        """
+        if len(values) != len(buffer.members):
+            raise Error("A stored struct needs one value for each member")
+        for at in range(len(values)):  # pragma: no branch
+            self.assign(buffer.members[at], index, values[at])
 
     def _statement(
         mut self,

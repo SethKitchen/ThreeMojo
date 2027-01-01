@@ -6,7 +6,8 @@
 """Tests for `renderers.light_mapper`, three.js r188's `LightMapper`: which
 texels a sample reaches, what the padding holds, and the noise and the
 surface kept for a denoiser. The expected numbers are worked by hand from
-three.js's shaders."""
+three.js's shaders. `assets/light_mapper/three_light_mapper.mjs` writes what
+three.js bakes with its `lights` option to `three.json`."""
 
 from core.assets import Assets
 from core.buffer_attribute import BufferAttribute
@@ -17,10 +18,20 @@ from core.buffer_geometry import (
     POSITION,
     UV1,
 )
-from core.object3d import Object3D
+from core.object3d import NodeId, Object3D
 from core.scene import Scene
+from geometries.plane import plane
+from lights.light import (
+    directional_light,
+    hemisphere_light,
+    point_light,
+    spot_light,
+)
+from lights.shadow import BASIC_SHADOW_MAP, ShadowCascade
+from loaders.json import parse_json
 from materials.material import (
     BACK_SIDE,
+    DOUBLE_SIDE,
     FRONT_SIDE,
     LAMBERT,
     Material,
@@ -34,8 +45,10 @@ from renderers.light_mapper import (
     BakePoint,
     IrradianceSource,
     LightMapper,
+    bake_lights,
     light_map_charts,
 )
+from renderers.renderer import Renderer
 from std.testing import (
     TestSuite,
     assert_almost_equal,
@@ -44,6 +57,7 @@ from std.testing import (
     assert_raises,
     assert_true,
 )
+from units.si import DEGREE, METER, RADIAN, Angle, Length
 
 
 comptime SIZE = 16
@@ -169,7 +183,7 @@ def test_a_texel_holds_the_average_of_its_samples() raises:
 def test_one_sample_draws_each_texel_once() raises:
     """The square's diagonal crosses texel centers: a shared edge belongs
     to one triangle. The first sample moves the square by zero across and a
-    sixth of a texel up."""
+    sixth of a texel down."""
     var scene = Scene()
     var assets = Assets()
     var mesh = show(scene, assets, a_square(0.25, 0.75))
@@ -332,6 +346,192 @@ def test_a_mesh_of_many_materials_bakes_its_groups() raises:
     mapper.reset()
     mapper.update(scene, assets, source)
     assert_equal(mapper._sums[(3 * SIZE + 3) * 4 + 3], 0)
+
+
+struct Constant(IrradianceSource):
+    """Lights every point alike."""
+
+    def __init__(out self):
+        """Hold nothing."""
+        pass
+
+    def begin_sample(mut self):
+        """Do nothing."""
+        pass
+
+    def irradiance(self, point: BakePoint) raises -> Vector3:
+        """Return the light that the reference's node gives."""
+        return Vector3(0.125, 0.25, 0.5)
+
+
+def _at(mut scene: Scene, x: Float32, y: Float32, z: Float32) raises -> NodeId:
+    """Add a node at a place."""
+    var node = Object3D()
+    node.position = Vector3(x, y, z)
+    return scene.add(node^)
+
+
+def _room(mut scene: Scene, mut assets: Assets) raises -> Int:
+    """Add the reference's floor, plate and lights, and return the floor.
+    The lights are the sun, the bulb, the spot and the sky, in order."""
+    var material = assets.materials.add(
+        Material(Color(255, 255, 255), kind=LAMBERT, side=DOUBLE_SIDE)
+    )
+    var sizes: List[Float32] = [4, 1]
+    for which in range(2):
+        var geometry = plane(
+            Length(sizes[which], METER), Length(sizes[which], METER)
+        )
+        geometry.rotate_x(Angle(-90, DEGREE))
+        # `PlaneGeometry`'s own `uv`.
+        geometry.set_attribute(
+            UV1, BufferAttribute([0, 1, 1, 1, 0, 0, 1, 0], 2)
+        )
+        var node = _at(scene, 0, Float32(which), 0)
+        scene.add_mesh(
+            Mesh(
+                assets.geometries.add(geometry^),
+                material,
+                node,
+                cast_shadow=which == 1,
+                receive_shadow=which == 0,
+            )
+        )
+    var sun = directional_light(Color(255, 255, 0), _at(scene, 1, 2, 0.5), 3)
+    sun.cast_shadow = True
+    sun.shadow.map_size = 64
+    sun.shadow.left = Length(-4, METER)
+    sun.shadow.right = Length(4, METER)
+    sun.shadow.top = Length(4, METER)
+    sun.shadow.bottom = Length(-4, METER)
+    sun.shadow.near = Length(0.1, METER)
+    sun.shadow.far = Length(10, METER)
+    scene.add_light(sun)
+    scene.add_light(
+        point_light(
+            Color(0, 255, 255), _at(scene, -1, 1.5, 1), 5, distance=Float32(6)
+        )
+    )
+    scene.add_light(
+        spot_light(
+            Color(255, 0, 255),
+            _at(scene, 1, 3, -1),
+            20,
+            angle=Angle(0.5, RADIAN),
+            penumbra=0.3,
+            target=_at(scene, 0.5, 0, -0.5),
+        )
+    )
+    scene.add_light(
+        hemisphere_light(
+            Color(0, 255, 255), Color(255, 0, 0), _at(scene, 0, 1, 0), 0.5
+        )
+    )
+    scene.update()
+    return 0
+
+
+def test_the_lights_bake_as_three_js_bakes_them() raises:
+    var document = parse_json(
+        open("assets/light_mapper/three.json", "r").read()
+    )
+    var scene = Scene()
+    var assets = Assets()
+    var floor = _room(scene, assets)
+    var renderer = Renderer(8, 8)
+    renderer.shadow_map_type = BASIC_SHADOW_MAP
+    var names = ["sun", "no_shadow", "all", "back"]
+    for name in names:
+        scene.meshes[floor].receive_shadow = name != "no_shadow"
+        var chosen: List[Int] = [0]
+        if name == "all":
+            chosen = [0, 1, 2, 3]
+        var paint = scene.meshes[floor].material
+        if name == "back":
+            chosen = [0, 3]
+        assets.materials.materials[paint.value].side = DOUBLE_SIDE
+        var lights = bake_lights(renderer, scene, assets, chosen)
+        if name == "back":
+            assets.materials.materials[paint.value].side = BACK_SIDE
+        var mapper = LightMapper(8, lights=lights^)
+        mapper.add_object(scene, assets, floor)
+        var source = Constant()
+        mapper.update(scene, assets, source, 2)
+        var texels = mapper.pixels()
+        var expected = document.get(document.root(), name)
+        for texel in range(64):
+            for channel in range(3):
+                var want = Float32(
+                    document.number(document.at(expected, texel * 3 + channel))
+                )
+                # three.js adds half floats. SwiftShader also moves each
+                # corner to a sixteenth of a texel, and the soft rim of the
+                # spot light shows it.
+                assert_almost_equal(
+                    texels[texel * 4 + channel],
+                    want,
+                    atol=0.03 if name == "all" else 0.004,
+                    msg=name,
+                )
+
+
+def test_a_light_that_cannot_be_baked_is_refused() raises:
+    var scene = Scene()
+    var assets = Assets()
+    _ = _room(scene, assets)
+    var renderer = Renderer(8, 8)
+    with assert_raises(contains="baked light is not in the scene"):
+        _ = bake_lights(renderer, scene, assets, [4])
+    scene.lights[0].cascade = ShadowCascade(
+        0, 0.5, Length(10, METER), False, False
+    )
+    with assert_raises(contains="part of a camera's view"):
+        _ = bake_lights(renderer, scene, assets, [0])
+    # The others still can be.
+    var rest = bake_lights(renderer, scene, assets, [1, 2])
+    assert_equal(rest.count(), 0)
+    assert_equal(rest.point_count(), 1)
+    assert_equal(rest.spot_count(), 1)
+
+
+def test_a_bake_with_nothing_on_the_map_is_black() raises:
+    """No mesh, no lights, a mesh with no groups or no vertices, and two
+    that are off the map: right of it, and above it."""
+    var scene = Scene()
+    var assets = Assets()
+    var source = Places()
+    var none = LightMapper(SIZE, guides=True)
+    none.update(scene, assets, source, 2)
+    assert_equal(none.pixels()[3], 0)
+    var bare = a_square(0, 1)
+    var several = show(scene, assets, bare^)
+    var white = scene.meshes[several].material
+    scene.meshes[several].materials = [white, white]
+    var hollow = BufferGeometry()
+    hollow.set_attribute(POSITION, BufferAttribute(List[Float32](), 3))
+    hollow.set_attribute(UV1, BufferAttribute(List[Float32](), 2))
+    var empty = show(scene, assets, hollow^)
+    var right = a_square(0, 1)
+    right.set_attribute(UV1, BufferAttribute([2, 0, 3, 0, 3, 1, 2, 1], 2))
+    var beside = show(scene, assets, right^)
+    var above = show(scene, assets, a_square(2, 3))
+    var renderer = Renderer(8, 8)
+    var mapper = LightMapper(
+        SIZE,
+        guides=True,
+        lights=bake_lights(renderer, scene, assets, List[Int]()),
+    )
+    for mesh in [several, empty, beside, above]:
+        mapper.add_object(scene, assets, mesh)
+    mapper.update(scene, assets, source)
+    # The second call draws the guides of its own samples alone.
+    mapper.update(scene, assets, source)
+    assert_equal(mapper.samples, 2)
+    var texels = mapper.pixels()
+    var places = mapper.position_texture()
+    for at in range(SIZE * SIZE):
+        assert_equal(texels[at * 4 + 3], 0)
+        assert_equal(places.data[at * 4 + 3], 0)
 
 
 def test_what_cannot_be_baked_is_refused() raises:
