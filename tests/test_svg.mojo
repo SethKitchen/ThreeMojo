@@ -859,6 +859,16 @@ def test_create_shapes() raises:
     assert_equal(len(create_shapes(flat)), 0)
     flat.sub_paths[0].line_to(nan[DType.float64](), 0)
     assert_equal(len(create_shapes(flat)), 1)
+    # So has one whose middle is past the largest number: no edge crosses
+    # the line through it.
+    var far = SvgShapePath()
+    far.sub_paths.append(SvgSubPath())
+    far.sub_paths[0].move_to(0, 1e308)
+    far.sub_paths[0].line_to(1, 1e308)
+    far.sub_paths[0].line_to(1, 1.5e308)
+    var made = create_shapes(far)
+    assert_equal(len(made), 1)
+    assert_equal(len(made[0].holes), 0)
     assert_equal(len(create_shapes(SvgShapePath())), 0)
     # A U, whose middle is outside it, with a square in its notch: two
     # shapes. The U inside a frame is a hole, by the point inside one leg.

@@ -393,7 +393,8 @@ def test_connections_and_samples() raises:
         + "    1.5: (7, 8, 9)\n    x = 1\n    : 4\n    0 {\n    }\n}\nfloat"
         " d.timeSamples = 5\n"
         + "float e.timeSamples = {\n}\n"
-        + "float f.timeSamples = {\n    -2: 1\n    -1: None\n    -: 3\n}\n"
+        + "float f.timeSamples = {\n    -2: 1\n    -1: None\n    -: 3\n    4"
+        " {\n    }\n}\n"
         + "float g = {\n}\nfloat g.connect = {\n}\nfloat h = None\n"
         + "float a = 3"
     )
@@ -422,9 +423,12 @@ def test_connections_and_samples() raises:
     assert_equal(len(layer.values[empty].numbers), 0)
     # Times before zero, and a value of `None`, which is undefined.
     var early = layer.field("/P.f", "timeSamples")
-    assert_equal(len(layer.values[early].numbers), 2)
+    assert_equal(len(layer.values[early].numbers), 3)
     assert_equal(layer.values[early].numbers[0], -2)
     assert_false(layer.defined(layer.values[early].items[1]))
+    # A sample that is a group is undefined too.
+    assert_equal(layer.values[early].numbers[2], 4)
+    assert_false(layer.defined(layer.values[early].items[2]))
     assert_equal(layer.spec("/P.g"), -1)
     assert_true(layer.spec("/P.h") >= 0)
     assert_false(layer.defined(_default(layer, "/P.h")))

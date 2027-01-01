@@ -1144,6 +1144,10 @@ def test_an_image_is_added_to_the_frame() raises:
     var plain = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET)
     with assert_raises(contains="attachments"):
         ssr_node_add(plain, view, light, 1, 1)
+    var half: List[TargetOutput] = [OUTPUT_COLOR, OUTPUT_NORMAL]
+    plain = RenderTarget(2, 2, Color(0, 0, 0), FLOAT_TARGET, half)
+    with assert_raises(contains="attachments"):
+        ssr_node_add(plain, view, light, 1, 1)
 
 
 def test_the_composer_denoises_stochastic_reflections() raises:

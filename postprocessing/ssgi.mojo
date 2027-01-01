@@ -59,6 +59,7 @@ from postprocessing.filter_nodes import interleaved_gradient_noise
 from postprocessing.sampling import LightView, u_of, v_of
 from postprocessing.screen_space import DepthView, glsl_rand
 from postprocessing.trace_linear import (
+    any_surface,
     ray_view_position,
     trace_linear,
     window_position,
@@ -932,11 +933,15 @@ def sss_pixel(
         var ray_z = ray_view_position(inputs.view, origin, far_end, s).z
         return _view_z_of(inputs.view, raw) - ray_z < settings.thickness.value
 
-    def anywhere(su: Float32, sv: Float32) {imm} -> Bool:
-        return True
-
     var hit = trace_linear(
-        inputs.view, origin, far_end, steps, parameter, accept, False, anywhere
+        inputs.view,
+        origin,
+        far_end,
+        steps,
+        parameter,
+        accept,
+        False,
+        any_surface,
     )
     if hit.found == 1:
         return 1 - settings.shadow_intensity

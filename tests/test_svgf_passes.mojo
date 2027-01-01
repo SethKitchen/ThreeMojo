@@ -129,6 +129,12 @@ def test_the_pass_filters_the_frame_where_it_has_a_surface() raises:
     assert_equal(frame.colors[floor].a, 1)
     assert_equal(frame.colors[0].r, before[0].r)
     assert_equal(frame.colors[1].r, before[1].r)
+    # A pixel that holds data is not light, so it stays as it is.
+    frame.colors = before.copy()
+    frame.data[floor] = True
+    _ = ran(step, frame)
+    assert_equal(frame.colors[floor].r, before[floor].r)
+    assert_true(abs(frame.colors[floor + 1].r - before[floor + 1].r) > 0.05)
 
 
 def test_the_pass_keeps_its_history() raises:

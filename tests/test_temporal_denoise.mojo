@@ -971,6 +971,28 @@ def test_a_history_off_the_image_is_not_trusted() raises:
     assert_almost_equal(from_hit.color.r, 0.2, atol=1e-5)
     assert_almost_equal(from_hit.confidence, 1, atol=1e-5)
     assert_almost_equal(from_hit.trust, 1, atol=1e-5)
+    # With no hit point either, no history counts: the raw signal stands
+    # in, new.
+    var surface_only = TemporalDenoiseSettings()
+    surface_only.mode = SPECULAR_DENOISE
+    surface_only.hit_point_reprojection = False
+    var alone = specular_history(
+        gone,
+        camera,
+        1,
+        2,
+        Vector2(-1.625, 0.625),
+        surface,
+        world,
+        normal,
+        signal,
+        0,
+        surface_only,
+    )
+    assert_equal(alone.color.r, 0.5)
+    assert_equal(alone.color.a, 1)
+    assert_equal(alone.frame_weight, 1)
+    assert_equal(alone.trust, 0)
     # A ray that reached the environment has its hit point off the
     # image, so only the surface's history counts.
     var far = reproject_inputs(
