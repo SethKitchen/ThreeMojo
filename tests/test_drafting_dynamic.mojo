@@ -1028,7 +1028,6 @@ def test_eval_graph_and_dynamic_nodes() raises:
         var r = _BitBuf()
         var k = DYN_ALIGNMENT
         if m == 0:
-            k = DYN_ALIGNMENT
             b.put_bit(0)
             b.put_bit(0)
             b.put_point(0.0, 0.0, 0.0)
@@ -1402,7 +1401,6 @@ def test_dynamic_remaining_coverage() raises:
         var r = _BitBuf()
         var k = DYN_LINEAR
         if m < 3:
-            k = DYN_LINEAR
             b.put_bit(0)
             b.put_bit(0)
             b.put_point(0.0, 0.0, 0.0)

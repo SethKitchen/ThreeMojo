@@ -453,7 +453,7 @@ def test_values_of_a_bad_file() raises:
 
 def test_strokes_full_coverage() raises:
     var d = Drawing()
-    var lay = d.layer("L")
+    _ = d.layer("L")
     var hid = d.layer("H")
     d.layers[hid.value].off = True
 

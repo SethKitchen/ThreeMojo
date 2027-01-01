@@ -2056,13 +2056,6 @@ def test_table_full_coverage() raises:
     var s = _BitBuf()
     var r = _BitBuf()
     b.put_point(0.0, 0.0, 0.0)
-    b.put_bits(0, 2)  # scale_mode 0: explicit sx + dd sy/sz
-    b.put_bits(2, 2)  # wait: take_double reads raw 8 bytes (no 2-bit tag!)
-    # Rebuild cleanly using raw doubles
-    b = _BitBuf()
-    s = _BitBuf()
-    r = _BitBuf()
-    b.put_point(0.0, 0.0, 0.0)
     b.put_bits(3, 2)  # scale_mode 3 -> sx=sy=sz=1.0
     b.put_bd(0.0)  # rotation
     b.put_point(0.0, 0.0, 1.0)  # normal
@@ -9032,9 +9025,7 @@ def test_table_linked_full_coverage() raises:
     sd2.put_bl(0)
     sd2s.put_text("")
     var sd2rec = _make_record(sd2, sd2s, sd2r, 70, True)
-    var sd2d = MlDecoder(
-        sd2rec[1], record_strings(sd2rec[0], sd2rec[1].body), 2013
-    )
+    _ = MlDecoder(sd2rec[1], record_strings(sd2rec[0], sd2rec[1].body), 2013)
     # 7) Final table_linked.mojo lines & MC-DC flips
     var tpl = LinkedTablePayload()
     var tst = 0

@@ -516,13 +516,12 @@ def test_raster_full_coverage() raises:
     var res_dir = temporary_path("res_dir_cov")
     var dir_no_slash = res_dir
     var img_in_dir = temporary_path("threemojo_drafting_raster_test.tga")
-    var leaf_dir = ""
     var b_raw = img_in_dir.as_bytes()
     var last_sep = 0
     for i in range(len(b_raw)):
         if b_raw[i] == UInt8(ord("/")) or b_raw[i] == UInt8(ord("\\")):
             last_sep = i
-    leaf_dir = String(from_utf8_lossy=b_raw[:last_sep])
+    var leaf_dir = String(from_utf8_lossy=b_raw[:last_sep])
     var rdirs: List[String] = [dir_no_slash, leaf_dir, leaf_dir + "\\"]
     assert_true(
         Bool(

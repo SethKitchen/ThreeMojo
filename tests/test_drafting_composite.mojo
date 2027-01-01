@@ -309,7 +309,6 @@ def test_composite_coverage() raises:
     b4.face = 1
     assert_false(rec.matches([b4^], 0))
     var b5 = base.copy()
-    b5.block = base.block
     b5.block = d.block("B")
     assert_false(rec.matches([b5^], 0))
     var b6 = base.copy()

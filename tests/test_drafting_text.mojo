@@ -1242,7 +1242,7 @@ def test_shx_full_coverage() raises:
     var u_short_rec = _build_unifont_shx(
         [0, 1], [u_hdr.copy(), _shx_rec("A", [])]
     )
-    u_short_rec.pop()
+    _ = u_short_rec.pop()
     assert_false(Bool(open_shx_metrics(u_short_rec)))
     var u_len1 = _build_unifont_shx([0, 1], [u_hdr.copy(), [0]])
     assert_false(Bool(open_shx_metrics(u_len1)))
@@ -1427,7 +1427,7 @@ def test_shx_full_coverage() raises:
     h_r.append(_shx_rec("B00", [13, 0, 1, 1, 0, 0]))
     h_r.append(_shx_rec("SK9", [14, 9, 1, 0, 0, 0]))
     var h_no0 = h_r[4].copy()
-    h_no0.pop()
+    _ = h_no0.pop()
     h_r[4] = h_no0^
     var h_font = open_shx_metrics(_build_legacy_shx(h_ids, h_r))
     # h_no0 fails open_shx_metrics because last byte != 0, so test EX/EY/BZ/B00/SK9 separately

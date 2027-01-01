@@ -273,7 +273,7 @@ def test_mesh_coverage() raises:
     assert_false(Bool(mesh_vertices(d_no_faces.entities, 1)))
 
     var d_short = _surface()
-    d_short.entities.pop()
+    _ = d_short.entities.pop()
     assert_false(Bool(mesh_vertices(d_short.entities, 1)))
 
     var d_crease = _surface()
@@ -298,7 +298,7 @@ def test_mesh_coverage() raises:
     d_face.entities[1].mesh.value().polyface = True
     assert_false(Bool(mesh_vertices(d_face.entities, 1)))
     var d_plen = _surface()
-    d_plen.entities[1].points.pop()
+    _ = d_plen.entities[1].points.pop()
     assert_false(Bool(mesh_vertices(d_plen.entities, 1)))
     var d_pf_hid = _surface()
     d_pf_hid.entities[1].mesh.value().polyface = True
@@ -319,7 +319,7 @@ def test_mesh_coverage() raises:
     d_small_idx.entities[1].mesh.value().faces[0] = [0, 1]
     assert_false(Bool(mesh_vertices(d_small_idx.entities, 1)))
     var d_blen = _surface()
-    d_blen.entities[1].bulges.pop()
+    _ = d_blen.entities[1].bulges.pop()
     assert_false(Bool(mesh_vertices(d_blen.entities, 1)))
     var d_lay = _surface()
     d_lay.entities[2].layer = LayerId(0)
