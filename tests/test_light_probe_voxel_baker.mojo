@@ -17,6 +17,7 @@ from geometries.box import box
 from lights.light import directional_light, point_light
 from lights.light_probe_grid import LightProbeGrid
 from materials.material import BASIC, LAMBERT, Material, STANDARD
+from materials.nodes import COLOR_NODE, NodeGraph
 from math.vector3 import Vector3
 from objects.mesh import Mesh
 from render.cube_texture import CubeTexture
@@ -237,6 +238,16 @@ def test_an_even_sky_fills_the_first_term_alone() raises:
     up = grid.irradiance_at(Vector3(0, 0, 0), Vector3(0, 1, 0))
     assert_almost_equal(up.x, 0, atol=1e-6)
     assert_almost_equal(up.y, PI, atol=0.02)
+    # A background node replaces the background, and light above one is
+    # kept.
+    var graph = NodeGraph()
+    graph.set_output(COLOR_NODE, graph.vec3(2, 0, 0))
+    scene.background_node = assets.programs.add(graph.compile())
+    baker.start_bake(scene, assets)
+    bake(baker, grid)
+    up = grid.irradiance_at(Vector3(0, 0, 0), Vector3(0, 1, 0))
+    assert_almost_equal(up.x, 2 * PI, atol=0.04)
+    assert_almost_equal(up.y, 0, atol=1e-6)
 
 
 def under_the_sun(

@@ -35,8 +35,9 @@ open air, a probe that no seed's air reaches is filled in the same way.
 **What differs from three.js.** Each pass runs on the CPU, and a value is a
 `Float32` where three.js keeps half floats. three.js finds a `SkyMesh` in
 the scene and draws it into a cube. Here you draw it, with `scene_cube`,
-and give the cube to `start_bake`. A background with no direction, a
-texture stretched over the view, gives no light.
+and give the cube to `start_bake`. A `Scene.background_node`
+colors the sky at time zero. A background with no direction, a texture
+stretched over the view, gives no light.
 """
 
 from core.assets import Assets
@@ -52,6 +53,7 @@ from lights.vxgi_scene_collector import (
     TRIANGLE_STRIDE,
     collect_scene_triangles,
 )
+from materials.node_program_id import NO_NODES
 from math.bounds import Box3
 from math.finite import require_positive_finite
 from math.sine import fraction
@@ -65,6 +67,7 @@ from render.cube_texture import CubeTexture
 from render.framebuffer import FloatColor
 from render.srgb import srgb_to_linear
 from renderers.ray_traced_radiosity import SkyLight
+from renderers.scene_nodes import BACKGROUND_NODE_SIZE, background_node_cube
 from std.math import ceil, cos, floor, pi, sin, sqrt
 from units.si import Length, METER
 
@@ -581,8 +584,8 @@ struct LightProbeGridVoxelBaker(Movable):
                 sun's disc first: the sun is a light of its own.
 
         Raises:
-            Error: If the scene is stale or its background is not in the
-                assets.
+            Error: If the scene is stale, its background is not in the
+                assets, or `background_node_cube` refuses its node.
         """
         self._sun = Vector3(0, 0, 0)
         self._shadows = False
@@ -603,6 +606,8 @@ struct LightProbeGridVoxelBaker(Movable):
             break
         self._color = Vector3(0, 0, 0)
         self._sky = SkyLight()
+        if not Bool(sky) and scene.background_node != NO_NODES:
+            sky = background_node_cube(scene, assets, BACKGROUND_NODE_SIZE)
         if not Bool(sky):
             if scene.background.kind == COLOR_BACKGROUND:
                 ref color = scene.background.color

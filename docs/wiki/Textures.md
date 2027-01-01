@@ -569,7 +569,7 @@ A face must be wrapped `CLAMP` on both axes. A coordinate past a face's edge bel
 
 A cube's `mapping` says how a basic, lambert or phong surface looks into it. `CUBE_REFLECTION_MAPPING`, the default, reads along `reflected(toward_eye, normal)`. `CUBE_REFRACTION_MAPPING` reads along `refracted(toward_eye, normal, ratio)`, GLSL's `refract`, by the material's `refraction_ratio`. A panorama cube takes the two equirectangular mappings. See [Materials](Materials#environment-map).
 
-`env_rotation(euler)` gives the `Basis3` that turns a lookup direction, three.js's `envMapRotation` uniform. three.js negates the three angles. It flips y and z back for a loaded cube and reads it through `flipEnvMap`.
+`env_rotation(euler)` gives the `Basis3` that turns a lookup direction, three.js's `envMapRotation` uniform. three.js makes the matrix of the rotation and transposes it. It negates x for a loaded cube.
 
 This port swapped those images when it loaded them, so every environment turns by one matrix. `Basis3.turn` applies it on both backends.
 

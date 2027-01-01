@@ -224,19 +224,20 @@ A texture background is read at its full size through its own filter. Its transf
 
 A texture with an equirectangular mapping is not stretched. The renderer reads it by direction, as a sky. Name it as an environment through `cube_of_panorama`. See [An equirectangular environment or background](Textures#an-equirectangular-environment-or-background).
 
-The scene holds five more settings, as three.js's `Scene` does:
+The scene holds six more settings, as three.js's `Scene` does:
 
 | Field | three.js | Default | Meaning |
 |---|---|---|---|
 | `background_blurriness` | `backgroundBlurriness` | `0` | Above zero, a cube or a panorama background is blurred, from zero to one. A cube reads its [blurred image](Textures#a-blurred-background) when it has one. |
 | `background_intensity` | `backgroundIntensity` | `1` | What every background image is multiplied by. |
+| `background_node` | `backgroundNode` | `NO_NODES` | A node program that draws the background instead of `background`. See [Node materials](Node-materials#a-background-or-an-environment-of-nodes). |
 | `background_rotation` | `backgroundRotation` | no turn | An `Euler` that turns a cube or a panorama background. |
 | `environment_intensity` | `environmentIntensity` | `1` | What a physical surface multiplies the scene's environment by. |
 | `environment_rotation` | `environmentRotation` | no turn | An `Euler` that turns the scene's environment. |
 
 `validate_environment()` refuses a blurriness outside zero to one, a negative intensity, and a rotation that is not finite or has no valid order. The renderer asks it every frame. A blurred background is made before the frame, so call `prefilter_environments(scene, assets)` first. Without one, a cube reads down its chain instead.
 
-`Renderer.backdrop(scene, assets, camera)` returns the image background as the camera sees it, as an opaque `Framebuffer`, or none. `Renderer.render` paints it under the scene, and `GpuRenderer.draw` takes it, so both backends start a frame from the same bytes. See [Renderer](Renderer#what-render-does) and [GPU backend](GPU-backend).
+`Renderer.backdrop(scene, assets, camera)` returns the image background, or the background node, as the camera sees it, as an opaque `Framebuffer`, or none. `Renderer.render` paints it under the scene, and `GpuRenderer.draw` takes it, so both backends start a frame from the same bytes. See [Renderer](Renderer#what-render-does) and [GPU backend](GPU-backend).
 
 `environment` is the cube texture a material reflects when its `env_map` is `SCENE_ENVIRONMENT`. three.js applies `scene.environment` to every physically based material without asking. Here a `STANDARD` or `PHYSICAL` material reflects nothing unless told to, so a material asks. See [Materials](Materials#environment-map).
 

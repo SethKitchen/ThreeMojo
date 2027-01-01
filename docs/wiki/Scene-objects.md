@@ -141,10 +141,8 @@ program.set_uniform("sunPosition", Vector3(0, 0.3, -1))
 - Call `prepare` after `compile`. It sets the defaults of three.js and the noise of the clouds.
 - Give a reflected direction to `build`, and a surface mirrors the sky.
 - For two skies in one graph, give each a prefix: `SkyNode("mars_")` reads `mars_sunPosition`.
-- For a background, put the program on a large box that is seen from inside, as `Sky` does.
-- For an environment map, draw that box with `scene_cube`.
+- For a background, set `scene.background_node` to a program that gives `build` the node `position_world()`. For an environment, give that program to an `EnvironmentNode`. See [Node materials](Node-materials#a-background-or-an-environment-of-nodes).
 - `time` is a uniform here. In three.js it is the clock of the renderer. Set it before each frame, and the clouds move.
-- The renderer has no background node and no environment node. A `Background` holds a color or a texture, because both rasterizers read it with no node program.
 
 ### The clear sky of r180
 

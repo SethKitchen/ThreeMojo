@@ -1008,6 +1008,63 @@ A point and a `Line` run a node material too, as three.js runs a `ShaderMaterial
 - A texture read on a point reads the level that the point's width chooses. On a line it reads the full-size level.
 - A light's view runs no program on a point or a line: it draws their depth alone. The position node still moves them.
 
+## A background or an environment of nodes
+
+`renderers/scene_nodes.mojo`. A node program can draw what is behind a scene, or the light that surrounds it. Both read `COLOR_NODE` alone, as linear light.
+
+### A background
+
+Set `scene.background_node` to the id of a program. It is three.js's `scene.backgroundNode`, and it replaces `scene.background`:
+
+```mojo
+var graph = NodeGraph()
+var map = graph.cube_uniform("sky", sky)
+var color = graph.texture_cube(map, background_direction(graph))
+graph.set_output(COLOR_NODE, graph.swizzle(color, "xyz"))
+scene.background_node = assets.programs.add(graph.compile())
+```
+
+The program runs once for each pixel, on the inside of a sphere of radius one around the camera:
+
+| Node | Value |
+|---|---|
+| `position_world()`, `position_local()` | The direction that the pixel looks in. |
+| `normal_world()` | The opposite direction, because the sphere is seen from inside. |
+| `background_direction(graph)` | The direction, turned by `background_rotation`. three.js gives it to a texture node that has no coordinate. |
+| `uv()` | The coordinate of a sphere: `v` is one at the top. |
+| `screen_uv()`, `frag_coord()`, `time()` | The values of the frame, as on a surface. |
+
+- `background_intensity` multiplies the color. The background is always opaque, and the fog does not reach it.
+- `background_blurriness` blurs each cube that the program reads. Call `prefilter_environments` or `pmrem_from_cube` first, because the blur reads the PMREM of the cube.
+- `background_rotation` turns only what reads `background_direction`.
+- The host runs the program and gives both rasterizers the same picture. So the GPU backend shows the same bytes as the CPU backend.
+- The picture holds bytes, as each image background does. Light above one is cut to one.
+- Only `SHADE_TEXTURE` draws it.
+
+### An environment
+
+`EnvironmentNode(program)` is three.js's `scene.environmentNode`. `update` draws the program into a cube, filters the cube for every roughness, and sets `scene.environment`:
+
+```mojo
+var environment = EnvironmentNode(assets.programs.add(graph.compile()))
+environment.update(scene, assets)
+```
+
+- Each `STANDARD` or `PHYSICAL` material whose `env_map` is `SCENE_ENVIRONMENT` then reads it.
+- `position_world()`, `normal_world()` and `background_direction(graph)` are all the direction of the light.
+- When the program changes with time, call `update(scene, assets, time)` before each frame. A later call replaces the cube of the first.
+- `size` is the side of a face in texels, 256 unless you set it. A smaller `size` and `minimum` make an animated environment quicker.
+
+three.js runs the graph at each fragment. This port runs it once for each direction, and there are three results:
+
+- The program cannot read the position of the surface. So `getParallaxCorrectNormal` does not work in it.
+- A rough surface sees the whole program blurred. In three.js only the textures in the graph are blurred.
+- `environment_rotation` turns the whole program. In three.js it turns only the textures.
+
+### What a scene node refuses
+
+A program that is not in `assets.programs`, one with no `COLOR_NODE`, and one that reads a texture that is not in the assets are refused.
+
 ## What a node material refuses
 
 - A `NORMALS`, `DEPTH`, `DISTANCE` or `SHADOW` material refuses a node program. These kinds show data or a shadow, not a surface's color.

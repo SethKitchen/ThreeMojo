@@ -494,6 +494,7 @@ from renderers.renderer_prepare import (
     require_renderer_workers,
     toward_camera,
 )
+from renderers.scene_nodes import paint_background_node, require_color_program
 
 
 struct Renderer(Movable):
@@ -4689,7 +4690,9 @@ struct Renderer(Movable):
         background if it has one, else this renderer's `background`.
 
         three.js's rule: `scene.background` as a color replaces the clear
-        color, and any other background is drawn over the clear color.
+        color, and any other background is drawn over the clear color. A
+        `Scene.background_node` is drawn in the place of the background, so
+        the clear color is the renderer's.
 
         Args:
             scene: The scene, for its background.
@@ -4701,7 +4704,10 @@ struct Renderer(Movable):
             Error: If the background is refused by `Background.validate`.
         """
         scene.background.validate()
-        if scene.background.kind == COLOR_BACKGROUND:
+        if (
+            scene.background.kind == COLOR_BACKGROUND
+            and scene.background_node == NO_NODES
+        ):
             return scene.background.color
         return self.background
 
@@ -4740,6 +4746,9 @@ struct Renderer(Movable):
         image is multiplied by `background_intensity` before it is
         encoded, as three.js's shaders multiply it.
 
+        A `Scene.background_node` is drawn in the place of the background:
+        its program runs once a pixel. See `renderers.scene_nodes`.
+
         Only `SHADE_TEXTURE` draws an image background: the other two
         modes ignore every texture, and a background is one. Under either
         of them this returns none and the frame is cleared to the color.
@@ -4755,13 +4764,15 @@ struct Renderer(Movable):
         Raises:
             Error: If the background is refused by `Background.validate`,
                 the scene by `Scene.validate_environment`, the background
-                names a texture or a cube texture that is not there, or
+                names a texture or a cube texture that is not there,
+                `require_color_program` refuses the background node, or
                 the camera's matrices cannot be built.
         """
         scene.background.validate()
         scene.validate_environment()
         var backdrop = scene.background
-        if not backdrop.is_image() or self.shading != SHADE_TEXTURE:
+        var noded = scene.background_node != NO_NODES
+        if not (noded or backdrop.is_image()) or self.shading != SHADE_TEXTURE:
             return None
         # three.js's `backgroundIntensity`, on every background image.
         var shown = scene.background_intensity
@@ -4773,7 +4784,9 @@ struct Renderer(Movable):
             kept = self.scissor
         var viewport = self.viewport
         var top = viewport.top(self.height)
-        if backdrop.kind == TEXTURE_BACKGROUND:
+        if noded:
+            require_color_program(assets, scene.background_node)
+        elif backdrop.kind == TEXTURE_BACKGROUND:
             if backdrop.texture.value >= assets.textures.count():
                 raise Error("A background names a texture that is not there")
             ref picture = assets.textures.get(backdrop.texture)
@@ -4832,6 +4845,14 @@ struct Renderer(Movable):
             blur,
             shown,
         )
+        if noded:
+            # The program, with this frame's time and view written in.
+            var program = assets.programs.get(scene.background_node).copy()
+            program.set_frame(self.time, camera.view_matrix_in(scene))
+            paint_background_node(
+                image, rays, program, assets, bytes, self.workers
+            )
+            return image^
         # Each pixel is its own, so the rows are split over the workers.
         var bands = min(self.workers, self.height)
         if bands == 1:
