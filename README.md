@@ -1035,6 +1035,8 @@ Medical images, macromolecules, solid mechanics and the statistics of clinical r
 - [x] [Harm from too much food](https://github.com/SethKitchen/ThreeMojo/wiki/Harm-from-too-much-food): nine harms from food to organ, with plaque in the arteries [#1162](https://github.com/SethKitchen/ThreeMojo/issues/1162)
 - [x] [Reasons for the long-life diet](https://github.com/SethKitchen/ThreeMojo/wiki/Reasons-for-the-long-life-diet): the nutrients, risk factors and fiber behind each food group, and the part without a cause [#1159](https://github.com/SethKitchen/ThreeMojo/issues/1159)
 - [x] [Blood markers and diet](https://github.com/SethKitchen/ThreeMojo/wiki/Blood-markers-and-diet): the reaction and the reason of ten markers, and the change to expect from a new diet [#1160](https://github.com/SethKitchen/ThreeMojo/issues/1160)
+- [x] [Health records](https://github.com/SethKitchen/ThreeMojo/wiki/Health-records): Apple Health exports in, and days, nights, heart rate zones and training load out; they match pandas and scipy [#1175](https://github.com/SethKitchen/ThreeMojo/issues/1175)
+- [x] [Health advice](https://github.com/SethKitchen/ThreeMojo/wiki/Health-advice): steps, exercise, sleep and foods ranked by years of life, and the energy that a person eats from the weight [#1176](https://github.com/SethKitchen/ThreeMojo/issues/1176)
 - [x] [Linear programs](https://github.com/SethKitchen/ThreeMojo/wiki/Numerics#solve-a-linear-program): a sparse simplex solver for bounded variables, which solves genome-scale metabolic models [#1155](https://github.com/SethKitchen/ThreeMojo/issues/1155)
 
 ### Out of scope

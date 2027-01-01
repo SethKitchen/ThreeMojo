@@ -1413,6 +1413,34 @@ Commons Attribution License 4.0:
 into tables, and interpolates across the empty cells. The tests hold values
 of its Table 1, S2 Table and S3 Table.
 
+## Studies of steps, exercise and sleep
+
+`extensions/health/habits.mojo` holds the hazard ratios of the groups of three
+studies:
+
+- "Sleep regularity is a stronger predictor of mortality risk than sleep
+  duration: A prospective cohort study", by Daniel P. Windred and others,
+  Sleep 47(1), 2024, zsad253, <https://doi.org/10.1093/sleep/zsad253>. The
+  article is under the Creative Commons Attribution License 4.0:
+  <https://creativecommons.org/licenses/by/4.0/>. The port types the values
+  of its Table 4, and interpolates between them.
+- "Daily steps and all-cause mortality: a meta-analysis of 15 international
+  cohorts", by Amanda E. Paluch and others, Lancet Public Health 7, 2022,
+  <https://doi.org/10.1016/S2468-2667(21)00302-9>. The port cites its numbers.
+- "Leisure time physical activity and mortality: a detailed pooled analysis of
+  the dose-response relationship", by Hannah Arem and others, JAMA Internal
+  Medicine 175, 2015, <https://doi.org/10.1001/jamainternmed.2015.0533>. The
+  port cites its numbers.
+
+`extensions/health/heart.mojo` holds the percentiles of VO2 max of
+"Reference Standards for Cardiorespiratory Fitness Measured With
+Cardiopulmonary Exercise Testing", by Leonard A. Kaminsky, Ross Arena and
+Jonathan Myers, Mayo Clinic Proceedings 90, 2015,
+<https://doi.org/10.1016/j.mayocp.2015.07.026>. The port cites its numbers.
+
+Apple Watch and Apple Health are trademarks of Apple Inc. This project has no
+link with Apple.
+
 ## USDA National Nutrient Database
 
 `extensions/nutrition/digestion.mojo` and

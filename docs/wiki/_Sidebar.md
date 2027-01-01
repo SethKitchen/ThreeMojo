@@ -197,6 +197,8 @@
 - [Harm from too much food](Harm-from-too-much-food)
 - [Reasons for the long-life diet](Reasons-for-the-long-life-diet)
 - [Blood markers and diet](Blood-markers-and-diet)
+- [Health records](Health-records)
+- [Health advice](Health-advice)
 
 **Explanation**
 - [Software rasterizer](Why-a-software-rasterizer)

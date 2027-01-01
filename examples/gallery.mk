@@ -340,6 +340,9 @@ $(call gallery,too-much,too_much)
 $(call gallery,food-fate,food_fate)
 # Why ten markers are in the blood, and what a new diet does to them.
 $(call gallery,blood-markers,blood_markers)
+# What the records of a watch and a diet say to change first, for a person
+# who does not exist.
+$(call gallery,health-report,health_report)
 # How much of the longest-life diet the needs of the cells explain.
 $(call gallery,why-long-life,why_long_life)
 # A bone segment from CT: RLE DICOM slices, two labels with smoothed

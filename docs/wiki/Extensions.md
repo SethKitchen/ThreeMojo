@@ -30,6 +30,8 @@ The molecule subject reads mmCIF structures, builds ideal peptides, and draws ri
 
 The fem subject solves static elasticity on tetrahedral meshes, from a box or from the voxels of a label. See [Tetrahedral FEM](Tetrahedral-FEM). These three subjects are for research and teaching. They are not medical devices.
 
+The health subject reads the export of an Apple Watch and the Health app. It measures the days, the sleep and the workouts, and joins them to the nutrition subject to rank what to change first. It holds no data of a person, and it is not medical advice. See [Health records](Health-records), [Health advice](Health-advice) and [Nutrition and longevity](Nutrition-and-longevity).
+
 The CARLA subject ports the CARLA driving simulator without its game engine and its network transport. It covers maps, physics, the world, sensors, traffic, agents, recording and rendering. See [CARLA](CARLA).
 
 The gamepad subject ports the gamepad subsystem of SDL. It reads Xbox, PlayStation, Nintendo and other controllers on Linux and through a host's own gamepad API, and names their controls by position. It runs their rumble, lights, motion sensors and touchpads. See [Gamepads](Gamepads).
