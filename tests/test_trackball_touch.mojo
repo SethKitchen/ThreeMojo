@@ -381,5 +381,22 @@ def test_a_release_of_a_finger_not_followed_restarts_the_turn_there() raises:
     _same(camera.position, other_camera.position)
 
 
+def test_a_release_with_no_finger_followed_does_nothing() raises:
+    # The finger came down while the controls were off, so its release finds
+    # no finger to forget. The next finger turns the camera as usual.
+    var camera = _camera()
+    var controls = TrackballControls(camera)
+    controls.enabled = False
+    _touch(controls, POINTER_DOWN, 1, 10, 10)
+    controls.enabled = True
+    _touch(controls, POINTER_UP, 1, 10, 10)
+    _ = controls.update(camera)
+    _near(camera.position, 0, 0, 5)
+    _touch(controls, POINTER_DOWN, 2, 50, 50)
+    _touch(controls, POINTER_MOVE, 2, 60, 40)
+    _ = controls.update(camera)
+    _near(camera.position, -0.986720, -0.986720, 4.801330)
+
+
 def main() raises:
     TestSuite.discover_tests[__functions_in_module()]().run()
