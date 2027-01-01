@@ -252,7 +252,7 @@ from postprocessing.screen_space import (
     ssr_light,
 )
 from materials.material import MaterialId
-from materials.node_program_id import NodeProgramId
+from materials.node_program_id import NO_NODES, NodeProgramId
 from render.antialias import SUPERSAMPLE
 from render.cube_texture_store import NO_CUBE_TEXTURE, CubeTextureId
 from render.color_math import safe_half_float
@@ -717,6 +717,10 @@ struct Pass(Copyable, Movable):
     var render_clear_alpha: Optional[Float32]
     var clear: Bool
     var clear_depth: Bool
+    # A render pass's builtin contexts, three.js's `PassNode.contextNode`: a
+    # program every surface of the pass reads, or `NO_NODES`. It goes before
+    # the renderer's own. See `materials.context_nodes`.
+    var context: NodeProgramId
 
     def __init__(out self, kind: PassKind):
         """Start a pass of `kind` with every setting at its default.
@@ -786,6 +790,7 @@ struct Pass(Copyable, Movable):
         self.render_clear_alpha = None
         self.clear = kind == RENDER or kind == MASK
         self.clear_depth = False
+        self.context = NO_NODES
 
 
 def check_pass(step: Pass) raises:
@@ -808,7 +813,8 @@ def check_pass(step: Pass) raises:
             `check_halftone`, `check_pixelated`, `check_gtao`,
             `check_transition`, `check_effect` and `check_god_rays`
             raise, and `check_shader` for a shader pass. The denoiser is
-            neither of the two, or `check_svgf` refuses its settings.
+            neither of the two, `check_svgf` refuses its settings, or the
+            context is an id that is negative and not `NO_NODES`.
     """
     require_valid(
         step.kind.is_valid(), "A pass kind must be one of the named kinds"
@@ -877,6 +883,9 @@ def check_pass(step: Pass) raises:
     require_valid(
         step.denoiser.is_valid(), "A pass's denoiser must be one of the two"
     )
+    require_valid(
+        step.context.is_valid(), "A pass's context must name a program"
+    )
     check_svgf(step.svgf)
     check_sss(step.sss)
     check_retro(step.retro)
@@ -901,6 +910,7 @@ def render_pass(
     override_material: Optional[MaterialId] = None,
     clear_color: Optional[Color] = None,
     clear_alpha: Optional[Float32] = None,
+    context: NodeProgramId = NO_NODES,
 ) -> Pass:
     """Return a pass that draws the scene, clearing the frame first:
     three.js's `RenderPass`.
@@ -917,11 +927,15 @@ def render_pass(
             background, `clearColor`, or none. Its alpha is not read.
         clear_alpha: The alpha to clear to, `clearAlpha`, zero to one, or
             none.
+        context: A program of builtin contexts that every surface of the
+            pass reads, three.js's `PassNode.contextNode`, or `NO_NODES`.
+            See `materials.context_nodes`.
 
     Returns:
         The pass.
     """
     var step = Pass(RENDER)
+    step.context = context
     step.override_material = override_material
     step.render_clear_color = clear_color
     step.render_clear_alpha = clear_alpha
@@ -3688,12 +3702,14 @@ def _render_step[
         or Bool(step.render_clear_alpha)
         or step.clear_depth
         or not step.clear
+        or step.context != NO_NODES
     )
     if plain:
         _draw(frame, renderer, scene, assets, camera)
         return
     var drawn = _cleared_renderer(renderer, step)
     drawn.override_material = step.override_material
+    drawn.pass_context = step.context
     if step.clear_depth:
         drawn.clear(frame, False, True, False)
     # A frame that is not cleared keeps what it holds, so it is drawn at

@@ -78,7 +78,7 @@ The port follows three.js r188. [Three.js parity](https://github.com/SethKitchen
 - [x] [Pivot, LOD crossfade and impostors](https://github.com/SethKitchen/ThreeMojo/wiki/Meshes-and-assets#impostors): `Object3D.pivot`, LOD transitions, ImpostorAtlas, the Sculptor mirror axis, the MarchingCubes rewrite, Halton and PrefixSum [#1170](https://github.com/SethKitchen/ThreeMojo/issues/1170)
 - [x] [r188 loaders and exporters](https://github.com/SethKitchen/ThreeMojo/wiki/Node-materials#materialx): the r188 corrections, more MaterialX nodes, and USDZ meshes with several materials [#1171](https://github.com/SethKitchen/ThreeMojo/issues/1171)
 - [x] [r188 node features](https://github.com/SethKitchen/ThreeMojo/wiki/Node-materials#light-from-another-pass): `SkyNode`, `glsl_fn`, uniform arrays, storage structs, indirect light nodes and a MaterialX resolver [#1173](https://github.com/SethKitchen/ThreeMojo/issues/1173)
-- [ ] [Remaining limits](https://github.com/SethKitchen/ThreeMojo/wiki/Three.js-parity#what-is-not-here-yet): background nodes and pass-wide light contexts [#1172](https://github.com/SethKitchen/ThreeMojo/issues/1172)
+- [ ] [Remaining limits](https://github.com/SethKitchen/ThreeMojo/wiki/Three.js-parity#what-is-not-here-yet): background and environment nodes of a scene [#1172](https://github.com/SethKitchen/ThreeMojo/issues/1172)
 
 ### Navigation safety
 

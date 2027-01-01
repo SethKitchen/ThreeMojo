@@ -2466,7 +2466,8 @@ struct Lighting(Movable):
         `shape`, as three.js hands a light's shadow to the material's
         `receivedShadowNode`. A light that casts no shadow on the surface
         lets all of it through and is not shaped, as three.js builds no
-        shadow node for it.
+        shadow node for it. A shadow that another pass gives the light
+        multiplies the answer; see `ShadowShape.given_shadow`.
 
         Parameters:
             R: How the surface shapes the shadow.
@@ -2485,9 +2486,10 @@ struct Lighting(Movable):
         """
         if slot < 0 or not receives:
             return Vector3(1, 1, 1)
+        ref map = self.shadows[slot]
         return shape.shaped(
-            self.shadows[slot].through[single](position, normal)
-        )
+            map.through[single](position, normal)
+        ) * shape.given_shadow(map.light)
 
     def direction_through[
         R: ShadowShape = Unshaped
@@ -2546,13 +2548,21 @@ struct Lighting(Movable):
             )
         if reach[0] == 0:
             return Vector3(0, 0, 0)
-        var through = self.shadow_through(
-            slot, position, normal, receives, shape
-        )
-        return Vector3(
-            reach[0] * shadow_strength(through.x, reach[1]),
-            reach[0] * shadow_strength(through.y, reach[1]),
-            reach[0] * shadow_strength(through.z, reach[1]),
+        # The reach weakens the shadow of the map and not the one another
+        # pass gives, which darkens the whole light.
+        var through = Vector3(1, 1, 1)
+        var given = Vector3(1, 1, 1)
+        if slot >= 0 and receives:
+            ref map = self.shadows[slot]
+            through = shape.shaped(map.through[False](position, normal))
+            given = shape.given_shadow(map.light)
+        return (
+            Vector3(
+                reach[0] * shadow_strength(through.x, reach[1]),
+                reach[0] * shadow_strength(through.y, reach[1]),
+                reach[0] * shadow_strength(through.z, reach[1]),
+            )
+            * given
         )
 
     def shadow_mask(self, position: Vector3, normal: Vector3) -> Float32:

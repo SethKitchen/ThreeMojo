@@ -151,6 +151,8 @@ from render.screen_coord import (
 from render.texture_store import NO_TEXTURE, TextureId, TextureStore
 from materials.nodes import (
     AO_NODE,
+    CONTEXT_AO_NODE,
+    CONTEXT_SHADOW_NODE,
     BACKDROP_ALPHA_NODE,
     BACKDROP_NODE,
     COLOR_NODE,
@@ -3072,6 +3074,16 @@ def rasterize_shaded(
                 ),
                 received,
             )
+            # The shadow another pass gives one light, three.js's
+            # `builtinShadowContext`, which only a light that casts reads.
+            if (
+                noded
+                and a.kind.is_lit()
+                and has_output(nodes, CONTEXT_SHADOW_NODE)
+            ):
+                shape.take_context(
+                    run_nodes(nodes, CONTEXT_SHADOW_NODE, shape.inputs)
+                )
             if (a.kind.is_lit() or a.kind == MATCAP) and mode != SHADE_UV:
                 if a.kind == MATCAP:
                     # Looked up by which way the surface is turned in the
@@ -3290,6 +3302,28 @@ def rasterize_shaded(
                         textured,
                     ),
                 )[0]
+            # An occlusion from another pass multiplies it, three.js's
+            # `builtinAOContext`. A surface that blends does not read it.
+            if (
+                noded
+                and a.kind.dims_indirect()
+                and not a.blend.mixes()
+                and has_output(nodes, CONTEXT_AO_NODE)
+            ):
+                occlusion *= run_nodes(
+                    nodes,
+                    CONTEXT_AO_NODE,
+                    NodeInputs(
+                        u,
+                        v,
+                        spot,
+                        facing,
+                        Vector3(base.r, base.g, base.b),
+                        Vector3(0, 0, 0),
+                        textured,
+                    ),
+                )[0]
+                occludes = True
             # Light from another pass in the place of the surface's own
             # indirect light, three.js r188's two contexts, which a surface
             # that blends does not read. The irradiance is scaled as every

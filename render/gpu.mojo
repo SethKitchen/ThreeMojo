@@ -175,6 +175,7 @@ from lights.shadow import (
     SHADOW_COLORS_AT,
     SHADOW_HEADER,
     SHADOW_INTENSITY_AT,
+    SHADOW_LIGHT_AT,
     SHADOW_TYPE_AT,
     SOFT_TAPS,
     SPOT_MAP_FLOATS,
@@ -351,6 +352,8 @@ from render.screen_coord import (
 )
 from materials.nodes import (
     AO_NODE,
+    CONTEXT_AO_NODE,
+    CONTEXT_SHADOW_NODE,
     BACKDROP_ALPHA_NODE,
     BACKDROP_NODE,
     COLOR_NODE,
@@ -1256,6 +1259,16 @@ def _cube_through[
     )
 
 
+def _given_shadow[
+    R: ShadowShape, //
+](lights: DevicePointer[Float32], block: Int, shape: R) -> Vector3:
+    """Return what another pass's shadow lets through of the light whose map
+    starts at `block`; see `ShadowShape.given_shadow`."""
+    return shape.given_shadow(
+        Int(lights[unsafe_offset=block + SHADOW_LIGHT_AT])
+    )
+
+
 def _shaped_through[
     R: ShadowShape, //, single: Bool = False
 ](
@@ -1275,7 +1288,7 @@ def _shaped_through[
         return Vector3(1, 1, 1)
     return shape.shaped(
         _square_through[single](lights, Int(block), position, normal)
-    )
+    ) * _given_shadow(lights, Int(block), shape)
 
 
 def _point_shaped[
@@ -1296,7 +1309,7 @@ def _point_shaped[
         return Vector3(1, 1, 1)
     return shape.shaped(
         _cube_through[single](lights, Int(block), position, normal)
-    )
+    ) * _given_shadow(lights, Int(block), shape)
 
 
 # The kinds `_light_slot` names, in the order the lighting functions sum
@@ -1412,6 +1425,7 @@ def _light_through[
         if reach[0] == 0:
             return Vector3(0, 0, 0)
     var through = Vector3(1, 1, 1)
+    var given = Vector3(1, 1, 1)
     var block = lights[unsafe_offset=block_at]
     if block >= 0 and receives:
         var raw: Vector3
@@ -1420,12 +1434,16 @@ def _light_through[
         else:
             raw = _square_through(lights, Int(block), position, normal)
         through = shape.shaped(raw)
+        given = _given_shadow(lights, Int(block), shape)
     if span == 0:
-        return through
-    return Vector3(
-        reach[0] * shadow_strength(through.x, reach[1]),
-        reach[0] * shadow_strength(through.y, reach[1]),
-        reach[0] * shadow_strength(through.z, reach[1]),
+        return through * given
+    return (
+        Vector3(
+            reach[0] * shadow_strength(through.x, reach[1]),
+            reach[0] * shadow_strength(through.y, reach[1]),
+            reach[0] * shadow_strength(through.z, reach[1]),
+        )
+        * given
     )
 
 
@@ -4818,7 +4836,7 @@ def _behind(
 # How many maps `rasterize_kernel` reads in its one loop, and how many outputs
 # of a node graph it runs in the other before the fragment is lit.
 comptime _MAPS = 21
-comptime _EARLY_OUTPUTS = 14
+comptime _EARLY_OUTPUTS = 16
 
 
 def rasterize_kernel(
@@ -6260,6 +6278,8 @@ def rasterize_kernel(
                     SCATTERING_ANISOTROPY_NODE,
                     INDIRECT_DIFFUSE_NODE,
                     INDIRECT_SPECULAR_NODE,
+                    CONTEXT_AO_NODE,
+                    CONTEXT_SHADOW_NODE,
                 ]
                 for output in range(_EARLY_OUTPUTS + THICKNESS_OUTPUTS):
                     var layer = output - _EARLY_OUTPUTS
@@ -6279,6 +6299,9 @@ def rasterize_kernel(
                     else:
                         ran[output] = made
                         set[output] = True
+            # The shadow another pass gives one light, as the host takes it.
+            if set[15]:
+                shape.take_context(ran[15])
             # The light through from behind, for a Phong surface's scatter
             # map and for `materials.mesh_sss_node_material`, exactly as
             # `rasterize_shaded` sums it for each.
@@ -6588,6 +6611,18 @@ def rasterize_kernel(
             var occludes = noded and has_output(nodes, AO_NODE)
             if occludes:
                 occlusion = ran[10][0]
+            # An occlusion from another pass multiplies it, as on the host.
+            var dims = (
+                set[14]
+                and MaterialKind(Int(kind)).dims_indirect()
+                and Int(
+                    maps[unsafe_offset=index * STATE_PER_TRIANGLE + STATE_BLEND]
+                )
+                == OPAQUE.value
+            )
+            if dims:
+                occlusion *= ran[14][0]
+                occludes = True
             # Light from another pass in the place of the surface's own
             # indirect light, as the host takes it.
             var given_irradiance = NO_GIVEN_LIGHT

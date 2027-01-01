@@ -154,11 +154,12 @@ def node_material_properties() -> List[String]:
     its value.
 
     Returns:
-        Twenty-nine names: `colorNode` for `COLOR_NODE` at zero through
+        Thirty-one names: `colorNode` for `COLOR_NODE` at zero through
         `scatteringAnisotropyNode` for `SCATTERING_ANISOTROPY_NODE` at
-        twenty-six, then the keys of the two contexts that light a surface,
-        `indirectDiffuse` and `indirectSpecular`. three.js holds those in a
-        `ContextNode` and not in a material, so its files never have them.
+        twenty-six, then the keys of the four builtin contexts,
+        `indirectDiffuse`, `indirectSpecular`, `ao` and `shadow`. three.js
+        holds those in a `ContextNode` and not in a material, so its files
+        never have them.
     """
     return [
         "colorNode",
@@ -190,6 +191,8 @@ def node_material_properties() -> List[String]:
         "scatteringAnisotropyNode",
         "indirectDiffuse",
         "indirectSpecular",
+        "ao",
+        "shadow",
     ]
 
 

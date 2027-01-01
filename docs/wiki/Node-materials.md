@@ -270,7 +270,7 @@ each step, the light of the ray, and what the ray lets through.
 
 ## Outputs
 
-A graph sets one to twenty-nine outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
+A graph sets one to thirty-one outputs. Each output replaces one part of the material's own shading. The material keeps every part that the graph does not set.
 
 | Output | Type | three.js | What it replaces |
 |---|---|---|---|
@@ -303,6 +303,8 @@ A graph sets one to twenty-nine outputs. Each output replaces one part of the ma
 | `SCATTERING_ANISOTROPY_NODE` | `float` | `scatteringAnisotropyNode` | Nothing. It makes the light of a `VOLUME` surface scatter forward or backward. |
 | `INDIRECT_DIFFUSE_NODE` | `vec4` | `builtinIndirectDiffuseContext` | The irradiance that a lit surface gathered, by its coverage. See [Light from another pass](#light-from-another-pass). |
 | `INDIRECT_SPECULAR_NODE` | `vec4` | `builtinIndirectSpecularContext` | The radiance that a standard or physical surface reflects, by its coverage. |
+| `CONTEXT_AO_NODE` | `float` | `builtinAOContext` | Nothing. It multiplies the ambient occlusion. See [Contexts for a whole pass](#contexts-for-a-whole-pass). |
+| `CONTEXT_SHADOW_NODE` | `vec4` | `builtinShadowContext` | Nothing. It multiplies the shadow of one light. Set it with `builtin_shadow_context`. |
 
 The alpha of the finished color stays what the fragment had. An output node changes only its color.
 
@@ -332,9 +334,48 @@ Each node is a `vec4`. The first three components are the light. The fourth is t
 
 A surface that blends reads neither, and an unlit surface reads neither. The direct lights do not change.
 
-three.js sets a context on a pass, a renderer or a material. Here it is an output of a material's graph. To light a whole pass, give one program to all the materials that have no graph. A material that has a graph sets the outputs in its own graph.
+### Contexts for a whole pass
 
-To use only the occlusion of a pass, set `AO_NODE`. It replaces an ambient occlusion map. three.js's `builtinAOContext` multiplies the two.
+A context gives the result of another pass to every mesh of a frame. Use `materials/context_nodes.mojo`. It has the four builtin contexts of three.js r188:
+
+| Function | three.js | What it does |
+|---|---|---|
+| `builtin_ao_context` | `builtinAOContext` | It multiplies the ambient occlusion of the surface. |
+| `builtin_shadow_context` | `builtinShadowContext` | It multiplies the shadow of one light. |
+| `builtin_indirect_diffuse_context` | `builtinIndirectDiffuseContext` | It sets `INDIRECT_DIFFUSE_NODE`. |
+| `builtin_indirect_specular_context` | `builtinIndirectSpecularContext` | It sets `INDIRECT_SPECULAR_NODE`. |
+
+1. Build a graph that sets only these outputs.
+2. Compile the graph and add it to the programs.
+3. Give its id to a render pass or to the renderer.
+
+```mojo
+var graph = NodeGraph()
+var gathered = graph.texture(occlusion, graph.screen_uv())
+builtin_ao_context(graph, graph.swizzle(gathered, "x"))
+var context = assets.programs.add(graph.compile())
+composer.add_pass(render_pass(context=context))
+```
+
+`render_pass(context=...)` is three.js's `PassNode.contextNode`. `Renderer.context` is `renderer.contextNode`. A material's own graph can call the same functions. That is `material.contextNode`.
+
+When two of them set one output, a material goes before a pass. A pass goes before the renderer. The outputs that only one of them sets all stay.
+
+`builtin_shadow_context` takes a `ShadowLight`, which is the index of the light in `Scene.lights`. A `CSM` and a sun have one light for each cascade. Give their first light and the number of cascades: `ShadowLight(csm.lights[0], csm.cascades)`.
+
+These rules are three.js's:
+
+- A surface that blends does not read the occlusion. It reads the shadow.
+- An unlit `BASIC` surface reads the occlusion. A `MATCAP` surface does not.
+- A light that casts no shadow does not read the context. A mesh that receives no shadow does not read it.
+- The shadow maps do not read a context.
+
+These points are different from three.js:
+
+- A context reads no custom attribute, and it does not read the scene behind the surface.
+- When one graph sets the same context two times, the last call stays. three.js keeps the innermost context.
+- A `VOLUME` surface does not read the shadow of a context. A `GOURAUD` surface does not read it either, because its lights are computed at the corners.
+- To change a uniform of a context, change it on the context's program before the frame.
 
 ## Nodes
 

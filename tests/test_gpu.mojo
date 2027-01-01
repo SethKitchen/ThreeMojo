@@ -10441,6 +10441,68 @@ def test_both_backends_shape_received_shadows_alike() raises:
         assert_equal(count_mismatches(cpu, device.read_back(), tolerance=1), 0)
 
 
+def test_both_backends_read_a_renderers_contexts_alike() raises:
+    # An occlusion and a colored shadow from the fragment's place on the
+    # frame, for the sun, the spot and the bulb in turn, on surfaces of each
+    # kind of lighting whose own graphs shape every shadow.
+    if skipped_for_lack_of_a_gpu("both backends read contexts alike"):
+        return
+    from materials.context_nodes import (
+        ShadowLight,
+        builtin_ao_context,
+        builtin_shadow_context,
+    )
+    from test_received_shadow import a_camera as shadow_camera
+    from test_received_shadow import a_shadowed_scene as shaped_scene
+    from test_received_shadow import paints, red_shadows
+
+    for paint in paints():
+        for light in range(3):
+            var assets = Assets()
+            var painted = paint.copy()
+            painted.nodes = assets.programs.add(red_shadows().compile())
+            var scene = shaped_scene(assets, painted, paint)
+            var camera = shadow_camera()
+            var graph = NodeGraph()
+            var place = graph.screen_uv()
+            var across = graph.swizzle(place, "x")
+            var down = graph.swizzle(place, "y")
+            builtin_ao_context(graph, down)
+            builtin_shadow_context(
+                graph,
+                graph.join([across, down, graph.float(0.5)]),
+                ShadowLight(light),
+            )
+            var renderer = Renderer(48, 36)
+            renderer.set_background(BACKGROUND)
+            var bare = renderer.render(scene, assets, camera)
+            renderer.context = assets.programs.add(graph.compile())
+            var cpu = renderer.render(scene, assets, camera)
+            assert_true(count_mismatches(cpu, bare) > 20, "no context was read")
+            var frame = renderer.prepare_frame(scene, assets, camera)
+            var lighting = Lighting(
+                scene,
+                camera.visible_layers(),
+                camera_position(scene, camera),
+                toward_camera(scene, camera),
+                camera_up(scene, camera),
+                back=camera_back(scene, camera),
+                shadows=renderer.shadow_maps(scene, assets),
+            )
+            var device = GpuRenderer(48, 36)
+            device.draw(
+                frame.whole_corners(),
+                BACKGROUND,
+                SHADE_TEXTURE,
+                lighting,
+                draws=frame.draws,
+                programs=frame.programs,
+            )
+            assert_equal(
+                count_mismatches(cpu, device.read_back(), tolerance=1), 0
+            )
+
+
 def test_both_backends_read_transmitted_shadows_alike() raises:
     # The block casts red through a sun's and a spot's squares and a
     # bulb's cube: the kernel reads each map's colors as the host does.
