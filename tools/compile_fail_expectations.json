@@ -1977,6 +1977,16 @@
     ],
     "notes": []
   },
+  "tests/compile_fail/a_food_nutrient_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 34,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'FoodNutrient'"
+      }
+    ],
+    "notes": []
+  },
   "tests/compile_fail/a_foot_bone_is_not_a_bare_int.mojo": {
     "errors": [
       {
@@ -2789,6 +2799,26 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_lab_level_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 27,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'LabLevel'"
+      }
+    ],
+    "notes": []
+  },
+  "tests/compile_fail/a_lab_test_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 25,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'LabTest'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_lane_change_is_not_a_bare_int.mojo": {
     "errors": [
@@ -6240,6 +6270,16 @@
     "notes": [
       "function declared here"
     ]
+  },
+  "tests/compile_fail/a_web_status_is_not_a_bare_int.mojo": {
+    "errors": [
+      {
+        "line": 12,
+        "column": 29,
+        "message": "cannot implicitly convert 'IntLiteral[0]' value to 'WebStatus'"
+      }
+    ],
+    "notes": []
   },
   "tests/compile_fail/a_webp_transform_is_not_a_bare_int.mojo": {
     "errors": [

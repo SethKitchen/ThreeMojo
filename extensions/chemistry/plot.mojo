@@ -10,13 +10,12 @@ frame with ticks and their numbers, and it draws lines, bands and the
 cells of a `LabelMap` in data units. The chemistry examples draw their
 Ellingham diagrams, predominance maps and operating windows with it.
 
-`nice_ticks` picks round tick values: steps of 1, 2 or 5 times a power of
-ten. `tick_text` writes a tick value with the decimals its step needs.
+The ticks come from `extensions.visual.ticks`.
 
 The caller keeps the data inside the box: an `Axes` does not clip.
 """
 
-from std.math import ceil, floor, isfinite, log10
+from std.math import isfinite
 from extensions.chemistry.maps import LabelMap
 from extensions.visual.overlay import (
     CENTER,
@@ -26,80 +25,8 @@ from extensions.visual.overlay import (
     fill_rect,
     stroke_line,
 )
+from extensions.visual.ticks import nice_ticks, tick_step, tick_text
 from render.framebuffer import Color, Framebuffer
-
-# The most ticks along one axis.
-comptime MAX_TICKS = 50
-
-
-def nice_ticks(low: Float64, high: Float64, count: Int) raises -> List[Float64]:
-    """Return round tick values from low to high.
-
-    Args:
-        low: The lowest value of the axis.
-        high: The highest, above the lowest.
-        count: About how many ticks to give, from 2 to MAX_TICKS.
-
-    Returns:
-        The multiples of the step that lie in the range. The step is 1, 2
-        or 5 times a power of ten, the smallest that gives `count` ticks
-        or fewer.
-
-    Raises:
-        Error: If the range is not finite and ascending, or the count is
-            not from 2 to MAX_TICKS.
-    """
-    if not (isfinite(low) and isfinite(high) and high > low):
-        raise Error("A tick range must be finite and ascend")
-    if count < 2 or count > MAX_TICKS:
-        raise Error("Ask for 2 to 50 ticks")
-    var step = _step(low, high, count)
-    var out = List[Float64]()
-    var first = ceil(low / step - 1e-9)
-    var last = floor(high / step + 1e-9)
-    var i = first
-    while i <= last:
-        out.append(i * step)
-        i += 1
-    return out^
-
-
-def _step(low: Float64, high: Float64, count: Int) -> Float64:
-    """Return the tick step for a range and a tick count."""
-    var raw = (high - low) / Float64(count - 1)
-    var power = Float64(10) ** floor(log10(raw))
-    for factor in [1.0, 2.0, 5.0]:
-        if factor * power >= raw * (1 - 1e-9):
-            return factor * power
-    return 10 * power
-
-
-def tick_text(value: Float64, step: Float64) -> String:
-    """Return a tick value with the decimals its step needs.
-
-    Args:
-        value: The value.
-        step: The step between ticks, more than zero.
-
-    Returns:
-        The value, rounded to the step's last decimal, such as "0.25" for
-        a step of 0.05 and "1500" for a step of 500.
-    """
-    var decimals = 0
-    var unit = Float64(1)
-    while decimals < 12 and step * unit < 1 - 1e-9:
-        decimals += 1
-        unit *= 10
-    var scaled = Int(round(abs(value) * unit))
-    var sign = String("-") if value < 0 and scaled != 0 else String()
-    var digits = String(scaled)
-    if decimals == 0:
-        return sign + digits
-    while digits.byte_length() <= decimals:
-        var padded = "0" + digits
-        digits = padded^
-    var cut = digits.byte_length() - decimals
-    return String(sign, digits[byte=:cut], ".", digits[byte=cut:])
 
 
 struct Axes(Copyable, Movable):
@@ -235,7 +162,7 @@ struct Axes(Copyable, Movable):
         stroke_line(
             frame, self.right, self.top, self.right, self.bottom, line, color
         )
-        var x_step = _step(self.x_low, self.x_high, ticks)
+        var x_step = tick_step(self.x_low, self.x_high, ticks)
         for value in nice_ticks(self.x_low, self.x_high, ticks):
             var px = self.x(value)
             stroke_line(
@@ -250,7 +177,7 @@ struct Axes(Copyable, Movable):
                 color,
                 CENTER,
             )
-        var y_step = _step(self.y_low, self.y_high, ticks)
+        var y_step = tick_step(self.y_low, self.y_high, ticks)
         var y_ticks = List[Float64]()
         if y_numbers:
             y_ticks = nice_ticks(self.y_low, self.y_high, ticks)

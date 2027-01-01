@@ -89,6 +89,23 @@ def test_a_written_archive_reads_back() raises:
     assert_equal(len(unzip(zip_archive(List[ZipEntry]()))), 0)
 
 
+def test_one_entry_reads_alone() raises:
+    var archive = zip_archive(
+        [
+            stored("folder/b.txt", "bee"),
+            stored("folder/c.txt", "sea"),
+            stored("d.txt", "a long text"),
+        ]
+    )
+    # The limits are those of the entries that are read.
+    var one = unzip(archive, max_total_bytes=3, only=String("/c.txt"))
+    assert_equal(len(one), 1)
+    assert_equal(one[0].name, "folder/c.txt")
+    assert_equal(one[0].data, text_bytes("sea"))
+    assert_equal(len(unzip(archive, only=String(".txt"))), 3)
+    assert_equal(len(unzip(archive, only=String("no.txt"))), 0)
+
+
 def test_alignment_pads_each_entry() raises:
     var archive = zip_archive([stored("x", "1"), stored("long name", "22")], 64)
     # The first entry's data follows a 30-byte header, one byte of name and

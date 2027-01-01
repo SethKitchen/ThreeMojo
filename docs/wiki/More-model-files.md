@@ -177,6 +177,7 @@ The loader refuses these, with a message that names the problem:
 | Function | What it does |
 |---|---|
 | `unzip(bytes) -> List[ZipEntry]` | Read each entry, in central directory order. |
+| `unzip(bytes, only=name) -> List[ZipEntry]` | Read only the entries whose names end with `name`. |
 | `zip_archive(entries, align) -> List[UInt8]` | Write stored entries. Each entry's data starts at a multiple of `align`. |
 
 `ZipMethod` is a type. A bare integer does not compile. `unzip` reads `ZIP_STORED` and `ZIP_DEFLATED` entries, and `zip_archive` writes `ZIP_STORED` entries only.

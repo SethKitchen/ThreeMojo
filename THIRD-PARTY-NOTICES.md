@@ -1448,6 +1448,12 @@ the MIT License. The port has no code of them.
 `extensions/health/blood_pressure.mojo` and `extensions/nutrition/dash.mojo`
 cite numbers of the studies that their first lines name.
 
+`assets/nutrition/foods.csv` holds data of "FoodData Central: SR Legacy", U.S.
+Department of Agriculture, Agricultural Research Service, 2019,
+<https://fdc.nal.usda.gov>. They are in the public domain under CC0 1.0.
+`tools/make_foods.mojo` makes the file. `extensions/health/lab_tests.mojo`
+cites the limits of the guidelines that its first lines name.
+
 Apple Watch and Apple Health are trademarks of Apple Inc. This project has no
 link with Apple.
 
