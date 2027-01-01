@@ -17,6 +17,7 @@ The port covers the parts of three.js that do not need a browser. The [README](h
 | Post-processing | GTAO, SSR, SVGF denoiser, TRAA, TAAU | [Post-processing](Post-processing) |
 | Splats | Mip-splatting | [Gaussian splats](Gaussian-splats) |
 | Objects | Pivot, LOD crossfade, impostors | [Meshes and assets](Meshes-and-assets) |
+| Scene nodes | `scene.backgroundNode` and `scene.environmentNode` | [Node materials](Node-materials#a-background-or-an-environment-of-nodes) |
 | Nodes | `SkyNode`, `glsl_fn`, uniform arrays, storage structs, indirect lights | [Node materials](Node-materials) |
 | Files | Corrections to most loaders and exporters, more MaterialX nodes | [Model files](Model-files) |
 
@@ -24,11 +25,14 @@ A picture can differ from one that an older version of this port drew. r188 chan
 
 The pictures in this wiki are from before r188, except the picture of the Sky. Run an example to see what it draws now.
 
-## What is not here yet
+## Where the behavior differs
 
-These changes apply to this port. [Issue 1172](https://github.com/SethKitchen/ThreeMojo/issues/1172) tracks them.
+Each feature of r188 is here. Some act in a different way.
 
-- `backgroundNode` and `environmentNode` of a scene. Both rasterizers read a background without a node program. Draw the nodes on a box that is seen from inside, or into a cube texture with `scene_cube`.
+- An environment node is baked into a cube. It cannot read the position of the surface. Call `update` again when it changes. See [Node materials](Node-materials).
+- A builtin context cannot read a custom attribute or the scene behind the surface. Lines, points, sprites and wireframes read no context.
+- `LightMapper` does not bake a hidden light. It refuses a light of a cascaded shadow map.
+- A storage struct cannot hold a matrix. An array of structs cannot hold a member that is an array.
 
 ## What three.js removed and this port keeps
 

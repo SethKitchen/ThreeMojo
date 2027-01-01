@@ -1466,6 +1466,24 @@
       "artifacts": {
         "assets/water/three.json": "9d17fd25ab82a2ba300b99f6e8ef5957ff58bd66ae16e59224ce89df9d151005"
       }
+    },
+    {
+      "family": "scene_nodes",
+      "generator": "assets/scene_nodes/three_scene_nodes.mjs",
+      "generator_sha256": "40e88c35192242025b165a93d5657c63216bcc061d41f0075548cb513160f1a6",
+      "three_version": "0.188.0",
+      "version_evidence": "The generator refuses another version of three.js.",
+      "cwd": "assets/scene_nodes",
+      "commands": [
+        "npm install --no-save --package-lock=false three@0.188.0 playwright",
+        "node three_scene_nodes.mjs > three.json"
+      ],
+      "notes": [
+        "WebGPURenderer draws the colors with its WebGL 2 backend in headless Chromium."
+      ],
+      "artifacts": {
+        "assets/scene_nodes/three.json": "90649cdc4c0e86bd8e6787aa7ddfb4d6b65bb3893c24114b2eb861e3c91d83d4"
+      }
     }
   ]
 }

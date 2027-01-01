@@ -222,13 +222,22 @@ def test_a_refraction_bends_the_view_or_answers_nothing() raises:
 
 
 def test_an_environment_rotation_turns_the_lookup_back() raises:
-    # three.js negates the angles: a quarter turn about y reads +z in
+    # three.js transposes the rotation: a quarter turn about y reads +z in
     # the direction -x.
     var quarter = env_rotation(turned_y(Float32(pi / 2)))
     var read = quarter.turn(Vector3(0, 0, 1))
     assert_almost_equal(read.x, -1, atol=1e-6)
     assert_almost_equal(read.z, 0, atol=1e-6)
     assert_true(Basis3() == env_rotation(NO_ENV_ROTATION))
+    # A turn about two axes is undone whole, as three.js's transpose does,
+    # and not angle by angle.
+    var both = Euler(
+        Angle(90.0, DEGREE), Angle(90.0, DEGREE), Angle(0.0, DEGREE), XYZ
+    )
+    var ahead = env_rotation(both).turn(Vector3(0, 1, 0))
+    assert_almost_equal(ahead.x, 1, atol=1e-6)
+    assert_almost_equal(ahead.y, 0, atol=1e-6)
+    assert_almost_equal(ahead.z, 0, atol=1e-6)
     assert_false(is_turned(NO_ENV_ROTATION))
     assert_true(is_turned(turned_y(0.5)))
     var x_turned = Euler(

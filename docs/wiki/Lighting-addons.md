@@ -171,7 +171,7 @@ while baker.baking:
 renderer.set_light_probe_grid(grid)
 ```
 
-- It reads the first directional light or sun, the background, the surfaces that give light, and the diffuse bounces. It does not read the other lights. Use `bake_light_probe_grid` for them.
+- It reads the first directional light or sun, the surfaces that give light, and the diffuse bounces. It also reads the background, or the background node at time zero. It does not read the other lights. Use `bake_light_probe_grid` for them.
 - `voxelize_boxes(grid, boxes)` takes a list of `VoxelBox` in place of a scene. Each tower of a [city](Procedural-generators) has such a box: `box_center`, `box_size` and `color`.
 - `voxel_size` is the grid's longest side over 128 by default. `rays` is 128 and `bounces` is 2.
 - A voxel is solid when a triangle goes through it. A thin railing blocks light as a wall does. Put it on another layer, and give `layers` to `voxelize_scene`.

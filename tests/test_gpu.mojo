@@ -7479,6 +7479,48 @@ def test_both_backends_agree_on_a_mirror_ball_under_a_sky() raises:
     assert_equal(count_mismatches(cpu, gpu, tolerance=1), 0)
 
 
+def test_both_backends_agree_on_a_background_node() raises:
+    # The host runs the program, and both rasterizers start from its bytes.
+    if skipped_for_lack_of_a_gpu("both backends agree on a background node"):
+        return
+    from materials.nodes import COLOR_NODE, NodeGraph
+
+    var renderer = Renderer(24, 18)
+    renderer.set_background(BACKGROUND)
+    var assets = Assets()
+    var graph = NodeGraph()
+    graph.set_output(
+        COLOR_NODE,
+        graph.add(
+            graph.mul(graph.position_world(), graph.float(0.4)),
+            graph.float(0.5),
+        ),
+    )
+    var scene = Scene()
+    scene.background_node = assets.programs.add(graph.compile())
+    scene.update()
+    var camera = PerspectiveCamera(
+        Angle(50.0, DEGREE),
+        Float32(24) / Float32(18),
+        Length(0.5, METER),
+        Length(12.0, METER),
+    )
+    camera.place(Vector3(0.6, 0.8, 3.2), Vector3(0, 0, 0))
+    var backdrop = renderer.backdrop(scene, assets, camera)
+    assert_true(Bool(backdrop), "the program painted no backdrop")
+    var cpu = renderer.render(scene, assets, camera)
+    var gpu = render_triangles(
+        List[RasterVertex](),
+        24,
+        18,
+        BACKGROUND,
+        SHADE_TEXTURE,
+        backdrop=backdrop,
+    )
+    assert_equal(count_background(cpu, BACKGROUND), 0)
+    assert_equal(count_mismatches(cpu, gpu, tolerance=0), 0)
+
+
 # --- anisotropy and supersampling, both backends ----------------------------------
 
 

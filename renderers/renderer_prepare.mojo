@@ -4982,6 +4982,23 @@ struct _BackdropRays(ImplicitlyCopyable):
     var blur: Float32
     var shown: Float32
 
+    def direction(self, x: Int, y: Int) -> Vector3:
+        """Return the way a pixel's ray leaves the camera, in the world and
+        before `spin` turns it.
+
+        Args:
+            x: The pixel's column. It can be outside the target.
+            y: The pixel's row, from the top. It can be outside the target.
+
+        Returns:
+            The direction, of any length.
+        """
+        var ndc_x = texel_ndc(x - self.viewport.x, self.viewport.width)
+        var ndc_y = texel_ndc_up(y - self.top, self.viewport.height)
+        var near = self.unproject.transform_point(Vector3(ndc_x, ndc_y, -1))
+        var far = self.unproject.transform_point(Vector3(ndc_x, ndc_y, 1))
+        return self.to_world.transform_direction(far - near)
+
     def paint(
         self,
         mut image: Framebuffer,
@@ -5008,17 +5025,7 @@ struct _BackdropRays(ImplicitlyCopyable):
                     x, y, self.height
                 ) or not self.viewport.contains_pixel(x, y, self.height):
                     continue
-                var ndc_x = texel_ndc(x - self.viewport.x, self.viewport.width)
-                var ndc_y = texel_ndc_up(y - self.top, self.viewport.height)
-                var near = self.unproject.transform_point(
-                    Vector3(ndc_x, ndc_y, -1)
-                )
-                var far = self.unproject.transform_point(
-                    Vector3(ndc_x, ndc_y, 1)
-                )
-                var looked = self.spin.turn(
-                    self.to_world.transform_direction(far - near)
-                )
+                var looked = self.spin.turn(self.direction(x, y))
                 var seen: FloatColor
                 if self.backdrop.kind == TEXTURE_BACKGROUND:
                     seen = _panorama_seen(

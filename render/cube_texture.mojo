@@ -506,13 +506,11 @@ def env_rotation(euler: Euler) raises -> Basis3:
     """Return the matrix that turns a lookup direction for an environment
     turned by `euler`: three.js's `envMapRotation` uniform.
 
-    three.js negates the three angles, keeps the order, and makes the
-    rotation, "to accommodate a left-handed frame". For a cube loaded from
-    images it negates y and z back and reads through `flipEnvMap`; this
-    port swapped those images into the camera's layout when it loaded
-    them, and the two flips cancel there. So every environment here --
-    six images, a render, a panorama or a PMREM -- turns by the one
-    matrix.
+    three.js makes the rotation and transposes it, which is its inverse.
+    For a cube loaded from images it then negates x; this port swapped those
+    images into the camera's layout when it loaded them. So every
+    environment here -- six images, a render, a panorama or a PMREM --
+    turns by the one matrix.
 
     Args:
         euler: The environment's rotation, three.js's `envMapRotation`,
@@ -525,9 +523,9 @@ def env_rotation(euler: Euler) raises -> Basis3:
         Error: If `check_rotation` refuses the rotation.
     """
     check_rotation(euler, "An environment rotation")
-    var negated = Euler(-euler.x, -euler.y, -euler.z, euler.order)
-    ref e = negated.to_matrix().elements
-    return Basis3(e[0], e[1], e[2], e[4], e[5], e[6], e[8], e[9], e[10])
+    ref e = euler.to_matrix().elements
+    # The columns are read as rows, which transposes the matrix.
+    return Basis3(e[0], e[4], e[8], e[1], e[5], e[9], e[2], e[6], e[10])
 
 
 struct CubeTexture(Movable):
